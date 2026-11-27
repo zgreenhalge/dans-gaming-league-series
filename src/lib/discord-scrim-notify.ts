@@ -380,13 +380,19 @@ export async function notifyScrimMatchProgress(db: SupabaseClient, matchId: numb
   });
 }
 
-/** Queues the night's one-shot reminder (`schedule_scrim_night_reminder()`, a pg_cron job). A night's
- *  start never changes, so this runs once, when the night is scheduled. */
+/** Queues the night's one-shot reminder (`schedule_one_shot_post()`, a pg_cron job that `POST`s
+ *  `/api/cron/scrim-reminder` an hour before the start). A night's start never changes, so this runs
+ *  once, when the night is scheduled. A start already within the hour queues nothing and succeeds. */
 export async function scheduleScrimNightReminder(db: SupabaseClient, nightId: number, startsAt: string): Promise<void> {
   if (!matchNotificationsWebhookUrl()) return;
   return bestEffort('scheduleScrimNightReminder', nightId, async () => {
     await tracked(db, nightId, OPERATION_SCHEDULE_REMINDER, async () => {
-      const { data, error } = await db.rpc('schedule_scrim_night_reminder', { p_night_id: nightId, p_starts_at: startsAt });
+      const { data, error } = await db.rpc('schedule_one_shot_post', {
+        p_job_name: `scrim_reminder_${nightId}`,
+        p_path: '/api/cron/scrim-reminder',
+        p_body: { nightId },
+        p_fire_at: new Date(new Date(startsAt).getTime() - 60 * 60 * 1000).toISOString(),
+      });
       if (error) throw error;
       if (!data) throw new Error('the "cron_secret" Vault secret is not configured');
     });

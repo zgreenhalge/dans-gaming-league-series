@@ -751,7 +751,7 @@ Wired into thirty-three operations today:
 | `scrim_announce` | `scrim_night` | `postAnnouncement()` (`discord-scrim-notify.ts`) failing to post a night's announcement — from `notifyScrimNightScheduled()` or the admin's manual post (`POST /api/scrims/[id]/announce`). Carries a "Retry" button pointed at that route |
 | `scrim_announcement_edit` | `scrim_night` | `syncScrimNightMessage()` failing to edit the announcement's roster in place. No Retry: the next roster change edits it again (clearing the row), and Dismiss clears it meanwhile |
 | `scrim_night_message` | `scrim_night` | The night message failing to post (`notifyScrimNightReminder()`, `notifyScrimNightScheduled()` for a night under an hour out, `syncScrimNightMessage()` for a due night with none, or the manual post) or to edit — including one deleted from the channel by hand. Cleared by the next post or edit; Retry re-posts it through `POST /api/scrims/[id]/announce` |
-| `scrim_schedule_reminder` | `scrim_night` | `scheduleScrimNightReminder()` — the `schedule_scrim_night_reminder` RPC errored, or the `cron_secret` Vault secret is missing. Retry posts the night's message by hand, which re-queues the reminder job |
+| `scrim_schedule_reminder` | `scrim_night` | `scheduleScrimNightReminder()` — the `schedule_one_shot_post` RPC errored, or the `cron_secret` Vault secret is missing. Retry posts the night's message by hand, which re-queues the reminder job |
 | `scrim_schedule_end_sync` | `scrim_night` | `scheduleScrimNightEndSync()` — the `schedule_one_shot_post` RPC errored, or the `cron_secret` Vault secret is missing. Cleared by the next sync of the night; Retry posts the night's message by hand, which re-queues the job |
 | `discord_event_sync` | `season` (regular) for a channel/thread/events-listing failure, `match` for a thread's message-history or `scheduled_at` write failure | `syncSeasonScheduledEvents()` (`discord-event-sync.ts`, #398) — a real Discord API failure resolving the forum channel, listing its threads, listing the guild's scheduled events, or reading one match's thread message history; or a Supabase write failure updating a matched match's `scheduled_at`. A match with no thread yet, or a thread with nothing shared in it yet, is not an error |
 
@@ -816,14 +816,15 @@ also stored in Supabase Vault under the name `cron_secret` — kept in sync with
 
 The scrim cron jobs are queued by one generic Postgres function, `schedule_one_shot_post(job_name, path,
 body, fire_at)`: it replaces any job of that name, queues a one-shot `pg_cron` job for the exact minute that
-`POST`s the route with the `cron_secret` bearer and unschedules itself, and queues nothing for a time already
-due. The cron routes share `handleCronPost()` (`src/lib/cron-route.ts`: bearer check, id parse, always 200),
+`POST`s the route with the `cron_secret` bearer and unschedules itself, and queues nothing for a null or
+already-due time (a null cancels the job). `schedule_match_reminder()` is built on it — it adds what is specific
+to a match: resetting `match_discord_state.reminder_sent_at`, recording `discord_schedule_reminder` when the Vault
+secret is missing, and `POST`ing straight away when the reminder time is already due. The cron routes share `handleCronPost()` (`src/lib/cron-route.ts`: bearer check, id parse, always 200),
 and both Discord notifiers claim `reminder_sent_at` through `claimReminderSent()` (`discord-claim.ts`).
 
 A scrim night's message works the same way: `POST /api/scrims` calls `scheduleScrimNightReminder()`
-(`discord-scrim-notify.ts`), which calls `schedule_scrim_night_reminder()` (Postgres, a thin wrapper over
-`schedule_one_shot_post()`) to queue a one-shot `pg_cron` job that `POST`s `/api/cron/scrim-reminder` at
-`starts_at - 1h`. A night's start never changes, so
+(`discord-scrim-notify.ts`), which calls `schedule_one_shot_post()` (Postgres) to queue a one-shot `pg_cron` job (`scrim_reminder_<id>`)
+that `POST`s `/api/cron/scrim-reminder` at `starts_at - 1h`. A night's start never changes, so
 it is scheduled once, and a start already within the hour schedules nothing: the night message is posted
 straight away instead of an announcement. After that the message is edited by `syncScrimNightMessage()`
 from the scrim routes (signup, check-in, drop-out, end, reopen, discard) and from the score hooks
