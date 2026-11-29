@@ -185,27 +185,39 @@ function parseLiveScoreEvent(body: unknown): ParsedLiveScoreEvent | null {
   return null;
 }
 
+/** What `putLiveScoreEvent()` wrote: the row, plus the scrim night the match belongs to (`null` for a
+ *  league match). */
+export interface LiveScoreWrite extends LiveScoreRow {
+  scrimNightId: number | null;
+}
+
 /** Parse a raw remote-log body and upsert it if it's a live-score-relevant event; a no-op (returning
  *  `null`) for any other event type. Returns the row it just wrote, plus that same event's parsed
  *  `players` (see `LiveScoreRow.players` — never itself written to `live_match_score`) — so a caller
  *  that also needs to react to the new score (`matchzy-log`'s route, feeding `notifyMatchLiveScore()`)
  *  doesn't have to pay for a second pass over the raw body to get back what this function already
  *  parsed a moment earlier. */
-export async function putLiveScoreEvent(admin: SupabaseClient, body: unknown): Promise<LiveScoreRow | null> {
+export async function putLiveScoreEvent(admin: SupabaseClient, body: unknown): Promise<LiveScoreWrite | null> {
   const row = parseLiveScoreEvent(body);
   if (!row) return null;
   const updatedAt = new Date().toISOString();
-  await admin.from('live_match_score').upsert(
-    {
-      match_id: row.matchId,
-      shirts_score: row.shirts,
-      skins_score: row.skins,
-      round: row.round,
-      updated_at: updatedAt,
-    },
-    { onConflict: 'match_id' },
-  ).throwOnError();
-  return { matchId: row.matchId, shirts: row.shirts, skins: row.skins, round: row.round, players: row.players, updatedAt };
+  const { data } = await admin
+    .from('live_match_score')
+    .upsert(
+      {
+        match_id: row.matchId,
+        shirts_score: row.shirts,
+        skins_score: row.skins,
+        round: row.round,
+        updated_at: updatedAt,
+      },
+      { onConflict: 'match_id' },
+    )
+    .select('matches(scrim_night_id)')
+    .single()
+    .throwOnError();
+  const scrimNightId = (data as unknown as { matches: { scrim_night_id: number | null } | null } | null)?.matches?.scrim_night_id ?? null;
+  return { matchId: row.matchId, shirts: row.shirts, skins: row.skins, round: row.round, players: row.players, updatedAt, scrimNightId };
 }
 
 export async function getLiveScore(admin: SupabaseClient, matchId: number): Promise<LiveScoreRow | null> {

@@ -16,8 +16,8 @@
 // Both show the start and the roster (✅ checked in, ✔️ Definite, ❔ Maybe) under a heading of its
 // counts, with the night's state (a countdown, then underway or over) as the message text above the
 // embed. The night message also shows the latest started match's running or final score until the next match's server starts, and the final standings once
-// the night has ended. A night that goes idle ends on the clock with no write to react to, so each
-// sync of a night that hasn't ended queues a one-shot job for the instant it would end
+// the night has ended. A night that goes idle ends on the clock with no write to react to, so a
+// sync of a night that hasn't ended keeps a one-shot job queued for the instant it would end
 // (`scheduleScrimNightEndSync()`), which syncs it once more. A new post is what notifies the channel; an
 // edit does not.
 
@@ -51,6 +51,7 @@ import { scrimMatchUrl, scrimNightUrl } from './seo/site';
 import { claimReminderSent, releaseReminderClaim, type ClaimTarget } from './discord-claim';
 import { clearOpsError, recordOpsError } from './ops-errors';
 import { parseScore } from './util';
+import type { LiveScoreRow } from './demo/liveScore';
 
 /** `ops_errors` operation keys, one per kind of failure on a night. */
 const OPERATION_ANNOUNCE = 'scrim_announce';
@@ -122,28 +123,32 @@ function isReminderDue(night: ScrimNight, now: Date): boolean {
 }
 
 /** The latest match that has started (`scrimMatchHasStarted()`) in play order, so the next match takes
- *  over as soon as it holds the server. `null` before any has. */
-async function getLatestMatch(db: SupabaseClient, matches: ScrimMatch[]): Promise<LatestMatch | null> {
+ *  over as soon as it holds the server. `null` before any has. `liveScore`, a row the caller has just
+ *  written, stands in for reading that match's `live_match_score`. */
+async function getLatestMatch(db: SupabaseClient, matches: ScrimMatch[], liveScore?: LiveScoreRow): Promise<LatestMatch | null> {
   const match = [...matches].reverse().find(scrimMatchHasStarted);
   if (!match) return null;
   const final = parseScore(match.final_score);
   if (final) return { match, kind: 'final', ...final, round: null };
 
-  const live = await getScrimLiveScore(db, match.id);
+  const live = liveScore?.matchId === match.id ? liveScore : await getScrimLiveScore(db, match.id);
   if (live) return { match, kind: 'live', ...live };
   const kind = match.server_state === 'provisioning' ? 'starting' : match.server_state === 'live' ? 'ready' : 'waiting';
   return { match, kind, shirts: 0, skins: 0, round: null };
 }
 
-/** Everything the night message shows, read fresh through `db`. `null` when the night doesn't exist. */
-async function loadMessageData(db: SupabaseClient, nightId: number, now: Date): Promise<NightMessageData | null> {
+/** Everything the night message shows, read fresh through `db`. `null` when the night doesn't exist.
+ *  Only an ended night's standings need the matches' stat lines, so a live night reads its matches
+ *  without them. */
+async function loadMessageData(db: SupabaseClient, nightId: number, now: Date, liveScore?: LiveScoreRow): Promise<NightMessageData | null> {
   const base = await getScrimNightForDiscord(db, nightId);
   if (!base) return null;
   const { night, signups } = base;
   if (!hasScrimNightStarted(night, now)) return { night, signups, latestMatch: null, standings: null };
 
-  const matches = await getScrimNightMatches(nightId, db);
-  if (!hasScrimNightEnded(night, now)) return { night, signups, latestMatch: await getLatestMatch(db, matches), standings: null };
+  const ended = hasScrimNightEnded(night, now);
+  const matches = await getScrimNightMatches(nightId, db, { withStats: ended });
+  if (!ended) return { night, signups, latestMatch: await getLatestMatch(db, matches, liveScore), standings: null };
   const standings = await getScrimNightStandings(db, matches);
   return { night, signups, latestMatch: null, standings: standings.length > 0 ? standings : null };
 }
@@ -334,17 +339,19 @@ export async function notifyScrimNightReminder(db: SupabaseClient, nightId: numb
  *  message is due (then it posts that, replacing the announcement), the night message after. An ended
  *  night is edited to its final standings once (`finalized_at`), and a reopened one back to its match.
  *  A night message that can't be edited (deleted from the channel) is logged and left alone, since a
- *  re-post would ping everyone again. Call after anything that changes it. */
-export async function syncScrimNightMessage(db: SupabaseClient, nightId: number): Promise<void> {
+ *  re-post would ping everyone again. Call after anything that changes it. `liveScore` is a
+ *  `live_match_score` row the caller has just written, which saves reading it back. */
+export async function syncScrimNightMessage(db: SupabaseClient, nightId: number, { liveScore }: { liveScore?: LiveScoreRow } = {}): Promise<void> {
   const url = matchNotificationsWebhookUrl();
   if (!url) return;
   return bestEffort('syncScrimNightMessage', nightId, async () => {
     const now = new Date();
-    const [data, state] = await Promise.all([loadMessageData(db, nightId, now), getScrimNightDiscordState(db, nightId)]);
+    const [data, state] = await Promise.all([loadMessageData(db, nightId, now, liveScore), getScrimNightDiscordState(db, nightId)]);
     if (!data) return;
     const ended = hasScrimNightEnded(data.night, now);
-    // Any activity pushes the end back, so every sync of a live night replaces the queued job.
-    await scheduleScrimNightEndSync(db, data.night, now);
+    // Activity pushes the end back, but a queued job that fires before the end only syncs once more and
+    // queues the next, so a sync leaves a pending job alone (`scheduleScrimNightEndSync()`).
+    await scheduleScrimNightEndSync(db, data.night, now, state?.end_sync_at ?? null);
 
     const messageId = state?.reminder_message_id ?? null;
     if (!messageId) {
@@ -409,16 +416,23 @@ async function queueNightJob(db: SupabaseClient, jobName: string, path: string, 
 }
 
 /** Queues the one-shot job that syncs the night at the instant it would end on the clock
- *  (`scrimNightEnd()`), replacing the one queued before: the job `POST`s `/api/cron/scrim-night-sync`,
- *  whose `syncScrimNightMessage()` renders the final standings once the night has ended and is a plain
- *  edit if later activity moved the end (that sync has already queued the next job). A night that has
- *  ended queues nothing. Records `scrim_schedule_end_sync` on failure. */
-async function scheduleScrimNightEndSync(db: SupabaseClient, night: ScrimNight, now: Date): Promise<void> {
+ *  (`scrimNightEnd()`) and records its fire time in `scrim_night_discord_state.end_sync_at`. The job
+ *  `POST`s `/api/cron/scrim-night-sync`, whose `syncScrimNightMessage()` renders the final standings
+ *  once the night has ended and otherwise queues the next job. `queuedAt` is the recorded fire time of
+ *  the job already queued: one still pending that fires no later than the end is left alone, and
+ *  `null` (none on record) queues. A night that has ended queues nothing. Records
+ *  `scrim_schedule_end_sync` on failure. */
+async function scheduleScrimNightEndSync(db: SupabaseClient, night: ScrimNight, now: Date, queuedAt: string | null): Promise<void> {
   if (hasScrimNightEnded(night, now)) return;
+  const endsAt = scrimNightEnd(night);
+  const queuedMs = Date.parse(queuedAt ?? '');
+  if (queuedMs > now.getTime() && queuedMs <= endsAt) return;
   return bestEffort('scheduleScrimNightEndSync', night.id, () =>
-    tracked(db, night.id, OPERATION_SCHEDULE_END_SYNC, () =>
-      queueNightJob(db, `scrim_end_${night.id}`, '/api/cron/scrim-night-sync', night.id, new Date(scrimNightEnd(night))),
-    ),
+    tracked(db, night.id, OPERATION_SCHEDULE_END_SYNC, async () => {
+      const fireAt = new Date(endsAt);
+      await queueNightJob(db, `scrim_end_${night.id}`, '/api/cron/scrim-night-sync', night.id, fireAt);
+      await db.from('scrim_night_discord_state').upsert({ night_id: night.id, end_sync_at: fireAt.toISOString() }, { onConflict: 'night_id' }).throwOnError();
+    }),
   );
 }
 
@@ -445,7 +459,7 @@ export async function postScrimNightMessage(db: SupabaseClient, nightId: number)
     // already within the hour (or past) queues nothing and succeeds.
     await scheduleScrimNightReminder(db, nightId, data.night.startsAt);
     if (hasScrimNightEnded(data.night, now)) return { ok: false, error: 'The night is over' };
-    await scheduleScrimNightEndSync(db, data.night, now);
+    await scheduleScrimNightEndSync(db, data.night, now, null);
     const due = isReminderDue(data.night, now);
 
     await tracked(db, nightId, due ? OPERATION_NIGHT_MESSAGE : OPERATION_ANNOUNCE, async () => {

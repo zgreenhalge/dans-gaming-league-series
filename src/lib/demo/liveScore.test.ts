@@ -64,6 +64,20 @@ async function main() {
     assert.equal(row!.round, null);
   });
 
+  await test('putLiveScoreEvent: reports the scrim night the match belongs to, and null for a league match or an unknown one', async () => {
+    const db: FakeDb = {
+      live_match_score: [],
+      matches: [
+        { id: MATCH_ID, week_id: null, scrim_night_id: 5 },
+        { id: MATCH_ID + 1, week_id: 10, scrim_night_id: null },
+      ],
+    };
+    const supabase = createFakeSupabaseClient(db);
+    assert.equal((await putLiveScoreEvent(supabase, { event: 'going_live', matchid: MATCH_ID }))!.scrimNightId, 5);
+    assert.equal((await putLiveScoreEvent(supabase, { event: 'going_live', matchid: MATCH_ID + 1 }))!.scrimNightId, null);
+    assert.equal((await putLiveScoreEvent(supabase, { event: 'going_live', matchid: MATCH_ID + 2 }))!.scrimNightId, null);
+  });
+
   await test('putLiveScoreEvent: round_end upserts the running score and round number, and returns it', async () => {
     const db: FakeDb = { live_match_score: [] };
     const supabase = createFakeSupabaseClient(db);
