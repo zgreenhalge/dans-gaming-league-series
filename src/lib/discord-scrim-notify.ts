@@ -63,9 +63,11 @@ const OPERATION_SCHEDULE_END_SYNC = 'scrim_schedule_end_sync';
 const COLOR_UPCOMING = 0xfee75c; // Discord's "yellow", as for a match reminder
 const COLOR_LIVE = 0xed4245; // Discord's "red" — a match is being played
 const COLOR_OVER = 0x5865f2; // Discord's "blurple" — the night has ended
-/** A night is due its night message within this long of its start: the hour's lead plus 5 minutes of
+/** The night message is posted this long before a night's start. */
+const REMINDER_LEAD_MS = 60 * 60 * 1000;
+/** A night is due its night message within this long of its start: the lead plus 5 minutes of
  *  slack, since a pg_cron job fires on the minute, a little before a start with seconds on it. */
-const REMINDER_DUE_WITHIN_MS = 65 * 60 * 1000;
+const REMINDER_DUE_WITHIN_MS = REMINDER_LEAD_MS + 5 * 60 * 1000;
 /** Standings listed in the message; a night has a handful of players. */
 const MAX_STANDINGS_ROWS = 10;
 
@@ -387,17 +389,30 @@ export async function notifyScrimMatchProgress(db: SupabaseClient, matchId: numb
   });
 }
 
-/** Queues the night's one-shot reminder (`schedule_scrim_night_reminder()`, a pg_cron job). A night's
- *  start never changes, so this runs once, when the night is scheduled. */
+/** Queues the night's one-shot reminder (`schedule_one_shot_post()`, a pg_cron job that `POST`s
+ *  `/api/cron/scrim-reminder` an hour before the start). A night's start never changes, so this runs
+ *  once, when the night is scheduled. A start already within the hour queues nothing and succeeds. */
 export async function scheduleScrimNightReminder(db: SupabaseClient, nightId: number, startsAt: string): Promise<void> {
   if (!matchNotificationsWebhookUrl()) return;
   return bestEffort('scheduleScrimNightReminder', nightId, async () => {
-    await tracked(db, nightId, OPERATION_SCHEDULE_REMINDER, async () => {
-      const { data, error } = await db.rpc('schedule_scrim_night_reminder', { p_night_id: nightId, p_starts_at: startsAt });
-      if (error) throw error;
-      if (!data) throw new Error('the "cron_secret" Vault secret is not configured');
-    });
+    await tracked(db, nightId, OPERATION_SCHEDULE_REMINDER, () =>
+      queueNightJob(db, `scrim_reminder_${nightId}`, '/api/cron/scrim-reminder', nightId, new Date(Date.parse(startsAt) - REMINDER_LEAD_MS)),
+    );
   });
+}
+
+/** Queues a night's one-shot pg_cron job (`schedule_one_shot_post()`) that `POST`s `{ nightId }` to
+ *  `path` at `fireAt`, replacing the job of that name; a time already due queues nothing. Throws when
+ *  the RPC fails or the `cron_secret` Vault secret is missing. */
+async function queueNightJob(db: SupabaseClient, jobName: string, path: string, nightId: number, fireAt: Date): Promise<void> {
+  const { data, error } = await db.rpc('schedule_one_shot_post', {
+    p_job_name: jobName,
+    p_path: path,
+    p_body: { nightId },
+    p_fire_at: fireAt.toISOString(),
+  });
+  if (error) throw error;
+  if (!data) throw new Error('the "cron_secret" Vault secret is not configured');
 }
 
 /** Queues the one-shot job that syncs the night at the instant it would end on the clock
@@ -414,16 +429,9 @@ async function scheduleScrimNightEndSync(db: SupabaseClient, night: ScrimNight, 
   if (queuedMs > now.getTime() && queuedMs <= endsAt) return;
   return bestEffort('scheduleScrimNightEndSync', night.id, () =>
     tracked(db, night.id, OPERATION_SCHEDULE_END_SYNC, async () => {
-      const fireAt = new Date(endsAt).toISOString();
-      const { data, error } = await db.rpc('schedule_one_shot_post', {
-        p_job_name: `scrim_end_${night.id}`,
-        p_path: '/api/cron/scrim-night-sync',
-        p_body: { nightId: night.id },
-        p_fire_at: fireAt,
-      });
-      if (error) throw error;
-      if (!data) throw new Error('the "cron_secret" Vault secret is not configured');
-      await db.from('scrim_night_discord_state').upsert({ night_id: night.id, end_sync_at: fireAt }, { onConflict: 'night_id' }).throwOnError();
+      const fireAt = new Date(endsAt);
+      await queueNightJob(db, `scrim_end_${night.id}`, '/api/cron/scrim-night-sync', night.id, fireAt);
+      await db.from('scrim_night_discord_state').upsert({ night_id: night.id, end_sync_at: fireAt.toISOString() }, { onConflict: 'night_id' }).throwOnError();
     }),
   );
 }

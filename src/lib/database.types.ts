@@ -1944,10 +1944,6 @@ export type Database = {
         Args: { p_body: Json; p_fire_at: string; p_job_name: string; p_path: string }
         Returns: boolean
       }
-      schedule_scrim_night_reminder: {
-        Args: { p_night_id: number; p_starts_at: string }
-        Returns: boolean
-      }
       scrim_night_end: {
         Args: { p_ended_at: string; p_last_active_at: string; p_starts_at: string }
         Returns: string

@@ -82,7 +82,7 @@ function fixture(startsInMs: number, extra: Partial<FakeDb> = {}) {
     ops_errors: [],
     ...extra,
   };
-  return { db, client: createFakeSupabaseClient(db, { schedule_scrim_night_reminder: () => true, schedule_one_shot_post: () => true }) };
+  return { db, client: createFakeSupabaseClient(db, { schedule_one_shot_post: () => true }) };
 }
 
 /** `fixture()` for a night that is underway, with the night message already posted. */
@@ -568,11 +568,16 @@ async function main() {
     withWebhook();
     const args: unknown[] = [];
     const db: FakeDb = { scrim_nights: [] };
-    const ok = createFakeSupabaseClient(db, { schedule_scrim_night_reminder: (a) => (args.push(a), true) });
+    const ok = createFakeSupabaseClient(db, { schedule_one_shot_post: (a) => (args.push(a), true) });
     await scheduleScrimNightReminder(ok, NIGHT_ID, '2026-12-01T01:00:00.000Z');
-    assert.deepEqual(args, [{ p_night_id: NIGHT_ID, p_starts_at: '2026-12-01T01:00:00.000Z' }]);
+    assert.deepEqual(args, [{
+      p_job_name: `scrim_reminder_${NIGHT_ID}`,
+      p_path: '/api/cron/scrim-reminder',
+      p_body: { nightId: NIGHT_ID },
+      p_fire_at: '2026-12-01T00:00:00.000Z',
+    }]);
 
-    const refused = createFakeSupabaseClient(db, { schedule_scrim_night_reminder: () => false });
+    const refused = createFakeSupabaseClient(db, { schedule_one_shot_post: () => false });
     const logged = await captureErrors(async () => {
     await scheduleScrimNightReminder(refused, NIGHT_ID, '2026-12-01T01:00:00.000Z');
     });
@@ -622,9 +627,9 @@ async function main() {
   await test('a refused reminder schedule is recorded as scrim_schedule_reminder, and cleared once it schedules', async () => {
     withWebhook();
     const db: FakeDb = { scrim_nights: [], ops_errors: [] };
-    await captureErrors(() => scheduleScrimNightReminder(createFakeSupabaseClient(db, { schedule_scrim_night_reminder: () => false }), NIGHT_ID, '2026-12-01T01:00:00.000Z'));
+    await captureErrors(() => scheduleScrimNightReminder(createFakeSupabaseClient(db, { schedule_one_shot_post: () => false }), NIGHT_ID, '2026-12-01T01:00:00.000Z'));
     assert.deepEqual(opsErrors(db), [['scrim_night', NIGHT_ID, 'scrim_schedule_reminder']]);
-    await scheduleScrimNightReminder(createFakeSupabaseClient(db, { schedule_scrim_night_reminder: () => true }), NIGHT_ID, '2026-12-01T01:00:00.000Z');
+    await scheduleScrimNightReminder(createFakeSupabaseClient(db, { schedule_one_shot_post: () => true }), NIGHT_ID, '2026-12-01T01:00:00.000Z');
     assert.deepEqual(opsErrors(db), []);
   });
 
@@ -632,13 +637,13 @@ async function main() {
     withWebhook();
     const rpcCalls: unknown[] = [];
     const { db } = fixture(5 * HOUR);
-    const client = createFakeSupabaseClient(db, { schedule_scrim_night_reminder: (a) => (rpcCalls.push(a), true), schedule_one_shot_post: () => true });
+    const client = createFakeSupabaseClient(db, { schedule_one_shot_post: (a) => (rpcCalls.push(a), true) });
     const calls = stubFetch();
     assert.deepEqual(await postScrimNightMessage(client, NIGHT_ID), { ok: true, posted: 'announcement' });
     assert.deepEqual(calls.map((c) => c.method), ['POST']);
     assert.equal(calls[0].body!.content, '', 'an announcement has no state text');
     assert.equal(db.scrim_night_discord_state[0].announcement_message_id, 'msg-1');
-    assert.equal(rpcCalls.length, 1);
+    assert.deepEqual(rpcCalls.map((c) => (c as { p_job_name: string }).p_job_name), [`scrim_reminder_${NIGHT_ID}`, `scrim_end_${NIGHT_ID}`]);
   });
 
   await test('postScrimNightMessage: deletes the announcement on record (a duplicate\'s, or one gone from the channel) and replaces it', async () => {
@@ -674,7 +679,7 @@ async function main() {
   await test('postScrimNightMessage: a retry after the night is due still re-queues the reminder, clearing its error', async () => {
     withWebhook();
     const { db } = fixture(30 * MIN, { ops_errors: [{ id: 1, entity_type: 'scrim_night', entity_id: NIGHT_ID, operation: 'scrim_schedule_reminder', message: 'x', occurred_at: '2026-01-01T00:00:00Z', dismissed_at: null }] });
-    const client = createFakeSupabaseClient(db, { schedule_scrim_night_reminder: () => true, schedule_one_shot_post: () => true });
+    const client = createFakeSupabaseClient(db, { schedule_one_shot_post: () => true });
     stubFetch();
     await postScrimNightMessage(client, NIGHT_ID);
     assert.deepEqual(db.ops_errors.filter((r) => !r.dismissed_at), []);
