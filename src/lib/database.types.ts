@@ -1274,6 +1274,7 @@ export type Database = {
       scrim_night_discord_state: {
         Row: {
           announcement_message_id: string | null
+          end_sync_at: string | null
           finalized_at: string | null
           night_id: number
           reminder_message_id: string | null
@@ -1281,6 +1282,7 @@ export type Database = {
         }
         Insert: {
           announcement_message_id?: string | null
+          end_sync_at?: string | null
           finalized_at?: string | null
           night_id: number
           reminder_message_id?: string | null
@@ -1288,6 +1290,7 @@ export type Database = {
         }
         Update: {
           announcement_message_id?: string | null
+          end_sync_at?: string | null
           finalized_at?: string | null
           night_id?: number
           reminder_message_id?: string | null
