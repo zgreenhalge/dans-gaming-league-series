@@ -828,11 +828,12 @@ it is scheduled once, and a start already within the hour schedules nothing: the
 straight away instead of an announcement. After that the message is edited by `syncScrimNightMessage()`
 from the scrim routes (signup, check-in, drop-out, end, reopen, discard) and from the score hooks
 (`matchzy-log` for a live score, `writeMatchScore()` for the final one). A night that goes idle ends on
-the clock with no write to react to, so every sync of a night that hasn't ended queues a one-shot
-`schedule_one_shot_post()` job (`scrim_end_<id>`, `scheduleScrimNightEndSync()`) for the instant it would end
-(`scrimNightEnd()`), replacing the last, since any activity pushes the end back; it `POST`s
+the clock with no write to react to, a sync of a night that hasn't ended keeps a one-shot
+`schedule_one_shot_post()` job (`scrim_end_<id>`, `scheduleScrimNightEndSync()`) queued for the instant it would end
+(`scrimNightEnd()`), recording its fire time in `scrim_night_discord_state.end_sync_at`. A job still pending that fires
+no later than the end is left alone, since activity only pushes the end back; the job `POST`s
 `/api/cron/scrim-night-sync`, which runs `syncScrimNightMessage()` to turn the message to the final standings
-(a plain edit if the night is still on). Pressing End night does the same at once. A failure to schedule, post or edit is logged to the function log
+(a plain edit that queues the next job if the night is still on). Pressing End night does the same at once. A failure to schedule, post or edit is logged to the function log
 and recorded to `ops_errors` (entity `scrim_night`, one operation per kind: `scrim_announce`,
 `scrim_announcement_edit`, `scrim_night_message`, `scrim_schedule_reminder`, `scrim_schedule_end_sync`), each cleared by the next
 success of its own kind. An admin can post a night's message by hand — **Post announcement** in the
