@@ -4,6 +4,9 @@ import type { NextConfig } from "next";
 // traced into a route counts against Function Storage once per route per
 // deployment. See docs/vercel.md before adding a dependency with native binaries.
 const nextConfig: NextConfig = {
+  // `playwright.config.ts`'s webServer sets DGLS_E2E: a `next dev` that restores Turbopack's on-disk
+  // cache can come up serving 404 for routes that exist (docs/e2e.md), so the e2e server starts cold.
+  experimental: process.env.DGLS_E2E ? { turbopackFileSystemCacheForDev: false } : {},
   serverExternalPackages: ['@laihoe/demoparser2'],
   outputFileTracingExcludes: {
     '*': [
