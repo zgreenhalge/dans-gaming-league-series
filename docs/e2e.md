@@ -85,6 +85,15 @@ A non-empty value in the shell overrides either. On a machine with a pre-install
 `@playwright/test` (so `npx playwright install` isn't an option), set `PLAYWRIGHT_CHROMIUM_PATH` to that
 binary and the config launches it instead.
 
+`webServer.env` also sets `DGLS_E2E`, which makes `next.config.ts` turn off Turbopack's dev disk cache
+(`experimental.turbopackFileSystemCacheForDev`). A `next dev` that restores that cache can start in a
+state where a route that exists answers 404 for the life of the process, reproducible with a bare
+`next dev` and a `curl` of `/admin/seasons/schedule/1` on about one start in eight; with the cache off,
+or `.next/` deleted before each start, it didn't occur in 40 starts. An e2e run against such a server
+fails its first admin-page navigation with "Page not found" and never reaches the page. A
+`reuseExistingServer` run attaches to a server you started yourself, which has the cache on: if
+the schedule specs fail with a 404 on `/admin/seasons/schedule/[id]`, restart that server.
+
 `teardownSeason()` and `teardownMatch()` (`e2e/support/db.ts`) throw when a cleanup write fails, so a
 test that leaves rows behind fails loudly rather than leaving a season that changes what the next run
 sees (the home page's standings pick the latest `ACTIVE` season). A confirmed schedule makes its season

@@ -35,8 +35,10 @@ export default defineConfig({
     command: `npm run dev -- --port ${PORT}`,
     url: baseURL,
     // A fixed NextAuth secret and the test origin, for the dev-mock sign-in (why: docs/e2e.md). A
-    // non-empty value in the shell overrides each.
+    // non-empty value in the shell overrides each. DGLS_E2E makes `next.config.ts` skip Turbopack's
+    // dev disk cache (docs/e2e.md).
     env: {
+      DGLS_E2E: '1',
       NEXTAUTH_SECRET: process.env.NEXTAUTH_SECRET || 'e2e-test-secret-do-not-use-in-prod',
       NEXTAUTH_URL: process.env.NEXTAUTH_URL || baseURL,
     },
