@@ -106,11 +106,13 @@ export async function getScrimNightForDiscord(
   return { night: toScrimNight(nightRes.data as ScrimNightRow), signups };
 }
 
-/** The Discord messages on record for a night, and when its final standings were posted. */
+/** The Discord messages on record for a night, when its final standings were posted, and when its
+ *  queued end-of-night sync fires. */
 export interface ScrimNightDiscordState {
   announcement_message_id: string | null;
   reminder_message_id: string | null;
   finalized_at: string | null;
+  end_sync_at: string | null;
 }
 
 /** A night's `scrim_night_discord_state` row, or `null` when none exists. Read through `db`, like
@@ -118,7 +120,7 @@ export interface ScrimNightDiscordState {
 export async function getScrimNightDiscordState(db: SupabaseClient, nightId: number): Promise<ScrimNightDiscordState | null> {
   const { data, error } = await db
     .from('scrim_night_discord_state')
-    .select('announcement_message_id, reminder_message_id, finalized_at')
+    .select('announcement_message_id, reminder_message_id, finalized_at, end_sync_at')
     .eq('night_id', nightId)
     .maybeSingle();
   if (error) throw error;
@@ -210,10 +212,11 @@ export interface ScrimMatch {
   server_state: string | null;
 }
 
-const SCRIM_MATCH_COLUMNS =
+const SCRIM_MATCH_BASE_COLUMNS =
   'id, scrim_night_id, match_number, scrim_revision, shirts_pick, scrim_workshop_id, scrim_side_choice, skins_starting_side, final_score, ' +
-  'player_match_stats(player_id, faction, kills, assists, deaths, damage, adr, rounds_played, rounds_won, is_win), ' +
   'match_server_state(server_state)';
+const SCRIM_MATCH_STATS_EMBED = 'player_match_stats(player_id, faction, kills, assists, deaths, damage, adr, rounds_played, rounds_won, is_win)';
+const SCRIM_MATCH_COLUMNS = `${SCRIM_MATCH_BASE_COLUMNS}, ${SCRIM_MATCH_STATS_EMBED}`;
 
 interface ScrimMatchRow {
   id: number;
@@ -252,9 +255,19 @@ function toScrimMatch(r: ScrimMatchRow): ScrimMatch {
 
 /** A scrim night's matches in play order, with lineups, stat lines and server state, read through
  *  `db` (the Discord notifications pass their own client). Not cached: server state is operational and
- *  changes without bumping `data_version`. */
-export async function getScrimNightMatches(nightId: number, db: SupabaseClient = getAdminClient()): Promise<ScrimMatch[]> {
-  const { data, error } = await db.from('matches').select(SCRIM_MATCH_COLUMNS).eq('scrim_night_id', nightId).order('match_number');
+ *  changes without bumping `data_version`. `withStats: false` leaves out the `player_match_stats` embed
+ *  — every match's `players`, `shirts` and `skins` come back empty — for a caller that reads only the
+ *  scores and server state. */
+export async function getScrimNightMatches(
+  nightId: number,
+  db: SupabaseClient = getAdminClient(),
+  { withStats = true }: { withStats?: boolean } = {},
+): Promise<ScrimMatch[]> {
+  const { data, error } = await db
+    .from('matches')
+    .select(withStats ? SCRIM_MATCH_COLUMNS : SCRIM_MATCH_BASE_COLUMNS)
+    .eq('scrim_night_id', nightId)
+    .order('match_number');
   if (error) throw error;
   return ((data ?? []) as unknown as ScrimMatchRow[]).map(toScrimMatch);
 }

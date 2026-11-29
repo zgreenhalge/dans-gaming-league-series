@@ -72,6 +72,9 @@ const FK_MAP: Record<string, Record<string, EmbedMapping>> = {
   match_server_state: {
     matches: { kind: 'one', fk: 'match_id', table: 'matches' },
   },
+  live_match_score: {
+    matches: { kind: 'one', fk: 'match_id', table: 'matches' },
+  },
 };
 
 interface ParsedSelect {
