@@ -81,14 +81,16 @@ as $function$
 declare
   v_site_url text := 'https://dans-gaming-league-series.vercel.app'; -- keep in sync with SITE_URL (src/lib/seo/site.ts)
   v_reminder_at timestamptz := p_scheduled_at - interval '1 hour';
+  v_ok boolean;
   v_cron_secret text;
 begin
   insert into public.match_discord_state (match_id, reminder_sent_at)
   values (p_match_id, null)
   on conflict (match_id) do update set reminder_sent_at = null;
 
-  -- Replaces the match's queued job; queues a new one only for a reminder time still ahead.
-  perform public.schedule_one_shot_post(
+  -- Replaces the match's queued job; queues a new one only for a reminder time still ahead. False
+  -- means the Vault secret is missing.
+  v_ok := public.schedule_one_shot_post(
     format('match_reminder_%s', p_match_id),
     '/api/cron/match-reminder',
     jsonb_build_object('matchId', p_match_id),
@@ -99,28 +101,30 @@ begin
     return true; -- unscheduled — nothing further to do
   end if;
 
-  select decrypted_secret into v_cron_secret
-  from vault.decrypted_secrets
-  where name = 'cron_secret'
-  limit 1;
+  -- A reminder time already due is POSTed now; that needs the secret, which the scheduler did not read.
+  if v_ok and v_reminder_at <= now() then
+    select decrypted_secret into v_cron_secret
+    from vault.decrypted_secrets
+    where name = 'cron_secret'
+    limit 1;
+    v_ok := v_cron_secret is not null;
+    if v_ok then
+      perform net.http_post(
+        url := v_site_url || '/api/cron/match-reminder',
+        headers := jsonb_build_object('Content-Type', 'application/json', 'Authorization', 'Bearer ' || v_cron_secret),
+        body := jsonb_build_object('matchId', p_match_id)
+      );
+    end if;
+  end if;
 
-  if v_cron_secret is null then
+  if not v_ok then
     insert into public.ops_errors (entity_type, entity_id, operation, message, occurred_at, dismissed_at)
     values ('match', p_match_id, 'discord_schedule_reminder',
             'Vault secret "cron_secret" is not configured — cannot schedule match reminder', now(), null)
     on conflict (entity_type, entity_id, operation)
     do update set message = excluded.message, occurred_at = excluded.occurred_at, dismissed_at = null;
-    return false;
   end if;
-
-  if v_reminder_at <= now() then
-    perform net.http_post(
-      url := v_site_url || '/api/cron/match-reminder',
-      headers := jsonb_build_object('Content-Type', 'application/json', 'Authorization', 'Bearer ' || v_cron_secret),
-      body := jsonb_build_object('matchId', p_match_id)
-    );
-  end if;
-  return true;
+  return v_ok;
 end;
 $function$;
 

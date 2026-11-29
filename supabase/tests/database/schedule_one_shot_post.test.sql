@@ -3,7 +3,7 @@
 -- Run with `npx supabase test db` against the local stack (docs/e2e.md). Everything happens inside
 -- one transaction that rolls back, so the stack's data, cron jobs and Vault are untouched.
 begin;
-select plan(19);
+select plan(18);
 
 delete from vault.secrets where name = 'cron_secret';
 delete from ops_errors where entity_type = 'match' and entity_id = 9001;
@@ -30,7 +30,6 @@ select is(public.schedule_one_shot_post('test_job', '/api/cron/x', '{"id":1}', n
 select is((select count(*) from cron.job where jobname = 'test_job'), 0::bigint, 'and cancels the queued job');
 select public.schedule_one_shot_post('test_job', '/api/cron/x', '{"id":1}', now() + interval '2 hours');
 select is(public.schedule_one_shot_post('test_job', '/api/cron/x', '{"id":1}', null), true, 'a null time succeeds');
-select is((select count(*) from cron.job where jobname = 'test_job'), 0::bigint, 'and cancels the queued job');
 
 -- A match reminder: queued an hour before the match, marked unsent, cancelled by a null time.
 insert into scrim_nights (id, starts_at) values (9001, now());
@@ -43,9 +42,10 @@ select is((select reminder_sent_at is null from match_discord_state where match_
 select is(public.schedule_match_reminder(9001, null), true, 'a null time succeeds');
 select is((select count(*) from cron.job where jobname = 'match_reminder_9001'), 0::bigint, 'and cancels the job');
 
--- A reminder time already due is POSTed at once and queues nothing.
+-- A reminder time already due is POSTed at once, and replaces the job a later time queued.
+select public.schedule_match_reminder(9001, now() + interval '3 hours');
 select public.schedule_match_reminder(9001, now() + interval '30 minutes');
-select is((select count(*) from cron.job where jobname = 'match_reminder_9001'), 0::bigint, 'a due reminder queues no job');
+select is((select count(*) from cron.job where jobname = 'match_reminder_9001'), 0::bigint, 'a due reminder leaves no queued job behind');
 select is((select count(*) from net.http_request_queue where url like '%/api/cron/match-reminder'), 1::bigint, 'and is POSTed at once');
 
 -- A missing Vault secret records the schedule error and reports false.

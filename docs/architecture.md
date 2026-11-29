@@ -819,7 +819,8 @@ body, fire_at)`: it replaces any job of that name, queues a one-shot `pg_cron` j
 `POST`s the route with the `cron_secret` bearer and unschedules itself, and queues nothing for a null or
 already-due time (a null cancels the job). `schedule_match_reminder()` is built on it — it adds what is specific
 to a match: resetting `match_discord_state.reminder_sent_at`, recording `discord_schedule_reminder` when the Vault
-secret is missing, and `POST`ing straight away when the reminder time is already due. The cron routes share `handleCronPost()` (`src/lib/cron-route.ts`: bearer check, id parse, always 200),
+secret is missing, and `POST`ing straight away when the reminder time is already due. The cron routes share
+`handleCronPost()` (`src/lib/cron-route.ts`: bearer check, id parse, always 200),
 and both Discord notifiers claim `reminder_sent_at` through `claimReminderSent()` (`discord-claim.ts`).
 
 A scrim night's message works the same way: `POST /api/scrims` calls `scheduleScrimNightReminder()`
