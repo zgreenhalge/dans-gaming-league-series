@@ -166,9 +166,8 @@ export async function POST(req: NextRequest) {
       if (liveScore.status === 'rejected') {
         console.error(`matchzy-log: record live score for match ${identity.matchid} failed:`, liveScore.reason);
       } else {
-        // A scrim match's score goes on its night's Discord message instead (`putLiveScoreEvent()`
-        // read the night back, so a league match costs no lookup); the two never both act on one
-        // match, so they run side by side.
+        // A scrim match's score goes on its night's Discord message instead; the two never both act
+        // on one match, so they run side by side.
         const isScoreEvent = identity.event === 'going_live' || identity.event === 'round_end';
         const scrimNightId = liveScore.value?.scrimNightId ?? null;
         await Promise.all([

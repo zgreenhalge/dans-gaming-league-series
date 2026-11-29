@@ -196,8 +196,7 @@ export interface LiveScoreWrite extends LiveScoreRow {
  *  `players` (see `LiveScoreRow.players` — never itself written to `live_match_score`) — so a caller
  *  that also needs to react to the new score (`matchzy-log`'s route, feeding `notifyMatchLiveScore()`)
  *  doesn't have to pay for a second pass over the raw body to get back what this function already
- *  parsed a moment earlier. The upsert reads the match's `scrim_night_id` back in the same round
- *  trip, so the route can tell a scrim match without a lookup of its own. */
+ *  parsed a moment earlier. */
 export async function putLiveScoreEvent(admin: SupabaseClient, body: unknown): Promise<LiveScoreWrite | null> {
   const row = parseLiveScoreEvent(body);
   if (!row) return null;
@@ -217,8 +216,7 @@ export async function putLiveScoreEvent(admin: SupabaseClient, body: unknown): P
     .select('matches(scrim_night_id)')
     .single()
     .throwOnError();
-  const match = (data as unknown as { matches: { scrim_night_id: number | null } | { scrim_night_id: number | null }[] | null } | null)?.matches;
-  const scrimNightId = (Array.isArray(match) ? match[0] : match)?.scrim_night_id ?? null;
+  const scrimNightId = (data as unknown as { matches: { scrim_night_id: number | null } | null } | null)?.matches?.scrim_night_id ?? null;
   return { matchId: row.matchId, shirts: row.shirts, skins: row.skins, round: row.round, players: row.players, updatedAt, scrimNightId };
 }
 

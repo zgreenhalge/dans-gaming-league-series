@@ -401,16 +401,16 @@ export async function scheduleScrimNightReminder(db: SupabaseClient, nightId: nu
 }
 
 /** Queues the one-shot job that syncs the night at the instant it would end on the clock
- *  (`scrimNightEnd()`), replacing the one queued before, and records its fire time in
- *  `scrim_night_discord_state.end_sync_at`: the job `POST`s `/api/cron/scrim-night-sync`, whose
- *  `syncScrimNightMessage()` renders the final standings once the night has ended and is a plain edit
- *  if later activity moved the end (that sync queues the next job, since its job has fired). `queuedAt`
- *  is that recorded fire time: a job still pending that fires no later than the end is left alone.
- *  A night that has ended queues nothing. Records `scrim_schedule_end_sync` on failure. */
-async function scheduleScrimNightEndSync(db: SupabaseClient, night: ScrimNight, now: Date, queuedAt: string | null = null): Promise<void> {
+ *  (`scrimNightEnd()`) and records its fire time in `scrim_night_discord_state.end_sync_at`. The job
+ *  `POST`s `/api/cron/scrim-night-sync`, whose `syncScrimNightMessage()` renders the final standings
+ *  once the night has ended and otherwise queues the next job. `queuedAt` is the recorded fire time of
+ *  the job already queued: one still pending that fires no later than the end is left alone, and
+ *  `null` (none on record) queues. A night that has ended queues nothing. Records
+ *  `scrim_schedule_end_sync` on failure. */
+async function scheduleScrimNightEndSync(db: SupabaseClient, night: ScrimNight, now: Date, queuedAt: string | null): Promise<void> {
   if (hasScrimNightEnded(night, now)) return;
   const endsAt = scrimNightEnd(night);
-  const queuedMs = queuedAt ? Date.parse(queuedAt) : NaN;
+  const queuedMs = Date.parse(queuedAt ?? '');
   if (queuedMs > now.getTime() && queuedMs <= endsAt) return;
   return bestEffort('scheduleScrimNightEndSync', night.id, () =>
     tracked(db, night.id, OPERATION_SCHEDULE_END_SYNC, async () => {
@@ -451,7 +451,7 @@ export async function postScrimNightMessage(db: SupabaseClient, nightId: number)
     // already within the hour (or past) queues nothing and succeeds.
     await scheduleScrimNightReminder(db, nightId, data.night.startsAt);
     if (hasScrimNightEnded(data.night, now)) return { ok: false, error: 'The night is over' };
-    await scheduleScrimNightEndSync(db, data.night, now);
+    await scheduleScrimNightEndSync(db, data.night, now, null);
     const due = isReminderDue(data.night, now);
 
     await tracked(db, nightId, due ? OPERATION_NIGHT_MESSAGE : OPERATION_ANNOUNCE, async () => {

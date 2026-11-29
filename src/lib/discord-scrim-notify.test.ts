@@ -13,6 +13,7 @@
 import assert from 'node:assert/strict';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { createFakeSupabaseClient, type FakeDb, type Row } from './test-support/fakeSupabase';
+import { getScrimNightMatches } from './queries/scrims';
 import { idleFor, scrimNightStartingIn } from './test-support/scrimFixtures';
 import { test, report } from './test-support/miniTest';
 import {
@@ -716,7 +717,7 @@ async function main() {
     assert.equal(queued.length, 2, 'a job due after the end is replaced');
 
     db.scrim_night_discord_state.length = 0;
-    await syncScrimNightMessage(createFakeSupabaseClient(db, { schedule_one_shot_post: (a) => (queued.push(a), true) }), NIGHT_ID);
+    await syncScrimNightMessage(client, NIGHT_ID);
     assert.equal(queued.length, 3, 'a night with no state row has no job on record');
   });
 
@@ -731,34 +732,17 @@ async function main() {
     assert.match(matchField(calls[1])!.value, /^🔴 \*\*LIVE\*\* 1-1 · Round 2\n/, 'a different match\'s row falls back to reading');
   });
 
-  await test('syncScrimNightMessage: a live night reads its matches without their stat lines, an ended night with them', async () => {
-    withWebhook();
-    stubFetch();
-    const selects: string[] = [];
-    const spy = (client: SupabaseClient) => new Proxy(client, {
-      get(target, prop) {
-        if (prop !== 'from') return Reflect.get(target, prop);
-        return (table: string) => {
-          const builder = target.from(table);
-          if (table !== 'matches') return builder;
-          return new Proxy(builder, {
-            get(b, p) {
-              const member = Reflect.get(b, p);
-              if (p !== 'select') return typeof member === 'function' ? member.bind(b) : member;
-              return (cols: string) => (selects.push(cols), (member as (c: string) => unknown).call(b, cols));
-            },
-          });
-        };
-      },
+  await test('getScrimNightMatches: withStats false leaves out the stat lines and keeps the score and server state', async () => {
+    const { client } = underway({
+      matches: [scrimMatch(900, 1, '13-7')],
+      match_server_state: [serverState(900, 'done')],
+      player_match_stats: [stat(1, 900, 1, 'SHIRTS', true), stat(2, 900, 2, 'SKINS', false)],
     });
-    const live = underway({ matches: [scrimMatch(900, 1, null)], match_server_state: [serverState(900, 'live')] });
-    await syncScrimNightMessage(spy(live.client), NIGHT_ID);
-    const ended = underway({ matches: [scrimMatch(900, 1, '13-7')], player_match_stats: [stat(1, 900, 1, 'shirts', true), stat(2, 900, 2, 'skins', false)] });
-    ended.db.scrim_nights[0].ended_at = new Date().toISOString();
-    await syncScrimNightMessage(spy(ended.client), NIGHT_ID);
-    assert.equal(selects.length, 2);
-    assert.ok(!selects[0].includes('player_match_stats'));
-    assert.ok(selects[1].includes('player_match_stats'));
+    const [full] = await getScrimNightMatches(NIGHT_ID, client);
+    const [light] = await getScrimNightMatches(NIGHT_ID, client, { withStats: false });
+    assert.equal(full.players.length, 2);
+    assert.deepEqual(light.players, []);
+    assert.deepEqual([light.final_score, light.server_state], ['13-7', 'done']);
   });
 
   await test('syncScrimNightMessage: an ended night queues nothing, and a failed queue is recorded as scrim_schedule_end_sync', async () => {
