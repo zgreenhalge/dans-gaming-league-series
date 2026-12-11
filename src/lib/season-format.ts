@@ -47,7 +47,7 @@
 
 import { predictWinProbability, type PlayerRating } from './ehog';
 import { snakeGroups } from './gauntlet-bracket';
-import { balanceCost, collectCoveragePairs, mulberry32, optimizeSideBalance, pairKey, type MatchPlan } from './season-schedule';
+import { balanceCost, collectCoveragePairs, countAppearances, mulberry32, optimizeSideBalance, pairKey, type MatchPlan } from './season-schedule';
 
 export type WeekShape = 'match' | 'group';
 /** What players are ranked by before they're dealt into divisions. */
@@ -914,8 +914,7 @@ function scoreFormatPlan(playerIds: number[], halves: FormatHalf[], weeks: Forma
   let byeWeeks = 0;
   let maxGamesInAWeek = 0;
   for (const w of weeks) {
-    const thisWeek = new Map<number, number>(playerIds.map((id) => [id, 0]));
-    for (const d of w.divisions) for (const g of d.games) for (const id of [...g.shirts, ...g.skins]) thisWeek.set(id, thisWeek.get(id)! + 1);
+    const thisWeek = countAppearances(w.divisions.flatMap((d) => d.games), new Map(playerIds.map((id) => [id, 0])));
     const counts = [...thisWeek.values()];
     for (const [id, c] of thisWeek) gameCount.set(id, gameCount.get(id)! + c);
     if (counts.some((c) => c > WEEK_UNIT[shape].games)) doubleheaderWeeks++;

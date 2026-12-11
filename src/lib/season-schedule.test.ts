@@ -12,7 +12,7 @@
  */
 
 import assert from 'node:assert/strict';
-import { buildTeammateRounds, buildSeasonSchedule, gamesPerSeed, optimizeSideBalance, pairKey, type MatchPlan } from './season-schedule';
+import { buildTeammateRounds, buildSeasonSchedule, countAppearances, gamesPerSeed, optimizeSideBalance, pairKey, type MatchPlan } from './season-schedule';
 import { test, report } from './test-support/miniTest';
 
 function expectedRounds(n: number): number {
@@ -219,6 +219,19 @@ async function main() {
     for (const [seed, bal] of balance) {
       assert.equal(bal, 0, `seed ${seed}: expected perfectly balanced (0), got ${bal}`);
     }
+  });
+
+  await test('countAppearances() — counts each player once per match, seeds zeros, and adds players it was not seeded with', () => {
+    const matches: MatchPlan[] = [
+      { shirts: [1, 2], skins: [3, 4] },
+      { shirts: [1, 3], skins: [2, 5] },
+    ];
+    assert.deepEqual([...countAppearances(matches)].sort(), [[1, 2], [2, 2], [3, 2], [4, 1], [5, 1]]);
+    const seeded = countAppearances(matches, new Map([[1, 0], [9, 0]]));
+    assert.equal(seeded.get(9), 0);
+    assert.equal(seeded.get(1), 2);
+    assert.equal(seeded.get(5), 1);
+    assert.deepEqual(countAppearances([]), new Map());
   });
 
   report();

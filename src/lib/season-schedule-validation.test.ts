@@ -9,7 +9,7 @@
 
 import assert from 'node:assert/strict';
 import { buildRosterSchedule, type PlayerWeekPlan } from './season-schedule-engine';
-import { validateDraftIntegrity, validateDraftCompleteness, type DraftScheduleWeek } from './season-schedule-validation';
+import { validateDraftIntegrity, validateDraftCompleteness, MAX_GAME_COUNT_SPREAD, type DraftScheduleWeek } from './season-schedule-validation';
 import { test, report } from './test-support/miniTest';
 
 /** Test-only: buildRosterSchedule()'s pre-persistence array-of-byes shape down to the persisted
@@ -178,6 +178,65 @@ async function main() {
     // i.e. re-adding it and re-checking should always come back complete.
     const full = validateDraftCompleteness(weeks, ROSTER_7);
     assert.equal(full.complete, true);
+  });
+
+  await test('validateDraftCompleteness — a freshly generated schedule has no game-count warning', () => {
+    for (const roster of [ROSTER_7, ROSTER_12]) {
+      const result = validateDraftCompleteness(toDraftWeeks(buildRosterSchedule(roster)), roster);
+      assert.equal(result.gameCountWarning, null);
+    }
+  });
+
+  await test('validateDraftCompleteness — a hand-edit that leaves one player two matches ahead warns without breaking completeness', () => {
+    const weeks = toDraftWeeks(buildRosterSchedule(ROSTER_7));
+    // Swap the one player in the first week-1 match for a player already in a second match that
+    // week, so they play twice and the replaced player none; coverage is untouched everywhere else.
+    const base = validateDraftCompleteness(weeks, ROSTER_7);
+    assert.equal(base.complete, true);
+
+    const extra: DraftScheduleWeek = {
+      week_number: 99,
+      bye_player_id: null,
+      matches: [
+        { match_number: 1, shirts: [ROSTER_7[0], ROSTER_7[1]], skins: [ROSTER_7[2], ROSTER_7[3]] },
+        { match_number: 2, shirts: [ROSTER_7[0], ROSTER_7[1]], skins: [ROSTER_7[2], ROSTER_7[4]] },
+      ],
+    };
+    const result = validateDraftCompleteness([...weeks, extra], ROSTER_7);
+    assert.equal(result.complete, true, 'uneven counts must not block confirming');
+    assert.ok(result.gameCountWarning, 'expected a warning');
+    assert.ok(result.gameCountWarning!.max - result.gameCountWarning!.min > MAX_GAME_COUNT_SPREAD);
+    assert.ok(result.gameCountWarning!.ahead.includes(ROSTER_7[0]));
+    assert.ok(result.gameCountWarning!.behind.includes(ROSTER_7[5]) || result.gameCountWarning!.behind.includes(ROSTER_7[6]));
+  });
+
+  await test('validateDraftCompleteness — a wider allowed spread silences the warning', () => {
+    const weeks = toDraftWeeks(buildRosterSchedule(ROSTER_7));
+    const repeatMatch: DraftScheduleWeek = {
+      week_number: 99,
+      bye_player_id: null,
+      matches: [1, 2, 3].map((n) => ({ match_number: n, shirts: [ROSTER_7[0], ROSTER_7[1]] as [number, number], skins: [ROSTER_7[2], ROSTER_7[3]] as [number, number] })),
+    };
+    const lopsided = [...weeks, repeatMatch];
+    assert.ok(validateDraftCompleteness(lopsided, ROSTER_7).gameCountWarning);
+    assert.equal(validateDraftCompleteness(lopsided, ROSTER_7, 99).gameCountWarning, null);
+  });
+
+  await test('validateDraftCompleteness — players outside the roster are ignored for game counts', () => {
+    const weeks: DraftScheduleWeek[] = [
+      {
+        week_number: 1,
+        bye_player_id: null,
+        matches: [
+          { match_number: 1, shirts: [1, 2], skins: [3, 999] },
+          { match_number: 2, shirts: [1, 2], skins: [3, 998] },
+        ],
+      },
+    ];
+    const result = validateDraftCompleteness(weeks, [1, 2, 3, 4]);
+    assert.ok(result.gameCountWarning, 'player 4 plays none while 1-3 play two');
+    assert.deepEqual(result.gameCountWarning!.behind, [4]);
+    assert.deepEqual([...result.gameCountWarning!.ahead].sort(), [1, 2, 3]);
   });
 
   report();

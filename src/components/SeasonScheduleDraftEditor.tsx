@@ -314,6 +314,17 @@ export function SeasonScheduleDraftEditor({ seasonId, players, initialWeeks }: P
         )}
       </div>
 
+      {completeness.gameCountWarning && (
+        <div
+          className="font-mono text-[12px] px-3 py-2 border"
+          style={{ borderColor: 'var(--color-accent-amber-border)', background: 'var(--color-accent-amber-bg)', color: 'var(--color-accent-amber-fg)' }}
+        >
+          Match counts range from {completeness.gameCountWarning.min} to {completeness.gameCountWarning.max}. Most matches:{' '}
+          {completeness.gameCountWarning.ahead.map((id) => playerName.get(id) ?? id).join(', ')}. Fewest:{' '}
+          {completeness.gameCountWarning.behind.map((id) => playerName.get(id) ?? id).join(', ')}. You can still confirm.
+        </div>
+      )}
+
       <ErrorText error={error} size={12} />
 
       {editedWeekNumbers.length > 0 && (

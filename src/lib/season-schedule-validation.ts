@@ -11,7 +11,7 @@
  * just needs to map players down to their `id`s first.
  */
 
-import { pairKey, collectCoveragePairs } from './season-schedule';
+import { pairKey, collectCoveragePairs, countAppearances } from './season-schedule';
 
 export interface DraftScheduleMatch {
   match_number: number;
@@ -61,7 +61,7 @@ export function validateDraftIntegrity(weeks: DraftScheduleWeek[], rosterPlayerI
     seenWeekNumbers.add(week.week_number);
 
     const seenMatchNumbers = new Set<number>();
-    const appearances = new Map<number, number>();
+    const appearances = countAppearances(week.matches);
 
     for (const m of week.matches) {
       if (seenMatchNumbers.has(m.match_number)) {
@@ -90,7 +90,6 @@ export function validateDraftIntegrity(weeks: DraftScheduleWeek[], rosterPlayerI
           });
         }
       }
-      for (const id of slots) appearances.set(id, (appearances.get(id) ?? 0) + 1);
     }
 
     for (const [playerId, count] of appearances) {
@@ -121,19 +120,43 @@ export function validateDraftIntegrity(weeks: DraftScheduleWeek[], rosterPlayerI
   return { ok: issues.length === 0, issues };
 }
 
+/** The most matches any roster player may be ahead of another before the draft is flagged — the
+ * evenest a generated schedule can keep counts (`buildSeasonSchedule()` holds them within one). */
+export const MAX_GAME_COUNT_SPREAD = 1;
+
+/** Roster players at the highest and lowest match counts of a draft whose counts are further apart
+ * than allowed. */
+export interface GameCountWarning {
+  min: number;
+  max: number;
+  /** Roster players at `max`. */
+  ahead: number[];
+  /** Roster players at `min`. */
+  behind: number[];
+}
+
 export interface CompletenessResult {
+  /** Every roster pair partners and opposes at least once. Match counts don't affect it. */
   complete: boolean;
   missingTeammatePairs: [number, number][];
   missingOpponentPairs: [number, number][];
+  /** Set when roster match counts are more than `maxSpread` apart; advisory, never blocks confirming. */
+  gameCountWarning: GameCountWarning | null;
 }
 
 /** Every roster pair must play together at least once *and* against each other at least once —
  * the same two coverage requirements `buildSeasonSchedule()` guarantees for a freshly generated
- * draft, re-checked here because a hand-edit can break either one. Its third guarantee, match
- * counts at most one apart, is not re-checked, so a hand-edit can leave counts further apart.
- * Reports every pair still missing each way (not just a yes/no), so the editor can show
- * specifically what's left. */
-export function validateDraftCompleteness(weeks: DraftScheduleWeek[], rosterPlayerIds: number[]): CompletenessResult {
+ * draft, re-checked here because a hand-edit can break either one. Reports every pair still
+ * missing each way (not just a yes/no), so the editor can show specifically what's left.
+ *
+ * Its third guarantee, match counts at most one apart, is reported separately as
+ * `gameCountWarning`: a hand-edit can leave one player ahead of another, but a draft with uneven
+ * counts is still `complete` and can be confirmed. */
+export function validateDraftCompleteness(
+  weeks: DraftScheduleWeek[],
+  rosterPlayerIds: number[],
+  maxSpread: number = MAX_GAME_COUNT_SPREAD,
+): CompletenessResult {
   const { teammatePairs, opponentPairs } = collectCoveragePairs(weeks.flatMap((w) => w.matches));
 
   const missingTeammatePairs: [number, number][] = [];
@@ -151,5 +174,24 @@ export function validateDraftCompleteness(weeks: DraftScheduleWeek[], rosterPlay
     complete: missingTeammatePairs.length === 0 && missingOpponentPairs.length === 0,
     missingTeammatePairs,
     missingOpponentPairs,
+    gameCountWarning: gameCountWarningFor(weeks, rosterPlayerIds, maxSpread),
+  };
+}
+
+function gameCountWarningFor(weeks: DraftScheduleWeek[], rosterPlayerIds: number[], maxSpread: number): GameCountWarning | null {
+  if (rosterPlayerIds.length === 0) return null;
+  const counts = countAppearances(
+    weeks.flatMap((w) => w.matches),
+    new Map(rosterPlayerIds.map((id) => [id, 0])),
+  );
+  const rosterCounts = rosterPlayerIds.map((id) => ({ id, count: counts.get(id)! }));
+  const min = Math.min(...rosterCounts.map((c) => c.count));
+  const max = Math.max(...rosterCounts.map((c) => c.count));
+  if (max - min <= maxSpread) return null;
+  return {
+    min,
+    max,
+    ahead: rosterCounts.filter((c) => c.count === max).map((c) => c.id),
+    behind: rosterCounts.filter((c) => c.count === min).map((c) => c.id),
   };
 }

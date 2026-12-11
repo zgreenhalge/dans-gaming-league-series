@@ -446,15 +446,26 @@ function hasFullCoverage(weeks: WeekPlan[], seedCount: number): boolean {
   return teammatePairs.size === expected && opponentPairs.size === expected;
 }
 
+/** How many of `matches` each player (or seed) appears in — the one definition of an appearance,
+ * shared by the schedule generator, the format scorecard, the draft validators and scrim
+ * matchmaking. `into` seeds the tally (zeros for everyone expected, so a player with no match still
+ * reads 0) and is the map returned; players not in it are added as they appear. */
+export function countAppearances(
+  matches: readonly MatchPlan[],
+  into: Map<number, number> = new Map(),
+): Map<number, number> {
+  for (const m of matches) {
+    for (const id of [...m.shirts, ...m.skins]) into.set(id, (into.get(id) ?? 0) + 1);
+  }
+  return into;
+}
+
 /** How many matches each seed 1..seedCount plays across `weeks`, counting a seed with none as 0.
  * The one counting rule behind donor picks, hasEvenGameCounts() and the tests. */
 export function gamesPerSeed(weeks: WeekPlan[], seedCount: number): Map<number, number> {
-  const games = new Map<number, number>();
-  for (let seed = 1; seed <= seedCount; seed++) games.set(seed, 0);
-  for (const w of weeks) {
-    for (const m of w.matches) for (const seed of [...m.shirts, ...m.skins]) games.set(seed, games.get(seed)! + 1);
-  }
-  return games;
+  const zeros = new Map<number, number>();
+  for (let seed = 1; seed <= seedCount; seed++) zeros.set(seed, 0);
+  return countAppearances(weeks.flatMap((w) => w.matches), zeros);
 }
 
 /** Match counts differ by at most one across seeds — the evenest any schedule can be, checked here
