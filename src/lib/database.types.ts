@@ -1560,6 +1560,7 @@ export type Database = {
           is_gauntlet: boolean
           map_pool: string[] | null
           name: string
+          schedule_requirement: string
           start_date: string | null
           status: Database["public"]["Enums"]["season_status_type"]
           target_win_rounds: number
@@ -1570,6 +1571,7 @@ export type Database = {
           is_gauntlet?: boolean
           map_pool?: string[] | null
           name: string
+          schedule_requirement?: string
           start_date?: string | null
           status?: Database["public"]["Enums"]["season_status_type"]
           target_win_rounds?: number
@@ -1580,6 +1582,7 @@ export type Database = {
           is_gauntlet?: boolean
           map_pool?: string[] | null
           name?: string
+          schedule_requirement?: string
           start_date?: string | null
           status?: Database["public"]["Enums"]["season_status_type"]
           target_win_rounds?: number
@@ -1871,7 +1874,7 @@ export type Database = {
         Returns: undefined
       }
       generate_season_schedule_draft: {
-        Args: { p_season_id: number; p_weeks: Json }
+        Args: { p_requirement?: string; p_season_id: number; p_weeks: Json }
         Returns: Json
       }
       leave_scrim_night: {
@@ -1929,7 +1932,7 @@ export type Database = {
         Returns: Json
       }
       save_season_schedule_draft: {
-        Args: { p_season_id: number; p_weeks: Json }
+        Args: { p_requirement?: string; p_season_id: number; p_weeks: Json }
         Returns: Json
       }
       save_survey_response: {
