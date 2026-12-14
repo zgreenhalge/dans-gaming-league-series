@@ -5,6 +5,9 @@ import { useRouter } from 'next/navigation';
 import {
   validateDraftIntegrity,
   validateDraftCompleteness,
+  COMPLETENESS_REQUIREMENTS,
+  COMPLETENESS_REQUIREMENT_INFO,
+  type CompletenessRequirement,
   type DraftScheduleWeek,
   type ValidationIssue,
 } from '@/lib/season-schedule-validation';
@@ -23,6 +26,8 @@ interface Props {
   seasonId: number;
   players: Player[];
   initialWeeks: DraftScheduleWeek[];
+  /** The season's stored coverage requirement (`seasons.schedule_requirement`). */
+  initialRequirement: CompletenessRequirement;
 }
 
 type SlotKey = 'shirts0' | 'shirts1' | 'skins0' | 'skins1';
@@ -90,17 +95,47 @@ function PlayerSelect({
   );
 }
 
-export function SeasonScheduleDraftEditor({ seasonId, players, initialWeeks }: Props) {
+/** What the draft must cover before it can be confirmed — saved with the draft, so the confirm step
+ * judges it by the same rule shown here. */
+function RequirementSelect({
+  value,
+  onChange,
+  disabled,
+}: {
+  value: CompletenessRequirement;
+  onChange: (value: CompletenessRequirement) => void;
+  disabled: boolean;
+}) {
+  return (
+    <label className="flex items-center gap-1.5 font-mono text-[11px] text-[var(--color-text-secondary)]">
+      Required to confirm
+      <select
+        value={value}
+        disabled={disabled}
+        onChange={(e) => onChange(e.target.value as CompletenessRequirement)}
+        title={COMPLETENESS_REQUIREMENT_INFO[value].description}
+        className="font-mono text-[12px] px-2 py-1 border border-[var(--color-border-primary)] bg-[var(--color-bg-secondary)] text-[var(--color-text-primary)] focus:outline-none focus:border-[var(--color-text-secondary)] disabled:opacity-40"
+      >
+        {COMPLETENESS_REQUIREMENTS.map((r) => (
+          <option key={r} value={r}>{COMPLETENESS_REQUIREMENT_INFO[r].label}</option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
+export function SeasonScheduleDraftEditor({ seasonId, players, initialWeeks, initialRequirement }: Props) {
   const router = useRouter();
   const [weeks, setWeeks] = useState<DraftScheduleWeek[]>(initialWeeks);
   const [doubleheaderPolicy, setDoubleheaderPolicy] = useState<DoubleheaderPolicy>('auto');
+  const [requirement, setRequirement] = useState<CompletenessRequirement>(initialRequirement);
   const [busyAction, setBusyAction] = useState<'generate' | 'save' | 'confirm' | 'clear' | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const playerName = useMemo(() => new Map(players.map((p) => [p.id, p.name])), [players]);
   const rosterPlayerIds = useMemo(() => players.map((p) => p.id), [players]);
   const integrity = useMemo(() => validateDraftIntegrity(weeks, rosterPlayerIds), [weeks, rosterPlayerIds]);
-  const completeness = useMemo(() => validateDraftCompleteness(weeks, rosterPlayerIds), [weeks, rosterPlayerIds]);
+  const completeness = useMemo(() => validateDraftCompleteness(weeks, rosterPlayerIds, { requirement }), [weeks, rosterPlayerIds, requirement]);
 
   // Grouped by week_number so each week/match can render only the issues that concern it, instead
   // of one dump at the bottom of the page.
@@ -138,7 +173,7 @@ export function SeasonScheduleDraftEditor({ seasonId, players, initialWeeks }: P
     try {
       const body = await callApi(
         `/api/seasons/${seasonId}/schedule`,
-        { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ doubleheaderPolicy }) },
+        { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ doubleheaderPolicy, requirement }) },
         'Failed to generate the schedule.',
       );
       if (body) router.refresh();
@@ -153,7 +188,7 @@ export function SeasonScheduleDraftEditor({ seasonId, players, initialWeeks }: P
   async function saveDraft(): Promise<boolean> {
     const body = await callApi(
       `/api/seasons/${seasonId}/schedule`,
-      { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ weeks }) },
+      { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ weeks, requirement }) },
       'Failed to save the draft.',
     );
     return body !== null;
@@ -207,6 +242,7 @@ export function SeasonScheduleDraftEditor({ seasonId, players, initialWeeks }: P
             Never double-header (fails to generate if the roster size needs one)
           </label>
         </div>
+        <RequirementSelect value={requirement} onChange={setRequirement} disabled={busy} />
         <ErrorText error={error} size={12} />
         <button
           type="button"
@@ -292,6 +328,8 @@ export function SeasonScheduleDraftEditor({ seasonId, players, initialWeeks }: P
         })}
       </div>
 
+      <RequirementSelect value={requirement} onChange={setRequirement} disabled={busy} />
+
       <div
         className="font-mono text-[12px] px-3 py-2 border"
         style={
@@ -301,11 +339,14 @@ export function SeasonScheduleDraftEditor({ seasonId, players, initialWeeks }: P
         }
       >
         {completeness.complete ? (
-          '✓ Every pair plays together and against each other at least once.'
+          `✓ ${COMPLETENESS_REQUIREMENT_INFO[requirement].description}`
         ) : (
           <div className="flex flex-col gap-1">
             {completeness.missingTeammatePairs.length > 0 && (
               <div>{completeness.missingTeammatePairs.length} pair{completeness.missingTeammatePairs.length === 1 ? '' : 's'} never teamed: {completeness.missingTeammatePairs.slice(0, 5).map(([a, b]) => `${playerName.get(a) ?? a} & ${playerName.get(b) ?? b}`).join(', ')}{completeness.missingTeammatePairs.length > 5 ? ', …' : ''}</div>
+            )}
+            {completeness.neverMetPairs.length > 0 && (
+              <div>{completeness.neverMetPairs.length} pair{completeness.neverMetPairs.length === 1 ? '' : 's'} never met: {completeness.neverMetPairs.slice(0, 5).map(([a, b]) => `${playerName.get(a) ?? a} & ${playerName.get(b) ?? b}`).join(', ')}{completeness.neverMetPairs.length > 5 ? ', …' : ''}</div>
             )}
             {completeness.missingOpponentPairs.length > 0 && (
               <div>{completeness.missingOpponentPairs.length} pair{completeness.missingOpponentPairs.length === 1 ? '' : 's'} never opposed: {completeness.missingOpponentPairs.slice(0, 5).map(([a, b]) => `${playerName.get(a) ?? a} & ${playerName.get(b) ?? b}`).join(', ')}{completeness.missingOpponentPairs.length > 5 ? ', …' : ''}</div>

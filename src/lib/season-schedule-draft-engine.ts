@@ -24,6 +24,9 @@ import { getSeasonScheduleDraft, getSeasonRoster, getSideBalance, getShortCountH
 import {
   validateDraftIntegrity,
   validateDraftCompleteness,
+  DEFAULT_COMPLETENESS_REQUIREMENT,
+  isCompletenessRequirement,
+  type CompletenessRequirement,
   type DraftScheduleWeek,
   type ValidationIssue,
 } from './season-schedule-validation';
@@ -62,6 +65,16 @@ export function mapScheduleDraftError(err: unknown): { error: string; status: nu
   return { error: (err as Error).message, status: 500 };
 }
 
+/** The season's stored coverage requirement (`seasons.schedule_requirement`), read straight from
+ * the database rather than through the cached `getSeason()` so a confirm always judges the draft
+ * against what the last generate/save stored. */
+async function readScheduleRequirement(supabaseAdmin: SupabaseClient, seasonId: number): Promise<CompletenessRequirement> {
+  const { data, error } = await supabaseAdmin.from('seasons').select('schedule_requirement').eq('id', seasonId).maybeSingle();
+  if (error) throw error;
+  const stored = (data as { schedule_requirement?: unknown } | null)?.schedule_requirement;
+  return isCompletenessRequirement(stored) ? stored : DEFAULT_COMPLETENESS_REQUIREMENT;
+}
+
 type WriteRpcResult = { status: 'ok' } | { status: 'already-materialized' };
 
 /** Throws `ScheduleAlreadyMaterializedError` if `result` reports the season already materialized —
@@ -96,6 +109,10 @@ function toDraftWeeksPayload(weeks: DraftScheduleWeek[]) {
  * confirmed — `season.status === 'UPCOMING'` alone doesn't rule this out, since confirming
  * deliberately doesn't change status (that's a separate admin action).
  *
+ * `options.requirement` is stored on the season with the draft (`seasons.schedule_requirement`) and is
+ * what confirming later checks coverage against; omitted, the stored one stands. The generator always
+ * builds the round robin, which meets every requirement.
+ *
  * Seeds the generator's shirts/skins optimizer with each roster player's real career balance
  * (`getSideBalance()`) rather than starting every player at zero — a player already skewed from
  * past seasons trends back toward even instead of this new season treating their history as if it
@@ -105,10 +122,10 @@ export async function generateSeasonScheduleDraft(
   supabaseAdmin: SupabaseClient,
   seasonId: number,
   playerIds: number[],
-  options?: { doubleheaderPolicy?: DoubleheaderPolicy },
+  options?: { doubleheaderPolicy?: DoubleheaderPolicy; requirement?: CompletenessRequirement },
 ): Promise<void> {
   const [initialBalance, shortCountHistory] = await Promise.all([getSideBalance(playerIds), getShortCountHistory(playerIds)]);
-  const plan = buildRosterSchedule(playerIds, { ...options, initialBalance, shortCountHistory });
+  const plan = buildRosterSchedule(playerIds, { doubleheaderPolicy: options?.doubleheaderPolicy, initialBalance, shortCountHistory });
 
   for (const week of plan) {
     if (week.byePlayerIds.length > 1) {
@@ -135,6 +152,7 @@ export async function generateSeasonScheduleDraft(
   const { data, error } = await supabaseAdmin.rpc('generate_season_schedule_draft', {
     p_season_id: seasonId,
     p_weeks: payload,
+    p_requirement: options?.requirement,
   });
   if (error) {
     await recordOpsError(supabaseAdmin, 'season', seasonId, 'schedule_generate', `Schedule generate failed: ${error.message}`);
@@ -166,11 +184,13 @@ export type SaveDraftResult = { ok: true } | { ok: false; issues: ValidationIssu
  * `validateDraftIntegrity()` against the season's current DB roster (not whatever roster the
  * client last had) — never trusting client-side validation alone. Also refuses with
  * `ScheduleAlreadyMaterializedError` once the season's schedule has been confirmed — hand-editing a
- * superseded draft would give no indication it's now decoupled from the real schedule. */
+ * superseded draft would give no indication it's now decoupled from the real schedule. A `requirement`
+ * is stored with the edit; omitted, the stored one stands. */
 export async function saveSeasonScheduleDraft(
   supabaseAdmin: SupabaseClient,
   seasonId: number,
   weeks: DraftScheduleWeek[],
+  requirement?: CompletenessRequirement,
 ): Promise<SaveDraftResult> {
   const roster = await getSeasonRoster(seasonId);
 
@@ -182,6 +202,7 @@ export async function saveSeasonScheduleDraft(
   const { data, error } = await supabaseAdmin.rpc('save_season_schedule_draft', {
     p_season_id: seasonId,
     p_weeks: toDraftWeeksPayload(weeks),
+    p_requirement: requirement,
   });
   if (error) throw error;
   assertNotMaterialized(data as WriteRpcResult, seasonId);
@@ -197,6 +218,7 @@ export type ConfirmResult =
       integrityIssues: ValidationIssue[];
       missingTeammatePairs: [number, number][];
       missingOpponentPairs: [number, number][];
+      neverMetPairs: [number, number][];
     }
   | { status: 'confirmed'; weeksCreated: number; matchesCreated: number };
 
@@ -208,7 +230,8 @@ type ConfirmRpcResult =
  * `confirm_season_schedule_draft()` DB function — `player_match_stats` gets zero-value placeholder
  * rows per participant, same as `materializePod()` does for a gauntlet match before it's played.
  * Refuses if the season already has any real `weeks` (no double-materialize) or if the draft fails
- * either check — both `validateDraftIntegrity()` and `validateDraftCompleteness()` must pass, not
+ * either check — both `validateDraftIntegrity()` and `validateDraftCompleteness()` (against the
+ * season's stored `schedule_requirement`) must pass, not
  * just integrity; confirming is the one place completeness stops being advisory. The draft rows
  * themselves are left untouched either way, so a rejected confirm can just be re-attempted after
  * more edits.
@@ -236,7 +259,11 @@ export async function confirmSeasonScheduleDraft(supabaseAdmin: SupabaseClient, 
     return { status: 'already-materialized' };
   }
 
-  const [draftWithPlayers, roster] = await Promise.all([getSeasonScheduleDraft(seasonId), getSeasonRoster(seasonId)]);
+  const [draftWithPlayers, roster, requirement] = await Promise.all([
+    getSeasonScheduleDraft(seasonId),
+    getSeasonRoster(seasonId),
+    readScheduleRequirement(supabaseAdmin, seasonId),
+  ]);
 
   // Without this, an empty draft against a 0-1 player roster would pass both checks vacuously
   // (nothing to violate, no pairs to require) and "confirm" a schedule with 0 weeks/matches.
@@ -248,7 +275,7 @@ export async function confirmSeasonScheduleDraft(supabaseAdmin: SupabaseClient, 
   const rosterPlayerIds = roster.map((r) => r.player_id);
 
   const integrity = validateDraftIntegrity(draftWeeks, rosterPlayerIds);
-  const completeness = validateDraftCompleteness(draftWeeks, rosterPlayerIds);
+  const completeness = validateDraftCompleteness(draftWeeks, rosterPlayerIds, { requirement });
 
   if (!integrity.ok || !completeness.complete) {
     return {
@@ -256,6 +283,7 @@ export async function confirmSeasonScheduleDraft(supabaseAdmin: SupabaseClient, 
       integrityIssues: integrity.issues,
       missingTeammatePairs: completeness.missingTeammatePairs,
       missingOpponentPairs: completeness.missingOpponentPairs,
+      neverMetPairs: completeness.neverMetPairs,
     };
   }
 

@@ -83,10 +83,18 @@ function insertDraft(db: FakeDb, seasonId: number, weeks: RpcWeek[]): void {
   }
 }
 
+/** Mirrors the real functions' `p_requirement`: stored on the season row when given, left alone when null. */
+function storeRequirement(db: FakeDb, seasonId: number, requirement: unknown): void {
+  if (requirement == null) return;
+  const season = (db.seasons ?? []).find((s) => s.id === seasonId);
+  if (season) season.schedule_requirement = requirement;
+}
+
 function makeGenerate(): RpcHandler {
   return (args, db) => {
     const seasonId = args.p_season_id as number;
     if (isMaterialized(db, seasonId)) return { status: 'already-materialized' };
+    storeRequirement(db, seasonId, args.p_requirement);
     deleteDraft(db, seasonId);
     insertDraft(db, seasonId, args.p_weeks as RpcWeek[]);
     return { status: 'ok' };
@@ -106,6 +114,7 @@ function makeSave(): RpcHandler {
   return (args, db) => {
     const seasonId = args.p_season_id as number;
     if (isMaterialized(db, seasonId)) return { status: 'already-materialized' };
+    storeRequirement(db, seasonId, args.p_requirement);
 
     for (const week of args.p_weeks as RpcWeek[]) {
       const weekRow = draftWeeksOf(db, seasonId).find((w) => w.week_number === week.week_number);

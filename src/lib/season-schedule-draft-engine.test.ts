@@ -20,6 +20,7 @@ import { createFakeSupabaseClient, type FakeDb } from './test-support/fakeSupaba
 import { makeSeasonScheduleDraftRpcHandlers } from './test-support/seasonScheduleDraftRpc';
 import { test, report } from './test-support/miniTest';
 import { buildRosterSchedule } from './season-schedule-engine';
+import { validateDraftCompleteness, type CompletenessRequirement } from './season-schedule-validation';
 import {
   generateSeasonScheduleDraft,
   deleteSeasonScheduleDraft,
@@ -29,6 +30,7 @@ import {
   mapScheduleDraftError,
   ScheduleAlreadyMaterializedError,
 } from './season-schedule-draft-engine';
+import { getSeasonScheduleDraft, toDraftScheduleWeeks } from './queries';
 import type { DraftScheduleWeek } from './season-schedule-validation';
 
 const SEASON_ID = 1;
@@ -88,6 +90,49 @@ function draftSideBalance(db: FakeDb): Map<number, number> {
     for (const key of ['skins_player1_id', 'skins_player2_id'] as const) balance.set(m[key] as number, balance.get(m[key] as number)! - 1);
   }
   return balance;
+}
+
+/** Replaces the season's draft with just the first `count` weeks of the 7-player round robin,
+ * written straight into the draft tables. */
+async function persistFirstWeeks(client: ReturnType<typeof installFixture>, count: number): Promise<void> {
+  const plan = buildRosterSchedule(ROSTER).slice(0, count);
+  await generateSeasonScheduleDraft(client as never, SEASON_ID, ROSTER);
+  await deleteSeasonScheduleDraft(client as never, SEASON_ID);
+  for (const week of plan) {
+    const { data: weekRow } = await client
+      .from('season_schedule_draft_weeks')
+      .insert({ season_id: SEASON_ID, week_number: week.week, bye_player_id: week.byePlayerIds[0] ?? null })
+      .select('id')
+      .single();
+    const weekId = (weekRow as { id: number }).id;
+    await client.from('season_schedule_draft_matches').insert(
+      week.matches.map((m, i) => ({
+        draft_week_id: weekId,
+        match_number: i + 1,
+        shirts_player1_id: m.shirts[0],
+        shirts_player2_id: m.shirts[1],
+        skins_player1_id: m.skins[0],
+        skins_player2_id: m.skins[1],
+      })),
+    );
+  }
+}
+
+/** The fewest leading weeks of the 7-player round robin in which every pair has met (as teammates
+ * or opponents) while some pair has not yet partnered — a draft only the looser requirement accepts. */
+function prefixWhereEveryPairMeets(): number {
+  const plan = buildRosterSchedule(ROSTER);
+  for (let count = 1; count <= plan.length; count++) {
+    const weeks = plan.slice(0, count).map((w) => ({
+      week_number: w.week,
+      bye_player_id: w.byePlayerIds[0] ?? null,
+      matches: w.matches.map((m, i) => ({ match_number: i + 1, shirts: m.shirts, skins: m.skins })),
+    }));
+    const meets = validateDraftCompleteness(weeks, ROSTER, { requirement: 'every-pair-meets' }).complete;
+    const roundRobin = validateDraftCompleteness(weeks, ROSTER, { requirement: 'round-robin' }).complete;
+    if (meets && !roundRobin) return count;
+  }
+  throw new Error('no prefix of the round robin meets every pair before it partners every pair');
 }
 
 const expectedWeekCount = buildRosterSchedule(ROSTER).length;
@@ -259,30 +304,71 @@ async function main() {
     const client = installFixture(db);
     // Persist only the FIRST planned week — a single week of a 7-player round robin can't possibly
     // cover every teammate/opponent pair, so completeness must fail.
-    const plan = buildRosterSchedule(ROSTER);
-    await generateSeasonScheduleDraft(client as never, SEASON_ID, ROSTER);
-    await deleteSeasonScheduleDraft(client as never, SEASON_ID);
-    const { data: weekRow } = await client
-      .from('season_schedule_draft_weeks')
-      .insert({ season_id: SEASON_ID, week_number: plan[0].week, bye_player_id: plan[0].byePlayerIds[0] ?? null })
-      .select('id')
-      .single();
-    const weekId = (weekRow as { id: number }).id;
-    await client.from('season_schedule_draft_matches').insert(
-      plan[0].matches.map((m, i) => ({
-        draft_week_id: weekId,
-        match_number: i + 1,
-        shirts_player1_id: m.shirts[0],
-        shirts_player2_id: m.shirts[1],
-        skins_player1_id: m.skins[0],
-        skins_player2_id: m.skins[1],
-      })),
-    );
+    await persistFirstWeeks(client, 1);
 
     const result = await confirmSeasonScheduleDraft(client as never, SEASON_ID);
     assert.equal(result.status, 'invalid');
     assert.ok(result.status === 'invalid' && (result.missingTeammatePairs.length > 0 || result.missingOpponentPairs.length > 0));
   });
+
+  await test('generateSeasonScheduleDraft: stores the requirement with the draft, and leaves the stored one when omitted', async () => {
+    const db = makeDb();
+    const client = installFixture(db);
+    const requirementOf = () => db.seasons.find((x) => x.id === SEASON_ID)!.schedule_requirement;
+
+    await generateSeasonScheduleDraft(client as never, SEASON_ID, ROSTER, { requirement: 'every-pair-meets' });
+    assert.equal(requirementOf(), 'every-pair-meets');
+
+    await generateSeasonScheduleDraft(client as never, SEASON_ID, ROSTER);
+    assert.equal(requirementOf(), 'every-pair-meets');
+  });
+
+  await test('generateSeasonScheduleDraft: a refused (materialized) season keeps its requirement', async () => {
+    const db = makeDb();
+    db.weeks.push({ id: 999, season_id: SEASON_ID, week_number: 1, bye_player_id: null });
+    const client = installFixture(db);
+    await assert.rejects(
+      () => generateSeasonScheduleDraft(client as never, SEASON_ID, ROSTER, { requirement: 'none' }),
+      ScheduleAlreadyMaterializedError,
+    );
+    assert.equal(db.seasons.find((x) => x.id === SEASON_ID)!.schedule_requirement, undefined);
+  });
+
+  await test('saveSeasonScheduleDraft: stores the requirement with the edit', async () => {
+    const db = makeDb();
+    const client = installFixture(db);
+    await generateSeasonScheduleDraft(client as never, SEASON_ID, ROSTER);
+    const weeks = toDraftScheduleWeeks(await getSeasonScheduleDraft(SEASON_ID));
+
+    const result = await saveSeasonScheduleDraft(client as never, SEASON_ID, weeks, 'none');
+    assert.equal(result.ok, true);
+    assert.equal(db.seasons.find((x) => x.id === SEASON_ID)!.schedule_requirement, 'none');
+  });
+
+  // ─── confirm against each requirement ────────────────────────────────────────
+
+  const REQUIREMENT_OUTCOMES: { requirement: CompletenessRequirement; weeks: () => number; confirms: boolean }[] = [
+    { requirement: 'round-robin', weeks: prefixWhereEveryPairMeets, confirms: false },
+    { requirement: 'every-pair-meets', weeks: prefixWhereEveryPairMeets, confirms: true },
+    { requirement: 'every-pair-meets', weeks: () => 1, confirms: false },
+    { requirement: 'none', weeks: () => 1, confirms: true },
+  ];
+  for (const { requirement, weeks, confirms } of REQUIREMENT_OUTCOMES) {
+    const count = weeks();
+    await test(`confirmSeasonScheduleDraft: ${count} week(s) of the round robin ${confirms ? 'confirm' : 'are refused'} under '${requirement}'`, async () => {
+      const db = makeDb();
+      const client = installFixture(db);
+      await persistFirstWeeks(client, count);
+      db.seasons.find((x) => x.id === SEASON_ID)!.schedule_requirement = requirement;
+
+      const result = await confirmSeasonScheduleDraft(client as never, SEASON_ID);
+      assert.equal(result.status, confirms ? 'confirmed' : 'invalid');
+      if (result.status === 'invalid' && requirement === 'every-pair-meets') {
+        assert.ok(result.neverMetPairs.length > 0, 'the response names the pairs that never met');
+        assert.equal(result.missingTeammatePairs.length, 0);
+      }
+    });
+  }
 
   await test('confirmSeasonScheduleDraft: a complete draft materializes into real weeks/matches/player_match_stats', async () => {
     const db = makeDb();

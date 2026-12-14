@@ -9,7 +9,7 @@ import {
   mapScheduleDraftError,
 } from '@/lib/season-schedule-draft-engine';
 import { MIN_SEED_COUNT, MAX_SEED_COUNT, type DoubleheaderPolicy } from '@/lib/season-schedule';
-import type { DraftScheduleWeek } from '@/lib/season-schedule-validation';
+import { isCompletenessRequirement, type CompletenessRequirement, type DraftScheduleWeek } from '@/lib/season-schedule-validation';
 import { parseRouteId } from '@/lib/util';
 import { accessDenied } from '@/lib/access-control';
 
@@ -18,7 +18,8 @@ import { accessDenied } from '@/lib/access-control';
  * (`season_players`) — `buildRosterSchedule()`'s output persisted into
  * `season_schedule_draft_weeks`/`_matches`. Admin-only, and only while the season is `UPCOMING`,
  * matching the window `SeasonRosterPanel` keeps the roster editable in — the draft is meant to be
- * generated once the roster is settled, then hand-edited, then confirmed. Always a full regenerate;
+ * generated once the roster is settled, then hand-edited, then confirmed. An optional `requirement`
+ * (`round-robin`, `every-pair-meets` or `none`) is stored with the draft. Always a full regenerate;
  * there's no partial/reset-remaining mode yet since that depends on confirm/materialize existing
  * first. Refuses with 409 once the season's schedule has already been confirmed
  * (generateSeasonScheduleDraft()'s ScheduleAlreadyMaterializedError) — the UPCOMING check above
@@ -55,6 +56,11 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     return NextResponse.json({ error: "doubleheaderPolicy must be 'auto' or 'never'" }, { status: 400 });
   }
   const doubleheaderPolicy: DoubleheaderPolicy = requestedPolicy === 'never' ? 'never' : 'auto';
+  const requestedRequirement = (body as { requirement?: unknown })?.requirement;
+  if (requestedRequirement !== undefined && !isCompletenessRequirement(requestedRequirement)) {
+    return NextResponse.json({ error: 'requirement must be round-robin, every-pair-meets or none' }, { status: 400 });
+  }
+  const requirement: CompletenessRequirement | undefined = requestedRequirement;
   const playerIds = roster.map((r) => r.player_id);
 
   if (playerIds.length < MIN_SEED_COUNT || playerIds.length > MAX_SEED_COUNT) {
@@ -65,7 +71,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   }
 
   try {
-    await generateSeasonScheduleDraft(supabaseAdmin, seasonId, playerIds, { doubleheaderPolicy });
+    await generateSeasonScheduleDraft(supabaseAdmin, seasonId, playerIds, { doubleheaderPolicy, requirement });
   } catch (err) {
     const mapped = mapScheduleDraftError(err);
     return NextResponse.json({ error: mapped.error }, { status: mapped.status });
@@ -135,9 +141,14 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     return NextResponse.json({ error: 'weeks must be an array of draft weeks' }, { status: 400 });
   }
 
+  const requirement = (body as { requirement?: unknown } | null)?.requirement;
+  if (requirement !== undefined && !isCompletenessRequirement(requirement)) {
+    return NextResponse.json({ error: 'requirement must be round-robin, every-pair-meets or none' }, { status: 400 });
+  }
+
   let result;
   try {
-    result = await saveSeasonScheduleDraft(supabaseAdmin, seasonId, weeks);
+    result = await saveSeasonScheduleDraft(supabaseAdmin, seasonId, weeks, requirement);
   } catch (err) {
     const mapped = mapScheduleDraftError(err);
     return NextResponse.json({ error: mapped.error }, { status: mapped.status });

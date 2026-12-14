@@ -12,7 +12,7 @@ import { accessDenied } from '@/lib/access-control';
 /**
  * Confirms a regular season's matchup draft — materializes it into real `weeks`/`matches`/
  * `player_match_stats` once (and only once) both `validateDraftIntegrity()` and
- * `validateDraftCompleteness()` pass. Admin-only, and only while the season is `UPCOMING`. Refuses
+ * `validateDraftCompleteness()` (against the season's `schedule_requirement`) pass. Admin-only, and only while the season is `UPCOMING`. Refuses
  * with 409 if the season already has a real schedule (no double-materialize; the check runs inside
  * the `confirm_season_schedule_draft()` DB function's own row lock, so two concurrent confirms
  * can't both pass it), 400 if no draft exists yet, and 400 with the specific integrity/completeness
@@ -71,6 +71,7 @@ export async function POST(_req: NextRequest, { params }: { params: Promise<{ id
         integrityIssues: result.integrityIssues,
         missingTeammatePairs: result.missingTeammatePairs,
         missingOpponentPairs: result.missingOpponentPairs,
+        neverMetPairs: result.neverMetPairs,
       },
       { status: 400 },
     );

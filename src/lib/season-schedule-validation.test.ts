@@ -9,7 +9,7 @@
 
 import assert from 'node:assert/strict';
 import { buildRosterSchedule, type PlayerWeekPlan } from './season-schedule-engine';
-import { validateDraftIntegrity, validateDraftCompleteness, MAX_GAME_COUNT_SPREAD, type DraftScheduleWeek } from './season-schedule-validation';
+import { validateDraftIntegrity, validateDraftCompleteness, isCompletenessRequirement, MAX_GAME_COUNT_SPREAD, type DraftScheduleWeek } from './season-schedule-validation';
 import { test, report } from './test-support/miniTest';
 
 /** Test-only: buildRosterSchedule()'s pre-persistence array-of-byes shape down to the persisted
@@ -219,7 +219,7 @@ async function main() {
     };
     const lopsided = [...weeks, repeatMatch];
     assert.ok(validateDraftCompleteness(lopsided, ROSTER_7).gameCountWarning);
-    assert.equal(validateDraftCompleteness(lopsided, ROSTER_7, 99).gameCountWarning, null);
+    assert.equal(validateDraftCompleteness(lopsided, ROSTER_7, { maxSpread: 99 }).gameCountWarning, null);
   });
 
   await test('validateDraftCompleteness — players outside the roster are ignored for game counts', () => {
@@ -237,6 +237,46 @@ async function main() {
     assert.ok(result.gameCountWarning, 'player 4 plays none while 1-3 play two');
     assert.deepEqual(result.gameCountWarning!.behind, [4]);
     assert.deepEqual([...result.gameCountWarning!.ahead].sort(), [1, 2, 3]);
+  });
+
+  await test('validateDraftCompleteness — the requirement picks which pairs are required', () => {
+    // Week 1 of a 7-player round robin: some pairs never partner and some never meet at all.
+    const week1 = toDraftWeeks(buildRosterSchedule(ROSTER_7)).slice(0, 1);
+
+    const roundRobin = validateDraftCompleteness(week1, ROSTER_7, { requirement: 'round-robin' });
+    assert.equal(roundRobin.requirement, 'round-robin');
+    assert.equal(roundRobin.complete, false);
+    assert.ok(roundRobin.missingTeammatePairs.length > 0 && roundRobin.missingOpponentPairs.length > 0);
+    assert.deepEqual(roundRobin.neverMetPairs, []);
+
+    const meets = validateDraftCompleteness(week1, ROSTER_7, { requirement: 'every-pair-meets' });
+    assert.equal(meets.complete, false);
+    assert.ok(meets.neverMetPairs.length > 0);
+    assert.deepEqual([meets.missingTeammatePairs, meets.missingOpponentPairs], [[], []]);
+    // A pair is never-met only when it is neither partnered nor opposed, so fewer than the
+    // pairs the round robin reports missing as teammates.
+    assert.ok(meets.neverMetPairs.length < roundRobin.missingTeammatePairs.length);
+
+    const none = validateDraftCompleteness(week1, ROSTER_7, { requirement: 'none' });
+    assert.equal(none.complete, true);
+    assert.deepEqual([none.missingTeammatePairs, none.missingOpponentPairs, none.neverMetPairs], [[], [], []]);
+  });
+
+  await test('validateDraftCompleteness — defaults to the round-robin requirement', () => {
+    assert.equal(validateDraftCompleteness([], ROSTER_7).requirement, 'round-robin');
+    assert.equal(validateDraftCompleteness([], ROSTER_7).complete, false);
+  });
+
+  await test('validateDraftCompleteness — a full round robin satisfies every requirement', () => {
+    const weeks = toDraftWeeks(buildRosterSchedule(ROSTER_12));
+    for (const requirement of ['round-robin', 'every-pair-meets', 'none'] as const) {
+      assert.equal(validateDraftCompleteness(weeks, ROSTER_12, { requirement }).complete, true, requirement);
+    }
+  });
+
+  await test('isCompletenessRequirement — accepts exactly the three requirements', () => {
+    for (const r of ['round-robin', 'every-pair-meets', 'none']) assert.equal(isCompletenessRequirement(r), true, r);
+    for (const r of ['', 'Round-Robin', 'all', null, undefined, 3]) assert.equal(isCompletenessRequirement(r), false, String(r));
   });
 
   report();

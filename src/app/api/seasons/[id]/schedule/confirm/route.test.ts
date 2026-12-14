@@ -150,6 +150,7 @@ async function main() {
     const body = await res.json();
     assert.equal(body.error, 'Draft is not ready to confirm');
     assert.ok(body.missingTeammatePairs.length > 0 || body.missingOpponentPairs.length > 0);
+    assert.deepEqual(body.neverMetPairs, [], 'a round-robin requirement fills the teammate/opponent lists only');
   });
 
   await test('POST — a season that already has a real schedule is rejected (409)', async () => {

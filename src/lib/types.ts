@@ -1,3 +1,5 @@
+import type { CompletenessRequirement } from './season-schedule-validation';
+
 export type SeasonStatus = 'UPCOMING' | 'ACTIVE' | 'ARCHIVED';
 export type Faction = 'SHIRTS' | 'SKINS';
 
@@ -13,6 +15,8 @@ export interface Season {
   is_gauntlet: boolean;
   start_date: string | null;
   map_pool: string[] | null;
+  /** What the season's schedule draft must cover before it can be confirmed. */
+  schedule_requirement: CompletenessRequirement;
 }
 
 export interface Week {

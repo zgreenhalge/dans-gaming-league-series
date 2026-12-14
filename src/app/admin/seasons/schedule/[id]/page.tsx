@@ -2,6 +2,7 @@ import { notFound } from 'next/navigation';
 import { TopbarShell } from '@/components/TopbarShell';
 import { SeasonScheduleDraftEditor } from '@/components/SeasonScheduleDraftEditor';
 import { getSeason, getSeasonRoster, getSeasonScheduleDraft, toDraftScheduleWeeks } from '@/lib/queries';
+import { DEFAULT_COMPLETENESS_REQUIREMENT } from '@/lib/season-schedule-validation';
 import { parseRouteId, seasonTitle } from '@/lib/util';
 
 export const metadata = {
@@ -42,9 +43,8 @@ export default async function SeasonScheduleEditorPage({ params }: { params: Pro
           <div className="font-display text-[28px] font-semibold leading-tight">Schedule Editor</div>
           <div className="font-mono text-[12px] text-[var(--color-text-secondary)] mt-2">
             {seasonTitle(season.name)} — generate a schedule from the current roster, then hand-edit
-            any match before confirming. Confirming requires every roster pair to have played
-            together and against each other at least once; nothing here touches the real schedule
-            until then.
+            any match before confirming. Confirming requires the coverage chosen below; nothing
+            here touches the real schedule until then.
           </div>
         </div>
         <SeasonScheduleDraftEditor
@@ -55,6 +55,7 @@ export default async function SeasonScheduleEditorPage({ params }: { params: Pro
           seasonId={seasonId}
           players={players}
           initialWeeks={initialWeeks}
+          initialRequirement={season.schedule_requirement ?? DEFAULT_COMPLETENESS_REQUIREMENT}
         />
       </main>
     </div>

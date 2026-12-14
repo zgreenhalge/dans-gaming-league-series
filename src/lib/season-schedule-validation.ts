@@ -120,6 +120,34 @@ export function validateDraftIntegrity(weeks: DraftScheduleWeek[], rosterPlayerI
   return { ok: issues.length === 0, issues };
 }
 
+/** What a draft must cover before it can be confirmed. Stored per season
+ * (`seasons.schedule_requirement`) so the editor, the confirm route and a generated plan all
+ * apply the same rule. */
+export const COMPLETENESS_REQUIREMENTS = ['round-robin', 'every-pair-meets', 'none'] as const;
+export type CompletenessRequirement = (typeof COMPLETENESS_REQUIREMENTS)[number];
+
+export const DEFAULT_COMPLETENESS_REQUIREMENT: CompletenessRequirement = 'round-robin';
+
+export function isCompletenessRequirement(value: unknown): value is CompletenessRequirement {
+  return typeof value === 'string' && (COMPLETENESS_REQUIREMENTS as readonly string[]).includes(value);
+}
+
+/** The editor's wording for each requirement. */
+export const COMPLETENESS_REQUIREMENT_INFO: Record<CompletenessRequirement, { label: string; description: string }> = {
+  'round-robin': {
+    label: 'Round robin',
+    description: 'Every pair plays together and against each other at least once.',
+  },
+  'every-pair-meets': {
+    label: 'Every pair meets',
+    description: 'Every pair plays together or against each other at least once.',
+  },
+  none: {
+    label: 'No coverage required',
+    description: 'No pair coverage is required to confirm.',
+  },
+};
+
 /** The most matches any roster player may be ahead of another before the draft is flagged — the
  * evenest a generated schedule can keep counts (`buildSeasonSchedule()` holds them within one). */
 export const MAX_GAME_COUNT_SPREAD = 1;
@@ -136,45 +164,66 @@ export interface GameCountWarning {
 }
 
 export interface CompletenessResult {
-  /** Every roster pair partners and opposes at least once. Match counts don't affect it. */
+  requirement: CompletenessRequirement;
+  /** The draft meets `requirement`. Match counts don't affect it. */
   complete: boolean;
+  /** Roster pairs never teammates; filled for `'round-robin'` only. */
   missingTeammatePairs: [number, number][];
+  /** Roster pairs never opponents; filled for `'round-robin'` only. */
   missingOpponentPairs: [number, number][];
+  /** Roster pairs neither teammates nor opponents; filled for `'every-pair-meets'` only. */
+  neverMetPairs: [number, number][];
   /** Set when roster match counts are more than `maxSpread` apart; advisory, never blocks confirming. */
   gameCountWarning: GameCountWarning | null;
 }
 
-/** Every roster pair must play together at least once *and* against each other at least once —
- * the same two coverage requirements `buildSeasonSchedule()` guarantees for a freshly generated
- * draft, re-checked here because a hand-edit can break either one. Reports every pair still
- * missing each way (not just a yes/no), so the editor can show specifically what's left.
+/** Checks a draft against the season's coverage `requirement` (default `'round-robin'`):
+ * - `'round-robin'`: every roster pair partners at least once and opposes at least once, the two
+ *   coverage guarantees `buildSeasonSchedule()` makes for a fresh draft, re-checked because a
+ *   hand-edit can break either one.
+ * - `'every-pair-meets'`: every roster pair is teammates or opponents at least once — what a
+ *   fixed-length schedule can promise when the roster is too large for everyone to partner.
+ * - `'none'`: always complete.
+ * Reports every pair still missing (not just a yes/no), so the editor can show what's left.
  *
- * Its third guarantee, match counts at most one apart, is reported separately as
- * `gameCountWarning`: a hand-edit can leave one player ahead of another, but a draft with uneven
- * counts is still `complete` and can be confirmed. */
+ * Its third guarantee, match counts at most `options.maxSpread` apart (default
+ * `MAX_GAME_COUNT_SPREAD`), is reported separately as `gameCountWarning`: a hand-edit can leave one
+ * player ahead of another, but a draft with uneven counts is still `complete` and can be confirmed. */
 export function validateDraftCompleteness(
   weeks: DraftScheduleWeek[],
   rosterPlayerIds: number[],
-  maxSpread: number = MAX_GAME_COUNT_SPREAD,
+  options?: { requirement?: CompletenessRequirement; maxSpread?: number },
 ): CompletenessResult {
+  const requirement = options?.requirement ?? DEFAULT_COMPLETENESS_REQUIREMENT;
   const { teammatePairs, opponentPairs } = collectCoveragePairs(weeks.flatMap((w) => w.matches));
 
   const missingTeammatePairs: [number, number][] = [];
   const missingOpponentPairs: [number, number][] = [];
-  for (let i = 0; i < rosterPlayerIds.length; i++) {
-    for (let j = i + 1; j < rosterPlayerIds.length; j++) {
-      const a = rosterPlayerIds[i];
-      const b = rosterPlayerIds[j];
-      if (!teammatePairs.has(pairKey(a, b))) missingTeammatePairs.push([a, b]);
-      if (!opponentPairs.has(pairKey(a, b))) missingOpponentPairs.push([a, b]);
+  const neverMetPairs: [number, number][] = [];
+  if (requirement !== 'none') {
+    for (let i = 0; i < rosterPlayerIds.length; i++) {
+      for (let j = i + 1; j < rosterPlayerIds.length; j++) {
+        const a = rosterPlayerIds[i];
+        const b = rosterPlayerIds[j];
+        const partnered = teammatePairs.has(pairKey(a, b));
+        const opposed = opponentPairs.has(pairKey(a, b));
+        if (requirement === 'round-robin') {
+          if (!partnered) missingTeammatePairs.push([a, b]);
+          if (!opposed) missingOpponentPairs.push([a, b]);
+        } else if (!partnered && !opposed) {
+          neverMetPairs.push([a, b]);
+        }
+      }
     }
   }
 
   return {
-    complete: missingTeammatePairs.length === 0 && missingOpponentPairs.length === 0,
+    requirement,
+    complete: missingTeammatePairs.length === 0 && missingOpponentPairs.length === 0 && neverMetPairs.length === 0,
     missingTeammatePairs,
     missingOpponentPairs,
-    gameCountWarning: gameCountWarningFor(weeks, rosterPlayerIds, maxSpread),
+    neverMetPairs,
+    gameCountWarning: gameCountWarningFor(weeks, rosterPlayerIds, options?.maxSpread ?? MAX_GAME_COUNT_SPREAD),
   };
 }
 
