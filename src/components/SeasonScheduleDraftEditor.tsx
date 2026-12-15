@@ -357,6 +357,9 @@ export function SeasonScheduleDraftEditor({ seasonId, players, initialWeeks, ini
       </div>
 
       <RequirementSelect value={requirement} onChange={setRequirement} disabled={busy} />
+      <p className="font-mono text-[11px] text-[var(--color-text-secondary)]">
+        Generating always builds the full round robin. This rule is checked against your edits when you confirm.
+      </p>
 
       <div
         className="font-mono text-[12px] px-3 py-2 border"

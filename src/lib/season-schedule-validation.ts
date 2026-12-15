@@ -38,6 +38,24 @@ export interface ValidationIssue {
   message: string;
 }
 
+/** Matches of one week grouped by `pod_number` (stand-alone matches, whose number is null, are left out). */
+function groupByPod(matches: DraftScheduleMatch[]): Map<number, DraftScheduleMatch[]> {
+  const pods = new Map<number, DraftScheduleMatch[]>();
+  for (const m of matches) {
+    if (m.pod_number == null) continue;
+    pods.set(m.pod_number, [...(pods.get(m.pod_number) ?? []), m]);
+  }
+  return pods;
+}
+
+/** A week's scheduling units: each stand-alone match, and each pod (its matches collapsed to one,
+ * since the same four players play every game of a pod). A player's weekly load is the number of
+ * units they are in. */
+function scheduleUnits(matches: DraftScheduleMatch[]): DraftScheduleMatch[] {
+  const podFirst = [...groupByPod(matches).values()].map((podMatches) => podMatches[0]);
+  return [...matches.filter((m) => m.pod_number == null), ...podFirst];
+}
+
 export interface IntegrityResult {
   ok: boolean;
   issues: ValidationIssue[];
@@ -65,6 +83,8 @@ export function validateDraftIntegrity(weeks: DraftScheduleWeek[], rosterPlayerI
 
     const seenMatchNumbers = new Set<number>();
     const appearances = countAppearances(week.matches);
+    const units = scheduleUnits(week.matches);
+    const unitAppearances = countAppearances(units);
 
     for (const m of week.matches) {
       if (seenMatchNumbers.has(m.match_number)) {
@@ -95,11 +115,21 @@ export function validateDraftIntegrity(weeks: DraftScheduleWeek[], rosterPlayerI
       }
     }
 
-    for (const [playerId, count] of appearances) {
+    for (const [podNumber, podMatches] of groupByPod(week.matches)) {
+      const players = podMatches.map((m) => [...m.shirts, ...m.skins].sort((a, b) => a - b).join(','));
+      if (podMatches.length !== 2 || players[0] !== players[1]) {
+        issues.push({
+          week_number: week.week_number,
+          message: `Week ${week.week_number}: pod ${podNumber} must be exactly 2 matches between the same 4 players`,
+        });
+      }
+    }
+
+    for (const [playerId, count] of unitAppearances) {
       if (count > 2) {
         issues.push({
           week_number: week.week_number,
-          message: `Week ${week.week_number}: player ${playerId} appears in ${count} matches (2 max, for a doubleheader)`,
+          message: `Week ${week.week_number}: player ${playerId} appears in ${count} matches or pods (2 max, for a doubleheader)`,
         });
       }
     }

@@ -85,6 +85,61 @@ async function main() {
     assert.equal(result.ok, true);
   });
 
+  await test('validateDraftIntegrity — a pod of two matches between the same four counts as one unit', () => {
+    const weeks: DraftScheduleWeek[] = [
+      {
+        week_number: 1,
+        bye_player_ids: [],
+        matches: [
+          { match_number: 1, shirts: [1, 2], skins: [3, 4], pod_number: 1 },
+          { match_number: 2, shirts: [1, 3], skins: [2, 4], pod_number: 1 },
+          { match_number: 3, shirts: [1, 5], skins: [6, 7], pod_number: 2 },
+          { match_number: 4, shirts: [1, 6], skins: [5, 7], pod_number: 2 },
+        ],
+      },
+    ];
+    // Player 1 plays four matches but is in two pods.
+    assert.equal(validateDraftIntegrity(weeks, [1, 2, 3, 4, 5, 6, 7]).ok, true);
+  });
+
+  await test('validateDraftIntegrity — a third pod for one player in a week is flagged', () => {
+    const pod = (n: number, others: number[]) => [
+      { match_number: n * 2 - 1, shirts: [1, others[0]] as [number, number], skins: [others[1], others[2]] as [number, number], pod_number: n },
+      { match_number: n * 2, shirts: [1, others[1]] as [number, number], skins: [others[0], others[2]] as [number, number], pod_number: n },
+    ];
+    const weeks: DraftScheduleWeek[] = [
+      { week_number: 1, bye_player_ids: [], matches: [...pod(1, [2, 3, 4]), ...pod(2, [5, 6, 7]), ...pod(3, [8, 9, 10])] },
+    ];
+    const result = validateDraftIntegrity(weeks, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+    assert.equal(result.ok, false);
+    assert.ok(result.issues.some((i) => i.message.includes('appears in 3 matches or pods')));
+  });
+
+  await test('validateDraftIntegrity — a pod that is not two matches between the same four is flagged', () => {
+    const weeks: DraftScheduleWeek[] = [
+      {
+        week_number: 1,
+        bye_player_ids: [],
+        matches: [
+          { match_number: 1, shirts: [1, 2], skins: [3, 4], pod_number: 1 },
+          { match_number: 2, shirts: [1, 5], skins: [3, 4], pod_number: 1 },
+          { match_number: 3, shirts: [2, 6], skins: [3, 7], pod_number: 2 },
+        ],
+      },
+    ];
+    const result = validateDraftIntegrity(weeks, [1, 2, 3, 4, 5, 6, 7]);
+    assert.equal(result.ok, false);
+    assert.ok(result.issues.some((i) => i.message.includes('pod 1 must be exactly 2 matches')));
+    assert.ok(result.issues.some((i) => i.message.includes('pod 2 must be exactly 2 matches')));
+  });
+
+  await test('validateDraftIntegrity — multiple byes in a week are fine, a duplicate bye is not', () => {
+    const base = { week_number: 1, matches: [{ match_number: 1, shirts: [1, 2], skins: [3, 4] }] as DraftScheduleWeek['matches'] };
+    assert.equal(validateDraftIntegrity([{ ...base, bye_player_ids: [5, 6] }], [1, 2, 3, 4, 5, 6]).ok, true);
+    const dup = validateDraftIntegrity([{ ...base, bye_player_ids: [5, 5] }], [1, 2, 3, 4, 5, 6]);
+    assert.ok(dup.issues.some((i) => i.message.includes('listed more than once')));
+  });
+
   await test('validateDraftIntegrity — flags a bye player who also appears in a match, untagged (spans the whole week)', () => {
     const weeks: DraftScheduleWeek[] = [
       { week_number: 1, bye_player_ids: [1], matches: [{ match_number: 1, shirts: [1, 2], skins: [3, 4] }] },
