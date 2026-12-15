@@ -12,7 +12,7 @@ export type { RosterStat, MatchWithRoster, WeekWithMatches, SeasonWeekNavEntry }
 type RosterStatRow = Omit<RosterStat, 'player_name'>;
 
 type EmbeddedMatch = Match & { player_match_stats: RosterStatRow[] };
-type EmbeddedWeek = Week & { matches: EmbeddedMatch[] };
+type EmbeddedWeek = Week & { week_byes: { player_id: number }[]; matches: EmbeddedMatch[] };
 
 function buildRosterStats(roster: RosterStatRow[], faction: Faction, players: Map<number, { name: string }>): RosterStat[] {
   return roster
@@ -45,7 +45,7 @@ export const getSeasonSchedule = persistentQuery('getSeasonSchedule', async (
   const db = client ?? getAdminClient();
   let weeksQuery = db
     .from('weeks')
-    .select('*, matches(*, player_match_stats(*))')
+    .select('*, week_byes(player_id), matches(*, player_match_stats(*))')
     .eq('season_id', seasonId);
   // Only the weeks up to `throughWeek` — a page that needs everything *so far* (a week's standings
   // movement) skips the rest.
@@ -63,12 +63,12 @@ export const getSeasonSchedule = persistentQuery('getSeasonSchedule', async (
   const weekRows = (weeks ?? []) as unknown as EmbeddedWeek[];
 
   return weekRows.map((w) => {
-    const { matches, ...weekFields } = w;
+    const { matches, week_byes, ...weekFields } = w;
     return {
       ...weekFields,
-      bye_player_name: w.bye_player_id
-        ? players.get(w.bye_player_id)?.name ?? null
-        : null,
+      byes: week_byes
+        .map((b) => ({ player_id: b.player_id, player_name: players.get(b.player_id)?.name ?? `#${b.player_id}` }))
+        .sort((a, b) => a.player_name.localeCompare(b.player_name)),
       matches: matches.map((m): MatchWithRoster => {
         const { player_match_stats: roster, ...matchFields } = m;
         const shirtsStats = buildRosterStats(roster, 'SHIRTS', players);

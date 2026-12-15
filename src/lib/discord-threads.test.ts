@@ -62,7 +62,7 @@ function podFakeDb() {
 // stays in the mix for the cross-round sweep test below.
 function splitRoundFakeDb() {
   const db = podFakeDb();
-  db.weeks = [...db.weeks, { id: 15, season_id: 2, week_number: 2, bye_player_id: null }];
+  db.weeks = [...db.weeks, { id: 15, season_id: 2, week_number: 2 }];
   db.matches = [
     ...db.matches,
     { ...db.matches.find((m) => m.id === 200)!, id: 210, week_id: 15, match_number: 1, final_score: null },

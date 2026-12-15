@@ -32,21 +32,29 @@ interface Props {
 
 type SlotKey = 'shirts0' | 'shirts1' | 'skins0' | 'skins1';
 
-/** A week counts as edited if its bye or any match slot differs from the last-saved draft it was
+/** Whether two bye lists hold the same players, in any order. */
+function sameIds(a: number[], b: number[]): boolean {
+  return a.length === b.length && a.every((id) => b.includes(id));
+}
+
+/** A week counts as edited if its byes or any match slot differs from the last-saved draft it was
  * loaded from — matched by week_number/match_number rather than array position, since neither is
  * reorderable by the user but identity-by-key is the more robust comparison either way. Drives the
  * per-week "Edited" badge and the regenerate warning below. */
 function isWeekEdited(week: DraftScheduleWeek, initialWeeks: DraftScheduleWeek[]): boolean {
   const original = initialWeeks.find((w) => w.week_number === week.week_number);
   if (!original) return true;
-  if (original.bye_player_id !== week.bye_player_id) return true;
+  if (!sameIds(original.bye_player_ids, week.bye_player_ids)) return true;
   if (original.matches.length !== week.matches.length) return true;
 
   const originalByMatch = new Map(original.matches.map((m) => [m.match_number, m]));
   return week.matches.some((m) => {
     const om = originalByMatch.get(m.match_number);
     if (!om) return true;
-    return om.shirts[0] !== m.shirts[0] || om.shirts[1] !== m.shirts[1] || om.skins[0] !== m.skins[0] || om.skins[1] !== m.skins[1];
+    return (
+      (om.pod_number ?? null) !== (m.pod_number ?? null) ||
+      om.shirts[0] !== m.shirts[0] || om.shirts[1] !== m.shirts[1] || om.skins[0] !== m.skins[0] || om.skins[1] !== m.skins[1]
+    );
   });
 }
 
@@ -155,6 +163,10 @@ export function SeasonScheduleDraftEditor({ seasonId, players, initialWeeks, ini
   );
 
   const busy = busyAction !== null;
+
+  function setWeekByes(weekNumber: number, byeIds: number[]) {
+    setWeeks((prev) => prev.map((w) => (w.week_number === weekNumber ? { ...w, bye_player_ids: byeIds } : w)));
+  }
 
   /** Shared fetch/parse/error-report shape behind all four mutation actions below — returns the
    * parsed body on success, or null (having already called setError) on failure. */
@@ -277,22 +289,38 @@ export function SeasonScheduleDraftEditor({ seasonId, players, initialWeeks, ini
                     </span>
                   )}
                 </div>
-                <label className="flex items-center gap-1.5 font-mono text-[10px] text-[var(--color-text-secondary)]">
-                  Bye
+                <div className="flex items-center gap-1.5 flex-wrap font-mono text-[10px] text-[var(--color-text-secondary)]">
+                  {week.bye_player_ids.length === 1 ? 'Bye' : 'Byes'}
+                  {week.bye_player_ids.map((id) => (
+                    <span
+                      key={id}
+                      className="inline-flex items-center gap-1 px-1.5 py-0.5 border border-[var(--color-border-primary)] text-[var(--color-text-primary)]"
+                    >
+                      {playerName.get(id) ?? id}
+                      <button
+                        type="button"
+                        aria-label={`Remove ${playerName.get(id) ?? id} from the byes`}
+                        onClick={() => setWeekByes(week.week_number, week.bye_player_ids.filter((b) => b !== id))}
+                        className="text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]"
+                      >
+                        ×
+                      </button>
+                    </span>
+                  ))}
                   <select
-                    value={week.bye_player_id ?? ''}
+                    value=""
+                    aria-label={`Add a bye to week ${week.week_number}`}
                     onChange={(e) => {
-                      const v = e.target.value ? Number(e.target.value) : null;
-                      setWeeks((prev) => prev.map((w) => (w.week_number === week.week_number ? { ...w, bye_player_id: v } : w)));
+                      if (e.target.value) setWeekByes(week.week_number, [...week.bye_player_ids, Number(e.target.value)]);
                     }}
                     className="font-mono text-[12px] px-2 py-1 border border-[var(--color-border-primary)] bg-[var(--color-bg-secondary)] text-[var(--color-text-primary)] focus:outline-none focus:border-[var(--color-text-secondary)]"
                   >
-                    <option value="">— none —</option>
-                    {players.map((p) => (
+                    <option value="">+ add bye</option>
+                    {players.filter((p) => !week.bye_player_ids.includes(p.id)).map((p) => (
                       <option key={p.id} value={p.id}>{p.name}</option>
                     ))}
                   </select>
-                </label>
+                </div>
               </div>
 
               <ErrorText error={weekLevelIssues.map((issue) => issue.message)} />

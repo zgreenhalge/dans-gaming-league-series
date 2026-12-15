@@ -31,7 +31,8 @@ export interface MatchWithRoster extends Match {
 }
 
 export interface WeekWithMatches extends Week {
-  bye_player_name: string | null;
+  /** Players with no match this week, by name. */
+  byes: { player_id: number; player_name: string }[];
   matches: MatchWithRoster[];
 }
 

@@ -37,12 +37,15 @@ export const SEASONS: Row[] = [
 // ─── Weeks ─────────────────────────────────────────────────────────────────
 
 export const WEEKS: Row[] = [
-  { id: 10, season_id: 1, week_number: 1, bye_player_id: null },
-  { id: 11, season_id: 1, week_number: 2, bye_player_id: 5 },
-  { id: 12, season_id: 2, week_number: 1, bye_player_id: null },
-  { id: 13, season_id: 3, week_number: 1, bye_player_id: null },
-  { id: 14, season_id: 4, week_number: 1, bye_player_id: null },
+  { id: 10, season_id: 1, week_number: 1 },
+  { id: 11, season_id: 1, week_number: 2 },
+  { id: 12, season_id: 2, week_number: 1 },
+  { id: 13, season_id: 3, week_number: 1 },
+  { id: 14, season_id: 4, week_number: 1 },
 ];
+
+/** Player 5 sits out week id 11. */
+export const WEEK_BYES: Row[] = [{ week_id: 11, player_id: 5 }];
 
 // ─── Players ───────────────────────────────────────────────────────────────
 // 1-5: normal players with full EHOG history. 6: seed_ehog-only fallback (no rating_history rows).
@@ -457,10 +460,13 @@ export const SEASON_PLAYERS: Row[] = [
 // A single-week draft for Season 6 (id 3) — one bye (player 5) and one match (shirts 1+2 vs
 // skins 3+4). Season 5 (id 1) deliberately has no draft rows, exercising the "no draft yet" path.
 
-export const SEASON_SCHEDULE_DRAFT_WEEKS: Row[] = [{ id: 1, season_id: 3, week_number: 1, bye_player_id: 5 }];
+export const SEASON_SCHEDULE_DRAFT_WEEKS: Row[] = [{ id: 1, season_id: 3, week_number: 1 }];
+
+/** Player 5 sits out draft week id 1. */
+export const SEASON_SCHEDULE_DRAFT_BYES: Row[] = [{ draft_week_id: 1, player_id: 5 }];
 
 export const SEASON_SCHEDULE_DRAFT_MATCHES: Row[] = [
-  { id: 1, draft_week_id: 1, match_number: 1, shirts_player1_id: 1, shirts_player2_id: 2, skins_player1_id: 3, skins_player2_id: 4 },
+  { id: 1, draft_week_id: 1, match_number: 1, shirts_player1_id: 1, shirts_player2_id: 2, skins_player1_id: 3, skins_player2_id: 4, pod_number: null },
 ];
 
 // ─── Assembly ────────────────────────────────────────────────────────────
@@ -469,6 +475,7 @@ export function buildFakeDb(): FakeDb {
   return {
     seasons: SEASONS,
     weeks: WEEKS,
+    week_byes: WEEK_BYES,
     matches: [...MATCHES, ...PAGINATION_FILLER_MATCHES],
     players: PLAYERS,
     player_match_stats: PLAYER_MATCH_STATS,
@@ -490,6 +497,7 @@ export function buildFakeDb(): FakeDb {
     player_name_history: PLAYER_NAME_HISTORY,
     season_players: SEASON_PLAYERS,
     season_schedule_draft_weeks: SEASON_SCHEDULE_DRAFT_WEEKS,
+    season_schedule_draft_byes: SEASON_SCHEDULE_DRAFT_BYES,
     season_schedule_draft_matches: SEASON_SCHEDULE_DRAFT_MATCHES,
   };
 }

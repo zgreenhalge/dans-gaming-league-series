@@ -55,8 +55,8 @@ function makeDb(): FakeDb {
       { id: 21, name: 'Season 50 Gauntlet', status: 'ACTIVE', is_gauntlet: true, target_win_rounds: 13 },
     ],
     weeks: [
-      { id: 10, season_id: 20, week_number: 1, bye_player_id: null },
-      { id: 11, season_id: 21, week_number: 1, bye_player_id: null },
+      { id: 10, season_id: 20, week_number: 1 },
+      { id: 11, season_id: 21, week_number: 1 },
     ],
     matches: [
       { id: READY_MATCH_ID, week_id: 10, match_number: 1, final_score: null, is_playoff_game: false, round_history: null, ...vetoCompleteFields() },

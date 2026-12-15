@@ -58,8 +58,8 @@ function makeDb(): FakeDb {
       { id: 2, name: 'Season 60', is_gauntlet: false, map_pool: MAP_POOL, status: 'ACTIVE' },
     ],
     weeks: [
-      { id: 1, season_id: 1, week_number: 1, bye_player_id: null },
-      { id: 2, season_id: 2, week_number: 1, bye_player_id: null },
+      { id: 1, season_id: 1, week_number: 1 },
+      { id: 2, season_id: 2, week_number: 1 },
     ],
     matches: [
       { id: GAUNTLET_MATCH_ID, week_id: 1, match_number: 1, final_score: null, scheduled_at: '2026-01-01T00:00:00.000Z', shirts_ban: null, shirts_ban2: null, skins_ban1: null, skins_ban2: null, shirts_pick: null, skins_starting_side: null },

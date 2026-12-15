@@ -17,9 +17,10 @@ import { isPlayedScore } from '../util';
 
 type RpcWeek = {
   week_number: number;
-  bye_player_id: number | null;
+  bye_player_ids: number[];
   matches: {
     match_number: number;
+    pod_number?: number | null;
     shirts_player1_id: number;
     shirts_player2_id: number;
     skins_player1_id: number;
@@ -50,16 +51,18 @@ function draftMatchesOf(db: FakeDb, draftWeekId: unknown): Row[] {
   return (db.season_schedule_draft_matches ?? []).filter((m) => m.draft_week_id === draftWeekId);
 }
 
-/** Deletes a season's draft (matches, then weeks) — the shared body behind the `generate` and
+/** Deletes a season's draft (byes and matches, then weeks) — the shared body behind the `generate` and
  * `delete` fakes below, mirroring the real functions' own shared delete sequence. */
 export function deleteDraft(db: FakeDb, seasonId: number): void {
   const weekIds = draftWeeksOf(db, seasonId).map((w) => w.id);
+  db.season_schedule_draft_byes = (db.season_schedule_draft_byes ?? []).filter((b) => !weekIds.includes(b.draft_week_id));
   db.season_schedule_draft_matches = (db.season_schedule_draft_matches ?? []).filter((m) => !weekIds.includes(m.draft_week_id));
   db.season_schedule_draft_weeks = (db.season_schedule_draft_weeks ?? []).filter((w) => w.season_id !== seasonId);
 }
 
 function insertDraft(db: FakeDb, seasonId: number, weeks: RpcWeek[]): void {
   db.season_schedule_draft_weeks ??= [];
+  db.season_schedule_draft_byes ??= [];
   db.season_schedule_draft_matches ??= [];
   for (const week of weeks) {
     const weekId = nextId(db.season_schedule_draft_weeks);
@@ -67,13 +70,14 @@ function insertDraft(db: FakeDb, seasonId: number, weeks: RpcWeek[]): void {
       id: weekId,
       season_id: seasonId,
       week_number: week.week_number,
-      bye_player_id: week.bye_player_id,
     });
+    for (const playerId of week.bye_player_ids) db.season_schedule_draft_byes.push({ draft_week_id: weekId, player_id: playerId });
     for (const match of week.matches) {
       db.season_schedule_draft_matches.push({
         id: nextId(db.season_schedule_draft_matches),
         draft_week_id: weekId,
         match_number: match.match_number,
+        pod_number: match.pod_number ?? null,
         shirts_player1_id: match.shirts_player1_id,
         shirts_player2_id: match.shirts_player2_id,
         skins_player1_id: match.skins_player1_id,
@@ -121,7 +125,8 @@ function makeSave(): RpcHandler {
       if (!weekRow) {
         throw new Error(`save_season_schedule_draft: no draft week ${week.week_number} exists for season ${seasonId}`);
       }
-      weekRow.bye_player_id = week.bye_player_id;
+      db.season_schedule_draft_byes = (db.season_schedule_draft_byes ?? []).filter((b) => b.draft_week_id !== weekRow.id);
+      for (const playerId of week.bye_player_ids) db.season_schedule_draft_byes.push({ draft_week_id: weekRow.id, player_id: playerId });
 
       for (const match of week.matches) {
         const matchRow = draftMatchesOf(db, weekRow.id).find((m) => m.match_number === match.match_number);
@@ -130,6 +135,7 @@ function makeSave(): RpcHandler {
             `save_season_schedule_draft: no draft match ${match.match_number} in week ${week.week_number} exists for season ${seasonId}`,
           );
         }
+        matchRow.pod_number = match.pod_number ?? null;
         matchRow.shirts_player1_id = match.shirts_player1_id;
         matchRow.shirts_player2_id = match.shirts_player2_id;
         matchRow.skins_player1_id = match.skins_player1_id;
@@ -157,8 +163,10 @@ function makeConfirm(): RpcHandler {
 
     for (const week of args.p_weeks as RpcWeek[]) {
       const weekId = nextId(db.weeks);
-      db.weeks.push({ id: weekId, season_id: seasonId, week_number: week.week_number, bye_player_id: week.bye_player_id });
+      db.weeks.push({ id: weekId, season_id: seasonId, week_number: week.week_number });
       weeksCreated++;
+      db.week_byes ??= [];
+      for (const playerId of week.bye_player_ids) db.week_byes.push({ week_id: weekId, player_id: playerId });
 
       for (const match of week.matches) {
         const matchId = nextId(db.matches);
@@ -166,6 +174,7 @@ function makeConfirm(): RpcHandler {
           id: matchId,
           week_id: weekId,
           match_number: match.match_number,
+          pod_number: match.pod_number ?? null,
           is_playoff_game: false,
           final_score: null,
           skins_pick: null,
@@ -209,6 +218,7 @@ function makeRollback(): RpcHandler {
     const deletableMatchIds = (db.matches ?? []).filter((m) => deletableWeekIds.includes(m.week_id)).map((m) => m.id);
     db.player_match_stats = (db.player_match_stats ?? []).filter((s) => !deletableMatchIds.includes(s.match_id));
     db.matches = (db.matches ?? []).filter((m) => !deletableMatchIds.includes(m.id));
+    db.week_byes = (db.week_byes ?? []).filter((b) => !deletableWeekIds.includes(b.week_id));
     db.weeks = (db.weeks ?? []).filter((w) => !deletableWeekIds.includes(w.id));
 
     return { status: 'rolled-back', weeks_deleted: deletableWeekIds.length, protected_week_numbers: protectedWeekNumbers };

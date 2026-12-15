@@ -100,7 +100,7 @@ function playedSeasonFixture(overrides: Partial<FakeDb['seasons'][number]> = {})
   return {
     players: makePlayers([1, 2, 3, 4]),
     seasons: [{ id: 20, name: 'Season 80', status: 'ACTIVE', is_gauntlet: false, target_win_rounds: 13, ...overrides }],
-    weeks: [{ id: 1, season_id: 20, week_number: 1, bye_player_id: null }],
+    weeks: [{ id: 1, season_id: 20, week_number: 1 }],
     matches: [{ id: 100, week_id: 1, match_number: 1, final_score: '13-9' }],
     player_season_leaderboard: leaderboardFor(20, [1, 2, 3, 4]),
     gauntlet_pods: [],
@@ -184,7 +184,7 @@ function decidedGauntletFixture(): FakeDb {
       { id: 30, name: 'Season 90', status: 'ACTIVE', is_gauntlet: false, target_win_rounds: 13 },
       { id: 31, name: 'Season 90 Gauntlet', status: 'ACTIVE', is_gauntlet: true, target_win_rounds: 13 },
     ],
-    weeks: [{ id: 1, season_id: 31, week_number: 1, bye_player_id: null }],
+    weeks: [{ id: 1, season_id: 31, week_number: 1 }],
     matches: [
       { id: 100, week_id: 1, match_number: 1, final_score: '13-9' },
       { id: 101, week_id: 1, match_number: 2, final_score: '13-11' },

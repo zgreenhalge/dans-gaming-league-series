@@ -71,7 +71,7 @@ function addGauntletSideHistory(db: FakeDb, count: number): void {
   const GAUNTLET_SEASON_ID = 2;
   const GAUNTLET_WEEK_ID = 50;
   db.seasons.push({ id: GAUNTLET_SEASON_ID, name: 'Season 19 Gauntlet', status: 'ARCHIVED', is_gauntlet: true, target_win_rounds: 13 });
-  db.weeks.push({ id: GAUNTLET_WEEK_ID, season_id: GAUNTLET_SEASON_ID, week_number: 1, bye_player_id: null });
+  db.weeks.push({ id: GAUNTLET_WEEK_ID, season_id: GAUNTLET_SEASON_ID, week_number: 1 });
   for (let i = 0; i < count; i++) {
     const matchId = 500 + i;
     db.matches.push({ id: matchId, week_id: GAUNTLET_WEEK_ID, match_number: i + 1, final_score: '13-9', is_playoff_game: true });
@@ -101,10 +101,13 @@ async function persistFirstWeeks(client: ReturnType<typeof installFixture>, coun
   for (const week of plan) {
     const { data: weekRow } = await client
       .from('season_schedule_draft_weeks')
-      .insert({ season_id: SEASON_ID, week_number: week.week, bye_player_id: week.byePlayerIds[0] ?? null })
+      .insert({ season_id: SEASON_ID, week_number: week.week })
       .select('id')
       .single();
     const weekId = (weekRow as { id: number }).id;
+    if (week.byePlayerIds.length > 0) {
+      await client.from('season_schedule_draft_byes').insert(week.byePlayerIds.map((player_id) => ({ draft_week_id: weekId, player_id })));
+    }
     await client.from('season_schedule_draft_matches').insert(
       week.matches.map((m, i) => ({
         draft_week_id: weekId,
@@ -125,7 +128,7 @@ function prefixWhereEveryPairMeets(): number {
   for (let count = 1; count <= plan.length; count++) {
     const weeks = plan.slice(0, count).map((w) => ({
       week_number: w.week,
-      bye_player_id: w.byePlayerIds[0] ?? null,
+      bye_player_ids: w.byePlayerIds,
       matches: w.matches.map((m, i) => ({ match_number: i + 1, shirts: m.shirts, skins: m.skins })),
     }));
     const meets = validateDraftCompleteness(weeks, ROSTER, 'every-pair-meets').complete;
@@ -158,20 +161,20 @@ async function main() {
     await generateSeasonScheduleDraft(client as never, SEASON_ID, ROSTER);
     // Hand-edit a bye so a stale leftover from the first generation would be detectable.
     const firstWeek1 = draftWeeksOf(db).find((w) => w.week_number === 1)!;
-    firstWeek1.bye_player_id = -1;
+    db.season_schedule_draft_byes.push({ draft_week_id: firstWeek1.id, player_id: -1 });
 
     await generateSeasonScheduleDraft(client as never, SEASON_ID, ROSTER);
     const secondWeekIds = draftWeeksOf(db).map((w) => w.id);
 
     assert.equal(secondWeekIds.length, expectedWeekCount);
-    assert.ok(draftWeeksOf(db).every((w) => w.bye_player_id !== -1), 'the hand-edited leftover from the first generation must be gone');
+    assert.ok(db.season_schedule_draft_byes.every((b) => b.player_id !== -1), 'the hand-edited leftover from the first generation must be gone');
     // Old matches referencing the deleted week rows must not linger.
     assert.ok(db.season_schedule_draft_matches.every((m) => secondWeekIds.includes(m.draft_week_id)));
   });
 
   await test('generateSeasonScheduleDraft: refuses once the season has a real (materialized) schedule', async () => {
     const db = makeDb();
-    db.weeks.push({ id: 999, season_id: SEASON_ID, week_number: 1, bye_player_id: null });
+    db.weeks.push({ id: 999, season_id: SEASON_ID, week_number: 1 });
     const client = installFixture(db);
     await assert.rejects(() => generateSeasonScheduleDraft(client as never, SEASON_ID, ROSTER), ScheduleAlreadyMaterializedError);
   });
@@ -223,7 +226,7 @@ async function main() {
 
   await test('deleteSeasonScheduleDraft: refuses once the season has a real schedule', async () => {
     const db = makeDb();
-    db.weeks.push({ id: 999, season_id: SEASON_ID, week_number: 1, bye_player_id: null });
+    db.weeks.push({ id: 999, season_id: SEASON_ID, week_number: 1 });
     const client = installFixture(db);
     await assert.rejects(() => deleteSeasonScheduleDraft(client as never, SEASON_ID), ScheduleAlreadyMaterializedError);
   });
@@ -238,8 +241,8 @@ async function main() {
 
     // Two weeks claiming the same week_number is a duplicate-week integrity violation.
     const badWeeks: DraftScheduleWeek[] = [
-      { week_number: 1, bye_player_id: null, matches: [{ match_number: 1, shirts: [1, 2], skins: [3, 4] }] },
-      { week_number: 1, bye_player_id: null, matches: [{ match_number: 1, shirts: [1, 2], skins: [3, 4] }] },
+      { week_number: 1, bye_player_ids: [], matches: [{ match_number: 1, shirts: [1, 2], skins: [3, 4] }] },
+      { week_number: 1, bye_player_ids: [], matches: [{ match_number: 1, shirts: [1, 2], skins: [3, 4] }] },
     ];
     const result = await saveSeasonScheduleDraft(client as never, SEASON_ID, badWeeks);
     assert.equal(result.ok, false);
@@ -253,12 +256,14 @@ async function main() {
     const week1 = draftWeeksOf(db).find((w) => w.week_number === 1)!;
     const match1 = draftMatchesOf(db, week1.id).find((m) => m.match_number === 1)!;
 
-    const edited: DraftScheduleWeek[] = [{ week_number: 1, bye_player_id: 7, matches: [{ match_number: 1, shirts: [1, 3], skins: [2, 4] }] }];
+    const edited: DraftScheduleWeek[] = [{ week_number: 1, bye_player_ids: [7], matches: [{ match_number: 1, shirts: [1, 3], skins: [2, 4] }] }];
     const result = await saveSeasonScheduleDraft(client as never, SEASON_ID, edited);
     assert.deepEqual(result, { ok: true });
 
-    const updatedWeek = db.season_schedule_draft_weeks.find((w) => w.id === week1.id)!;
-    assert.equal(updatedWeek.bye_player_id, 7);
+    assert.deepEqual(
+      db.season_schedule_draft_byes.filter((b) => b.draft_week_id === week1.id).map((b) => b.player_id),
+      [7],
+    );
     const updatedMatch = db.season_schedule_draft_matches.find((m) => m.id === match1.id)!;
     assert.deepEqual(
       [updatedMatch.shirts_player1_id, updatedMatch.shirts_player2_id, updatedMatch.skins_player1_id, updatedMatch.skins_player2_id],
@@ -271,13 +276,13 @@ async function main() {
     const client = installFixture(db);
     await generateSeasonScheduleDraft(client as never, SEASON_ID, ROSTER);
 
-    const edited: DraftScheduleWeek[] = [{ week_number: 999, bye_player_id: null, matches: [] }];
+    const edited: DraftScheduleWeek[] = [{ week_number: 999, bye_player_ids: [], matches: [] }];
     await assert.rejects(() => saveSeasonScheduleDraft(client as never, SEASON_ID, edited), /no draft week 999 exists/);
   });
 
   await test('saveSeasonScheduleDraft: refuses once the season has a real schedule', async () => {
     const db = makeDb();
-    db.weeks.push({ id: 999, season_id: SEASON_ID, week_number: 1, bye_player_id: null });
+    db.weeks.push({ id: 999, season_id: SEASON_ID, week_number: 1 });
     const client = installFixture(db);
     await assert.rejects(() => saveSeasonScheduleDraft(client as never, SEASON_ID, []), ScheduleAlreadyMaterializedError);
   });
@@ -293,7 +298,7 @@ async function main() {
 
   await test('confirmSeasonScheduleDraft: already-materialized once the season has real weeks', async () => {
     const db = makeDb();
-    db.weeks.push({ id: 999, season_id: SEASON_ID, week_number: 1, bye_player_id: null });
+    db.weeks.push({ id: 999, season_id: SEASON_ID, week_number: 1 });
     const client = installFixture(db);
     const result = await confirmSeasonScheduleDraft(client as never, SEASON_ID);
     assert.deepEqual(result, { status: 'already-materialized' });
@@ -325,7 +330,7 @@ async function main() {
 
   await test('generateSeasonScheduleDraft: a refused (materialized) season keeps its requirement', async () => {
     const db = makeDb();
-    db.weeks.push({ id: 999, season_id: SEASON_ID, week_number: 1, bye_player_id: null });
+    db.weeks.push({ id: 999, season_id: SEASON_ID, week_number: 1 });
     const client = installFixture(db);
     await assert.rejects(
       () => generateSeasonScheduleDraft(client as never, SEASON_ID, ROSTER, { requirement: 'none' }),

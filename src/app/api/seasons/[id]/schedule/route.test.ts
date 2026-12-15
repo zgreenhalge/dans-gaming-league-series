@@ -25,6 +25,8 @@ function makeDb(): FakeDb {
     seasons: [{ id: SEASON_ID, name: 'Season 20', status: 'UPCOMING', is_gauntlet: false, map_pool: null, target_win_rounds: 13 }],
     season_players: ROSTER.map((id, i) => ({ id: i + 1, season_id: SEASON_ID, player_id: id })),
     season_schedule_draft_weeks: [],
+    season_schedule_draft_byes: [],
+    week_byes: [],
     season_schedule_draft_matches: [],
     weeks: [],
     matches: [],
@@ -49,7 +51,7 @@ const requirementOf = (db: FakeDb) => db.seasons.find((s) => s.id === SEASON_ID)
 /** The generated plan in the PATCH body's shape. */
 const PLAN_WEEKS = buildRosterSchedule(ROSTER).map((w) => ({
   week_number: w.week,
-  bye_player_id: w.byePlayerIds[0] ?? null,
+  bye_player_ids: w.byePlayerIds,
   matches: w.matches.map((m, i) => ({ match_number: i + 1, shirts: m.shirts, skins: m.skins })),
 }));
 

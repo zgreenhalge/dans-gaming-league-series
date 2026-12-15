@@ -44,8 +44,8 @@ function installFixture(rpcs = seasonDeleteRpcs): FakeDb {
       { id: 4, season_id: OTHER_UPCOMING_ID, player_id: PLAYER_ID },
     ],
     season_schedule_draft_weeks: [
-      { id: 1, season_id: UPCOMING_ID, week_number: 1, bye_player_id: null },
-      { id: 2, season_id: OTHER_UPCOMING_ID, week_number: 1, bye_player_id: null },
+      { id: 1, season_id: UPCOMING_ID, week_number: 1 },
+      { id: 2, season_id: OTHER_UPCOMING_ID, week_number: 1 },
     ],
     season_schedule_draft_matches: [
       { id: 1, draft_week_id: 1, match_number: 1 },

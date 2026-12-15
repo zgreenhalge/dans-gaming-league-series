@@ -3,8 +3,7 @@
     "id": 13,
     "season_id": 3,
     "week_number": 1,
-    "bye_player_id": null,
-    "bye_player_name": null,
+    "byes": [],
     "matches": [
       {
         "id": 400,

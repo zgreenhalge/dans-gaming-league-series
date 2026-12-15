@@ -33,8 +33,7 @@ async function main() {
     assert.equal(weeks.length, 1);
     const [week] = weeks;
     assert.equal(week.week_number, 1);
-    assert.equal(week.bye_player?.id, 5);
-    assert.equal(week.bye_player?.name, 'Erin');
+    assert.deepEqual(week.byes.map((p) => [p.id, p.name]), [[5, 'Erin']]);
     assert.equal(week.matches.length, 1);
     assert.deepEqual(week.matches[0].shirts.map((p) => p.id), [1, 2]);
     assert.deepEqual(week.matches[0].skins.map((p) => p.id), [3, 4]);
@@ -43,7 +42,7 @@ async function main() {
   await test('getSeasonScheduleDraft: a draft match referencing an unknown player_id throws', async () => {
     const db: FakeDb = {
       players: [{ id: 1, name: 'Solo' }],
-      season_schedule_draft_weeks: [{ id: 1, season_id: 50, week_number: 1, bye_player_id: null }],
+      season_schedule_draft_weeks: [{ id: 1, season_id: 50, week_number: 1 }],
       season_schedule_draft_matches: [
         { id: 1, draft_week_id: 1, match_number: 1, shirts_player1_id: 1, shirts_player2_id: 404, skins_player1_id: 1, skins_player2_id: 1 },
       ],
@@ -58,8 +57,8 @@ async function main() {
     assert.deepEqual(toDraftScheduleWeeks(weeks), [
       {
         week_number: 1,
-        bye_player_id: 5,
-        matches: [{ match_number: 1, shirts: [1, 2], skins: [3, 4] }],
+        bye_player_ids: [5],
+        matches: [{ match_number: 1, shirts: [1, 2], skins: [3, 4], pod_number: null }],
       },
     ]);
   });

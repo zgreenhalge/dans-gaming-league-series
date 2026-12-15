@@ -35,7 +35,7 @@ function installFixture(): FakeDb {
       { id: DRAFTED_ID, name: 'Season 3', status: 'UPCOMING', is_gauntlet: false, buy_in_amount: 10 },
       { id: CONFIRMED_ID, name: 'Season 4', status: 'UPCOMING', is_gauntlet: false, buy_in_amount: 10 },
     ],
-    season_schedule_draft_weeks: [{ id: 1, season_id: DRAFTED_ID, week_number: 1, bye_player_id: null }],
+    season_schedule_draft_weeks: [{ id: 1, season_id: DRAFTED_ID, week_number: 1 }],
     weeks: [{ id: 1, season_id: CONFIRMED_ID, week_number: 1 }],
   };
   const client = createFakeSupabaseClient(db, seasonBuyInRpcs);

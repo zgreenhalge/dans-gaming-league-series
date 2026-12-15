@@ -101,7 +101,7 @@ async function main() {
   await test('materializePod: a concurrent claim (match1_id already set) deletes the orphaned match1 and creates nothing else', async () => {
   const db: FakeDb = {
     seasons: [],
-    weeks: [{ id: 1, season_id: 20, week_number: 1, bye_player_id: null }],
+    weeks: [{ id: 1, season_id: 20, week_number: 1 }],
     matches: [],
     player_match_stats: [],
     // Already claimed by a "concurrent" winner.
@@ -125,7 +125,7 @@ async function main() {
   await test('materializePod: SHIRTS/SKINS choice favors whichever pair keeps real career balance closer to zero', async () => {
     const db: FakeDb = {
       seasons: [],
-      weeks: [{ id: 1, season_id: 10, week_number: 1, bye_player_id: null }],
+      weeks: [{ id: 1, season_id: 10, week_number: 1 }],
       matches: [
         { id: 800, week_id: 1, match_number: 1, final_score: '13-9', is_playoff_game: false },
         { id: 801, week_id: 1, match_number: 2, final_score: '13-11', is_playoff_game: false },
@@ -168,10 +168,10 @@ function twoPodFixture(): FakeDb {
       { id: 20, name: 'Season 9 Gauntlet', status: 'ACTIVE', is_gauntlet: true, target_win_rounds: 13 },
     ],
     weeks: [
-      { id: 1, season_id: 20, week_number: 1, bye_player_id: null },
+      { id: 1, season_id: 20, week_number: 1 },
       // A played week for the regular season (id 10) so isSeasonFullyPlayed() sees it as actually
       // done, matching its ARCHIVED status above.
-      { id: 2, season_id: 10, week_number: 1, bye_player_id: null },
+      { id: 2, season_id: 10, week_number: 1 },
     ],
     matches: [
       { id: 500, week_id: 1, match_number: 1, final_score: '13-9', is_playoff_game: true },
@@ -228,10 +228,10 @@ function twoPodFixture(): FakeDb {
       { id: 20, name: 'Season 9 Gauntlet', status: 'ACTIVE', is_gauntlet: true, target_win_rounds: 13 },
     ],
     weeks: [
-      { id: 1, season_id: 20, week_number: 1, bye_player_id: null },
+      { id: 1, season_id: 20, week_number: 1 },
       // A played week for the regular season (id 10) so isSeasonFullyPlayed() sees it as actually
       // done, matching its ARCHIVED status above.
-      { id: 2, season_id: 10, week_number: 1, bye_player_id: null },
+      { id: 2, season_id: 10, week_number: 1 },
     ],
     matches: [
       { id: 500, week_id: 1, match_number: 1, final_score: '13-9', is_playoff_game: true },
@@ -284,8 +284,8 @@ function twoPodFixture(): FakeDb {
       { id: 20, name: 'Season 9 Gauntlet', status: 'ACTIVE', is_gauntlet: true, target_win_rounds: 13 },
     ],
     weeks: [
-      { id: 1, season_id: 20, week_number: 1, bye_player_id: null },
-      { id: 2, season_id: 10, week_number: 1, bye_player_id: null },
+      { id: 1, season_id: 20, week_number: 1 },
+      { id: 2, season_id: 10, week_number: 1 },
     ],
     matches: [
       { id: 500, week_id: 1, match_number: 1, final_score: '13-9', is_playoff_game: true },
@@ -361,7 +361,7 @@ function draftFixtureDb(): FakeDb {
     seasons: [{ id: 30, name: 'Season 11', status: 'ARCHIVED', is_gauntlet: false, target_win_rounds: 13, map_pool: ['Foroglio', 'Vertigo', 'Cobblestone', 'Nuke', 'Inferno'] }],
     // A played week/match so isSeasonFullyPlayed() (the manual editor's materialization gate) sees
     // this regular season as actually done, matching its ARCHIVED status above.
-    weeks: [{ id: 1, season_id: 30, week_number: 1, bye_player_id: null }],
+    weeks: [{ id: 1, season_id: 30, week_number: 1 }],
     matches: [{ id: 1, week_id: 1, match_number: 1, final_score: '13-9' }],
     player_match_stats: [],
     gauntlet_pods: [],
@@ -520,7 +520,7 @@ function draftPod(overrides: Partial<DraftPod> & { key: string }): DraftPod {
         { id: 10, name: 'Season 12', status: 'ARCHIVED', is_gauntlet: false, target_win_rounds: 13 },
         { id: 20, name: 'Season 12 Gauntlet', status: 'ARCHIVED', is_gauntlet: true, target_win_rounds: 13 },
       ],
-      weeks: [{ id: 1, season_id: 10, week_number: 1, bye_player_id: null }],
+      weeks: [{ id: 1, season_id: 10, week_number: 1 }],
       matches: [{ id: 100, week_id: 1, match_number: 1, final_score: '13-9' }],
       player_season_leaderboard: [1, 2, 3, 4].map((id, i) => ({
         season_id: 10, player_id: id, player_name: `Player ${id}`, win_rate_percentage: 100 - i * 10,

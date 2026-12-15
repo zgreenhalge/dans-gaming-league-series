@@ -8,7 +8,7 @@ import { StageNavStrip } from '@/components/StageNavStrip';
 import { WeekScorecard } from '@/components/StageScorecard';
 import { WeekMatchCard } from '@/components/ScheduleList';
 import EmptyState from '@/components/EmptyState';
-import { PlayerName } from '@/components/PlayerName';
+import { WeekByes } from '@/components/WeekByes';
 import { RefreshOnServerState } from '@/components/RefreshOnServerState';
 import { getFirstGauntletRound, resolveWeekPage } from '@/lib/queries';
 import { authOptions } from '@/lib/authOptions';
@@ -69,12 +69,7 @@ export default async function WeekPage({ params }: { params: Promise<Params> }) 
           status={view.status}
           details={[
             win && `${fmtWindowDate(win.start)} – ${fmtWindowDate(win.end)}`,
-            week.bye_player_name && (
-              <span className="inline-flex items-center gap-1">
-                <span className="tracked">Bye</span>
-                <PlayerName name={week.bye_player_name} isMe={currentPlayerId !== null && week.bye_player_id === currentPlayerId} />
-              </span>
-            ),
+            week.byes.length > 0 && <WeekByes byes={week.byes} currentPlayerId={currentPlayerId} />,
           ]}
         />
         <div className="mb-6">

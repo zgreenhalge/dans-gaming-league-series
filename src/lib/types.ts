@@ -23,7 +23,6 @@ export interface Week {
   id: number;
   season_id: number;
   week_number: number;
-  bye_player_id: number | null;
 }
 
 /** How a single round was won. Drives the round-history strip icon. */
@@ -70,6 +69,8 @@ export interface Match {
   recording_url: string | null;
   /** Optional because older environments may predate the column (see `docs/replay.md`). */
   replay_status?: ReplayStatus | null;
+  /** Set when the match is one of a pod's two games: both share the pod's number within the week. */
+  pod_number?: number | null;
 }
 
 export interface Player {
@@ -97,16 +98,15 @@ export interface SeasonPlayer {
   player_id: number;
 }
 
-/** A regular season's editable matchup draft — mirrors `Week`/`Match` in shape (down to reusing
- * `bye_player_id` singular, since `doubleheaderPolicy: 'auto'` caps byes at one per week by
- * construction) but lives in its own tables until confirmed, so generating or hand-editing it
- * never touches real `weeks`/`matches` rows. See `season-schedule.ts` / `season-schedule-engine.ts`
- * for generation and `season-schedule-draft-engine.ts` for persistence. */
+/** A regular season's editable matchup draft — mirrors `Week`/`Match` in shape (its byes live in
+ * `season_schedule_draft_byes`, as a real week's do in `week_byes`) but lives in its own tables
+ * until confirmed, so generating or hand-editing it never touches real `weeks`/`matches` rows. See
+ * `season-schedule.ts` / `season-schedule-engine.ts` for generation and
+ * `season-schedule-draft-engine.ts` for persistence. */
 export interface SeasonScheduleDraftWeek {
   id: number;
   season_id: number;
   week_number: number;
-  bye_player_id: number | null;
 }
 
 export interface SeasonScheduleDraftMatch {
@@ -117,6 +117,7 @@ export interface SeasonScheduleDraftMatch {
   shirts_player2_id: number;
   skins_player1_id: number;
   skins_player2_id: number;
+  pod_number: number | null;
 }
 
 export interface PlayerMatchStat {

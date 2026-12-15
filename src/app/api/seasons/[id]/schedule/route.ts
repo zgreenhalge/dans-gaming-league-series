@@ -92,13 +92,15 @@ function isPlausibleDraftWeeks(value: unknown): value is DraftScheduleWeek[] {
       typeof w === 'object' &&
       w !== null &&
       typeof (w as DraftScheduleWeek).week_number === 'number' &&
-      ((w as DraftScheduleWeek).bye_player_id === null || typeof (w as DraftScheduleWeek).bye_player_id === 'number') &&
+      Array.isArray((w as DraftScheduleWeek).bye_player_ids) &&
+      (w as DraftScheduleWeek).bye_player_ids.every((id) => typeof id === 'number') &&
       Array.isArray((w as DraftScheduleWeek).matches) &&
       (w as DraftScheduleWeek).matches.every(
         (m) =>
           typeof m === 'object' &&
           m !== null &&
           typeof m.match_number === 'number' &&
+          (m.pod_number == null || typeof m.pod_number === 'number') &&
           Array.isArray(m.shirts) &&
           m.shirts.length === 2 &&
           m.shirts.every((id) => typeof id === 'number') &&

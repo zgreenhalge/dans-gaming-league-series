@@ -15,13 +15,16 @@ import { pairKey, collectCoveragePairs, countAppearances } from './season-schedu
 
 export interface DraftScheduleMatch {
   match_number: number;
+  /** Matches of one week with the same number form a pod; absent or null for a plain match. */
+  pod_number?: number | null;
   shirts: [number, number];
   skins: [number, number];
 }
 
 export interface DraftScheduleWeek {
   week_number: number;
-  bye_player_id: number | null;
+  /** Players sitting out the week. */
+  bye_player_ids: number[];
   matches: DraftScheduleMatch[];
 }
 
@@ -101,19 +104,22 @@ export function validateDraftIntegrity(weeks: DraftScheduleWeek[], rosterPlayerI
       }
     }
 
-    if (week.bye_player_id != null) {
-      if (appearances.has(week.bye_player_id)) {
+    for (const byeId of new Set(week.bye_player_ids)) {
+      if (appearances.has(byeId)) {
         issues.push({
           week_number: week.week_number,
-          message: `Week ${week.week_number}: player ${week.bye_player_id} is marked as the bye but also appears in a match`,
+          message: `Week ${week.week_number}: player ${byeId} is marked as a bye but also appears in a match`,
         });
       }
-      if (!rosterSet.has(week.bye_player_id)) {
+      if (!rosterSet.has(byeId)) {
         issues.push({
           week_number: week.week_number,
-          message: `Week ${week.week_number}: bye player ${week.bye_player_id} is not on the current roster`,
+          message: `Week ${week.week_number}: bye player ${byeId} is not on the current roster`,
         });
       }
+    }
+    if (new Set(week.bye_player_ids).size !== week.bye_player_ids.length) {
+      issues.push({ week_number: week.week_number, message: `Week ${week.week_number}: a bye player is listed more than once` });
     }
   }
 

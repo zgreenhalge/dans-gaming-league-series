@@ -77,9 +77,10 @@ function assertNotMaterialized(result: WriteRpcResult, seasonId: number): void {
 function toDraftWeeksPayload(weeks: DraftScheduleWeek[]) {
   return weeks.map((w) => ({
     week_number: w.week_number,
-    bye_player_id: w.bye_player_id,
+    bye_player_ids: w.bye_player_ids,
     matches: w.matches.map((m) => ({
       match_number: m.match_number,
+      pod_number: m.pod_number ?? null,
       shirts_player1_id: m.shirts[0],
       shirts_player2_id: m.shirts[1],
       skins_player1_id: m.skins[0],
@@ -115,27 +116,13 @@ export async function generateSeasonScheduleDraft(
   const [initialBalance, shortCountHistory] = await Promise.all([getSideBalance(playerIds), getShortCountHistory(playerIds)]);
   const plan = buildRosterSchedule(playerIds, { doubleheaderPolicy: options?.doubleheaderPolicy, initialBalance, shortCountHistory });
 
-  for (const week of plan) {
-    if (week.byePlayerIds.length > 1) {
-      // Should be unreachable — doubleheaderPolicy: 'auto' caps byes at one per week by
-      // construction, and 'never' is rejected by buildSeasonSchedule() whenever it wouldn't hold.
-      throw new Error(
-        `generateSeasonScheduleDraft: week ${week.week} has ${week.byePlayerIds.length} byes, but the draft schema only stores one (bye_player_id)`,
-      );
-    }
-  }
-
-  const payload = plan.map((week) => ({
-    week_number: week.week,
-    bye_player_id: week.byePlayerIds[0] ?? null,
-    matches: week.matches.map((m, i) => ({
-      match_number: i + 1,
-      shirts_player1_id: m.shirts[0],
-      shirts_player2_id: m.shirts[1],
-      skins_player1_id: m.skins[0],
-      skins_player2_id: m.skins[1],
+  const payload = toDraftWeeksPayload(
+    plan.map((week) => ({
+      week_number: week.week,
+      bye_player_ids: week.byePlayerIds,
+      matches: week.matches.map((m, i) => ({ match_number: i + 1, shirts: m.shirts, skins: m.skins })),
     })),
-  }));
+  );
 
   const { data, error } = await supabaseAdmin.rpc('generate_season_schedule_draft', {
     p_season_id: seasonId,

@@ -12,12 +12,12 @@ import { buildRosterSchedule, type PlayerWeekPlan } from './season-schedule-engi
 import { validateDraftIntegrity, validateDraftCompleteness, isCompletenessRequirement, MAX_GAME_COUNT_SPREAD, type DraftScheduleWeek } from './season-schedule-validation';
 import { test, report } from './test-support/miniTest';
 
-/** Test-only: buildRosterSchedule()'s pre-persistence array-of-byes shape down to the persisted
- * draft's singular bye_player_id — same translation generateSeasonScheduleDraft() does for real. */
+/** Test-only: buildRosterSchedule()'s pre-persistence week shape as the draft's `DraftScheduleWeek`
+ * — the same translation generateSeasonScheduleDraft() does for real. */
 function toDraftWeeks(plan: PlayerWeekPlan[]): DraftScheduleWeek[] {
   return plan.map((w) => ({
     week_number: w.week,
-    bye_player_id: w.byePlayerIds[0] ?? null,
+    bye_player_ids: w.byePlayerIds,
     matches: w.matches.map((m, i) => ({ match_number: i + 1, shirts: m.shirts, skins: m.skins })),
   }));
 }
@@ -42,7 +42,7 @@ async function main() {
 
   await test('validateDraftIntegrity — flags a self-paired match (duplicate player in one match), tagged with its match_number', () => {
     const weeks: DraftScheduleWeek[] = [
-      { week_number: 1, bye_player_id: null, matches: [{ match_number: 1, shirts: [1, 2], skins: [1, 3] }] },
+      { week_number: 1, bye_player_ids: [], matches: [{ match_number: 1, shirts: [1, 2], skins: [1, 3] }] },
     ];
     const result = validateDraftIntegrity(weeks, [1, 2, 3]);
     assert.equal(result.ok, false);
@@ -55,7 +55,7 @@ async function main() {
     const weeks: DraftScheduleWeek[] = [
       {
         week_number: 1,
-        bye_player_id: null,
+        bye_player_ids: [],
         matches: [
           { match_number: 1, shirts: [1, 2], skins: [3, 4] },
           { match_number: 2, shirts: [1, 5], skins: [6, 7] },
@@ -74,7 +74,7 @@ async function main() {
     const weeks: DraftScheduleWeek[] = [
       {
         week_number: 1,
-        bye_player_id: null,
+        bye_player_ids: [],
         matches: [
           { match_number: 1, shirts: [1, 2], skins: [3, 4] },
           { match_number: 2, shirts: [1, 5], skins: [6, 7] },
@@ -87,19 +87,19 @@ async function main() {
 
   await test('validateDraftIntegrity — flags a bye player who also appears in a match, untagged (spans the whole week)', () => {
     const weeks: DraftScheduleWeek[] = [
-      { week_number: 1, bye_player_id: 1, matches: [{ match_number: 1, shirts: [1, 2], skins: [3, 4] }] },
+      { week_number: 1, bye_player_ids: [1], matches: [{ match_number: 1, shirts: [1, 2], skins: [3, 4] }] },
     ];
     const result = validateDraftIntegrity(weeks, [1, 2, 3, 4]);
     assert.equal(result.ok, false);
-    const issue = result.issues.find((i) => i.message.includes('marked as the bye but also appears'));
+    const issue = result.issues.find((i) => i.message.includes('marked as a bye but also appears'));
     assert.ok(issue);
     assert.equal(issue.match_number, undefined);
   });
 
   await test('validateDraftIntegrity — flags a duplicate week_number, untagged (not about any one match)', () => {
     const weeks: DraftScheduleWeek[] = [
-      { week_number: 1, bye_player_id: null, matches: [{ match_number: 1, shirts: [1, 2], skins: [3, 4] }] },
-      { week_number: 1, bye_player_id: null, matches: [{ match_number: 1, shirts: [5, 6], skins: [7, 8] }] },
+      { week_number: 1, bye_player_ids: [], matches: [{ match_number: 1, shirts: [1, 2], skins: [3, 4] }] },
+      { week_number: 1, bye_player_ids: [], matches: [{ match_number: 1, shirts: [5, 6], skins: [7, 8] }] },
     ];
     const result = validateDraftIntegrity(weeks, [1, 2, 3, 4, 5, 6, 7, 8]);
     assert.equal(result.ok, false);
@@ -112,7 +112,7 @@ async function main() {
     const weeks: DraftScheduleWeek[] = [
       {
         week_number: 1,
-        bye_player_id: null,
+        bye_player_ids: [],
         matches: [
           { match_number: 1, shirts: [1, 2], skins: [3, 4] },
           { match_number: 1, shirts: [5, 6], skins: [7, 8] },
@@ -128,7 +128,7 @@ async function main() {
 
   await test('validateDraftIntegrity — flags a match slot referencing a player no longer on the roster, tagged with its match_number', () => {
     const weeks: DraftScheduleWeek[] = [
-      { week_number: 1, bye_player_id: null, matches: [{ match_number: 1, shirts: [1, 2], skins: [3, 4] }] },
+      { week_number: 1, bye_player_ids: [], matches: [{ match_number: 1, shirts: [1, 2], skins: [3, 4] }] },
     ];
     // Player 4 has been dropped from the roster since this draft was generated.
     const result = validateDraftIntegrity(weeks, [1, 2, 3]);
@@ -140,7 +140,7 @@ async function main() {
 
   await test('validateDraftIntegrity — flags a bye player no longer on the roster, untagged (spans the whole week)', () => {
     const weeks: DraftScheduleWeek[] = [
-      { week_number: 1, bye_player_id: 5, matches: [{ match_number: 1, shirts: [1, 2], skins: [3, 4] }] },
+      { week_number: 1, bye_player_ids: [5], matches: [{ match_number: 1, shirts: [1, 2], skins: [3, 4] }] },
     ];
     const result = validateDraftIntegrity(weeks, [1, 2, 3, 4]);
     assert.equal(result.ok, false);
@@ -196,7 +196,7 @@ async function main() {
 
     const extra: DraftScheduleWeek = {
       week_number: 99,
-      bye_player_id: null,
+      bye_player_ids: [],
       matches: [
         { match_number: 1, shirts: [ROSTER_7[0], ROSTER_7[1]], skins: [ROSTER_7[2], ROSTER_7[3]] },
         { match_number: 2, shirts: [ROSTER_7[0], ROSTER_7[1]], skins: [ROSTER_7[2], ROSTER_7[4]] },
@@ -213,8 +213,8 @@ async function main() {
   await test('validateDraftCompleteness — a bye week alone does not trigger the warning', () => {
     // Five players, two weeks, one bye each: counts are 1, 2, 2, 2, 1.
     const weeks: DraftScheduleWeek[] = [
-      { week_number: 1, bye_player_id: 5, matches: [{ match_number: 1, shirts: [1, 2], skins: [3, 4] }] },
-      { week_number: 2, bye_player_id: 1, matches: [{ match_number: 1, shirts: [2, 3], skins: [4, 5] }] },
+      { week_number: 1, bye_player_ids: [5], matches: [{ match_number: 1, shirts: [1, 2], skins: [3, 4] }] },
+      { week_number: 2, bye_player_ids: [1], matches: [{ match_number: 1, shirts: [2, 3], skins: [4, 5] }] },
     ];
     assert.equal(validateDraftCompleteness(weeks, [1, 2, 3, 4, 5]).gameCountWarning, null);
   });
@@ -223,7 +223,7 @@ async function main() {
     const weeks: DraftScheduleWeek[] = [
       {
         week_number: 1,
-        bye_player_id: null,
+        bye_player_ids: [],
         matches: [
           { match_number: 1, shirts: [1, 2], skins: [3, 999] },
           { match_number: 2, shirts: [1, 2], skins: [3, 998] },

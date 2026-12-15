@@ -32,8 +32,8 @@ function makeDb(): FakeDb {
       { id: MATERIALIZED_SEASON_ID, name: 'Season 21', status: 'UPCOMING', is_gauntlet: false, target_win_rounds: 13 },
     ],
     weeks: [
-      { id: 1, season_id: MATERIALIZED_SEASON_ID, week_number: 1, bye_player_id: null },
-      { id: 2, season_id: MATERIALIZED_SEASON_ID, week_number: 2, bye_player_id: null },
+      { id: 1, season_id: MATERIALIZED_SEASON_ID, week_number: 1 },
+      { id: 2, season_id: MATERIALIZED_SEASON_ID, week_number: 2 },
     ],
     matches: [
       { id: 1, week_id: 1, match_number: 1, is_playoff_game: false, final_score: '13-9' },

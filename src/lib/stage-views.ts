@@ -54,11 +54,10 @@ export interface WeekView extends WeekSummary {
   nav: StageNavItem[];
 }
 
-/** A week's own records, best first. The week's bye player sits on it too, last and with nothing
+/** A week's own records, best first. The week's bye players sit on it too, last and with nothing
  *  played: their season rank can still move as everyone else's results land. */
 function deriveWeekScorecard(week: WeekWithMatches): PlayerRecord[] {
-  const bye = week.bye_player_id != null ? [{ player_id: week.bye_player_id, player_name: week.bye_player_name ?? `#${week.bye_player_id}` }] : [];
-  return deriveGroupScorecard(week.matches, 'wins', bye);
+  return deriveGroupScorecard(week.matches, 'wins', week.byes);
 }
 
 export function deriveWeekSummary(week: WeekWithMatches): WeekSummary {

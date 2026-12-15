@@ -3,8 +3,7 @@
     "id": 10,
     "season_id": 1,
     "week_number": 1,
-    "bye_player_id": null,
-    "bye_player_name": null,
+    "byes": [],
     "matches": [
       {
         "id": 100,
@@ -214,8 +213,12 @@
     "id": 11,
     "season_id": 1,
     "week_number": 2,
-    "bye_player_id": 5,
-    "bye_player_name": "Erin",
+    "byes": [
+      {
+        "player_id": 5,
+        "player_name": "Erin"
+      }
+    ],
     "matches": [
       {
         "id": 102,
