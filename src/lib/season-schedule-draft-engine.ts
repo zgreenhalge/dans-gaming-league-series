@@ -20,12 +20,10 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { buildRosterSchedule } from './season-schedule-engine';
 import type { DoubleheaderPolicy } from './season-schedule';
-import { getSeasonScheduleDraft, getSeasonRoster, getSideBalance, getShortCountHistory, toDraftScheduleWeeks } from './queries';
+import { getSeason, getSeasonScheduleDraft, getSeasonRoster, getSideBalance, getShortCountHistory, toDraftScheduleWeeks } from './queries';
 import {
   validateDraftIntegrity,
   validateDraftCompleteness,
-  DEFAULT_COMPLETENESS_REQUIREMENT,
-  isCompletenessRequirement,
   type CompletenessRequirement,
   type DraftScheduleWeek,
   type ValidationIssue,
@@ -63,16 +61,6 @@ export function mapScheduleDraftError(err: unknown): { error: string; status: nu
     return { error: err.message, status: 409 };
   }
   return { error: (err as Error).message, status: 500 };
-}
-
-/** The season's stored coverage requirement (`seasons.schedule_requirement`), read straight from
- * the database rather than through the cached `getSeason()` so a confirm always judges the draft
- * against what the last generate/save stored. */
-async function readScheduleRequirement(supabaseAdmin: SupabaseClient, seasonId: number): Promise<CompletenessRequirement> {
-  const { data, error } = await supabaseAdmin.from('seasons').select('schedule_requirement').eq('id', seasonId).maybeSingle();
-  if (error) throw error;
-  const stored = (data as { schedule_requirement?: unknown } | null)?.schedule_requirement;
-  return isCompletenessRequirement(stored) ? stored : DEFAULT_COMPLETENESS_REQUIREMENT;
 }
 
 type WriteRpcResult = { status: 'ok' } | { status: 'already-materialized' };
@@ -259,10 +247,10 @@ export async function confirmSeasonScheduleDraft(supabaseAdmin: SupabaseClient, 
     return { status: 'already-materialized' };
   }
 
-  const [draftWithPlayers, roster, requirement] = await Promise.all([
+  const [draftWithPlayers, roster, season] = await Promise.all([
     getSeasonScheduleDraft(seasonId),
     getSeasonRoster(seasonId),
-    readScheduleRequirement(supabaseAdmin, seasonId),
+    getSeason(seasonId),
   ]);
 
   // Without this, an empty draft against a 0-1 player roster would pass both checks vacuously
@@ -275,7 +263,7 @@ export async function confirmSeasonScheduleDraft(supabaseAdmin: SupabaseClient, 
   const rosterPlayerIds = roster.map((r) => r.player_id);
 
   const integrity = validateDraftIntegrity(draftWeeks, rosterPlayerIds);
-  const completeness = validateDraftCompleteness(draftWeeks, rosterPlayerIds, { requirement });
+  const completeness = validateDraftCompleteness(draftWeeks, rosterPlayerIds, season?.schedule_requirement);
 
   if (!integrity.ok || !completeness.complete) {
     return {

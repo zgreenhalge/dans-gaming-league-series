@@ -9,8 +9,8 @@ alter table public.seasons
   add column schedule_requirement text not null default 'round-robin'
   constraint seasons_schedule_requirement_check check (schedule_requirement in ('round-robin', 'every-pair-meets', 'none'));
 
--- generate/save take the requirement as an optional trailing argument (null leaves it unchanged).
--- Adding an argument creates a new overload, so the two-argument versions are dropped first.
+-- generate/save take the requirement as an optional trailing argument; null leaves the stored one
+-- unchanged. Each exists in exactly one signature, so the two-argument versions are dropped.
 drop function public.generate_season_schedule_draft(integer, jsonb);
 drop function public.save_season_schedule_draft(integer, jsonb);
 

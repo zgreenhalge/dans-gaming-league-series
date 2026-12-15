@@ -95,8 +95,8 @@ function PlayerSelect({
   );
 }
 
-/** What the draft must cover before it can be confirmed — saved with the draft, so the confirm step
- * judges it by the same rule shown here. */
+/** What the draft must cover before it can be confirmed. Generate, Save and Confirm all store it, so
+ * the confirm step judges the draft by the rule shown here. */
 function RequirementSelect({
   value,
   onChange,
@@ -135,7 +135,7 @@ export function SeasonScheduleDraftEditor({ seasonId, players, initialWeeks, ini
   const playerName = useMemo(() => new Map(players.map((p) => [p.id, p.name])), [players]);
   const rosterPlayerIds = useMemo(() => players.map((p) => p.id), [players]);
   const integrity = useMemo(() => validateDraftIntegrity(weeks, rosterPlayerIds), [weeks, rosterPlayerIds]);
-  const completeness = useMemo(() => validateDraftCompleteness(weeks, rosterPlayerIds, { requirement }), [weeks, rosterPlayerIds, requirement]);
+  const completeness = useMemo(() => validateDraftCompleteness(weeks, rosterPlayerIds, requirement), [weeks, rosterPlayerIds, requirement]);
 
   // Grouped by week_number so each week/match can render only the issues that concern it, instead
   // of one dump at the bottom of the page.

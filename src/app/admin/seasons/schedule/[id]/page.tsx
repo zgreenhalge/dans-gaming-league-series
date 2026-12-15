@@ -2,7 +2,6 @@ import { notFound } from 'next/navigation';
 import { TopbarShell } from '@/components/TopbarShell';
 import { SeasonScheduleDraftEditor } from '@/components/SeasonScheduleDraftEditor';
 import { getSeason, getSeasonRoster, getSeasonScheduleDraft, toDraftScheduleWeeks } from '@/lib/queries';
-import { DEFAULT_COMPLETENESS_REQUIREMENT } from '@/lib/season-schedule-validation';
 import { parseRouteId, seasonTitle } from '@/lib/util';
 
 export const metadata = {
@@ -55,7 +54,7 @@ export default async function SeasonScheduleEditorPage({ params }: { params: Pro
           seasonId={seasonId}
           players={players}
           initialWeeks={initialWeeks}
-          initialRequirement={season.schedule_requirement ?? DEFAULT_COMPLETENESS_REQUIREMENT}
+          initialRequirement={season.schedule_requirement}
         />
       </main>
     </div>

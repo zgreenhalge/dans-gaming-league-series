@@ -128,8 +128,8 @@ function prefixWhereEveryPairMeets(): number {
       bye_player_id: w.byePlayerIds[0] ?? null,
       matches: w.matches.map((m, i) => ({ match_number: i + 1, shirts: m.shirts, skins: m.skins })),
     }));
-    const meets = validateDraftCompleteness(weeks, ROSTER, { requirement: 'every-pair-meets' }).complete;
-    const roundRobin = validateDraftCompleteness(weeks, ROSTER, { requirement: 'round-robin' }).complete;
+    const meets = validateDraftCompleteness(weeks, ROSTER, 'every-pair-meets').complete;
+    const roundRobin = validateDraftCompleteness(weeks, ROSTER, 'round-robin').complete;
     if (meets && !roundRobin) return count;
   }
   throw new Error('no prefix of the round robin meets every pair before it partners every pair');
