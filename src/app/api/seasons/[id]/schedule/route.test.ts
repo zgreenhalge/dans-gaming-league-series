@@ -13,6 +13,8 @@ import { makeSeasonScheduleDraftRpcHandlers } from '@/lib/test-support/seasonSch
 import { jsonRequest, sessionFor } from '@/lib/test-support/nextRequest';
 import { test, report } from '@/lib/test-support/miniTest';
 import { buildRosterSchedule } from '@/lib/season-schedule-engine';
+import { planToDraftWeeks } from '@/lib/season-plan-draft';
+import { formatPlanFor } from '@/lib/test-support/formatPlanFixtures';
 import { POST, PATCH } from './route';
 
 const ADMIN_ID = 1;
@@ -55,6 +57,11 @@ const PLAN_WEEKS = buildRosterSchedule(ROSTER).map((w) => ({
   matches: w.matches.map((m, i) => ({ match_number: i + 1, shirts: m.shirts, skins: m.skins })),
 }));
 
+/** A Schedule Lab plan over `n` players as draft weeks. */
+function labWeeks(n: number, weekShape: 'match' | 'group', weeks: number) {
+  return planToDraftWeeks(formatPlanFor(n, { weekShape, weeks }));
+}
+
 async function main() {
   await test('POST — a requirement is stored with the generated draft (201)', async () => {
     const db = installFixture();
@@ -72,7 +79,7 @@ async function main() {
 
   await test('POST — an unknown requirement is rejected (400) and nothing is generated', async () => {
     const db = installFixture();
-    for (const bad of ['sometimes', '', 3, null]) {
+    for (const bad of ['sometimes', '', 3, true]) {
       const res = await post({ requirement: bad });
       assert.equal(res.status, 400, JSON.stringify(bad));
     }
@@ -95,11 +102,53 @@ async function main() {
     assert.equal(requirementOf(db), 'round-robin');
   });
 
+  await test('POST and PATCH — a null requirement leaves the stored one, like omitting it', async () => {
+    const db = installFixture();
+    assert.equal((await post({ requirement: 'every-pair-meets' })).status, 201);
+    assert.equal((await post({ requirement: null })).status, 201);
+    assert.equal(requirementOf(db), 'every-pair-meets');
+    assert.equal((await patch({ weeks: PLAN_WEEKS, requirement: null })).status, 200);
+    assert.equal(requirementOf(db), 'every-pair-meets');
+  });
+
   await test('PATCH — omitting the requirement leaves the stored one', async () => {
     const db = installFixture();
     await post({ requirement: 'every-pair-meets' });
     assert.equal((await patch({ weeks: PLAN_WEEKS })).status, 200);
     assert.equal(requirementOf(db), 'every-pair-meets');
+  });
+
+  await test('POST with weeks — stores a Schedule Lab plan as the draft, pods and byes included (201)', async () => {
+    const db = installFixture();
+    const weeks = labWeeks(7, 'group', 4);
+    const res = await post({ weeks });
+    assert.equal(res.status, 201);
+    assert.equal(db.season_schedule_draft_weeks.length, 4);
+    assert.equal(db.season_schedule_draft_matches.length, weeks.flatMap((w) => w.matches).length);
+    assert.ok(db.season_schedule_draft_matches.every((m) => m.pod_number != null));
+    assert.equal(db.season_schedule_draft_byes.length, weeks.flatMap((w) => w.bye_player_ids).length);
+  });
+
+  await test('POST with weeks — the stored requirement is the strictest the plan meets unless one is sent', async () => {
+    const db = installFixture();
+    await post({ weeks: labWeeks(7, 'match', 3) });
+    const derived = requirementOf(db);
+    assert.ok(['round-robin', 'every-pair-meets', 'none'].includes(derived as string));
+    const explicit = installFixture();
+    await post({ weeks: labWeeks(7, 'match', 3), requirement: 'none' });
+    assert.equal(requirementOf(explicit), 'none');
+  });
+
+  await test('POST with weeks — a plan for a different roster is refused (400) and nothing is written', async () => {
+    const db = installFixture();
+    const res = await post({ weeks: labWeeks(8, 'match', 4) });
+    assert.equal(res.status, 400);
+    assert.equal(db.season_schedule_draft_weeks.length, 0);
+  });
+
+  await test('POST with weeks — malformed weeks are refused (400)', async () => {
+    installFixture();
+    assert.equal((await post({ weeks: 'nope' })).status, 400);
   });
 
   report();

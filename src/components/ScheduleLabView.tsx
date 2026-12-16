@@ -35,6 +35,7 @@ import ErrorText from './ErrorText';
 import { ADMIN_PRIMARY_BUTTON_CLS, SMALL_BUTTON_CLS } from './buttonStyles';
 import { SELECT_CLS } from './formStyles';
 import { RemoveXButton } from './RemoveXButton';
+import { UsePlanForSeason } from './UsePlanForSeason';
 
 type Settings = Omit<SeasonFormatSettings, 'seed'>;
 
@@ -158,6 +159,7 @@ export function ScheduleLabView({
   fixedRoster = false,
   defaultWeeks = 8,
   planActions,
+  seasons,
   comparePreviews = true,
 }: {
   players: ScheduleLabPlayer[];
@@ -170,6 +172,9 @@ export function ScheduleLabView({
   defaultWeeks?: number;
   /** Rendered beside the shown preview's schedule, e.g. a button that acts on its plan. */
   planActions?: (plan: FormatPlan) => ReactNode;
+  /** Upcoming seasons an admin can store the shown plan in as the season's schedule draft
+   *  (`UsePlanForSeason`); none, or a non-admin viewer, shows no button. */
+  seasons?: { id: number; label: string }[];
   /** Keep several previews side by side in a comparison table (default). Off, each Generate replaces
    *  the one preview, its matchups lead, and its scorecard sits in a collapsed Details section. */
   comparePreviews?: boolean;
@@ -455,7 +460,12 @@ export function ScheduleLabView({
         )}
       </section>}
 
-      {shown && planActions && <div className="flex justify-end">{planActions(shown.plan)}</div>}
+      {shown && (planActions || seasons) && (
+        <div className="flex justify-end">
+          {planActions?.(shown.plan)}
+          {seasons && <UsePlanForSeason plan={shown.plan} seasons={seasons} />}
+        </div>
+      )}
       {shown && <PlanSchedule preview={shown} namesById={namesById} period={period} title={comparePreviews ? undefined : 'Matchups'} />}
       {shown && !comparePreviews && (
         <details>

@@ -4,6 +4,7 @@ import { getAdminClient } from '@/lib/supabase-admin';
 import { getSeason, getSeasonRoster, getSeasonScheduleDraft } from '@/lib/queries';
 import {
   generateSeasonScheduleDraft,
+  createSeasonScheduleDraftFromWeeks,
   deleteSeasonScheduleDraft,
   saveSeasonScheduleDraft,
   mapScheduleDraftError,
@@ -13,12 +14,25 @@ import { isCompletenessRequirement, type CompletenessRequirement, type DraftSche
 import { parseRouteId } from '@/lib/util';
 import { accessDenied } from '@/lib/access-control';
 
+/** A body's optional `requirement`: absent or null leaves the season's stored one unchanged, anything
+ * else must be a `CompletenessRequirement` (else the 400 to return). */
+function parseRequirement(body: unknown): { ok: true; requirement: CompletenessRequirement | undefined } | { ok: false; response: NextResponse } {
+  const value = (body as { requirement?: unknown } | null)?.requirement;
+  if (value === undefined || value === null) return { ok: true, requirement: undefined };
+  if (!isCompletenessRequirement(value)) {
+    return { ok: false, response: NextResponse.json({ error: 'requirement must be round-robin, every-pair-meets or none' }, { status: 400 }) };
+  }
+  return { ok: true, requirement: value };
+}
+
 /**
  * Generates (or fully regenerates) a regular season's matchup draft from its current roster
  * (`season_players`) — `buildRosterSchedule()`'s output persisted into
  * `season_schedule_draft_weeks`/`_matches`. Admin-only, and only while the season is `UPCOMING`,
  * matching the window `SeasonRosterPanel` keeps the roster editable in — the draft is meant to be
- * generated once the roster is settled, then hand-edited, then confirmed. An optional `requirement`
+ * generated once the roster is settled, then hand-edited, then confirmed. A body with `weeks` (draft
+ * weeks built by `planToDraftWeeks()`) stores those instead of generating the round robin, after
+ * `createSeasonScheduleDraftFromWeeks()` validates them. An optional `requirement`
  * (`round-robin`, `every-pair-meets` or `none`) is stored with the draft. Always a full regenerate;
  * there's no partial/reset-remaining mode yet since that depends on confirm/materialize existing
  * first. Refuses with 409 once the season's schedule has already been confirmed
@@ -56,11 +70,34 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     return NextResponse.json({ error: "doubleheaderPolicy must be 'auto' or 'never'" }, { status: 400 });
   }
   const doubleheaderPolicy: DoubleheaderPolicy = requestedPolicy === 'never' ? 'never' : 'auto';
-  const requestedRequirement = (body as { requirement?: unknown })?.requirement;
-  if (requestedRequirement !== undefined && !isCompletenessRequirement(requestedRequirement)) {
-    return NextResponse.json({ error: 'requirement must be round-robin, every-pair-meets or none' }, { status: 400 });
+  const parsedRequirement = parseRequirement(body);
+  if (!parsedRequirement.ok) return parsedRequirement.response;
+  const requirement = parsedRequirement.requirement;
+
+  // A draft built elsewhere (a Schedule Lab plan) replaces the generated round robin.
+  const suppliedWeeks = (body as { weeks?: unknown })?.weeks;
+  if (suppliedWeeks !== undefined) {
+    if (!isPlausibleDraftWeeks(suppliedWeeks)) {
+      return NextResponse.json({ error: 'weeks must be an array of draft weeks' }, { status: 400 });
+    }
+    try {
+      const result = await createSeasonScheduleDraftFromWeeks(
+        supabaseAdmin,
+        seasonId,
+        suppliedWeeks,
+        roster.map((r) => r.player_id),
+        requirement,
+      );
+      if (!result.ok) {
+        return NextResponse.json({ error: result.issues.map((i) => i.message).join('; '), issues: result.issues }, { status: 400 });
+      }
+    } catch (err) {
+      const mapped = mapScheduleDraftError(err);
+      return NextResponse.json({ error: mapped.error }, { status: mapped.status });
+    }
+    return NextResponse.json({ draft: await getSeasonScheduleDraft(seasonId) }, { status: 201 });
   }
-  const requirement: CompletenessRequirement | undefined = requestedRequirement;
+
   const playerIds = roster.map((r) => r.player_id);
 
   if (playerIds.length < MIN_SEED_COUNT || playerIds.length > MAX_SEED_COUNT) {
@@ -143,10 +180,9 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     return NextResponse.json({ error: 'weeks must be an array of draft weeks' }, { status: 400 });
   }
 
-  const requirement = (body as { requirement?: unknown } | null)?.requirement;
-  if (requirement !== undefined && !isCompletenessRequirement(requirement)) {
-    return NextResponse.json({ error: 'requirement must be round-robin, every-pair-meets or none' }, { status: 400 });
-  }
+  const parsedRequirement = parseRequirement(body);
+  if (!parsedRequirement.ok) return parsedRequirement.response;
+  const requirement = parsedRequirement.requirement;
 
   let result;
   try {

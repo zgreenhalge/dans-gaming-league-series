@@ -24,6 +24,7 @@ import { getSeason, getSeasonScheduleDraft, getSeasonRoster, getSideBalance, get
 import {
   validateDraftIntegrity,
   validateDraftCompleteness,
+  strongestMetRequirement,
   type CompletenessRequirement,
   type DraftScheduleWeek,
   type ValidationIssue,
@@ -116,18 +117,30 @@ export async function generateSeasonScheduleDraft(
   const [initialBalance, shortCountHistory] = await Promise.all([getSideBalance(playerIds), getShortCountHistory(playerIds)]);
   const plan = buildRosterSchedule(playerIds, { doubleheaderPolicy: options?.doubleheaderPolicy, initialBalance, shortCountHistory });
 
-  const payload = toDraftWeeksPayload(
+  await writeDraft(
+    supabaseAdmin,
+    seasonId,
     plan.map((week) => ({
       week_number: week.week,
       bye_player_ids: week.byePlayerIds,
       matches: week.matches.map((m, i) => ({ match_number: i + 1, shirts: m.shirts, skins: m.skins })),
     })),
+    options?.requirement,
   );
+}
 
+/** Replaces a season's draft with `weeks` through the `generate_season_schedule_draft()` DB function,
+ * recording or clearing the `schedule_generate` ops error around it. */
+async function writeDraft(
+  supabaseAdmin: SupabaseClient,
+  seasonId: number,
+  weeks: DraftScheduleWeek[],
+  requirement: CompletenessRequirement | undefined,
+): Promise<void> {
   const { data, error } = await supabaseAdmin.rpc('generate_season_schedule_draft', {
     p_season_id: seasonId,
-    p_weeks: payload,
-    p_requirement: options?.requirement,
+    p_weeks: toDraftWeeksPayload(weeks),
+    p_requirement: requirement,
   });
   if (error) {
     await recordOpsError(supabaseAdmin, 'season', seasonId, 'schedule_generate', `Schedule generate failed: ${error.message}`);
@@ -135,6 +148,30 @@ export async function generateSeasonScheduleDraft(
   }
   assertNotMaterialized(data as WriteRpcResult, seasonId);
   await clearOpsError(supabaseAdmin, 'season', seasonId, 'schedule_generate');
+}
+
+/** Replaces a season's draft with weeks built elsewhere — a Schedule Lab plan through
+ * `planToDraftWeeks()` — instead of the round robin `generateSeasonScheduleDraft()` builds. The weeks
+ * must pass `validateDraftIntegrity()` against `rosterIds` (the season's roster) and play exactly that roster (a
+ * plan for other players would leave someone out of the season), else nothing is written. The stored
+ * requirement is `requirement`, or the strictest one the weeks meet (`strongestMetRequirement()`).
+ * Refuses with `ScheduleAlreadyMaterializedError` once the schedule has been confirmed. */
+export async function createSeasonScheduleDraftFromWeeks(
+  supabaseAdmin: SupabaseClient,
+  seasonId: number,
+  weeks: DraftScheduleWeek[],
+  rosterIds: number[],
+  requirement?: CompletenessRequirement,
+): Promise<SaveDraftResult> {
+  const issues = validateDraftIntegrity(weeks, rosterIds).issues;
+  const playing = new Set(weeks.flatMap((w) => w.matches.flatMap((m) => [...m.shirts, ...m.skins])));
+  for (const id of rosterIds) {
+    if (!playing.has(id)) issues.push({ message: `Player ${id} is on the season's roster but plays in none of the weeks` });
+  }
+  if (issues.length > 0) return { ok: false, issues };
+
+  await writeDraft(supabaseAdmin, seasonId, weeks, requirement ?? strongestMetRequirement(weeks, rosterIds));
+  return { ok: true };
 }
 
 /** Deletes a season's entire draft schedule via the `delete_season_schedule_draft()` DB function.
