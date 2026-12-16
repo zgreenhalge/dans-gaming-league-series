@@ -1,0 +1,205 @@
+{
+  "qualifiers-4": {
+    "games": 2,
+    "drops": [],
+    "pods": [
+      "r1.0 final single: seed1,seed2,seed3,seed4"
+    ]
+  },
+  "qualifiers-5": {
+    "games": 4,
+    "drops": [],
+    "pods": [
+      "r1.0 wildcard: seed2,seed3,seed4,seed5",
+      "r2.0 final single: seed1,pod1.0,pod1.0,pod1.0"
+    ]
+  },
+  "qualifiers-6": {
+    "games": 6,
+    "drops": [],
+    "pods": [
+      "r1.0 wildcard: seed3,seed4,seed5,seed6",
+      "r2.0 wildcard: seed2,pod1.0,pod1.0,pod1.0",
+      "r3.0 final single: seed1,pod2.0,pod2.0,pod2.0"
+    ]
+  },
+  "qualifiers-7": {
+    "games": 8,
+    "drops": [],
+    "pods": [
+      "r1.0 wildcard: seed4,seed5,seed6,seed7",
+      "r2.0 wildcard: seed3,pod1.0,pod1.0,pod1.0",
+      "r3.0 wildcard: seed2,pod2.0,pod2.0,pod2.0",
+      "r4.0 final single: seed1,pod3.0,pod3.0,pod3.0"
+    ]
+  },
+  "qualifiers-8": {
+    "games": 6,
+    "drops": [],
+    "pods": [
+      "r1.0 wildcard: seed1,seed2,seed3,seed4",
+      "r1.1 single: seed5,seed6,seed7,seed8",
+      "r2.0 final single: pod1.1,pod1.0,pod1.0,pod1.0"
+    ]
+  },
+  "qualifiers-9": {
+    "games": 8,
+    "drops": [],
+    "pods": [
+      "r1.0 wildcard: seed2,seed3,seed4,seed5",
+      "r1.1 single: seed6,seed7,seed8,seed9",
+      "r2.0 wildcard: pod1.0,pod1.0,pod1.0,pod1.1",
+      "r3.0 final single: seed1,pod2.0,pod2.0,pod2.0"
+    ]
+  },
+  "qualifiers-10": {
+    "games": 8,
+    "drops": [
+      10
+    ],
+    "pods": [
+      "r1.0 wildcard: seed2,seed3,seed4,seed5",
+      "r1.1 single: seed6,seed7,seed8,seed9",
+      "r2.0 wildcard: pod1.0,pod1.0,pod1.0,pod1.1",
+      "r3.0 final single: seed1,pod2.0,pod2.0,pod2.0"
+    ]
+  },
+  "qualifiers-11": {
+    "games": 8,
+    "drops": [
+      10,
+      11
+    ],
+    "pods": [
+      "r1.0 wildcard: seed2,seed3,seed4,seed5",
+      "r1.1 single: seed6,seed7,seed8,seed9",
+      "r2.0 wildcard: pod1.0,pod1.0,pod1.0,pod1.1",
+      "r3.0 final single: seed1,pod2.0,pod2.0,pod2.0"
+    ]
+  },
+  "qualifiers-12": {
+    "games": 8,
+    "drops": [
+      12
+    ],
+    "pods": [
+      "r1.0 single: seed4,seed7,seed8,seed11",
+      "r1.1 single: seed5,seed6,seed9,seed10",
+      "r2.0 wildcard: seed2,seed3,pod1.0,pod1.1",
+      "r3.0 final single: seed1,pod2.0,pod2.0,pod2.0"
+    ]
+  },
+  "qualifiers-13": {
+    "games": 8,
+    "drops": [],
+    "pods": [
+      "r1.0 single: seed2,seed7,seed8,seed13",
+      "r1.1 single: seed3,seed6,seed9,seed12",
+      "r1.2 single: seed4,seed5,seed10,seed11",
+      "r2.0 final single: seed1,pod1.0,pod1.1,pod1.2"
+    ]
+  },
+  "qualifiers-14": {
+    "games": 8,
+    "drops": [
+      14
+    ],
+    "pods": [
+      "r1.0 single: seed2,seed7,seed8,seed13",
+      "r1.1 single: seed3,seed6,seed9,seed12",
+      "r1.2 single: seed4,seed5,seed10,seed11",
+      "r2.0 final single: seed1,pod1.0,pod1.1,pod1.2"
+    ]
+  },
+  "qualifiers-15": {
+    "games": 8,
+    "drops": [
+      14,
+      15
+    ],
+    "pods": [
+      "r1.0 single: seed2,seed7,seed8,seed13",
+      "r1.1 single: seed3,seed6,seed9,seed12",
+      "r1.2 single: seed4,seed5,seed10,seed11",
+      "r2.0 final single: seed1,pod1.0,pod1.1,pod1.2"
+    ]
+  },
+  "qualifiers-16": {
+    "games": 8,
+    "drops": [
+      14,
+      15,
+      16
+    ],
+    "pods": [
+      "r1.0 single: seed2,seed7,seed8,seed13",
+      "r1.1 single: seed3,seed6,seed9,seed12",
+      "r1.2 single: seed4,seed5,seed10,seed11",
+      "r2.0 final single: seed1,pod1.0,pod1.1,pod1.2"
+    ]
+  },
+  "qualifiers-17": {
+    "games": 8,
+    "drops": [
+      14,
+      15,
+      16,
+      17
+    ],
+    "pods": [
+      "r1.0 single: seed2,seed7,seed8,seed13",
+      "r1.1 single: seed3,seed6,seed9,seed12",
+      "r1.2 single: seed4,seed5,seed10,seed11",
+      "r2.0 final single: seed1,pod1.0,pod1.1,pod1.2"
+    ]
+  },
+  "qualifiers-18": {
+    "games": 8,
+    "drops": [
+      14,
+      15,
+      16,
+      17,
+      18
+    ],
+    "pods": [
+      "r1.0 single: seed2,seed7,seed8,seed13",
+      "r1.1 single: seed3,seed6,seed9,seed12",
+      "r1.2 single: seed4,seed5,seed10,seed11",
+      "r2.0 final single: seed1,pod1.0,pod1.1,pod1.2"
+    ]
+  },
+  "qualifiers-19": {
+    "games": 8,
+    "drops": [
+      14,
+      15,
+      16,
+      17,
+      18,
+      19
+    ],
+    "pods": [
+      "r1.0 single: seed2,seed7,seed8,seed13",
+      "r1.1 single: seed3,seed6,seed9,seed12",
+      "r1.2 single: seed4,seed5,seed10,seed11",
+      "r2.0 final single: seed1,pod1.0,pod1.1,pod1.2"
+    ]
+  },
+  "qualifiers-20": {
+    "games": 10,
+    "drops": [
+      17,
+      18,
+      19,
+      20
+    ],
+    "pods": [
+      "r1.0 single: seed1,seed8,seed9,seed16",
+      "r1.1 single: seed2,seed7,seed10,seed15",
+      "r1.2 single: seed3,seed6,seed11,seed14",
+      "r1.3 single: seed4,seed5,seed12,seed13",
+      "r2.0 final single: pod1.0,pod1.1,pod1.2,pod1.3"
+    ]
+  }
+}
