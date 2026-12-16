@@ -3,7 +3,7 @@ import { seasonTitle } from '../util';
 import { getPlayersById } from './player';
 import { getSeasons, getSeasonParticipants } from './seasons';
 import { getRatedPlayers } from './ehog';
-import { getRawSeasonLeaderboardRows } from './leaderboard';
+import { getRawSeasonLeaderboardRows, getSideBalance } from './leaderboard';
 
 export interface ScheduleLabPlayer extends FormatPlayer {
   name: string;
@@ -26,6 +26,8 @@ export interface ScheduleLabData {
   rosters: ScheduleLabRoster[];
   /** Each player's record summed over every regular season — a career win-rate draft's ranking. */
   careerRecords: Record<number, FormatRecord>;
+  /** Each player's career Shirts-minus-Skins balance (`getSideBalance()`), which a plan's sides can start from. */
+  sideBalance: Record<number, number>;
 }
 
 /** Everything the Schedule Lab (`/tools/schedule-lab`) needs to plan a season format in the browser:
@@ -39,9 +41,10 @@ export async function getScheduleLabData(fixedRoster?: number[]): Promise<Schedu
   const [allPlayers, seasons, leaderboardRows] = await Promise.all([getPlayersById(), getSeasons(), getRawSeasonLeaderboardRows()]);
   const playersById = fixedRoster ? new Map(fixedRoster.flatMap((id) => (allPlayers.has(id) ? [[id, allPlayers.get(id)!] as const] : []))) : allPlayers;
   const regular = seasons.filter((s) => !s.is_gauntlet).sort((a, b) => b.id - a.id);
-  const [players, participants] = await Promise.all([
+  const [players, participants, sideBalance] = await Promise.all([
     getRatedPlayers(playersById),
     fixedRoster ? regular.map(() => []) : Promise.all(regular.map((s) => getSeasonParticipants(s.id, allPlayers))),
+    getSideBalance([...playersById.keys()]),
   ]);
 
   const recordsBySeason = new Map<number, Record<number, FormatRecord>>();
@@ -61,5 +64,5 @@ export async function getScheduleLabData(fixedRoster?: number[]): Promise<Schedu
     playerIds: participants[i].map((p) => p.player_id),
     records: recordsBySeason.get(s.id) ?? {},
   }));
-  return { players, rosters, careerRecords };
+  return { players, rosters, careerRecords, sideBalance: Object.fromEntries(sideBalance) };
 }

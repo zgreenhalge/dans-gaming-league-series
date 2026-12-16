@@ -643,7 +643,7 @@ still change the counts.
 Which players take the short count rotates across seasons. The short seeds are fixed per roster
 size, so `buildRosterSchedule()` (`src/lib/season-schedule-engine.ts`) orders the roster before
 mapping seeds to players: those with the most past short seasons take the full-count seeds, and ties
-keep roster order. `getShortCountHistory()` (`src/lib/queries/leaderboard.ts`) supplies the counts —
+keep roster order. `getShortCountHistory()` (`src/lib/queries/leaderboard.ts`) supplies the counts (the `shortCounts` of `getLedgerSeed()`'s `LedgerSeed`) —
 archived regular seasons where match counts were uneven and the player sat on the minimum; gauntlet
 and in-progress seasons don't count.
 

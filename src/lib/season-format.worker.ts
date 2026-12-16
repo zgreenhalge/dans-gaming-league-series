@@ -7,9 +7,13 @@ import { buildFormatPlan, type FormatPlayer, type FormatResult, type SeasonForma
 export interface FormatWorkerRequest {
   players: FormatPlayer[];
   settings: SeasonFormatSettings;
+  /** Career side balance per player id, which the plan's sides start from. */
+  sideBalance?: Record<number, number>;
 }
 
 self.onmessage = (e: MessageEvent<FormatWorkerRequest>) => {
-  const result: FormatResult = buildFormatPlan(e.data.players, e.data.settings);
+  const result: FormatResult = buildFormatPlan(e.data.players, e.data.settings, {
+    seed: { sideBalance: new Map(Object.entries(e.data.sideBalance ?? {}).map(([id, balance]) => [Number(id), balance])) },
+  });
   self.postMessage(result);
 };
