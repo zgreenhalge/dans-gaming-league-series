@@ -47,7 +47,8 @@
 
 import { predictWinProbability, type PlayerRating } from './ehog';
 import { snakeGroups } from './gauntlet-bracket';
-import { balanceCost, collectCoveragePairs, countAppearances, mulberry32, optimizeSideBalance, pairKey, type MatchPlan } from './season-schedule';
+import { balanceCost, countAppearances, mulberry32, optimizeSideBalance, pairKey, type MatchPlan } from './season-schedule';
+import { buildLedger } from './matchup-ledger';
 
 export type WeekShape = 'match' | 'group';
 /** What players are ranked by before they're dealt into divisions. */
@@ -893,22 +894,9 @@ function reachablePairs(halves: FormatHalf[]): { pairs: Set<string>; mates: Map<
 function scoreFormatPlan(playerIds: number[], halves: FormatHalf[], weeks: FormatWeek[], shape: WeekShape): FormatScorecard {
   const { pairs: reachable, mates: reachableMates } = reachablePairs(halves);
   const games = weeks.flatMap((w) => w.divisions.flatMap((d) => d.games));
-  const { teammatePairs, opponentPairs } = collectCoveragePairs(games);
-  const gameCount = new Map<number, number>(playerIds.map((id) => [id, 0]));
-  const sideBalance = new Map<number, number>(playerIds.map((id) => [id, 0]));
-  const teammateCount = new Map<string, number>();
-  const teammates = new Map<number, Set<number>>(playerIds.map((id) => [id, new Set()]));
-
-  for (const g of games) {
-    for (const id of g.shirts) sideBalance.set(id, sideBalance.get(id)! + 1);
-    for (const id of g.skins) sideBalance.set(id, sideBalance.get(id)! - 1);
-    for (const [a, b] of [g.shirts, g.skins]) {
-      const k = pairKey(a, b);
-      teammateCount.set(k, (teammateCount.get(k) ?? 0) + 1);
-      teammates.get(a)!.add(b);
-      teammates.get(b)!.add(a);
-    }
-  }
+  const { teammatePairs, opponentPairs, appearances: gameCount, teammateCounts: teammateCount, teammatesOf: teammates, sideBalance } = buildLedger(games, {
+    players: playerIds,
+  });
 
   let doubleheaderWeeks = 0;
   let byeWeeks = 0;
@@ -916,7 +904,6 @@ function scoreFormatPlan(playerIds: number[], halves: FormatHalf[], weeks: Forma
   for (const w of weeks) {
     const thisWeek = countAppearances(w.divisions.flatMap((d) => d.games), new Map(playerIds.map((id) => [id, 0])));
     const counts = [...thisWeek.values()];
-    for (const [id, c] of thisWeek) gameCount.set(id, gameCount.get(id)! + c);
     if (counts.some((c) => c > WEEK_UNIT[shape].games)) doubleheaderWeeks++;
     if (counts.some((c) => c < WEEK_UNIT[shape].games)) byeWeeks++;
     maxGamesInAWeek = Math.max(maxGamesInAWeek, ...counts);
