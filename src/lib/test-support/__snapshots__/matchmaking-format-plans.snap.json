@@ -1,0 +1,1136 @@
+{
+  "match-8x4-seed1": {
+    "weeks": [
+      {
+        "week": 1,
+        "divisions": [
+          {
+            "division": 1,
+            "idle": [],
+            "games": [
+              "-:2,7|6,3",
+              "-:1,8|4,5"
+            ]
+          }
+        ]
+      },
+      {
+        "week": 2,
+        "divisions": [
+          {
+            "division": 1,
+            "idle": [],
+            "games": [
+              "-:5,3|2,8",
+              "-:6,4|1,7"
+            ]
+          }
+        ]
+      },
+      {
+        "week": 3,
+        "divisions": [
+          {
+            "division": 1,
+            "idle": [],
+            "games": [
+              "-:6,7|5,8",
+              "-:1,4|2,3"
+            ]
+          }
+        ]
+      },
+      {
+        "week": 4,
+        "divisions": [
+          {
+            "division": 1,
+            "idle": [],
+            "games": [
+              "-:3,8|7,4",
+              "-:5,2|1,6"
+            ]
+          }
+        ]
+      }
+    ],
+    "scorecard": {
+      "games": 8,
+      "gamesPerPlayer": {
+        "min": 4,
+        "max": 4
+      },
+      "doubleheaderWeeks": 0,
+      "byeWeeks": 0,
+      "maxGamesInAWeek": 1,
+      "distinctTeammates": {
+        "min": 4,
+        "max": 4,
+        "possible": 7
+      },
+      "pairs": 28,
+      "pairsPartnered": 16,
+      "pairsNeverMet": 0,
+      "playersMissingSomeone": 0,
+      "repeatTeammatePairs": 0,
+      "lopsidedGames": 0,
+      "maxSideImbalance": 0
+    }
+  },
+  "match-8x4-seed2": {
+    "weeks": [
+      {
+        "week": 1,
+        "divisions": [
+          {
+            "division": 1,
+            "idle": [],
+            "games": [
+              "-:1,8|2,4",
+              "-:3,7|6,5"
+            ]
+          }
+        ]
+      },
+      {
+        "week": 2,
+        "divisions": [
+          {
+            "division": 1,
+            "idle": [],
+            "games": [
+              "-:7,6|8,4",
+              "-:2,3|5,1"
+            ]
+          }
+        ]
+      },
+      {
+        "week": 3,
+        "divisions": [
+          {
+            "division": 1,
+            "idle": [],
+            "games": [
+              "-:7,5|8,2",
+              "-:1,4|3,6"
+            ]
+          }
+        ]
+      },
+      {
+        "week": 4,
+        "divisions": [
+          {
+            "division": 1,
+            "idle": [],
+            "games": [
+              "-:2,6|8,3",
+              "-:5,4|7,1"
+            ]
+          }
+        ]
+      }
+    ],
+    "scorecard": {
+      "games": 8,
+      "gamesPerPlayer": {
+        "min": 4,
+        "max": 4
+      },
+      "doubleheaderWeeks": 0,
+      "byeWeeks": 0,
+      "maxGamesInAWeek": 1,
+      "distinctTeammates": {
+        "min": 4,
+        "max": 4,
+        "possible": 7
+      },
+      "pairs": 28,
+      "pairsPartnered": 16,
+      "pairsNeverMet": 0,
+      "playersMissingSomeone": 0,
+      "repeatTeammatePairs": 0,
+      "lopsidedGames": 2,
+      "maxSideImbalance": 2
+    }
+  },
+  "group-8x4": {
+    "weeks": [
+      {
+        "week": 1,
+        "divisions": [
+          {
+            "division": 1,
+            "idle": [],
+            "games": [
+              "1:2,7|1,8",
+              "1:7,1|2,8",
+              "2:4,6|5,3",
+              "2:5,6|4,3"
+            ]
+          }
+        ]
+      },
+      {
+        "week": 2,
+        "divisions": [
+          {
+            "division": 1,
+            "idle": [],
+            "games": [
+              "1:1,6|4,2",
+              "1:6,2|4,1",
+              "2:3,8|7,5",
+              "2:7,3|5,8"
+            ]
+          }
+        ]
+      },
+      {
+        "week": 3,
+        "divisions": [
+          {
+            "division": 1,
+            "idle": [],
+            "games": [
+              "1:5,1|2,3",
+              "1:2,5|3,1",
+              "2:7,4|6,8",
+              "2:8,4|7,6"
+            ]
+          }
+        ]
+      },
+      {
+        "week": 4,
+        "divisions": [
+          {
+            "division": 1,
+            "idle": [],
+            "games": [
+              "1:4,5|6,3",
+              "1:4,3|6,5",
+              "2:2,1|8,7",
+              "2:8,2|7,1"
+            ]
+          }
+        ]
+      }
+    ],
+    "scorecard": {
+      "games": 16,
+      "gamesPerPlayer": {
+        "min": 8,
+        "max": 8
+      },
+      "doubleheaderWeeks": 0,
+      "byeWeeks": 0,
+      "maxGamesInAWeek": 2,
+      "distinctTeammates": {
+        "min": 7,
+        "max": 7,
+        "possible": 7
+      },
+      "pairs": 28,
+      "pairsPartnered": 28,
+      "pairsNeverMet": 0,
+      "playersMissingSomeone": 0,
+      "repeatTeammatePairs": 4,
+      "lopsidedGames": 1,
+      "maxSideImbalance": 2
+    }
+  },
+  "match-7x5": {
+    "weeks": [
+      {
+        "week": 1,
+        "divisions": [
+          {
+            "division": 1,
+            "idle": [
+              2,
+              3,
+              5
+            ],
+            "games": [
+              "-:7,1|4,6"
+            ]
+          }
+        ]
+      },
+      {
+        "week": 2,
+        "divisions": [
+          {
+            "division": 1,
+            "idle": [],
+            "games": [
+              "-:6,3|1,5",
+              "-:4,7|2,6"
+            ]
+          }
+        ]
+      },
+      {
+        "week": 3,
+        "divisions": [
+          {
+            "division": 1,
+            "idle": [
+              1,
+              4,
+              6
+            ],
+            "games": [
+              "-:3,5|2,7"
+            ]
+          }
+        ]
+      },
+      {
+        "week": 4,
+        "divisions": [
+          {
+            "division": 1,
+            "idle": [],
+            "games": [
+              "-:6,1|5,2",
+              "-:4,5|7,3"
+            ]
+          }
+        ]
+      },
+      {
+        "week": 5,
+        "divisions": [
+          {
+            "division": 1,
+            "idle": [
+              5,
+              6,
+              7
+            ],
+            "games": [
+              "-:2,3|4,1"
+            ]
+          }
+        ]
+      }
+    ],
+    "scorecard": {
+      "games": 7,
+      "gamesPerPlayer": {
+        "min": 4,
+        "max": 4
+      },
+      "doubleheaderWeeks": 2,
+      "byeWeeks": 3,
+      "maxGamesInAWeek": 2,
+      "distinctTeammates": {
+        "min": 4,
+        "max": 4,
+        "possible": 6
+      },
+      "pairs": 21,
+      "pairsPartnered": 14,
+      "pairsNeverMet": 0,
+      "playersMissingSomeone": 0,
+      "repeatTeammatePairs": 0,
+      "lopsidedGames": 1,
+      "maxSideImbalance": 2
+    }
+  },
+  "group-12x6": {
+    "weeks": [
+      {
+        "week": 1,
+        "divisions": [
+          {
+            "division": 1,
+            "idle": [],
+            "games": [
+              "1:4,2|7,6",
+              "1:6,2|7,4",
+              "2:11,10|12,1",
+              "2:10,1|12,11",
+              "3:5,9|8,3",
+              "3:9,3|5,8"
+            ]
+          }
+        ]
+      },
+      {
+        "week": 2,
+        "divisions": [
+          {
+            "division": 1,
+            "idle": [],
+            "games": [
+              "1:12,10|7,9",
+              "1:12,9|7,10",
+              "2:4,5|3,6",
+              "2:4,6|3,5",
+              "3:11,2|8,1",
+              "3:1,11|8,2"
+            ]
+          }
+        ]
+      },
+      {
+        "week": 3,
+        "divisions": [
+          {
+            "division": 1,
+            "idle": [],
+            "games": [
+              "1:8,12|11,7",
+              "1:8,11|12,7",
+              "2:9,6|4,10",
+              "2:6,10|9,4",
+              "3:5,1|3,2",
+              "3:5,2|3,1"
+            ]
+          }
+        ]
+      },
+      {
+        "week": 4,
+        "divisions": [
+          {
+            "division": 1,
+            "idle": [],
+            "games": [
+              "1:3,12|9,11",
+              "1:3,11|9,12",
+              "2:8,10|6,5",
+              "2:6,8|5,10",
+              "3:7,2|1,4",
+              "3:7,4|2,1"
+            ]
+          }
+        ]
+      },
+      {
+        "week": 5,
+        "divisions": [
+          {
+            "division": 1,
+            "idle": [],
+            "games": [
+              "1:7,5|1,6",
+              "1:7,1|5,6",
+              "2:4,11|2,12",
+              "2:2,11|4,12",
+              "3:9,8|3,10",
+              "3:3,8|10,9"
+            ]
+          }
+        ]
+      },
+      {
+        "week": 6,
+        "divisions": [
+          {
+            "division": 1,
+            "idle": [],
+            "games": [
+              "1:9,1|2,10",
+              "1:10,1|2,9",
+              "2:4,3|8,7",
+              "2:7,3|8,4",
+              "3:5,12|11,6",
+              "3:6,12|11,5"
+            ]
+          }
+        ]
+      }
+    ],
+    "scorecard": {
+      "games": 36,
+      "gamesPerPlayer": {
+        "min": 12,
+        "max": 12
+      },
+      "doubleheaderWeeks": 0,
+      "byeWeeks": 0,
+      "maxGamesInAWeek": 2,
+      "distinctTeammates": {
+        "min": 11,
+        "max": 11,
+        "possible": 11
+      },
+      "pairs": 66,
+      "pairsPartnered": 66,
+      "pairsNeverMet": 0,
+      "playersMissingSomeone": 0,
+      "repeatTeammatePairs": 6,
+      "lopsidedGames": 7,
+      "maxSideImbalance": 2
+    }
+  },
+  "season1-roster-7x7": {
+    "weeks": [
+      {
+        "week": 1,
+        "divisions": [
+          {
+            "division": 1,
+            "idle": [],
+            "games": [
+              "-:2,1|4,3",
+              "-:5,4|6,7"
+            ]
+          }
+        ]
+      },
+      {
+        "week": 2,
+        "divisions": [
+          {
+            "division": 1,
+            "idle": [],
+            "games": [
+              "-:3,6|1,7",
+              "-:2,3|5,4"
+            ]
+          }
+        ]
+      },
+      {
+        "week": 3,
+        "divisions": [
+          {
+            "division": 1,
+            "idle": [],
+            "games": [
+              "-:6,1|7,2",
+              "-:3,5|4,6"
+            ]
+          }
+        ]
+      },
+      {
+        "week": 4,
+        "divisions": [
+          {
+            "division": 1,
+            "idle": [],
+            "games": [
+              "-:1,6|2,7",
+              "-:4,1|3,5"
+            ]
+          }
+        ]
+      },
+      {
+        "week": 5,
+        "divisions": [
+          {
+            "division": 1,
+            "idle": [],
+            "games": [
+              "-:5,2|3,1",
+              "-:4,7|6,5"
+            ]
+          }
+        ]
+      },
+      {
+        "week": 6,
+        "divisions": [
+          {
+            "division": 1,
+            "idle": [],
+            "games": [
+              "-:7,5|4,6",
+              "-:1,7|3,2"
+            ]
+          }
+        ]
+      },
+      {
+        "week": 7,
+        "divisions": [
+          {
+            "division": 1,
+            "idle": [],
+            "games": [
+              "-:3,7|2,6",
+              "-:4,2|5,1"
+            ]
+          }
+        ]
+      }
+    ],
+    "scorecard": {
+      "games": 14,
+      "gamesPerPlayer": {
+        "min": 8,
+        "max": 8
+      },
+      "doubleheaderWeeks": 7,
+      "byeWeeks": 0,
+      "maxGamesInAWeek": 2,
+      "distinctTeammates": {
+        "min": 6,
+        "max": 6,
+        "possible": 6
+      },
+      "pairs": 21,
+      "pairsPartnered": 21,
+      "pairsNeverMet": 0,
+      "playersMissingSomeone": 0,
+      "repeatTeammatePairs": 7,
+      "lopsidedGames": 4,
+      "maxSideImbalance": 2
+    }
+  },
+  "season2-roster-9x9": {
+    "weeks": [
+      {
+        "week": 1,
+        "divisions": [
+          {
+            "division": 1,
+            "idle": [
+              8
+            ],
+            "games": [
+              "-:2,9|6,4",
+              "-:5,1|3,7"
+            ]
+          }
+        ]
+      },
+      {
+        "week": 2,
+        "divisions": [
+          {
+            "division": 1,
+            "idle": [
+              1
+            ],
+            "games": [
+              "-:2,3|6,7",
+              "-:8,4|5,9"
+            ]
+          }
+        ]
+      },
+      {
+        "week": 3,
+        "divisions": [
+          {
+            "division": 1,
+            "idle": [
+              6
+            ],
+            "games": [
+              "-:4,2|8,1",
+              "-:7,9|5,3"
+            ]
+          }
+        ]
+      },
+      {
+        "week": 4,
+        "divisions": [
+          {
+            "division": 1,
+            "idle": [
+              3
+            ],
+            "games": [
+              "-:7,5|9,8",
+              "-:2,6|4,1"
+            ]
+          }
+        ]
+      },
+      {
+        "week": 5,
+        "divisions": [
+          {
+            "division": 1,
+            "idle": [
+              4
+            ],
+            "games": [
+              "-:6,9|8,3",
+              "-:1,7|2,5"
+            ]
+          }
+        ]
+      },
+      {
+        "week": 6,
+        "divisions": [
+          {
+            "division": 1,
+            "idle": [
+              9
+            ],
+            "games": [
+              "-:4,3|6,1",
+              "-:8,5|2,7"
+            ]
+          }
+        ]
+      },
+      {
+        "week": 7,
+        "divisions": [
+          {
+            "division": 1,
+            "idle": [
+              7
+            ],
+            "games": [
+              "-:5,4|2,1",
+              "-:8,6|9,3"
+            ]
+          }
+        ]
+      },
+      {
+        "week": 8,
+        "divisions": [
+          {
+            "division": 1,
+            "idle": [
+              2
+            ],
+            "games": [
+              "-:8,7|9,4",
+              "-:3,1|5,6"
+            ]
+          }
+        ]
+      },
+      {
+        "week": 9,
+        "divisions": [
+          {
+            "division": 1,
+            "idle": [
+              5
+            ],
+            "games": [
+              "-:6,3|2,8",
+              "-:1,9|7,4"
+            ]
+          }
+        ]
+      }
+    ],
+    "scorecard": {
+      "games": 18,
+      "gamesPerPlayer": {
+        "min": 8,
+        "max": 8
+      },
+      "doubleheaderWeeks": 0,
+      "byeWeeks": 9,
+      "maxGamesInAWeek": 1,
+      "distinctTeammates": {
+        "min": 8,
+        "max": 8,
+        "possible": 8
+      },
+      "pairs": 36,
+      "pairsPartnered": 36,
+      "pairsNeverMet": 0,
+      "playersMissingSomeone": 0,
+      "repeatTeammatePairs": 0,
+      "lopsidedGames": 6,
+      "maxSideImbalance": 0
+    }
+  },
+  "season3-roster-13x13": {
+    "weeks": [
+      {
+        "week": 1,
+        "divisions": [
+          {
+            "division": 1,
+            "idle": [
+              9
+            ],
+            "games": [
+              "-:6,11|2,13",
+              "-:8,7|10,12",
+              "-:5,1|3,4"
+            ]
+          }
+        ]
+      },
+      {
+        "week": 2,
+        "divisions": [
+          {
+            "division": 1,
+            "idle": [
+              10
+            ],
+            "games": [
+              "-:11,9|3,12",
+              "-:4,8|5,7",
+              "-:2,6|13,1"
+            ]
+          }
+        ]
+      },
+      {
+        "week": 3,
+        "divisions": [
+          {
+            "division": 1,
+            "idle": [
+              6
+            ],
+            "games": [
+              "-:8,2|1,3",
+              "-:7,13|5,12",
+              "-:10,9|4,11"
+            ]
+          }
+        ]
+      },
+      {
+        "week": 4,
+        "divisions": [
+          {
+            "division": 1,
+            "idle": [
+              13
+            ],
+            "games": [
+              "-:8,3|6,7",
+              "-:12,9|11,10",
+              "-:2,1|5,4"
+            ]
+          }
+        ]
+      },
+      {
+        "week": 5,
+        "divisions": [
+          {
+            "division": 1,
+            "idle": [
+              3
+            ],
+            "games": [
+              "-:6,9|4,2",
+              "-:1,10|8,13",
+              "-:12,7|5,11"
+            ]
+          }
+        ]
+      },
+      {
+        "week": 6,
+        "divisions": [
+          {
+            "division": 1,
+            "idle": [
+              2
+            ],
+            "games": [
+              "-:12,11|9,7",
+              "-:13,5|10,8",
+              "-:4,1|3,6"
+            ]
+          }
+        ]
+      },
+      {
+        "week": 7,
+        "divisions": [
+          {
+            "division": 1,
+            "idle": [
+              11
+            ],
+            "games": [
+              "-:13,4|1,12",
+              "-:6,10|8,5",
+              "-:7,3|2,9"
+            ]
+          }
+        ]
+      },
+      {
+        "week": 8,
+        "divisions": [
+          {
+            "division": 1,
+            "idle": [
+              12
+            ],
+            "games": [
+              "-:7,1|8,6",
+              "-:5,10|13,11",
+              "-:3,2|4,9"
+            ]
+          }
+        ]
+      },
+      {
+        "week": 9,
+        "divisions": [
+          {
+            "division": 1,
+            "idle": [
+              5
+            ],
+            "games": [
+              "-:4,6|1,8",
+              "-:11,7|2,12",
+              "-:3,10|9,13"
+            ]
+          }
+        ]
+      },
+      {
+        "week": 10,
+        "divisions": [
+          {
+            "division": 1,
+            "idle": [
+              7
+            ],
+            "games": [
+              "-:5,2|11,1",
+              "-:3,13|4,10",
+              "-:12,6|8,9"
+            ]
+          }
+        ]
+      },
+      {
+        "week": 11,
+        "divisions": [
+          {
+            "division": 1,
+            "idle": [
+              8
+            ],
+            "games": [
+              "-:1,9|12,4",
+              "-:11,2|13,6",
+              "-:5,3|7,10"
+            ]
+          }
+        ]
+      },
+      {
+        "week": 12,
+        "divisions": [
+          {
+            "division": 1,
+            "idle": [
+              4
+            ],
+            "games": [
+              "-:12,8|3,11",
+              "-:5,9|7,2",
+              "-:10,13|6,1"
+            ]
+          }
+        ]
+      },
+      {
+        "week": 13,
+        "divisions": [
+          {
+            "division": 1,
+            "idle": [
+              1
+            ],
+            "games": [
+              "-:12,13|10,2",
+              "-:11,8|3,9",
+              "-:7,4|5,6"
+            ]
+          }
+        ]
+      }
+    ],
+    "scorecard": {
+      "games": 39,
+      "gamesPerPlayer": {
+        "min": 12,
+        "max": 12
+      },
+      "doubleheaderWeeks": 0,
+      "byeWeeks": 13,
+      "maxGamesInAWeek": 1,
+      "distinctTeammates": {
+        "min": 12,
+        "max": 12,
+        "possible": 12
+      },
+      "pairs": 78,
+      "pairsPartnered": 78,
+      "pairsNeverMet": 0,
+      "playersMissingSomeone": 0,
+      "repeatTeammatePairs": 0,
+      "lopsidedGames": 13,
+      "maxSideImbalance": 2
+    }
+  },
+  "divisions-12x6": {
+    "weeks": [
+      {
+        "week": 1,
+        "divisions": [
+          {
+            "division": 1,
+            "idle": [],
+            "games": [
+              "-:4,9|8,12",
+              "-:5,1|4,8"
+            ]
+          },
+          {
+            "division": 2,
+            "idle": [],
+            "games": [
+              "-:7,11|6,10",
+              "-:2,7|3,11"
+            ]
+          }
+        ]
+      },
+      {
+        "week": 2,
+        "divisions": [
+          {
+            "division": 1,
+            "idle": [],
+            "games": [
+              "-:12,4|9,1",
+              "-:8,9|5,12"
+            ]
+          },
+          {
+            "division": 2,
+            "idle": [],
+            "games": [
+              "-:6,3|10,7",
+              "-:11,6|2,10"
+            ]
+          }
+        ]
+      },
+      {
+        "week": 3,
+        "divisions": [
+          {
+            "division": 1,
+            "idle": [],
+            "games": [
+              "-:5,9|1,8",
+              "-:4,5|12,1"
+            ]
+          },
+          {
+            "division": 2,
+            "idle": [],
+            "games": [
+              "-:3,10|2,6",
+              "-:11,2|7,3"
+            ]
+          }
+        ]
+      },
+      {
+        "week": 4,
+        "divisions": [
+          {
+            "division": 1,
+            "idle": [],
+            "games": [
+              "-:3,12|4,6",
+              "-:10,4|5,3"
+            ]
+          },
+          {
+            "division": 2,
+            "idle": [],
+            "games": [
+              "-:8,2|7,1",
+              "-:9,7|11,8"
+            ]
+          }
+        ]
+      },
+      {
+        "week": 5,
+        "divisions": [
+          {
+            "division": 1,
+            "idle": [],
+            "games": [
+              "-:10,12|4,3",
+              "-:6,12|5,10"
+            ]
+          },
+          {
+            "division": 2,
+            "idle": [],
+            "games": [
+              "-:11,1|9,2",
+              "-:8,7|11,9"
+            ]
+          }
+        ]
+      },
+      {
+        "week": 6,
+        "divisions": [
+          {
+            "division": 1,
+            "idle": [],
+            "games": [
+              "-:3,4|6,5",
+              "-:10,6|12,5"
+            ]
+          },
+          {
+            "division": 2,
+            "idle": [],
+            "games": [
+              "-:2,1|7,9",
+              "-:8,1|11,2"
+            ]
+          }
+        ]
+      }
+    ],
+    "scorecard": {
+      "games": 24,
+      "gamesPerPlayer": {
+        "min": 8,
+        "max": 8
+      },
+      "doubleheaderWeeks": 6,
+      "byeWeeks": 0,
+      "maxGamesInAWeek": 2,
+      "distinctTeammates": {
+        "min": 7,
+        "max": 7,
+        "possible": 8
+      },
+      "pairs": 48,
+      "pairsPartnered": 42,
+      "pairsNeverMet": 0,
+      "playersMissingSomeone": 12,
+      "repeatTeammatePairs": 6,
+      "lopsidedGames": 6,
+      "maxSideImbalance": 2
+    }
+  }
+}
