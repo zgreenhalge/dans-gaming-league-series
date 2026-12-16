@@ -1,0 +1,49 @@
+import { collectCoveragePairs, countAppearances, pairKey, type MatchPlan } from './season-schedule';
+
+/** Everything the matchmaking engines ask about matches already made: who has played how often and
+ * how recently, which pairs have been teammates (and how many times) or opponents, and how far each
+ * player leans to the Shirts or Skins side. One definition of each, read by the scrim picker and the
+ * format scorecard alike. */
+export interface MatchupLedger {
+  /** Matches each player is in. */
+  appearances: Map<number, number>;
+  /** Index (in the order given) of each player's latest match; a player with none is absent. */
+  lastPlayed: Map<number, number>;
+  /** Times each pair has been teammates, by `pairKey()`; a pair that never teamed is absent. */
+  teammateCounts: Map<string, number>;
+  /** How many different players each player has teamed with. */
+  distinctTeammates: Map<number, number>;
+  /** `pairKey()`s of pairs that have been opponents. */
+  opponentPairs: Set<string>;
+  /** Shirts matches minus Skins matches per player. */
+  sideBalance: Map<number, number>;
+}
+
+/** The ledger of `matches`, oldest first. `players` lists everyone expected, so a player with no
+ * match still reads 0 appearances, an even side balance and no teammates; without it, only players
+ * who appear are present. */
+export function buildLedger(matches: readonly MatchPlan[], options: { players?: number[] } = {}): MatchupLedger {
+  const seed = () => new Map<number, number>((options.players ?? []).map((id) => [id, 0]));
+  const appearances = countAppearances(matches, seed());
+  const sideBalance = seed();
+  const distinctTeammates = seed();
+  const teammateCounts = new Map<string, number>();
+  const lastPlayed = new Map<number, number>();
+  const bump = (counts: Map<number, number>, id: number, by = 1) => counts.set(id, (counts.get(id) ?? 0) + by);
+
+  matches.forEach((m, index) => {
+    for (const id of [...m.shirts, ...m.skins]) lastPlayed.set(id, index);
+    for (const id of m.shirts) bump(sideBalance, id);
+    for (const id of m.skins) bump(sideBalance, id, -1);
+    for (const [a, b] of [m.shirts, m.skins]) {
+      const key = pairKey(a, b);
+      if (!teammateCounts.has(key)) {
+        bump(distinctTeammates, a);
+        bump(distinctTeammates, b);
+      }
+      teammateCounts.set(key, (teammateCounts.get(key) ?? 0) + 1);
+    }
+  });
+
+  return { appearances, lastPlayed, teammateCounts, distinctTeammates, opponentPairs: collectCoveragePairs(matches).opponentPairs, sideBalance };
+}

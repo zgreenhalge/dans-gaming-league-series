@@ -424,7 +424,7 @@ function attemptSchedule(seedCount: number, teammateRounds: TeammateRound[], pol
  * "what counts as a teammate pair vs. an opponent pair" rule applied to a differently-shaped but
  * structurally identical match list. */
 export function collectCoveragePairs(
-  matches: { shirts: [number, number]; skins: [number, number] }[],
+  matches: readonly { shirts: [number, number]; skins: [number, number] }[],
 ): { teammatePairs: Set<string>; opponentPairs: Set<string> } {
   const teammatePairs = new Set<string>();
   const opponentPairs = new Set<string>();
