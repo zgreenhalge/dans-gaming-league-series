@@ -89,7 +89,7 @@ async function main() {
 
   await test('POST — an unknown requirement is rejected (400) and nothing is generated', async () => {
     const db = installFixture();
-    for (const bad of ['sometimes', '', 3, null]) {
+    for (const bad of ['sometimes', '', 3, true]) {
       const res = await post({ requirement: bad });
       assert.equal(res.status, 400, JSON.stringify(bad));
     }
@@ -110,6 +110,15 @@ async function main() {
     const res = await patch({ weeks: PLAN_WEEKS, requirement: 'sometimes' });
     assert.equal(res.status, 400);
     assert.equal(requirementOf(db), 'round-robin');
+  });
+
+  await test('POST and PATCH — a null requirement leaves the stored one, like omitting it', async () => {
+    const db = installFixture();
+    assert.equal((await post({ requirement: 'every-pair-meets' })).status, 201);
+    assert.equal((await post({ requirement: null })).status, 201);
+    assert.equal(requirementOf(db), 'every-pair-meets');
+    assert.equal((await patch({ weeks: PLAN_WEEKS, requirement: null })).status, 200);
+    assert.equal(requirementOf(db), 'every-pair-meets');
   });
 
   await test('PATCH — omitting the requirement leaves the stored one', async () => {

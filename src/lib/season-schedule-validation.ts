@@ -184,6 +184,24 @@ export const COMPLETENESS_REQUIREMENT_INFO: Record<CompletenessRequirement, { la
   },
 };
 
+const SUMMARY_PAIRS_SHOWN = 5;
+
+/** The lines the editor shows for a completeness check: the requirement's description with a ✓ when
+ * it is met, else one line per kind of missing pair (first few named, then "…"). */
+export function completenessSummary(result: CompletenessResult, nameOf: (playerId: number) => string): string[] {
+  if (result.complete) return [`✓ ${COMPLETENESS_REQUIREMENT_INFO[result.requirement].description}`];
+  const line = (pairs: [number, number][], what: string) => {
+    if (pairs.length === 0) return [];
+    const named = pairs.slice(0, SUMMARY_PAIRS_SHOWN).map(([a, b]) => `${nameOf(a)} & ${nameOf(b)}`).join(', ');
+    return [`${pairs.length} pair${pairs.length === 1 ? '' : 's'} ${what}: ${named}${pairs.length > SUMMARY_PAIRS_SHOWN ? ', …' : ''}`];
+  };
+  return [
+    ...line(result.missingTeammatePairs, 'never teamed'),
+    ...line(result.neverMetPairs, 'never met'),
+    ...line(result.missingOpponentPairs, 'never opposed'),
+  ];
+}
+
 /** The most matches one roster player may be ahead of another before the draft is flagged: the
  * evenest a generated schedule can keep counts (`buildSeasonSchedule()` holds them within one). */
 export const MAX_GAME_COUNT_SPREAD = 1;

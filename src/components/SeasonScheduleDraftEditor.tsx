@@ -5,12 +5,14 @@ import { useRouter } from 'next/navigation';
 import {
   validateDraftIntegrity,
   validateDraftCompleteness,
+  completenessSummary,
   COMPLETENESS_REQUIREMENTS,
   COMPLETENESS_REQUIREMENT_INFO,
   type CompletenessRequirement,
   type DraftScheduleWeek,
   type ValidationIssue,
 } from '@/lib/season-schedule-validation';
+import { updateMatchSlot, type SlotKey } from '@/lib/season-schedule-edit';
 import type { DoubleheaderPolicy } from '@/lib/season-schedule';
 import EmptyState from './EmptyState';
 import { ADMIN_PRIMARY_BUTTON_CLS } from './buttonStyles';
@@ -30,7 +32,6 @@ interface Props {
   initialRequirement: CompletenessRequirement;
 }
 
-type SlotKey = 'shirts0' | 'shirts1' | 'skins0' | 'skins1';
 
 /** Whether two bye lists hold the same players, in any order. */
 function sameIds(a: number[], b: number[]): boolean {
@@ -56,22 +57,6 @@ function isWeekEdited(week: DraftScheduleWeek, initialWeeks: DraftScheduleWeek[]
       om.shirts[0] !== m.shirts[0] || om.shirts[1] !== m.shirts[1] || om.skins[0] !== m.skins[0] || om.skins[1] !== m.skins[1]
     );
   });
-}
-
-function updateMatchSlot(week: DraftScheduleWeek, matchNumber: number, slot: SlotKey, playerId: number): DraftScheduleWeek {
-  return {
-    ...week,
-    matches: week.matches.map((m) => {
-      if (m.match_number !== matchNumber) return m;
-      const shirts: [number, number] = [...m.shirts];
-      const skins: [number, number] = [...m.skins];
-      if (slot === 'shirts0') shirts[0] = playerId;
-      else if (slot === 'shirts1') shirts[1] = playerId;
-      else if (slot === 'skins0') skins[0] = playerId;
-      else skins[1] = playerId;
-      return { ...m, shirts, skins };
-    }),
-  };
 }
 
 /** Full roster in every dropdown — a player can legitimately occupy two slots the same week (a
@@ -326,7 +311,7 @@ export function SeasonScheduleDraftEditor({ seasonId, players, initialWeeks, ini
               <ErrorText error={weekLevelIssues.map((issue) => issue.message)} />
 
               <div className="flex flex-col gap-2">
-                {week.matches.map((m) => {
+                {week.matches.map((m, matchIndex) => {
                   const onSlotChange = (slot: SlotKey) => (id: number) =>
                     setWeeks((prev) => prev.map((w) => (w.week_number === week.week_number ? updateMatchSlot(w, m.match_number, slot, id) : w)));
                   // Every other slot in *this* match — never this match's own value, so a slot's
@@ -338,6 +323,11 @@ export function SeasonScheduleDraftEditor({ seasonId, players, initialWeeks, ini
                   const matchIssues = weekIssues.filter((i) => i.match_number === m.match_number);
                   return (
                     <div key={m.match_number} className="flex flex-col gap-1">
+                      {m.pod_number != null && week.matches[matchIndex - 1]?.pod_number !== m.pod_number && (
+                        <div className="tracked text-[9px] text-[var(--color-text-secondary)] pt-1">
+                          Pod {m.pod_number} · the same four players play both matches, so changing a player changes both
+                        </div>
+                      )}
                       <div className="flex items-center gap-2 flex-wrap font-mono text-[11px] text-[var(--color-text-secondary)]">
                         <span className="tracked text-[9px] w-14 shrink-0">Match {m.match_number}</span>
                         <PlayerSelect players={players} value={m.shirts[0]} excludeIds={excludeFor('shirts0')} onChange={onSlotChange('shirts0')} />
@@ -369,21 +359,11 @@ export function SeasonScheduleDraftEditor({ seasonId, players, initialWeeks, ini
             : { borderColor: 'var(--color-accent-red-border)', background: 'var(--color-accent-red-bg)', color: 'var(--color-accent-red-fg)' }
         }
       >
-        {completeness.complete ? (
-          `✓ ${COMPLETENESS_REQUIREMENT_INFO[requirement].description}`
-        ) : (
-          <div className="flex flex-col gap-1">
-            {completeness.missingTeammatePairs.length > 0 && (
-              <div>{completeness.missingTeammatePairs.length} pair{completeness.missingTeammatePairs.length === 1 ? '' : 's'} never teamed: {completeness.missingTeammatePairs.slice(0, 5).map(([a, b]) => `${playerName.get(a) ?? a} & ${playerName.get(b) ?? b}`).join(', ')}{completeness.missingTeammatePairs.length > 5 ? ', …' : ''}</div>
-            )}
-            {completeness.neverMetPairs.length > 0 && (
-              <div>{completeness.neverMetPairs.length} pair{completeness.neverMetPairs.length === 1 ? '' : 's'} never met: {completeness.neverMetPairs.slice(0, 5).map(([a, b]) => `${playerName.get(a) ?? a} & ${playerName.get(b) ?? b}`).join(', ')}{completeness.neverMetPairs.length > 5 ? ', …' : ''}</div>
-            )}
-            {completeness.missingOpponentPairs.length > 0 && (
-              <div>{completeness.missingOpponentPairs.length} pair{completeness.missingOpponentPairs.length === 1 ? '' : 's'} never opposed: {completeness.missingOpponentPairs.slice(0, 5).map(([a, b]) => `${playerName.get(a) ?? a} & ${playerName.get(b) ?? b}`).join(', ')}{completeness.missingOpponentPairs.length > 5 ? ', …' : ''}</div>
-            )}
-          </div>
-        )}
+        <div className="flex flex-col gap-1">
+          {completenessSummary(completeness, (id) => playerName.get(id) ?? String(id)).map((line) => (
+            <div key={line}>{line}</div>
+          ))}
+        </div>
       </div>
 
       {completeness.gameCountWarning && (

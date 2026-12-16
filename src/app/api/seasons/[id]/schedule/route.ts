@@ -14,6 +14,17 @@ import { isCompletenessRequirement, type CompletenessRequirement, type DraftSche
 import { parseRouteId } from '@/lib/util';
 import { accessDenied } from '@/lib/access-control';
 
+/** A body's optional `requirement`: absent or null leaves the season's stored one unchanged, anything
+ * else must be a `CompletenessRequirement` (else the 400 to return). */
+function parseRequirement(body: unknown): { ok: true; requirement: CompletenessRequirement | undefined } | { ok: false; response: NextResponse } {
+  const value = (body as { requirement?: unknown } | null)?.requirement;
+  if (value === undefined || value === null) return { ok: true, requirement: undefined };
+  if (!isCompletenessRequirement(value)) {
+    return { ok: false, response: NextResponse.json({ error: 'requirement must be round-robin, every-pair-meets or none' }, { status: 400 }) };
+  }
+  return { ok: true, requirement: value };
+}
+
 /**
  * Generates (or fully regenerates) a regular season's matchup draft from its current roster
  * (`season_players`) — `buildRosterSchedule()`'s output persisted into
@@ -59,11 +70,9 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     return NextResponse.json({ error: "doubleheaderPolicy must be 'auto' or 'never'" }, { status: 400 });
   }
   const doubleheaderPolicy: DoubleheaderPolicy = requestedPolicy === 'never' ? 'never' : 'auto';
-  const requestedRequirement = (body as { requirement?: unknown })?.requirement;
-  if (requestedRequirement !== undefined && !isCompletenessRequirement(requestedRequirement)) {
-    return NextResponse.json({ error: 'requirement must be round-robin, every-pair-meets or none' }, { status: 400 });
-  }
-  const requirement: CompletenessRequirement | undefined = requestedRequirement;
+  const parsedRequirement = parseRequirement(body);
+  if (!parsedRequirement.ok) return parsedRequirement.response;
+  const requirement = parsedRequirement.requirement;
 
   // A draft built elsewhere (a Schedule Lab plan) replaces the generated round robin.
   const suppliedWeeks = (body as { weeks?: unknown })?.weeks;
@@ -165,10 +174,9 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     return NextResponse.json({ error: 'weeks must be an array of draft weeks' }, { status: 400 });
   }
 
-  const requirement = (body as { requirement?: unknown } | null)?.requirement;
-  if (requirement !== undefined && !isCompletenessRequirement(requirement)) {
-    return NextResponse.json({ error: 'requirement must be round-robin, every-pair-meets or none' }, { status: 400 });
-  }
+  const parsedRequirement = parseRequirement(body);
+  if (!parsedRequirement.ok) return parsedRequirement.response;
+  const requirement = parsedRequirement.requirement;
 
   let result;
   try {

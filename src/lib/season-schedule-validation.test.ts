@@ -9,7 +9,7 @@
 
 import assert from 'node:assert/strict';
 import { buildRosterSchedule, type PlayerWeekPlan } from './season-schedule-engine';
-import { validateDraftIntegrity, validateDraftCompleteness, isCompletenessRequirement, MAX_GAME_COUNT_SPREAD, type DraftScheduleWeek } from './season-schedule-validation';
+import { validateDraftIntegrity, validateDraftCompleteness, isCompletenessRequirement, completenessSummary, COMPLETENESS_REQUIREMENTS, COMPLETENESS_REQUIREMENT_INFO, MAX_GAME_COUNT_SPREAD, type DraftScheduleWeek } from './season-schedule-validation';
 import { test, report } from './test-support/miniTest';
 
 /** Test-only: buildRosterSchedule()'s pre-persistence week shape as the draft's `DraftScheduleWeek`
@@ -138,6 +138,34 @@ async function main() {
     assert.equal(validateDraftIntegrity([{ ...base, bye_player_ids: [5, 6] }], [1, 2, 3, 4, 5, 6]).ok, true);
     const dup = validateDraftIntegrity([{ ...base, bye_player_ids: [5, 5] }], [1, 2, 3, 4, 5, 6]);
     assert.ok(dup.issues.some((i) => i.message.includes('listed more than once')));
+  });
+
+  await test('completenessSummary — a met requirement shows its own ✓ line, per requirement', () => {
+    const roster = [1, 2, 3, 4, 5, 6, 7];
+    const weeks = toDraftWeeks(buildRosterSchedule(roster));
+    for (const requirement of COMPLETENESS_REQUIREMENTS) {
+      const result = validateDraftCompleteness(weeks, roster, requirement);
+      assert.deepEqual(completenessSummary(result, String), [`✓ ${COMPLETENESS_REQUIREMENT_INFO[requirement].description}`], requirement);
+    }
+  });
+
+  await test('completenessSummary — an unmet requirement lists the missing pairs, naming at most five', () => {
+    const roster = [1, 2, 3, 4, 5, 6, 7];
+    const empty: DraftScheduleWeek[] = [{ week_number: 1, bye_player_ids: [], matches: [{ match_number: 1, shirts: [1, 2], skins: [3, 4] }] }];
+    const name = (id: number) => `P${id}`;
+
+    const roundRobin = completenessSummary(validateDraftCompleteness(empty, roster, 'round-robin'), name);
+    assert.equal(roundRobin.length, 2);
+    assert.match(roundRobin[0], /^\d+ pairs never teamed: P\d & P\d.*, …$/);
+    assert.match(roundRobin[1], /^\d+ pairs never opposed: /);
+
+    const meets = completenessSummary(validateDraftCompleteness(empty, roster, 'every-pair-meets'), name);
+    assert.equal(meets.length, 1);
+    assert.match(meets[0], /^\d+ pairs never met: /);
+    assert.equal(meets[0].split(' & ').length - 1, 5, 'five pairs named');
+
+    const one = completenessSummary(validateDraftCompleteness(empty, [1, 2, 3, 4, 5], 'every-pair-meets'), name);
+    assert.equal(one[0], '4 pairs never met: P1 & P5, P2 & P5, P3 & P5, P4 & P5');
   });
 
   await test('validateDraftIntegrity — flags a bye player who also appears in a match, untagged (spans the whole week)', () => {
