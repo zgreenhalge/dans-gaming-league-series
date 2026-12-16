@@ -13,6 +13,9 @@ import { makeSeasonScheduleDraftRpcHandlers } from '@/lib/test-support/seasonSch
 import { jsonRequest, sessionFor } from '@/lib/test-support/nextRequest';
 import { test, report } from '@/lib/test-support/miniTest';
 import { buildRosterSchedule } from '@/lib/season-schedule-engine';
+import { buildFormatPlan } from '@/lib/season-format';
+import { planToDraftWeeks } from '@/lib/season-plan-draft';
+import { fromEhog, SIGMA_DEFAULT } from '@/lib/ehog';
 import { POST, PATCH } from './route';
 
 const ADMIN_ID = 1;
@@ -54,6 +57,20 @@ const PLAN_WEEKS = buildRosterSchedule(ROSTER).map((w) => ({
   bye_player_ids: w.byePlayerIds,
   matches: w.matches.map((m, i) => ({ match_number: i + 1, shirts: m.shirts, skins: m.skins })),
 }));
+
+/** A Schedule Lab plan over `n` players as draft weeks. */
+function labWeeks(n: number, weekShape: 'match' | 'group', weeks: number) {
+  const result = buildFormatPlan(
+    Array.from({ length: n }, (_, i) => ({ playerId: i + 1, mu: fromEhog(60, SIGMA_DEFAULT), sigma: SIGMA_DEFAULT, ehogRating: 60 })),
+    {
+      weeks, weekShape, divisions: 1, draftBasis: 'ehog', draftOrder: 'snake', tierSizes: null,
+      halfwayShuffle: false, halfwayRedraft: 'win-rate', ehogBalance: true, seed: 1,
+    },
+    { effort: 0.2 },
+  );
+  assert.ok(result.ok);
+  return planToDraftWeeks(result.plan);
+}
 
 async function main() {
   await test('POST — a requirement is stored with the generated draft (201)', async () => {
@@ -100,6 +117,39 @@ async function main() {
     await post({ requirement: 'every-pair-meets' });
     assert.equal((await patch({ weeks: PLAN_WEEKS })).status, 200);
     assert.equal(requirementOf(db), 'every-pair-meets');
+  });
+
+  await test('POST with weeks — stores a Schedule Lab plan as the draft, pods and byes included (201)', async () => {
+    const db = installFixture();
+    const weeks = labWeeks(7, 'group', 4);
+    const res = await post({ weeks });
+    assert.equal(res.status, 201);
+    assert.equal(db.season_schedule_draft_weeks.length, 4);
+    assert.equal(db.season_schedule_draft_matches.length, weeks.flatMap((w) => w.matches).length);
+    assert.ok(db.season_schedule_draft_matches.every((m) => m.pod_number != null));
+    assert.equal(db.season_schedule_draft_byes.length, weeks.flatMap((w) => w.bye_player_ids).length);
+  });
+
+  await test('POST with weeks — the stored requirement is the strictest the plan meets unless one is sent', async () => {
+    const db = installFixture();
+    await post({ weeks: labWeeks(7, 'match', 3) });
+    const derived = requirementOf(db);
+    assert.ok(['round-robin', 'every-pair-meets', 'none'].includes(derived as string));
+    const explicit = installFixture();
+    await post({ weeks: labWeeks(7, 'match', 3), requirement: 'none' });
+    assert.equal(requirementOf(explicit), 'none');
+  });
+
+  await test('POST with weeks — a plan for a different roster is refused (400) and nothing is written', async () => {
+    const db = installFixture();
+    const res = await post({ weeks: labWeeks(8, 'match', 4) });
+    assert.equal(res.status, 400);
+    assert.equal(db.season_schedule_draft_weeks.length, 0);
+  });
+
+  await test('POST with weeks — malformed weeks are refused (400)', async () => {
+    installFixture();
+    assert.equal((await post({ weeks: 'nope' })).status, 400);
   });
 
   report();

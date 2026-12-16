@@ -4,6 +4,7 @@ import { getAdminClient } from '@/lib/supabase-admin';
 import { getSeason, getSeasonRoster, getSeasonScheduleDraft } from '@/lib/queries';
 import {
   generateSeasonScheduleDraft,
+  createSeasonScheduleDraftFromWeeks,
   deleteSeasonScheduleDraft,
   saveSeasonScheduleDraft,
   mapScheduleDraftError,
@@ -18,7 +19,9 @@ import { accessDenied } from '@/lib/access-control';
  * (`season_players`) — `buildRosterSchedule()`'s output persisted into
  * `season_schedule_draft_weeks`/`_matches`. Admin-only, and only while the season is `UPCOMING`,
  * matching the window `SeasonRosterPanel` keeps the roster editable in — the draft is meant to be
- * generated once the roster is settled, then hand-edited, then confirmed. An optional `requirement`
+ * generated once the roster is settled, then hand-edited, then confirmed. A body with `weeks` (draft
+ * weeks built by `planToDraftWeeks()`) stores those instead of generating the round robin, after
+ * `createSeasonScheduleDraftFromWeeks()` validates them. An optional `requirement`
  * (`round-robin`, `every-pair-meets` or `none`) is stored with the draft. Always a full regenerate;
  * there's no partial/reset-remaining mode yet since that depends on confirm/materialize existing
  * first. Refuses with 409 once the season's schedule has already been confirmed
@@ -61,6 +64,25 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     return NextResponse.json({ error: 'requirement must be round-robin, every-pair-meets or none' }, { status: 400 });
   }
   const requirement: CompletenessRequirement | undefined = requestedRequirement;
+
+  // A draft built elsewhere (a Schedule Lab plan) replaces the generated round robin.
+  const suppliedWeeks = (body as { weeks?: unknown })?.weeks;
+  if (suppliedWeeks !== undefined) {
+    if (!isPlausibleDraftWeeks(suppliedWeeks)) {
+      return NextResponse.json({ error: 'weeks must be an array of draft weeks' }, { status: 400 });
+    }
+    try {
+      const result = await createSeasonScheduleDraftFromWeeks(supabaseAdmin, seasonId, suppliedWeeks, requirement);
+      if (!result.ok) {
+        return NextResponse.json({ error: result.issues.map((i) => i.message).join('; '), issues: result.issues }, { status: 400 });
+      }
+    } catch (err) {
+      const mapped = mapScheduleDraftError(err);
+      return NextResponse.json({ error: mapped.error }, { status: mapped.status });
+    }
+    return NextResponse.json({ draft: await getSeasonScheduleDraft(seasonId) }, { status: 201 });
+  }
+
   const playerIds = roster.map((r) => r.player_id);
 
   if (playerIds.length < MIN_SEED_COUNT || playerIds.length > MAX_SEED_COUNT) {

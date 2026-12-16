@@ -257,6 +257,12 @@ export function validateDraftCompleteness(
   };
 }
 
+/** The strictest requirement the weeks meet, so a schedule that happens to cover everyone is stored
+ * with the requirement it earns rather than a looser one. */
+export function strongestMetRequirement(weeks: DraftScheduleWeek[], rosterPlayerIds: number[]): CompletenessRequirement {
+  return COMPLETENESS_REQUIREMENTS.find((r) => validateDraftCompleteness(weeks, rosterPlayerIds, r).complete) ?? 'none';
+}
+
 function gameCountWarningFor(weeks: DraftScheduleWeek[], rosterPlayerIds: number[]): GameCountWarning | null {
   if (rosterPlayerIds.length === 0) return null;
   const counts = countAppearances(
