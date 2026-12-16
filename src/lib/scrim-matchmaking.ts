@@ -49,11 +49,11 @@ export function pickNextScrimMatch(players: PlayerRating[], history: ScrimTeams[
   const byId = new Map(players.map((p) => [p.playerId, p]));
   const four = pickNextFour([...byId.keys()], history, rand).map((id) => byId.get(id)!);
 
-  const { teammatePairs: teammates, opponentPairs: opponents, sideBalance: balance } = buildLedger(history);
+  const { teammateCounts, opponentPairs: opponents, sideBalance: balance } = buildLedger(history);
 
   const ids = (team: PlayerRating[]) => [team[0].playerId, team[1].playerId] as [number, number];
   const repeatedTeammates = (a: [number, number], b: [number, number]) =>
-    Number(teammates.has(pairKey(...a))) + Number(teammates.has(pairKey(...b)));
+    Number(teammateCounts.has(pairKey(...a))) + Number(teammateCounts.has(pairKey(...b)));
   const repeatedOpponents = (a: [number, number], b: [number, number]) =>
     a.reduce((n, x) => n + b.filter((y) => opponents.has(pairKey(x, y))).length, 0);
 

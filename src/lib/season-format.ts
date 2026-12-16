@@ -894,9 +894,7 @@ function reachablePairs(halves: FormatHalf[]): { pairs: Set<string>; mates: Map<
 function scoreFormatPlan(playerIds: number[], halves: FormatHalf[], weeks: FormatWeek[], shape: WeekShape): FormatScorecard {
   const { pairs: reachable, mates: reachableMates } = reachablePairs(halves);
   const games = weeks.flatMap((w) => w.divisions.flatMap((d) => d.games));
-  const { teammatePairs, opponentPairs, appearances: gameCount, teammateCounts: teammateCount, teammatesOf: teammates, sideBalance } = buildLedger(games, {
-    players: playerIds,
-  });
+  const { appearances, teammateCounts, distinctTeammates, opponentPairs, sideBalance } = buildLedger(games, { players: playerIds });
 
   let doubleheaderWeeks = 0;
   let byeWeeks = 0;
@@ -914,8 +912,8 @@ function scoreFormatPlan(playerIds: number[], halves: FormatHalf[], weeks: Forma
   let pairsNeverMet = 0;
   for (const k of reachable) {
     pairs++;
-    if (teammatePairs.has(k)) pairsPartnered++;
-    if (!teammatePairs.has(k) && !opponentPairs.has(k)) pairsNeverMet++;
+    if (teammateCounts.has(k)) pairsPartnered++;
+    if (!teammateCounts.has(k) && !opponentPairs.has(k)) pairsNeverMet++;
   }
   // Unlike the pair totals, "missing someone" is league-wide: it counts a player kept apart from
   // someone by the divisions, not only by the schedule.
@@ -923,11 +921,11 @@ function scoreFormatPlan(playerIds: number[], halves: FormatHalf[], weeks: Forma
   for (let i = 0; i < playerIds.length; i++) {
     for (let j = i + 1; j < playerIds.length; j++) {
       const k = pairKey(playerIds[i], playerIds[j]);
-      if (!teammatePairs.has(k) && !opponentPairs.has(k)) missingSomeone.add(playerIds[i]).add(playerIds[j]);
+      if (!teammateCounts.has(k) && !opponentPairs.has(k)) missingSomeone.add(playerIds[i]).add(playerIds[j]);
     }
   }
-  const counts = [...gameCount.values()];
-  const distinct = playerIds.map((id) => teammates.get(id)!.size);
+  const counts = [...appearances.values()];
+  const distinct = playerIds.map((id) => distinctTeammates.get(id)!);
   return {
     games: games.length,
     gamesPerPlayer: { min: Math.min(...counts), max: Math.max(...counts) },
@@ -939,7 +937,7 @@ function scoreFormatPlan(playerIds: number[], halves: FormatHalf[], weeks: Forma
     pairsPartnered,
     pairsNeverMet,
     playersMissingSomeone: missingSomeone.size,
-    repeatTeammatePairs: [...teammateCount.values()].filter((c) => c > 1).length,
+    repeatTeammatePairs: [...teammateCounts.values()].filter((c) => c > 1).length,
     lopsidedGames: games.filter((g) => isLopsided(g.shirtsWinProb)).length,
     maxSideImbalance: balanceCost(sideBalance).worst,
   };

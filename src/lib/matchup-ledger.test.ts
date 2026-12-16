@@ -20,7 +20,7 @@ async function main() {
   await test('buildLedger: an empty list is an empty ledger', async () => {
     const ledger = buildLedger([]);
     assert.equal(ledger.appearances.size, 0);
-    assert.equal(ledger.teammatePairs.size, 0);
+    assert.equal(ledger.teammateCounts.size, 0);
     assert.equal(ledger.sideBalance.size, 0);
   });
 
@@ -32,12 +32,12 @@ async function main() {
 
   await test('buildLedger: teammate and opponent pairs, and how often a pair has teamed', async () => {
     const ledger = buildLedger(MATCHES);
-    assert.ok(ledger.teammatePairs.has(pairKey(3, 4)));
-    assert.ok(!ledger.teammatePairs.has(pairKey(1, 4)));
+    assert.ok(ledger.teammateCounts.has(pairKey(3, 4)));
+    assert.ok(!ledger.teammateCounts.has(pairKey(1, 4)));
     assert.ok(ledger.opponentPairs.has(pairKey(1, 4)));
     assert.equal(ledger.teammateCounts.get(pairKey(1, 2)), 2);
     assert.equal(ledger.teammateCounts.get(pairKey(2, 5)), 1);
-    assert.deepEqual([...ledger.teammatesOf.get(1)!].sort(), [2, 3]);
+    assert.equal(ledger.distinctTeammates.get(1), 2);
   });
 
   await test('buildLedger: side balance is Shirts matches minus Skins matches', async () => {
@@ -49,7 +49,7 @@ async function main() {
     const ledger = buildLedger(MATCHES, { players: [1, 2, 3, 4, 5, 6] });
     assert.equal(ledger.appearances.get(6), 0);
     assert.equal(ledger.sideBalance.get(6), 0);
-    assert.equal(ledger.teammatesOf.get(6)?.size, 0);
+    assert.equal(ledger.distinctTeammates.get(6), 0);
     assert.ok(!ledger.lastPlayed.has(6));
   });
 

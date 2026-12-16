@@ -9,14 +9,12 @@ export interface MatchupLedger {
   appearances: Map<number, number>;
   /** Index (in the order given) of each player's latest match; a player with none is absent. */
   lastPlayed: Map<number, number>;
-  /** `pairKey()`s of pairs that have been teammates. */
-  teammatePairs: Set<string>;
+  /** Times each pair has been teammates, by `pairKey()`; a pair that never teamed is absent. */
+  teammateCounts: Map<string, number>;
+  /** How many different players each player has teamed with. */
+  distinctTeammates: Map<number, number>;
   /** `pairKey()`s of pairs that have been opponents. */
   opponentPairs: Set<string>;
-  /** Times each pair has been teammates, by `pairKey()`. */
-  teammateCounts: Map<string, number>;
-  /** Each player's distinct teammates. */
-  teammatesOf: Map<number, Set<number>>;
   /** Shirts matches minus Skins matches per player. */
   sideBalance: Map<number, number>;
 }
@@ -25,28 +23,27 @@ export interface MatchupLedger {
  * match still reads 0 appearances, an even side balance and no teammates; without it, only players
  * who appear are present. */
 export function buildLedger(matches: readonly MatchPlan[], options: { players?: number[] } = {}): MatchupLedger {
-  const zeros = <T>(make: () => T) => new Map<number, T>((options.players ?? []).map((id) => [id, make()]));
-  const { teammatePairs, opponentPairs } = collectCoveragePairs([...matches]);
-  const appearances = countAppearances(matches, zeros(() => 0));
-  const sideBalance = zeros(() => 0);
-  const teammatesOf = zeros(() => new Set<number>());
+  const seed = () => new Map<number, number>((options.players ?? []).map((id) => [id, 0]));
+  const appearances = countAppearances(matches, seed());
+  const sideBalance = seed();
+  const distinctTeammates = seed();
   const teammateCounts = new Map<string, number>();
   const lastPlayed = new Map<number, number>();
+  const bump = (counts: Map<number, number>, id: number, by = 1) => counts.set(id, (counts.get(id) ?? 0) + by);
 
-  const note = (id: number, delta: number) => sideBalance.set(id, (sideBalance.get(id) ?? 0) + delta);
   matches.forEach((m, index) => {
     for (const id of [...m.shirts, ...m.skins]) lastPlayed.set(id, index);
-    for (const id of m.shirts) note(id, 1);
-    for (const id of m.skins) note(id, -1);
+    for (const id of m.shirts) bump(sideBalance, id);
+    for (const id of m.skins) bump(sideBalance, id, -1);
     for (const [a, b] of [m.shirts, m.skins]) {
       const key = pairKey(a, b);
-      teammateCounts.set(key, (teammateCounts.get(key) ?? 0) + 1);
-      for (const [self, mate] of [[a, b], [b, a]]) {
-        if (!teammatesOf.has(self)) teammatesOf.set(self, new Set());
-        teammatesOf.get(self)!.add(mate);
+      if (!teammateCounts.has(key)) {
+        bump(distinctTeammates, a);
+        bump(distinctTeammates, b);
       }
+      teammateCounts.set(key, (teammateCounts.get(key) ?? 0) + 1);
     }
   });
 
-  return { appearances, lastPlayed, teammatePairs, opponentPairs, teammateCounts, teammatesOf, sideBalance };
+  return { appearances, lastPlayed, teammateCounts, distinctTeammates, opponentPairs: collectCoveragePairs(matches).opponentPairs, sideBalance };
 }
