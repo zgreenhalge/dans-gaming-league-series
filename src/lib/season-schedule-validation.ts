@@ -29,7 +29,8 @@ export interface DraftScheduleWeek {
 }
 
 export interface ValidationIssue {
-  week_number: number;
+  /** The week the issue belongs to; absent for an issue about the whole draft. */
+  week_number?: number;
   /** Set only for issues that belong to one specific match (self-paired match, duplicate
    * match_number) — lets a UI place the issue inline next to that match rather than only in a
    * week- or draft-level list. Absent for issues that span a whole week (duplicate week_number, a
@@ -159,6 +160,8 @@ export function validateDraftIntegrity(weeks: DraftScheduleWeek[], rosterPlayerI
 /** What a draft must cover before it can be confirmed. Stored per season
  * (`seasons.schedule_requirement`) so the editor, the confirm route and a generated plan all
  * apply the same rule. */
+/** Ordered strictest first: `strongestMetRequirement()` returns the first one a draft meets, and the
+ * editor's select lists them in this order. */
 export const COMPLETENESS_REQUIREMENTS = ['round-robin', 'every-pair-meets', 'none'] as const;
 export type CompletenessRequirement = (typeof COMPLETENESS_REQUIREMENTS)[number];
 
@@ -190,16 +193,17 @@ const SUMMARY_PAIRS_SHOWN = 5;
  * it is met, else one line per kind of missing pair (first few named, then "…"). */
 export function completenessSummary(result: CompletenessResult, nameOf: (playerId: number) => string): string[] {
   if (result.complete) return [`✓ ${COMPLETENESS_REQUIREMENT_INFO[result.requirement].description}`];
-  const line = (pairs: [number, number][], what: string) => {
-    if (pairs.length === 0) return [];
-    const named = pairs.slice(0, SUMMARY_PAIRS_SHOWN).map(([a, b]) => `${nameOf(a)} & ${nameOf(b)}`).join(', ');
-    return [`${pairs.length} pair${pairs.length === 1 ? '' : 's'} ${what}: ${named}${pairs.length > SUMMARY_PAIRS_SHOWN ? ', …' : ''}`];
-  };
-  return [
-    ...line(result.missingTeammatePairs, 'never teamed'),
-    ...line(result.neverMetPairs, 'never met'),
-    ...line(result.missingOpponentPairs, 'never opposed'),
+  const groups: [[number, number][], string][] = [
+    [result.missingTeammatePairs, 'never teamed'],
+    [result.neverMetPairs, 'never met'],
+    [result.missingOpponentPairs, 'never opposed'],
   ];
+  return groups
+    .filter(([pairs]) => pairs.length > 0)
+    .map(([pairs, what]) => {
+      const named = pairs.slice(0, SUMMARY_PAIRS_SHOWN).map(([a, b]) => `${nameOf(a)} & ${nameOf(b)}`).join(', ');
+      return `${pairs.length} pair${pairs.length === 1 ? '' : 's'} ${what}: ${named}${pairs.length > SUMMARY_PAIRS_SHOWN ? ', …' : ''}`;
+    });
 }
 
 /** The most matches one roster player may be ahead of another before the draft is flagged: the

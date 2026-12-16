@@ -9,7 +9,7 @@
 
 import assert from 'node:assert/strict';
 import { buildRosterSchedule, type PlayerWeekPlan } from './season-schedule-engine';
-import { validateDraftIntegrity, validateDraftCompleteness, isCompletenessRequirement, completenessSummary, COMPLETENESS_REQUIREMENTS, COMPLETENESS_REQUIREMENT_INFO, MAX_GAME_COUNT_SPREAD, type DraftScheduleWeek } from './season-schedule-validation';
+import { validateDraftIntegrity, validateDraftCompleteness, isCompletenessRequirement, completenessSummary, strongestMetRequirement, COMPLETENESS_REQUIREMENTS, COMPLETENESS_REQUIREMENT_INFO, MAX_GAME_COUNT_SPREAD, type DraftScheduleWeek } from './season-schedule-validation';
 import { test, report } from './test-support/miniTest';
 
 /** Test-only: buildRosterSchedule()'s pre-persistence week shape as the draft's `DraftScheduleWeek`
@@ -138,6 +138,15 @@ async function main() {
     assert.equal(validateDraftIntegrity([{ ...base, bye_player_ids: [5, 6] }], [1, 2, 3, 4, 5, 6]).ok, true);
     const dup = validateDraftIntegrity([{ ...base, bye_player_ids: [5, 5] }], [1, 2, 3, 4, 5, 6]);
     assert.ok(dup.issues.some((i) => i.message.includes('listed more than once')));
+  });
+
+  await test('strongestMetRequirement — returns the strictest requirement the weeks meet', () => {
+    const roster = [1, 2, 3, 4, 5, 6, 7];
+    assert.equal(strongestMetRequirement(toDraftWeeks(buildRosterSchedule(roster)), roster), 'round-robin');
+    const partial: DraftScheduleWeek[] = [{ week_number: 1, bye_player_ids: [], matches: [{ match_number: 1, shirts: [1, 2], skins: [3, 4] }] }];
+    assert.equal(strongestMetRequirement(partial, roster), 'none');
+    // One match covers every pair of its four players as teammates or opponents, not both.
+    assert.equal(strongestMetRequirement(partial, [1, 2, 3, 4]), 'every-pair-meets');
   });
 
   await test('completenessSummary — a met requirement shows its own ✓ line, per requirement', () => {

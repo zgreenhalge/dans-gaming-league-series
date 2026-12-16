@@ -32,7 +32,6 @@ interface Props {
   initialRequirement: CompletenessRequirement;
 }
 
-
 /** Whether two bye lists hold the same players, in any order. */
 function sameIds(a: number[], b: number[]): boolean {
   return a.length === b.length && a.every((id) => b.includes(id));
@@ -135,6 +134,7 @@ export function SeasonScheduleDraftEditor({ seasonId, players, initialWeeks, ini
   const issuesByWeek = useMemo(() => {
     const map = new Map<number, ValidationIssue[]>();
     for (const issue of integrity.issues) {
+      if (issue.week_number === undefined) continue; // the draft-level issues come from creating a draft, not editing one
       const arr = map.get(issue.week_number) ?? [];
       arr.push(issue);
       map.set(issue.week_number, arr);

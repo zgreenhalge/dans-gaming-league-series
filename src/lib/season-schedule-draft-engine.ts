@@ -117,7 +117,7 @@ export async function generateSeasonScheduleDraft(
   const [initialBalance, shortCountHistory] = await Promise.all([getSideBalance(playerIds), getShortCountHistory(playerIds)]);
   const plan = buildRosterSchedule(playerIds, { doubleheaderPolicy: options?.doubleheaderPolicy, initialBalance, shortCountHistory });
 
-  await writeGeneratedDraft(
+  await writeDraft(
     supabaseAdmin,
     seasonId,
     plan.map((week) => ({
@@ -131,7 +131,7 @@ export async function generateSeasonScheduleDraft(
 
 /** Replaces a season's draft with `weeks` through the `generate_season_schedule_draft()` DB function,
  * recording or clearing the `schedule_generate` ops error around it. */
-async function writeGeneratedDraft(
+async function writeDraft(
   supabaseAdmin: SupabaseClient,
   seasonId: number,
   weeks: DraftScheduleWeek[],
@@ -152,7 +152,7 @@ async function writeGeneratedDraft(
 
 /** Replaces a season's draft with weeks built elsewhere — a Schedule Lab plan through
  * `planToDraftWeeks()` — instead of the round robin `generateSeasonScheduleDraft()` builds. The weeks
- * must pass `validateDraftIntegrity()` against the season's roster and play exactly that roster (a
+ * must pass `validateDraftIntegrity()` against `rosterIds` (the season's roster) and play exactly that roster (a
  * plan for other players would leave someone out of the season), else nothing is written. The stored
  * requirement is `requirement`, or the strictest one the weeks meet (`strongestMetRequirement()`).
  * Refuses with `ScheduleAlreadyMaterializedError` once the schedule has been confirmed. */
@@ -160,17 +160,17 @@ export async function createSeasonScheduleDraftFromWeeks(
   supabaseAdmin: SupabaseClient,
   seasonId: number,
   weeks: DraftScheduleWeek[],
+  rosterIds: number[],
   requirement?: CompletenessRequirement,
 ): Promise<SaveDraftResult> {
-  const rosterIds = (await getSeasonRoster(seasonId)).map((r) => r.player_id);
   const issues = validateDraftIntegrity(weeks, rosterIds).issues;
   const playing = new Set(weeks.flatMap((w) => w.matches.flatMap((m) => [...m.shirts, ...m.skins])));
   for (const id of rosterIds) {
-    if (!playing.has(id)) issues.push({ week_number: weeks[0]?.week_number ?? 1, message: `Player ${id} is on the season's roster but plays in none of the weeks` });
+    if (!playing.has(id)) issues.push({ message: `Player ${id} is on the season's roster but plays in none of the weeks` });
   }
   if (issues.length > 0) return { ok: false, issues };
 
-  await writeGeneratedDraft(supabaseAdmin, seasonId, weeks, requirement ?? strongestMetRequirement(weeks, rosterIds));
+  await writeDraft(supabaseAdmin, seasonId, weeks, requirement ?? strongestMetRequirement(weeks, rosterIds));
   return { ok: true };
 }
 

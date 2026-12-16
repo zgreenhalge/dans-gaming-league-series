@@ -13,7 +13,6 @@ export function planDraftIssue(plan: FormatPlan): string | null {
  * Pure — the caller decides where the weeks go. */
 export function planToDraftWeeks(plan: FormatPlan): DraftScheduleWeek[] {
   return plan.weeks.map((week) => {
-    let podCount = 0;
     const podByGroup = new Map<string, number>();
     const matches: DraftScheduleWeek['matches'] = [];
     for (const division of week.divisions) {
@@ -21,7 +20,7 @@ export function planToDraftWeeks(plan: FormatPlan): DraftScheduleWeek[] {
         let pod: number | null = null;
         if (game.group !== null) {
           const key = `${division.division}:${game.group}`;
-          if (!podByGroup.has(key)) podByGroup.set(key, ++podCount);
+          if (!podByGroup.has(key)) podByGroup.set(key, podByGroup.size + 1);
           pod = podByGroup.get(key)!;
         }
         matches.push({ match_number: matches.length + 1, pod_number: pod, shirts: game.shirts, skins: game.skins });

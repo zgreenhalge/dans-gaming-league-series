@@ -13,9 +13,8 @@ import { makeSeasonScheduleDraftRpcHandlers } from '@/lib/test-support/seasonSch
 import { jsonRequest, sessionFor } from '@/lib/test-support/nextRequest';
 import { test, report } from '@/lib/test-support/miniTest';
 import { buildRosterSchedule } from '@/lib/season-schedule-engine';
-import { buildFormatPlan } from '@/lib/season-format';
 import { planToDraftWeeks } from '@/lib/season-plan-draft';
-import { fromEhog, SIGMA_DEFAULT } from '@/lib/ehog';
+import { formatPlanFor } from '@/lib/test-support/formatPlanFixtures';
 import { POST, PATCH } from './route';
 
 const ADMIN_ID = 1;
@@ -60,16 +59,7 @@ const PLAN_WEEKS = buildRosterSchedule(ROSTER).map((w) => ({
 
 /** A Schedule Lab plan over `n` players as draft weeks. */
 function labWeeks(n: number, weekShape: 'match' | 'group', weeks: number) {
-  const result = buildFormatPlan(
-    Array.from({ length: n }, (_, i) => ({ playerId: i + 1, mu: fromEhog(60, SIGMA_DEFAULT), sigma: SIGMA_DEFAULT, ehogRating: 60 })),
-    {
-      weeks, weekShape, divisions: 1, draftBasis: 'ehog', draftOrder: 'snake', tierSizes: null,
-      halfwayShuffle: false, halfwayRedraft: 'win-rate', ehogBalance: true, seed: 1,
-    },
-    { effort: 0.2 },
-  );
-  assert.ok(result.ok);
-  return planToDraftWeeks(result.plan);
+  return planToDraftWeeks(formatPlanFor(n, { weekShape, weeks }));
 }
 
 async function main() {

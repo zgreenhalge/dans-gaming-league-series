@@ -7,37 +7,10 @@
  */
 
 import assert from 'node:assert/strict';
-import { fromEhog, SIGMA_DEFAULT } from './ehog';
-import { buildFormatPlan, type FormatPlayer, type SeasonFormatSettings } from './season-format';
+import { formatPlanFor as planFor } from './test-support/formatPlanFixtures';
 import { planDraftIssue, planToDraftWeeks } from './season-plan-draft';
 import { strongestMetRequirement, validateDraftIntegrity } from './season-schedule-validation';
 import { test, report } from './test-support/miniTest';
-
-function players(n: number): FormatPlayer[] {
-  return Array.from({ length: n }, (_, i) => {
-    const ehog = 90 - (75 * i) / Math.max(1, n - 1);
-    return { playerId: i + 1, mu: fromEhog(ehog, SIGMA_DEFAULT), sigma: SIGMA_DEFAULT, ehogRating: ehog };
-  });
-}
-
-const BASE: SeasonFormatSettings = {
-  weeks: 4,
-  weekShape: 'match',
-  divisions: 1,
-  draftBasis: 'ehog',
-  draftOrder: 'snake',
-  tierSizes: null,
-  halfwayShuffle: false,
-  halfwayRedraft: 'win-rate',
-  ehogBalance: true,
-  seed: 1,
-};
-
-function planFor(n: number, settings: Partial<SeasonFormatSettings>) {
-  const result = buildFormatPlan(players(n), { ...BASE, ...settings }, { effort: 0.2 });
-  assert.ok(result.ok, JSON.stringify(result));
-  return result.plan;
-}
 
 async function main() {
   await test('planToDraftWeeks: a match week keeps its games in order with no pods, and idle players are byes', async () => {

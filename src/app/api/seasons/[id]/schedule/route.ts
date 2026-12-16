@@ -81,7 +81,13 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       return NextResponse.json({ error: 'weeks must be an array of draft weeks' }, { status: 400 });
     }
     try {
-      const result = await createSeasonScheduleDraftFromWeeks(supabaseAdmin, seasonId, suppliedWeeks, requirement);
+      const result = await createSeasonScheduleDraftFromWeeks(
+        supabaseAdmin,
+        seasonId,
+        suppliedWeeks,
+        roster.map((r) => r.player_id),
+        requirement,
+      );
       if (!result.ok) {
         return NextResponse.json({ error: result.issues.map((i) => i.message).join('; '), issues: result.issues }, { status: 400 });
       }

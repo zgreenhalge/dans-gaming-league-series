@@ -2,18 +2,21 @@ import type { DraftScheduleMatch, DraftScheduleWeek } from './season-schedule-va
 
 export type SlotKey = 'shirts0' | 'shirts1' | 'skins0' | 'skins1';
 
+/** A slot as the side's pair and the position in it. */
+function slotParts(slot: SlotKey): ['shirts' | 'skins', 0 | 1] {
+  return [slot.startsWith('shirts') ? 'shirts' : 'skins', slot.endsWith('0') ? 0 : 1];
+}
+
 function slotValue(match: DraftScheduleMatch, slot: SlotKey): number {
-  return slot === 'shirts0' ? match.shirts[0] : slot === 'shirts1' ? match.shirts[1] : slot === 'skins0' ? match.skins[0] : match.skins[1];
+  const [side, i] = slotParts(slot);
+  return match[side][i];
 }
 
 function withSlot(match: DraftScheduleMatch, slot: SlotKey, playerId: number): DraftScheduleMatch {
-  const shirts: [number, number] = [...match.shirts];
-  const skins: [number, number] = [...match.skins];
-  if (slot === 'shirts0') shirts[0] = playerId;
-  else if (slot === 'shirts1') shirts[1] = playerId;
-  else if (slot === 'skins0') skins[0] = playerId;
-  else skins[1] = playerId;
-  return { ...match, shirts, skins };
+  const [side, i] = slotParts(slot);
+  const pair: [number, number] = [...match[side]];
+  pair[i] = playerId;
+  return { ...match, [side]: pair };
 }
 
 /** Swaps `a` and `b` wherever they sit in a match. */
