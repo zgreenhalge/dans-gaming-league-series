@@ -6,6 +6,7 @@ import type { DraftScheduleWeek } from '../season-schedule-validation';
 export interface DraftMatchWithPlayers {
   id: number;
   match_number: number;
+  pod_number: number | null;
   shirts: [Player, Player];
   skins: [Player, Player];
 }
@@ -13,7 +14,7 @@ export interface DraftMatchWithPlayers {
 export interface DraftWeekWithMatches {
   id: number;
   week_number: number;
-  bye_player: Player | null;
+  byes: Player[];
   matches: DraftMatchWithPlayers[];
 }
 
@@ -48,29 +49,34 @@ export async function getSeasonScheduleDraft(seasonId: number): Promise<DraftWee
   const [{ data: weekRows, error: weekErr }, playersById] = await Promise.all([
     getAdminClient()
       .from('season_schedule_draft_weeks')
-      .select('id, week_number, bye_player_id')
+      .select('id, week_number')
       .eq('season_id', seasonId)
       .order('week_number', { ascending: true }),
     getPlayersById(),
   ]);
   if (weekErr) throw weekErr;
 
-  type WeekRow = { id: number; week_number: number; bye_player_id: number | null };
+  type WeekRow = { id: number; week_number: number };
   const weeks = (weekRows ?? []) as WeekRow[];
   if (weeks.length === 0) return [];
 
   const weekIds = weeks.map((w) => w.id);
-  const { data: matchRows, error: matchErr } = await getAdminClient()
-    .from('season_schedule_draft_matches')
-    .select('id, draft_week_id, match_number, shirts_player1_id, shirts_player2_id, skins_player1_id, skins_player2_id')
-    .in('draft_week_id', weekIds)
-    .order('match_number', { ascending: true });
+  const [{ data: matchRows, error: matchErr }, { data: byeRows, error: byeErr }] = await Promise.all([
+    getAdminClient()
+      .from('season_schedule_draft_matches')
+      .select('id, draft_week_id, match_number, pod_number, shirts_player1_id, shirts_player2_id, skins_player1_id, skins_player2_id')
+      .in('draft_week_id', weekIds)
+      .order('match_number', { ascending: true }),
+    getAdminClient().from('season_schedule_draft_byes').select('draft_week_id, player_id').in('draft_week_id', weekIds),
+  ]);
   if (matchErr) throw matchErr;
+  if (byeErr) throw byeErr;
 
   type MatchRow = {
     id: number;
     draft_week_id: number;
     match_number: number;
+    pod_number: number | null;
     shirts_player1_id: number;
     shirts_player2_id: number;
     skins_player1_id: number;
@@ -81,6 +87,13 @@ export async function getSeasonScheduleDraft(seasonId: number): Promise<DraftWee
     const list = matchesByWeek.get(m.draft_week_id) ?? [];
     list.push(m);
     matchesByWeek.set(m.draft_week_id, list);
+  }
+
+  const byeIdsByWeek = new Map<number, number[]>();
+  for (const b of (byeRows ?? []) as { draft_week_id: number; player_id: number }[]) {
+    const list = byeIdsByWeek.get(b.draft_week_id) ?? [];
+    list.push(b.player_id);
+    byeIdsByWeek.set(b.draft_week_id, list);
   }
 
   // Throws rather than skips (unlike getSeasonRoster()'s equivalent orphan case) because a match
@@ -95,10 +108,11 @@ export async function getSeasonScheduleDraft(seasonId: number): Promise<DraftWee
   return weeks.map((w) => ({
     id: w.id,
     week_number: w.week_number,
-    bye_player: w.bye_player_id != null ? player(w.bye_player_id) : null,
+    byes: (byeIdsByWeek.get(w.id) ?? []).map(player),
     matches: (matchesByWeek.get(w.id) ?? []).map((m) => ({
       id: m.id,
       match_number: m.match_number,
+      pod_number: m.pod_number,
       shirts: [player(m.shirts_player1_id), player(m.shirts_player2_id)] as [Player, Player],
       skins: [player(m.skins_player1_id), player(m.skins_player2_id)] as [Player, Player],
     })),
@@ -112,9 +126,10 @@ export async function getSeasonScheduleDraft(seasonId: number): Promise<DraftWee
 export function toDraftScheduleWeeks(weeks: DraftWeekWithMatches[]): DraftScheduleWeek[] {
   return weeks.map((w) => ({
     week_number: w.week_number,
-    bye_player_id: w.bye_player?.id ?? null,
+    bye_player_ids: w.byes.map((b) => b.id),
     matches: w.matches.map((m) => ({
       match_number: m.match_number,
+      pod_number: m.pod_number,
       shirts: [m.shirts[0].id, m.shirts[1].id] as [number, number],
       skins: [m.skins[0].id, m.skins[1].id] as [number, number],
     })),

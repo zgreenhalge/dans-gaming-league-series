@@ -72,11 +72,11 @@ function makeDb(): FakeDb {
     // A played week/match for each regular season so isSeasonFullyPlayed() (the materialization
     // gate) sees them as actually done, matching their ARCHIVED status above.
     weeks: [
-      { id: 10, season_id: NO_SHAPE_SEASON_ID, week_number: 1, bye_player_id: null },
-      { id: 11, season_id: READY_SEASON_ID, week_number: 1, bye_player_id: null },
-      { id: 12, season_id: ALREADY_SEEDED_SEASON_ID, week_number: 1, bye_player_id: null },
-      { id: 13, season_id: DRIFTED_SEASON_ID, week_number: 1, bye_player_id: null },
-      { id: 500, season_id: 121, week_number: 1, bye_player_id: null },
+      { id: 10, season_id: NO_SHAPE_SEASON_ID, week_number: 1 },
+      { id: 11, season_id: READY_SEASON_ID, week_number: 1 },
+      { id: 12, season_id: ALREADY_SEEDED_SEASON_ID, week_number: 1 },
+      { id: 13, season_id: DRIFTED_SEASON_ID, week_number: 1 },
+      { id: 500, season_id: 121, week_number: 1 },
     ],
     matches: [
       { id: 10, week_id: 10, match_number: 1, final_score: '13-9' },

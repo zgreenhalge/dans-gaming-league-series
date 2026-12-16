@@ -87,7 +87,7 @@ async function resolveWeekAndNextMatchNumber(
   if (weekId == null) {
     const { data: newWeek, error: weekInsErr } = await supabaseAdmin
       .from('weeks')
-      .insert({ season_id: pod.season_id, week_number: pod.round_number, bye_player_id: null })
+      .insert({ season_id: pod.season_id, week_number: pod.round_number })
       .select('id')
       .single();
     if (weekInsErr) throw weekInsErr;

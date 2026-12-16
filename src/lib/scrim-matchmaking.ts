@@ -15,7 +15,7 @@
 
 import { SCRIM_MATCH_SIZE } from './scrim-schedule';
 import type { PlayerRating } from './ehog';
-import { pairKey, chooseSides } from './season-schedule';
+import { pairKey, chooseSides, countAppearances } from './season-schedule';
 import { rankSplits, lopsidedness } from './win-probability';
 import { shuffled } from './season-format';
 
@@ -33,13 +33,10 @@ export interface ScrimMatchPlan extends ScrimTeams {
 /** The four players who should play next: fewest matches tonight, then longest since their last
  *  one (never played counts as longest), with `rand` breaking remaining ties. */
 export function pickNextFour(playerIds: number[], history: ScrimTeams[], rand: () => number): number[] {
-  const played = new Map<number, number>();
+  const played = countAppearances(history);
   const lastPlayed = new Map<number, number>();
   history.forEach((m, i) => {
-    for (const id of [...m.shirts, ...m.skins]) {
-      played.set(id, (played.get(id) ?? 0) + 1);
-      lastPlayed.set(id, i);
-    }
+    for (const id of [...m.shirts, ...m.skins]) lastPlayed.set(id, i);
   });
   return shuffled(playerIds, rand)
     .sort((a, b) => (played.get(a) ?? 0) - (played.get(b) ?? 0) || (lastPlayed.get(a) ?? -1) - (lastPlayed.get(b) ?? -1))

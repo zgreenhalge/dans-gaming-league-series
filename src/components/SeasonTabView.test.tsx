@@ -33,7 +33,7 @@ beforeEach(() => {
 });
 
 function week(id: number, weekNumber: number): WeekWithMatches {
-  return { id, season_id: 1, week_number: weekNumber, bye_player_id: null, bye_player_name: null, matches: [] };
+  return { id, season_id: 1, week_number: weekNumber, byes: [], matches: [] };
 }
 
 function round(n: number): GauntletRound {

@@ -11,17 +11,20 @@
  * just needs to map players down to their `id`s first.
  */
 
-import { pairKey, collectCoveragePairs } from './season-schedule';
+import { pairKey, collectCoveragePairs, countAppearances } from './season-schedule';
 
 export interface DraftScheduleMatch {
   match_number: number;
+  /** Matches of one week with the same number form a pod; absent or null for a plain match. */
+  pod_number?: number | null;
   shirts: [number, number];
   skins: [number, number];
 }
 
 export interface DraftScheduleWeek {
   week_number: number;
-  bye_player_id: number | null;
+  /** Players sitting out the week. */
+  bye_player_ids: number[];
   matches: DraftScheduleMatch[];
 }
 
@@ -33,6 +36,24 @@ export interface ValidationIssue {
    * player over-appearing, a bye conflict) since those don't belong to any one match. */
   match_number?: number;
   message: string;
+}
+
+/** Matches of one week grouped by `pod_number` (stand-alone matches, whose number is null, are left out). */
+function groupByPod(matches: DraftScheduleMatch[]): Map<number, DraftScheduleMatch[]> {
+  const pods = new Map<number, DraftScheduleMatch[]>();
+  for (const m of matches) {
+    if (m.pod_number == null) continue;
+    pods.set(m.pod_number, [...(pods.get(m.pod_number) ?? []), m]);
+  }
+  return pods;
+}
+
+/** A week's scheduling units: each stand-alone match, and each pod (its matches collapsed to one,
+ * since the same four players play every game of a pod). A player's weekly load is the number of
+ * units they are in. */
+function scheduleUnits(matches: DraftScheduleMatch[]): DraftScheduleMatch[] {
+  const podFirst = [...groupByPod(matches).values()].map((podMatches) => podMatches[0]);
+  return [...matches.filter((m) => m.pod_number == null), ...podFirst];
 }
 
 export interface IntegrityResult {
@@ -61,7 +82,9 @@ export function validateDraftIntegrity(weeks: DraftScheduleWeek[], rosterPlayerI
     seenWeekNumbers.add(week.week_number);
 
     const seenMatchNumbers = new Set<number>();
-    const appearances = new Map<number, number>();
+    const appearances = countAppearances(week.matches);
+    const units = scheduleUnits(week.matches);
+    const unitAppearances = countAppearances(units);
 
     for (const m of week.matches) {
       if (seenMatchNumbers.has(m.match_number)) {
@@ -90,66 +113,164 @@ export function validateDraftIntegrity(weeks: DraftScheduleWeek[], rosterPlayerI
           });
         }
       }
-      for (const id of slots) appearances.set(id, (appearances.get(id) ?? 0) + 1);
     }
 
-    for (const [playerId, count] of appearances) {
+    for (const [podNumber, podMatches] of groupByPod(week.matches)) {
+      const players = podMatches.map((m) => [...m.shirts, ...m.skins].sort((a, b) => a - b).join(','));
+      if (podMatches.length !== 2 || players[0] !== players[1]) {
+        issues.push({
+          week_number: week.week_number,
+          message: `Week ${week.week_number}: pod ${podNumber} must be exactly 2 matches between the same 4 players`,
+        });
+      }
+    }
+
+    for (const [playerId, count] of unitAppearances) {
       if (count > 2) {
         issues.push({
           week_number: week.week_number,
-          message: `Week ${week.week_number}: player ${playerId} appears in ${count} matches (2 max, for a doubleheader)`,
+          message: `Week ${week.week_number}: player ${playerId} appears in ${count} matches or pods (2 max, for a doubleheader)`,
         });
       }
     }
 
-    if (week.bye_player_id != null) {
-      if (appearances.has(week.bye_player_id)) {
+    for (const byeId of new Set(week.bye_player_ids)) {
+      if (appearances.has(byeId)) {
         issues.push({
           week_number: week.week_number,
-          message: `Week ${week.week_number}: player ${week.bye_player_id} is marked as the bye but also appears in a match`,
+          message: `Week ${week.week_number}: player ${byeId} is marked as a bye but also appears in a match`,
         });
       }
-      if (!rosterSet.has(week.bye_player_id)) {
+      if (!rosterSet.has(byeId)) {
         issues.push({
           week_number: week.week_number,
-          message: `Week ${week.week_number}: bye player ${week.bye_player_id} is not on the current roster`,
+          message: `Week ${week.week_number}: bye player ${byeId} is not on the current roster`,
         });
       }
+    }
+    if (new Set(week.bye_player_ids).size !== week.bye_player_ids.length) {
+      issues.push({ week_number: week.week_number, message: `Week ${week.week_number}: a bye player is listed more than once` });
     }
   }
 
   return { ok: issues.length === 0, issues };
 }
 
-export interface CompletenessResult {
-  complete: boolean;
-  missingTeammatePairs: [number, number][];
-  missingOpponentPairs: [number, number][];
+/** What a draft must cover before it can be confirmed. Stored per season
+ * (`seasons.schedule_requirement`) so the editor, the confirm route and a generated plan all
+ * apply the same rule. */
+export const COMPLETENESS_REQUIREMENTS = ['round-robin', 'every-pair-meets', 'none'] as const;
+export type CompletenessRequirement = (typeof COMPLETENESS_REQUIREMENTS)[number];
+
+export const DEFAULT_COMPLETENESS_REQUIREMENT: CompletenessRequirement = 'round-robin';
+
+export function isCompletenessRequirement(value: unknown): value is CompletenessRequirement {
+  return typeof value === 'string' && (COMPLETENESS_REQUIREMENTS as readonly string[]).includes(value);
 }
 
-/** Every roster pair must play together at least once *and* against each other at least once —
- * the same two coverage requirements `buildSeasonSchedule()` guarantees for a freshly generated
- * draft, re-checked here because a hand-edit can break either one. Its third guarantee, match
- * counts at most one apart, is not re-checked, so a hand-edit can leave counts further apart.
- * Reports every pair still missing each way (not just a yes/no), so the editor can show
- * specifically what's left. */
-export function validateDraftCompleteness(weeks: DraftScheduleWeek[], rosterPlayerIds: number[]): CompletenessResult {
-  const { teammatePairs, opponentPairs } = collectCoveragePairs(weeks.flatMap((w) => w.matches));
+/** The editor's wording for each requirement. */
+export const COMPLETENESS_REQUIREMENT_INFO: Record<CompletenessRequirement, { label: string; description: string }> = {
+  'round-robin': {
+    label: 'Round robin',
+    description: 'Every pair plays together and against each other at least once.',
+  },
+  'every-pair-meets': {
+    label: 'Every pair meets',
+    description: 'Every pair plays together or against each other at least once.',
+  },
+  none: {
+    label: 'No coverage required',
+    description: 'No pair coverage is required to confirm.',
+  },
+};
 
-  const missingTeammatePairs: [number, number][] = [];
-  const missingOpponentPairs: [number, number][] = [];
+/** The most matches one roster player may be ahead of another before the draft is flagged: the
+ * evenest a generated schedule can keep counts (`buildSeasonSchedule()` holds them within one). */
+export const MAX_GAME_COUNT_SPREAD = 1;
+
+/** Roster players at the highest and lowest match counts of a draft whose counts are further apart
+ * than `MAX_GAME_COUNT_SPREAD`. */
+export interface GameCountWarning {
+  min: number;
+  max: number;
+  /** Roster players at `max`. */
+  ahead: number[];
+  /** Roster players at `min`. */
+  behind: number[];
+}
+
+export interface CompletenessResult {
+  requirement: CompletenessRequirement;
+  /** The draft meets `requirement`; match counts don't affect it. */
+  complete: boolean;
+  /** Roster pairs never teammates; filled for `'round-robin'` only. */
+  missingTeammatePairs: [number, number][];
+  /** Roster pairs never opponents; filled for `'round-robin'` only. */
+  missingOpponentPairs: [number, number][];
+  /** Roster pairs neither teammates nor opponents; filled for `'every-pair-meets'` only. */
+  neverMetPairs: [number, number][];
+  /** Set when roster match counts are more than `MAX_GAME_COUNT_SPREAD` apart; advisory, never blocks confirming. */
+  gameCountWarning: GameCountWarning | null;
+}
+
+function rosterPairs(rosterPlayerIds: number[]): [number, number][] {
+  const pairs: [number, number][] = [];
   for (let i = 0; i < rosterPlayerIds.length; i++) {
-    for (let j = i + 1; j < rosterPlayerIds.length; j++) {
-      const a = rosterPlayerIds[i];
-      const b = rosterPlayerIds[j];
-      if (!teammatePairs.has(pairKey(a, b))) missingTeammatePairs.push([a, b]);
-      if (!opponentPairs.has(pairKey(a, b))) missingOpponentPairs.push([a, b]);
-    }
+    for (let j = i + 1; j < rosterPlayerIds.length; j++) pairs.push([rosterPlayerIds[i], rosterPlayerIds[j]]);
   }
+  return pairs;
+}
+
+/** Checks a draft against the season's coverage `requirement` (default `'round-robin'`):
+ * - `'round-robin'`: every roster pair partners at least once and opposes at least once, the two
+ *   coverage guarantees `buildSeasonSchedule()` makes for a fresh draft, re-checked because a
+ *   hand-edit can break either one.
+ * - `'every-pair-meets'`: every roster pair is teammates or opponents at least once, what a
+ *   fixed-length schedule can promise when the roster is too large for everyone to partner.
+ * - `'none'`: always complete.
+ * Reports every pair still missing (not just a yes/no), so the editor can show what's left.
+ *
+ * Match counts more than `MAX_GAME_COUNT_SPREAD` apart are reported as `gameCountWarning`: a
+ * hand-edit can leave one player ahead of another, but such a draft is still `complete`. */
+export function validateDraftCompleteness(
+  weeks: DraftScheduleWeek[],
+  rosterPlayerIds: number[],
+  requirement: CompletenessRequirement = DEFAULT_COMPLETENESS_REQUIREMENT,
+): CompletenessResult {
+  const { teammatePairs, opponentPairs } = collectCoveragePairs(weeks.flatMap((w) => w.matches));
+  const pairs = rosterPairs(rosterPlayerIds);
+  const partnered = ([a, b]: [number, number]) => teammatePairs.has(pairKey(a, b));
+  const opposed = ([a, b]: [number, number]) => opponentPairs.has(pairKey(a, b));
+
+  const roundRobin = requirement === 'round-robin';
+  const missingTeammatePairs = roundRobin ? pairs.filter((p) => !partnered(p)) : [];
+  const missingOpponentPairs = roundRobin ? pairs.filter((p) => !opposed(p)) : [];
+  const neverMetPairs = requirement === 'every-pair-meets' ? pairs.filter((p) => !partnered(p) && !opposed(p)) : [];
 
   return {
-    complete: missingTeammatePairs.length === 0 && missingOpponentPairs.length === 0,
+    requirement,
+    complete: missingTeammatePairs.length === 0 && missingOpponentPairs.length === 0 && neverMetPairs.length === 0,
     missingTeammatePairs,
     missingOpponentPairs,
+    neverMetPairs,
+    gameCountWarning: gameCountWarningFor(weeks, rosterPlayerIds),
+  };
+}
+
+function gameCountWarningFor(weeks: DraftScheduleWeek[], rosterPlayerIds: number[]): GameCountWarning | null {
+  if (rosterPlayerIds.length === 0) return null;
+  const counts = countAppearances(
+    weeks.flatMap((w) => w.matches),
+    new Map(rosterPlayerIds.map((id) => [id, 0])),
+  );
+  const rosterCounts = rosterPlayerIds.map((id) => ({ id, count: counts.get(id)! }));
+  const min = Math.min(...rosterCounts.map((c) => c.count));
+  const max = Math.max(...rosterCounts.map((c) => c.count));
+  if (max - min <= MAX_GAME_COUNT_SPREAD) return null;
+  return {
+    min,
+    max,
+    ahead: rosterCounts.filter((c) => c.count === max).map((c) => c.id),
+    behind: rosterCounts.filter((c) => c.count === min).map((c) => c.id),
   };
 }

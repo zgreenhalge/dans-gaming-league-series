@@ -707,6 +707,7 @@ export type Database = {
           is_feature_match: boolean
           is_playoff_game: boolean | null
           match_number: number
+          pod_number: number | null
           skins_pick: string | null
           pre_match_win_prob: number | null
           pre_match_win_prob_formula_version: string | null
@@ -733,6 +734,7 @@ export type Database = {
           is_feature_match?: boolean
           is_playoff_game?: boolean | null
           match_number: number
+          pod_number?: number | null
           skins_pick?: string | null
           pre_match_win_prob?: number | null
           pre_match_win_prob_formula_version?: string | null
@@ -759,6 +761,7 @@ export type Database = {
           is_feature_match?: boolean
           is_playoff_game?: boolean | null
           match_number?: number
+          pod_number?: number | null
           skins_pick?: string | null
           pre_match_win_prob?: number | null
           pre_match_win_prob_formula_version?: string | null
@@ -1416,11 +1419,49 @@ export type Database = {
           },
         ]
       }
+      season_schedule_draft_byes: {
+        Row: {
+          draft_week_id: number
+          player_id: number
+        }
+        Insert: {
+          draft_week_id: number
+          player_id: number
+        }
+        Update: {
+          draft_week_id?: number
+          player_id?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "season_schedule_draft_byes_draft_week_id_fkey"
+            columns: ["draft_week_id"]
+            isOneToOne: false
+            referencedRelation: "season_schedule_draft_weeks"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "season_schedule_draft_byes_player_id_fkey"
+            columns: ["player_id"]
+            isOneToOne: false
+            referencedRelation: "player_season_leaderboard"
+            referencedColumns: ["player_id"]
+          },
+          {
+            foreignKeyName: "season_schedule_draft_byes_player_id_fkey"
+            columns: ["player_id"]
+            isOneToOne: false
+            referencedRelation: "players"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       season_schedule_draft_matches: {
         Row: {
           draft_week_id: number
           id: number
           match_number: number
+          pod_number: number | null
           shirts_player1_id: number
           shirts_player2_id: number
           skins_player1_id: number
@@ -1430,6 +1471,7 @@ export type Database = {
           draft_week_id: number
           id?: number
           match_number: number
+          pod_number?: number | null
           shirts_player1_id: number
           shirts_player2_id: number
           skins_player1_id: number
@@ -1439,6 +1481,7 @@ export type Database = {
           draft_week_id?: number
           id?: number
           match_number?: number
+          pod_number?: number | null
           shirts_player1_id?: number
           shirts_player2_id?: number
           skins_player1_id?: number
@@ -1512,38 +1555,21 @@ export type Database = {
       }
       season_schedule_draft_weeks: {
         Row: {
-          bye_player_id: number | null
           id: number
           season_id: number
           week_number: number
         }
         Insert: {
-          bye_player_id?: number | null
           id?: number
           season_id: number
           week_number: number
         }
         Update: {
-          bye_player_id?: number | null
           id?: number
           season_id?: number
           week_number?: number
         }
         Relationships: [
-          {
-            foreignKeyName: "season_schedule_draft_weeks_bye_player_id_fkey"
-            columns: ["bye_player_id"]
-            isOneToOne: false
-            referencedRelation: "player_season_leaderboard"
-            referencedColumns: ["player_id"]
-          },
-          {
-            foreignKeyName: "season_schedule_draft_weeks_bye_player_id_fkey"
-            columns: ["bye_player_id"]
-            isOneToOne: false
-            referencedRelation: "players"
-            referencedColumns: ["id"]
-          },
           {
             foreignKeyName: "season_schedule_draft_weeks_season_id_fkey"
             columns: ["season_id"]
@@ -1560,6 +1586,7 @@ export type Database = {
           is_gauntlet: boolean
           map_pool: string[] | null
           name: string
+          schedule_requirement: string
           start_date: string | null
           status: Database["public"]["Enums"]["season_status_type"]
           target_win_rounds: number
@@ -1570,6 +1597,7 @@ export type Database = {
           is_gauntlet?: boolean
           map_pool?: string[] | null
           name: string
+          schedule_requirement?: string
           start_date?: string | null
           status?: Database["public"]["Enums"]["season_status_type"]
           target_win_rounds?: number
@@ -1580,6 +1608,7 @@ export type Database = {
           is_gauntlet?: boolean
           map_pool?: string[] | null
           name?: string
+          schedule_requirement?: string
           start_date?: string | null
           status?: Database["public"]["Enums"]["season_status_type"]
           target_win_rounds?: number
@@ -1773,40 +1802,60 @@ export type Database = {
           },
         ]
       }
-      weeks: {
+      week_byes: {
         Row: {
-          bye_player_id: number | null
-          id: number
-          season_id: number | null
-          week_number: number
+          player_id: number
+          week_id: number
         }
         Insert: {
-          bye_player_id?: number | null
-          id?: number
-          season_id?: number | null
-          week_number: number
+          player_id: number
+          week_id: number
         }
         Update: {
-          bye_player_id?: number | null
-          id?: number
-          season_id?: number | null
-          week_number?: number
+          player_id?: number
+          week_id?: number
         }
         Relationships: [
           {
-            foreignKeyName: "weeks_bye_player_id_fkey"
-            columns: ["bye_player_id"]
+            foreignKeyName: "week_byes_player_id_fkey"
+            columns: ["player_id"]
             isOneToOne: false
             referencedRelation: "player_season_leaderboard"
             referencedColumns: ["player_id"]
           },
           {
-            foreignKeyName: "weeks_bye_player_id_fkey"
-            columns: ["bye_player_id"]
+            foreignKeyName: "week_byes_player_id_fkey"
+            columns: ["player_id"]
             isOneToOne: false
             referencedRelation: "players"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "week_byes_week_id_fkey"
+            columns: ["week_id"]
+            isOneToOne: false
+            referencedRelation: "weeks"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      weeks: {
+        Row: {
+          id: number
+          season_id: number | null
+          week_number: number
+        }
+        Insert: {
+          id?: number
+          season_id?: number | null
+          week_number: number
+        }
+        Update: {
+          id?: number
+          season_id?: number | null
+          week_number?: number
+        }
+        Relationships: [
           {
             foreignKeyName: "weeks_season_id_fkey"
             columns: ["season_id"]
@@ -1871,7 +1920,7 @@ export type Database = {
         Returns: undefined
       }
       generate_season_schedule_draft: {
-        Args: { p_season_id: number; p_weeks: Json }
+        Args: { p_requirement?: string; p_season_id: number; p_weeks: Json }
         Returns: Json
       }
       leave_scrim_night: {
@@ -1929,7 +1978,7 @@ export type Database = {
         Returns: Json
       }
       save_season_schedule_draft: {
-        Args: { p_season_id: number; p_weeks: Json }
+        Args: { p_requirement?: string; p_season_id: number; p_weeks: Json }
         Returns: Json
       }
       save_survey_response: {

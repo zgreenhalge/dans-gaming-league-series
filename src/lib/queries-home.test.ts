@@ -57,6 +57,7 @@ function season(overrides: Partial<Season> & { id: number; name: string }): Seas
     is_gauntlet: false,
     start_date: null,
     map_pool: null,
+    schedule_requirement: 'round-robin',
     ...overrides,
   };
 }
@@ -399,8 +400,7 @@ function weekWith(id: number, weekNumber: number, matches: Partial<WeekWithMatch
     id,
     season_id: 3,
     week_number: weekNumber,
-    bye_player_id: null,
-    bye_player_name: null,
+    byes: [],
     matches: matches as WeekWithMatches['matches'],
   };
 }

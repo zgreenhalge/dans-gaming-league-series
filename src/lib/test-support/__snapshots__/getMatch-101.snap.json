@@ -23,8 +23,7 @@
   "week": {
     "id": 10,
     "season_id": 1,
-    "week_number": 1,
-    "bye_player_id": null
+    "week_number": 1
   },
   "season": {
     "id": 1,

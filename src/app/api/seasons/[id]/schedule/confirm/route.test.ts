@@ -34,12 +34,14 @@ const FULL_PLAN = buildRosterSchedule(ROSTER);
 /** Persists `plan` into the draft tables for `seasonId`, mirroring what
  * generateSeasonScheduleDraft() itself writes — this test constructs the draft directly rather than
  * calling that function, to keep this file focused on the confirm route/engine call it's testing. */
-function draftRowsFor(seasonId: number, plan: typeof FULL_PLAN, idOffset: number): { weeks: Row[]; matches: Row[] } {
+function draftRowsFor(seasonId: number, plan: typeof FULL_PLAN, idOffset: number): { weeks: Row[]; matches: Row[]; byes: Row[] } {
   const weeks: Row[] = [];
+  const byes: Row[] = [];
   const matches: Row[] = [];
   plan.forEach((week, wi) => {
     const weekId = idOffset + wi;
-    weeks.push({ id: weekId, season_id: seasonId, week_number: week.week, bye_player_id: week.byePlayerIds[0] ?? null });
+    weeks.push({ id: weekId, season_id: seasonId, week_number: week.week });
+    week.byePlayerIds.forEach((playerId) => byes.push({ draft_week_id: weekId, player_id: playerId }));
     week.matches.forEach((m, mi) => {
       matches.push({
         id: idOffset * 100 + wi * 10 + mi,
@@ -52,7 +54,7 @@ function draftRowsFor(seasonId: number, plan: typeof FULL_PLAN, idOffset: number
       });
     });
   });
-  return { weeks, matches };
+  return { weeks, matches, byes };
 }
 
 function makeDb(): FakeDb {
@@ -80,8 +82,10 @@ function makeDb(): FakeDb {
       ...ROSTER.map((id, i) => ({ id: 200 + i, season_id: ALREADY_MATERIALIZED_SEASON_ID, player_id: id })),
     ],
     season_schedule_draft_weeks: [...ready.weeks, ...incomplete.weeks, ...alreadyMaterialized.weeks],
+    season_schedule_draft_byes: [...ready.byes, ...incomplete.byes, ...alreadyMaterialized.byes],
+    week_byes: [],
     season_schedule_draft_matches: [...ready.matches, ...incomplete.matches, ...alreadyMaterialized.matches],
-    weeks: [{ id: 999, season_id: ALREADY_MATERIALIZED_SEASON_ID, week_number: 1, bye_player_id: null }],
+    weeks: [{ id: 999, season_id: ALREADY_MATERIALIZED_SEASON_ID, week_number: 1 }],
     matches: [],
     player_match_stats: [],
     ops_errors: [],
@@ -150,6 +154,7 @@ async function main() {
     const body = await res.json();
     assert.equal(body.error, 'Draft is not ready to confirm');
     assert.ok(body.missingTeammatePairs.length > 0 || body.missingOpponentPairs.length > 0);
+    assert.deepEqual(body.neverMetPairs, [], 'a round-robin requirement fills the teammate/opponent lists only');
   });
 
   await test('POST — a season that already has a real schedule is rejected (409)', async () => {

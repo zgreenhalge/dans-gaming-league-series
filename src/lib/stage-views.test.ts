@@ -80,7 +80,7 @@ test('deriveWeekView: movement reads only the weeks through this one, and is abs
     skins_stats: [stat(3, !shirtsWin, shirtsWin ? 9 : 13, 1700), stat(4, !shirtsWin, shirtsWin ? 9 : 13, 1400)],
   });
   const week = (id: number, n: number, shirtsWin: boolean) =>
-    ({ id, season_id: 1, week_number: n, bye_player_id: null, bye_player_name: null, matches: [match(id * 10, shirtsWin)] }) as unknown as WeekWithMatches;
+    ({ id, season_id: 1, week_number: n, byes: [], matches: [match(id * 10, shirtsWin)] }) as unknown as WeekWithMatches;
   const w1 = week(1, 1, true);
   const w2 = week(2, 2, false);
   const navWeeks = [w1, w2, { id: 3, week_number: 3, matches: [{ final_score: null }] }];
@@ -109,8 +109,8 @@ test("deriveWeekView: the week's bye player is on the scorecard with nothing pla
   const m = (id: number, winners: number[], losers: number[]) => ({
     id, final_score: '13-9', shirts_stats: winners.map((p) => stat(p, true, 13)), skins_stats: losers.map((p) => ({ ...stat(p, false, 9), faction: 'SKINS' as const })),
   });
-  const w1 = { id: 1, season_id: 1, week_number: 1, bye_player_id: null, bye_player_name: null, matches: [m(10, [5, 6], [7, 8])] } as unknown as WeekWithMatches;
-  const w2 = { id: 2, season_id: 1, week_number: 2, bye_player_id: 5, bye_player_name: 'P5', matches: [m(20, [6, 9], [7, 8])] } as unknown as WeekWithMatches;
+  const w1 = { id: 1, season_id: 1, week_number: 1, byes: [], matches: [m(10, [5, 6], [7, 8])] } as unknown as WeekWithMatches;
+  const w2 = { id: 2, season_id: 1, week_number: 2, byes: [{ player_id: 5, player_name: 'P5' }], matches: [m(20, [6, 9], [7, 8])] } as unknown as WeekWithMatches;
   const navWeeks = [w1, w2];
 
   const second = deriveWeekView(7, [w1, w2], navWeeks, 2)!;
@@ -121,9 +121,9 @@ test("deriveWeekView: the week's bye player is on the scorecard with nothing pla
   assert.ok(bye.movement && bye.movement.before !== null, 'a bye player ranked before still gets a season movement');
   assert.ok(bye.movement!.after > bye.movement!.before!, "others' wins pushed them down");
 
-  const first = deriveWeekView(7, [{ ...w1, bye_player_id: 5, bye_player_name: 'P5' } as WeekWithMatches], navWeeks, 1);
+  const first = deriveWeekView(7, [{ ...w1, byes: [{ player_id: 5, player_name: 'P5' }] } as WeekWithMatches], navWeeks, 1);
   assert.equal(first!.scorecard.length, 4, 'a bye player who already played the week is not added twice');
-  const neverPlayed = deriveWeekView(7, [{ ...w2, bye_player_id: 99, bye_player_name: 'P99' } as WeekWithMatches], navWeeks, 2)!;
+  const neverPlayed = deriveWeekView(7, [{ ...w2, byes: [{ player_id: 99, player_name: 'P99' }] } as WeekWithMatches], navWeeks, 2)!;
   assert.equal(neverPlayed.scorecard.at(-1)!.movement, null, 'a player with no season results yet has no rank to move');
 });
 

@@ -42,19 +42,19 @@ export default async function SeasonScheduleEditorPage({ params }: { params: Pro
           <div className="font-display text-[28px] font-semibold leading-tight">Schedule Editor</div>
           <div className="font-mono text-[12px] text-[var(--color-text-secondary)] mt-2">
             {seasonTitle(season.name)} — generate a schedule from the current roster, then hand-edit
-            any match before confirming. Confirming requires every roster pair to have played
-            together and against each other at least once; nothing here touches the real schedule
-            until then.
+            any match before confirming. Confirming requires the coverage chosen below; nothing
+            here touches the real schedule until then.
           </div>
         </div>
         <SeasonScheduleDraftEditor
           // Remounts (discarding client-side edit state) whenever the persisted draft actually
           // changes underneath it — e.g. right after this same editor's own generate/save, via
           // router.refresh(). A plain prop change wouldn't reset useState(initialWeeks).
-          key={initialWeeks.map((w) => `${w.week_number}:${w.bye_player_id}:${w.matches.map((m) => `${m.match_number}-${m.shirts.join(',')}-${m.skins.join(',')}`).join('|')}`).join(';')}
+          key={initialWeeks.map((w) => `${w.week_number}:${w.bye_player_ids.join(',')}:${w.matches.map((m) => `${m.match_number}${m.pod_number != null ? `p${m.pod_number}` : ''}-${m.shirts.join(',')}-${m.skins.join(',')}`).join('|')}`).join(';')}
           seasonId={seasonId}
           players={players}
           initialWeeks={initialWeeks}
+          initialRequirement={season.schedule_requirement}
         />
       </main>
     </div>

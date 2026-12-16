@@ -62,6 +62,7 @@ const FK_MAP: Record<string, Record<string, EmbedMapping>> = {
   weeks: {
     seasons: { kind: 'one', fk: 'season_id', table: 'seasons' },
     matches: { kind: 'many', fk: 'week_id', table: 'matches' },
+    week_byes: { kind: 'many', fk: 'week_id', table: 'week_byes' },
   },
   gauntlet_pods: {
     // gauntlet_pod_slots has two FKs into gauntlet_pods (pod_id, source_pod_id) — getSeedByPlayer()

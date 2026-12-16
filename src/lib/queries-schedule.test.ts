@@ -23,8 +23,7 @@ function week(weekNumber: number, hasMatches = true): WeekWithMatches {
     id: weekNumber,
     season_id: 1,
     week_number: weekNumber,
-    bye_player_id: null,
-    bye_player_name: null,
+    byes: [],
     matches: hasMatches ? [{} as WeekWithMatches['matches'][number]] : [],
   };
 }

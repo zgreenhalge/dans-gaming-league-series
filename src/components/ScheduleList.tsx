@@ -4,7 +4,7 @@ import EmptyState from './EmptyState';
 import { CollapsibleSection } from './CollapsibleSection';
 import { MatchCard } from './MatchCard';
 import { matchCardRight } from '@/lib/match-card';
-import { PlayerName } from './PlayerName';
+import { WeekByes } from './WeekByes';
 import { fmtWindowDate, weekLabel, weekWindow, weekAnchorId } from '@/lib/util';
 import { weekHref } from '@/lib/crumbs';
 import type { MatchWithRoster, WeekWithMatches } from '@/lib/queries';
@@ -60,11 +60,12 @@ function WeekBlock({
       title={weekLabel(week.week_number, false)}
       detail={win ? `${fmtWindowDate(win.start)} – ${fmtWindowDate(win.end)}` : undefined}
       trailing={
-        week.bye_player_name && (
-          <span className="font-mono text-[10px] text-[var(--color-text-secondary)] inline-flex items-center gap-1 shrink-0">
-            <span className="tracked mr-0.5">Bye</span>
-            <PlayerName name={week.bye_player_name} isMe={currentPlayerId !== null && week.bye_player_id === currentPlayerId} />
-          </span>
+        week.byes.length > 0 && (
+          <WeekByes
+            byes={week.byes}
+            currentPlayerId={currentPlayerId}
+            className="font-mono text-[10px] text-[var(--color-text-secondary)] shrink-0"
+          />
         )
       }
       href={hubSeasonId != null ? weekHref(hubSeasonId, week.id) : undefined}

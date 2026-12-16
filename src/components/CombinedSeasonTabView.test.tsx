@@ -28,8 +28,7 @@ const PLAYED_WEEK = {
   id: 1,
   season_id: 1,
   week_number: 1,
-  bye_player_id: null,
-  bye_player_name: null,
+  byes: [],
   matches: [
     {
       id: 100,

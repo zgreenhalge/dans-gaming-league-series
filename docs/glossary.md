@@ -224,7 +224,7 @@ see [`season-lifecycle.md`](./season-lifecycle.md).
   match** is a `matches` row tied to a scrim night instead of a week; its stats never count toward
   league figures (see `matches` in architecture.md). Each night has its own page (`/scrims/[id]`)
   with its signups, the lobby, the night's matches and its leaderboard.
-- **Bye** — a player who sits out a given week (`weeks.bye_player_id`); odd-numbered rosters mean
+- **Bye** — a player who sits out a given week (`week_byes`); odd-numbered rosters mean
   someone rotates out each week.
 - **Played match** — a match with a `final_score`. Unplayed matches are stored with a `null` score
   (schedules and gauntlet pods create them unscored), and `writeMatchScore()` refuses a 0-0 result.
