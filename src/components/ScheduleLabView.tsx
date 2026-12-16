@@ -160,6 +160,7 @@ export function ScheduleLabView({
   defaultWeeks = 8,
   planActions,
   seasons,
+  sideBalance,
   comparePreviews = true,
 }: {
   players: ScheduleLabPlayer[];
@@ -175,6 +176,9 @@ export function ScheduleLabView({
   /** Upcoming seasons an admin can store the shown plan in as the season's schedule draft
    *  (`UsePlanForSeason`); none, or a non-admin viewer, shows no button. */
   seasons?: { id: number; label: string }[];
+  /** Career side balance per player id; a plan's Shirts/Skins labels start from it. Omitted, every
+   *  player starts even (a scrim night's rounds). */
+  sideBalance?: Record<number, number>;
   /** Keep several previews side by side in a comparison table (default). Off, each Generate replaces
    *  the one preview, its matchups lead, and its scorecard sits in a collapsed Details section. */
   comparePreviews?: boolean;
@@ -266,7 +270,7 @@ export function ScheduleLabView({
         stopWorker();
         setWorkerError('Generating the preview failed.');
       };
-      const request: FormatWorkerRequest = { players: roster, settings: { ...effective, seed } };
+      const request: FormatWorkerRequest = { players: roster, settings: { ...effective, seed }, sideBalance };
       worker.postMessage(request);
     } catch {
       stopWorker();

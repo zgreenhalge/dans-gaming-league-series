@@ -81,7 +81,7 @@ async function main() {
 
   const matchCounts = (playerIds: number[], shortCountHistory?: Map<number, number>) => {
     const counts = new Map<number, number>(playerIds.map((id) => [id, 0]));
-    for (const w of buildRosterSchedule(playerIds, { shortCountHistory }))
+    for (const w of buildRosterSchedule(playerIds, { seed: { shortCounts: shortCountHistory } }))
       for (const m of w.matches) for (const id of [...m.shirts, ...m.skins]) counts.set(id, counts.get(id)! + 1);
     return counts;
   };
@@ -93,7 +93,7 @@ async function main() {
     assert.deepEqual(shortCountPlayerIds(new Map()), []);
   });
 
-  await test('buildRosterSchedule(10) — shortCountHistory moves the short count off the players who had it', () => {
+  await test('buildRosterSchedule(10) — seed short counts move the short count off the players who had it', () => {
     const base = shortCountPlayerIds(matchCounts(ROSTER_10));
     assert.equal(base.length, 2);
     const history = new Map(base.map((id) => [id, 1]));
@@ -108,9 +108,9 @@ async function main() {
     assert.deepEqual(shortCountPlayerIds(matchCounts(ROSTER_10, history)).sort(), [19, 20]);
   });
 
-  await test('buildRosterSchedule() — shortCountHistory keeps full coverage', () => {
+  await test('buildRosterSchedule() — seed short counts keep full coverage', () => {
     const history = new Map(ROSTER_10.map((id, i) => [id, i % 3]));
-    const weeks = buildRosterSchedule(ROSTER_10, { shortCountHistory: history });
+    const weeks = buildRosterSchedule(ROSTER_10, { seed: { shortCounts: history } });
     const teammates = new Set<string>();
     for (const w of weeks) for (const m of w.matches) { teammates.add(pairKey(m.shirts[0], m.shirts[1])); teammates.add(pairKey(m.skins[0], m.skins[1])); }
     assert.equal(teammates.size, 45);

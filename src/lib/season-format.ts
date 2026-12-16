@@ -48,7 +48,7 @@
 import { predictWinProbability, type PlayerRating } from './ehog';
 import { snakeGroups } from './gauntlet-bracket';
 import { balanceCost, countAppearances, mulberry32, optimizeSideBalance, pairKey, type MatchPlan } from './season-schedule';
-import { buildLedger } from './matchup-ledger';
+import { buildLedger, type LedgerSeed } from './matchup-ledger';
 
 export type WeekShape = 'match' | 'group';
 /** What players are ranked by before they're dealt into divisions. */
@@ -757,6 +757,9 @@ export interface FormatBuildOptions {
    *  soft goals such as equal game counts can be missed; it suits tests that sweep many settings,
    *  never a real build. */
   effort?: number;
+  /** History the sides start from: with a `sideBalance`, Shirts/Skins labels also even out each
+   *  player's career balance, not just the plan's own. Omitted, every player starts even. */
+  seed?: LedgerSeed;
 }
 
 /** Builds a plan for `players` under `settings`, or the reasons it can't. */
@@ -846,16 +849,17 @@ export function buildFormatPlan(players: FormatPlayer[], settings: SeasonFormatS
     firstWeek += halfWeeks;
   }
 
-  assignSides(weeks, rand);
+  assignSides(weeks, rand, options.seed?.sideBalance ?? new Map());
   return { ok: true, plan: { settings, halves, weeks, scorecard: scoreFormatPlan(players.map((p) => p.playerId), halves, weeks, settings.weekShape) } };
 }
 
 /** Labels each game's teams shirts/skins with `optimizeSideBalance()`, the search the round-robin
- * generator uses. Flipping a game's sides inverts its stored win probability along with it. */
-function assignSides(weeks: FormatWeek[], rand: () => number): void {
+ * generator uses, starting from `initialBalance`. Flipping a game's sides inverts its stored win
+ * probability along with it. */
+function assignSides(weeks: FormatWeek[], rand: () => number, initialBalance: Map<number, number>): void {
   const games = weeks.flatMap((w) => w.divisions.flatMap((d) => d.games));
   const plans: MatchPlan[] = games.map((g) => ({ shirts: g.shirts, skins: g.skins }));
-  optimizeSideBalance(plans, new Map(), rand);
+  optimizeSideBalance(plans, initialBalance, rand);
   plans.forEach((m, i) => {
     const g = games[i];
     if (m.shirts !== g.shirts) {
