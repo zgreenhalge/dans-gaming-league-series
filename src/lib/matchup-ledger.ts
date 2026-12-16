@@ -1,5 +1,15 @@
 import { collectCoveragePairs, countAppearances, pairKey, type MatchPlan } from './season-schedule';
 
+/** History carried in from outside the matches being planned — what a season's real matches so far
+ * (or earlier seasons) already did to each player. The round robin reads both parts; the format
+ * planner reads `sideBalance`. An omitted part, or a player missing from it, counts as nothing. */
+export interface LedgerSeed {
+  /** Shirts matches minus Skins matches per player over their career (`getSideBalance()`). */
+  sideBalance?: Map<number, number>;
+  /** Past regular seasons each player spent on the short match count (`getShortCountHistory()`). */
+  shortCounts?: Map<number, number>;
+}
+
 /** Everything the matchmaking engines ask about matches already made: who has played how often and
  * how recently, which pairs have been teammates (and how many times) or opponents, and how far each
  * player leans to the Shirts or Skins side. One definition of each, read by the scrim picker and the

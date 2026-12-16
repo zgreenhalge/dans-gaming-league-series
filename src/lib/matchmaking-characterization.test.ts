@@ -85,7 +85,7 @@ async function main() {
     const ids = Array.from({ length: 10 }, (_, i) => i + 1);
     const initialBalance = new Map(ids.map((id) => [id, id % 3 === 0 ? 4 : id % 3 === 1 ? -3 : 0]));
     const shortCountHistory = new Map(ids.map((id) => [id, id % 2]));
-    const plan = buildRosterSchedule(ids, { initialBalance, shortCountHistory });
+    const plan = buildRosterSchedule(ids, { seed: { sideBalance: initialBalance, shortCounts: shortCountHistory } });
     matchesSnapshot('matchmaking-round-robin-history', plan.map((w) => ({ week: w.week, byes: w.byePlayerIds, matches: w.matches.map(line) })));
   });
 

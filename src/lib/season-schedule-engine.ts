@@ -7,13 +7,14 @@
  * caller's `player_ids` array, e.g. `getSeasonRoster()`'s name-sorted order). Teammate/opponent
  * coverage is symmetric in seed identity, so seed order doesn't change those guarantees. Match
  * counts are not: when roster size mod 4 = 2, the seeds one match short are fixed per roster size.
- * `shortCountHistory` (player_id → past regular seasons spent on the short count) steers who takes
+ * the seed's `shortCounts` (player_id → past regular seasons spent on the short count) steers who takes
  * them: players with the most past short seasons get the full-count seeds, and ties keep roster
  * order.
  */
 
 import { buildSeasonSchedule, gamesPerSeed, type DoubleheaderPolicy } from './season-schedule';
 import { shortCountPlayerIds } from './util';
+import type { LedgerSeed } from './matchup-ledger';
 
 export interface PlayerMatchPlan {
   shirts: [number, number];
@@ -55,15 +56,14 @@ export function buildRosterSchedule(
   playerIds: number[],
   options?: {
     doubleheaderPolicy?: DoubleheaderPolicy;
-    initialBalance?: Map<number, number>;
-    shortCountHistory?: Map<number, number>;
+    seed?: LedgerSeed;
   },
 ): PlayerWeekPlan[] {
   if (new Set(playerIds).size !== playerIds.length) {
     throw new Error('buildRosterSchedule: playerIds must not contain duplicates');
   }
-  const seatedIds = options?.shortCountHistory
-    ? orderRosterForShortCount(playerIds, options.shortCountHistory, options.doubleheaderPolicy)
+  const seatedIds = options?.seed?.shortCounts
+    ? orderRosterForShortCount(playerIds, options.seed.shortCounts, options.doubleheaderPolicy)
     : playerIds;
 
   const seedToPlayer = new Map<number, number>(seatedIds.map((id, i) => [i + 1, id]));
@@ -73,13 +73,13 @@ export function buildRosterSchedule(
     return id;
   };
 
-  // initialBalance arrives keyed by real player_id (the caller's real-balance query, keyed the same
-  // way every other player-facing map in this codebase is); translate to the seed-keyed map
+  // The seed's side balance arrives keyed by real player_id (the caller's real-balance query, keyed
+  // the same way every other player-facing map in this codebase is); translate to the seed-keyed map
   // buildSeasonSchedule() operates in, mirroring seedToPlayer's own direction.
   const seedBalance = new Map<number, number>();
-  if (options?.initialBalance) {
+  if (options?.seed?.sideBalance) {
     seatedIds.forEach((id, i) => {
-      const bal = options.initialBalance!.get(id);
+      const bal = options.seed!.sideBalance!.get(id);
       if (bal != null) seedBalance.set(i + 1, bal);
     });
   }

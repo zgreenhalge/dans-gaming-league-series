@@ -20,7 +20,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { buildRosterSchedule } from './season-schedule-engine';
 import type { DoubleheaderPolicy } from './season-schedule';
-import { getSeason, getSeasonScheduleDraft, getSeasonRoster, getSideBalance, getShortCountHistory, toDraftScheduleWeeks } from './queries';
+import { getSeason, getSeasonScheduleDraft, getSeasonRoster, getLedgerSeed, toDraftScheduleWeeks } from './queries';
 import {
   validateDraftIntegrity,
   validateDraftCompleteness,
@@ -114,8 +114,8 @@ export async function generateSeasonScheduleDraft(
   playerIds: number[],
   options?: { doubleheaderPolicy?: DoubleheaderPolicy; requirement?: CompletenessRequirement },
 ): Promise<void> {
-  const [initialBalance, shortCountHistory] = await Promise.all([getSideBalance(playerIds), getShortCountHistory(playerIds)]);
-  const plan = buildRosterSchedule(playerIds, { doubleheaderPolicy: options?.doubleheaderPolicy, initialBalance, shortCountHistory });
+  const seed = await getLedgerSeed(playerIds);
+  const plan = buildRosterSchedule(playerIds, { doubleheaderPolicy: options?.doubleheaderPolicy, seed });
 
   await writeDraft(
     supabaseAdmin,

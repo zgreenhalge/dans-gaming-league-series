@@ -1,4 +1,5 @@
 import { getAdminClient } from '../supabase-admin';
+import type { LedgerSeed } from '../matchup-ledger';
 import type { Faction, LeaderboardRow, LeaderboardRowWithId, Player } from '../types';
 import { canonicalSort, compareWithinSeasonDesc, deriveRates, deriveRwr, isPlayedScore, mergeLeaderboardRows, shortCountPlayerIds } from '../util';
 import { getGauntletStats } from './gauntlet';
@@ -319,6 +320,13 @@ export async function getShortCountHistory(playerIds: number[]): Promise<Map<num
     }
   }
   return history;
+}
+
+/** The history a new schedule starts from: career side balance and short-count seasons for
+ * `playerIds` (`getSideBalance()`, `getShortCountHistory()`), as the `LedgerSeed` the engines read. */
+export async function getLedgerSeed(playerIds: number[]): Promise<LedgerSeed> {
+  const [sideBalance, shortCounts] = await Promise.all([getSideBalance(playerIds), getShortCountHistory(playerIds)]);
+  return { sideBalance, shortCounts };
 }
 
 /**
