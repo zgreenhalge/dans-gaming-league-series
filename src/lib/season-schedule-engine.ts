@@ -7,8 +7,8 @@
  * caller's `player_ids` array, e.g. `getSeasonRoster()`'s name-sorted order). Teammate/opponent
  * coverage is symmetric in seed identity, so seed order doesn't change those guarantees. Match
  * counts are not: when roster size mod 4 = 2, the seeds one match short are fixed per roster size.
- * the seed's `shortCounts` (player_id → past regular seasons spent on the short count) steers who takes
- * them: players with the most past short seasons get the full-count seeds, and ties keep roster
+ * The seed's `shortCounts` (player_id → past regular seasons spent on the short count) steers who
+ * takes them: players with the most past short seasons get the full-count seeds, and ties keep roster
  * order.
  */
 
@@ -77,9 +77,10 @@ export function buildRosterSchedule(
   // the same way every other player-facing map in this codebase is); translate to the seed-keyed map
   // buildSeasonSchedule() operates in, mirroring seedToPlayer's own direction.
   const seedBalance = new Map<number, number>();
-  if (options?.seed?.sideBalance) {
+  const sideBalance = options?.seed?.sideBalance;
+  if (sideBalance) {
     seatedIds.forEach((id, i) => {
-      const bal = options.seed!.sideBalance!.get(id);
+      const bal = sideBalance.get(id);
       if (bal != null) seedBalance.set(i + 1, bal);
     });
   }

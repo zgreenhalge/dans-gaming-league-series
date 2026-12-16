@@ -26,7 +26,8 @@ export interface ScheduleLabData {
   rosters: ScheduleLabRoster[];
   /** Each player's record summed over every regular season — a career win-rate draft's ranking. */
   careerRecords: Record<number, FormatRecord>;
-  /** Each player's career Shirts-minus-Skins balance (`getSideBalance()`), which a plan's sides can start from. */
+  /** Each player's career Shirts-minus-Skins balance (`getSideBalance()`), which a plan's sides can
+   *  start from. Empty for a fixed roster (a scrim night's rounds start even), which skips the query. */
   sideBalance: Record<number, number>;
 }
 
@@ -44,7 +45,7 @@ export async function getScheduleLabData(fixedRoster?: number[]): Promise<Schedu
   const [players, participants, sideBalance] = await Promise.all([
     getRatedPlayers(playersById),
     fixedRoster ? regular.map(() => []) : Promise.all(regular.map((s) => getSeasonParticipants(s.id, allPlayers))),
-    getSideBalance([...playersById.keys()]),
+    fixedRoster ? new Map<number, number>() : getSideBalance([...playersById.keys()]),
   ]);
 
   const recordsBySeason = new Map<number, Record<number, FormatRecord>>();
