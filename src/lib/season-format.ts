@@ -48,7 +48,7 @@
 import { predictWinProbability, type PlayerRating } from './ehog';
 import { snakeGroups } from './gauntlet-bracket';
 import { balanceCost, countAppearances, mulberry32, optimizeSideBalance, pairKey, type MatchPlan } from './season-schedule';
-import { buildLedger, type LedgerSeed } from './matchup-ledger';
+import { allPairs, buildLedger, pairCoverage, type LedgerSeed, type Pair } from './matchup-ledger';
 
 export type WeekShape = 'match' | 'group';
 /** What players are ranked by before they're dealt into divisions. */
@@ -870,19 +870,20 @@ function assignSides(weeks: FormatWeek[], rand: () => number, initialBalance: Ma
   });
 }
 
-/** Every pair of players who share a division in at least one half, keyed by `pairKey()`: the only
- * pairs a plan can make teammates or opponents. `mates` counts each player's distinct reachable
- * division-mates. */
-function reachablePairs(halves: FormatHalf[]): { pairs: Set<string>; mates: Map<number, number> } {
-  const pairs = new Set<string>();
+/** Every pair of players who share a division in at least one half: the only pairs a plan can make
+ * teammates or opponents. `mates` counts each player's distinct reachable division-mates. */
+function reachablePairs(halves: FormatHalf[]): { pairs: Pair[]; mates: Map<number, number> } {
+  const seen = new Set<string>();
+  const pairs: Pair[] = [];
   const mates = new Map<number, number>();
   for (const half of halves) {
     for (const ids of half.divisions) {
       for (let i = 0; i < ids.length; i++) {
         for (let j = i + 1; j < ids.length; j++) {
           const key = pairKey(ids[i], ids[j]);
-          if (pairs.has(key)) continue;
-          pairs.add(key);
+          if (seen.has(key)) continue;
+          seen.add(key);
+          pairs.push([ids[i], ids[j]]);
           mates.set(ids[i], (mates.get(ids[i]) ?? 0) + 1);
           mates.set(ids[j], (mates.get(ids[j]) ?? 0) + 1);
         }
@@ -898,7 +899,8 @@ function reachablePairs(halves: FormatHalf[]): { pairs: Set<string>; mates: Map<
 function scoreFormatPlan(playerIds: number[], halves: FormatHalf[], weeks: FormatWeek[], shape: WeekShape): FormatScorecard {
   const { pairs: reachable, mates: reachableMates } = reachablePairs(halves);
   const games = weeks.flatMap((w) => w.divisions.flatMap((d) => d.games));
-  const { appearances, teammateCounts, distinctTeammates, opponentPairs, sideBalance } = buildLedger(games, { players: playerIds });
+  const ledger = buildLedger(games, { players: playerIds });
+  const { appearances, teammateCounts, distinctTeammates, sideBalance } = ledger;
 
   let doubleheaderWeeks = 0;
   let byeWeeks = 0;
@@ -911,23 +913,10 @@ function scoreFormatPlan(playerIds: number[], halves: FormatHalf[], weeks: Forma
     maxGamesInAWeek = Math.max(maxGamesInAWeek, ...counts);
   }
 
-  let pairs = 0;
-  let pairsPartnered = 0;
-  let pairsNeverMet = 0;
-  for (const k of reachable) {
-    pairs++;
-    if (teammateCounts.has(k)) pairsPartnered++;
-    if (!teammateCounts.has(k) && !opponentPairs.has(k)) pairsNeverMet++;
-  }
+  const reachableCoverage = pairCoverage(ledger, reachable);
   // Unlike the pair totals, "missing someone" is league-wide: it counts a player kept apart from
   // someone by the divisions, not only by the schedule.
-  const missingSomeone = new Set<number>();
-  for (let i = 0; i < playerIds.length; i++) {
-    for (let j = i + 1; j < playerIds.length; j++) {
-      const k = pairKey(playerIds[i], playerIds[j]);
-      if (!teammateCounts.has(k) && !opponentPairs.has(k)) missingSomeone.add(playerIds[i]).add(playerIds[j]);
-    }
-  }
+  const missingSomeone = new Set(pairCoverage(ledger, allPairs(playerIds)).neverMet.flat());
   const counts = [...appearances.values()];
   const distinct = playerIds.map((id) => distinctTeammates.get(id)!);
   return {
@@ -937,9 +926,9 @@ function scoreFormatPlan(playerIds: number[], halves: FormatHalf[], weeks: Forma
     byeWeeks,
     maxGamesInAWeek,
     distinctTeammates: { min: Math.min(...distinct), max: Math.max(...distinct), possible: Math.max(0, ...reachableMates.values()) },
-    pairs,
-    pairsPartnered,
-    pairsNeverMet,
+    pairs: reachable.length,
+    pairsPartnered: reachable.length - reachableCoverage.unpartnered.length,
+    pairsNeverMet: reachableCoverage.neverMet.length,
     playersMissingSomeone: missingSomeone.size,
     repeatTeammatePairs: [...teammateCounts.values()].filter((c) => c > 1).length,
     lopsidedGames: games.filter((g) => isLopsided(g.shirtsWinProb)).length,

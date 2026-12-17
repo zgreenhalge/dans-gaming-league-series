@@ -57,3 +57,27 @@ export function buildLedger(matches: readonly MatchPlan[], options: { players?: 
 
   return { appearances, lastPlayed, teammateCounts, distinctTeammates, opponentPairs: collectCoveragePairs(matches).opponentPairs, sideBalance };
 }
+
+export type Pair = [number, number];
+
+/** Every pair among `playerIds`. */
+export function allPairs(playerIds: number[]): Pair[] {
+  const pairs: Pair[] = [];
+  for (let i = 0; i < playerIds.length; i++) {
+    for (let j = i + 1; j < playerIds.length; j++) pairs.push([playerIds[i], playerIds[j]]);
+  }
+  return pairs;
+}
+
+/** Which of `pairs` the ledger's matches have not covered: pairs never teammates, never opponents,
+ * and neither (never met). The one place a "pair is covered" rule lives, read by the format
+ * scorecard's pair totals and by the draft completeness check's requirements. */
+export function pairCoverage(ledger: MatchupLedger, pairs: readonly Pair[]): { unpartnered: Pair[]; unopposed: Pair[]; neverMet: Pair[] } {
+  const partnered = ([a, b]: Pair) => ledger.teammateCounts.has(pairKey(a, b));
+  const opposed = ([a, b]: Pair) => ledger.opponentPairs.has(pairKey(a, b));
+  return {
+    unpartnered: pairs.filter((p) => !partnered(p)),
+    unopposed: pairs.filter((p) => !opposed(p)),
+    neverMet: pairs.filter((p) => !partnered(p) && !opposed(p)),
+  };
+}

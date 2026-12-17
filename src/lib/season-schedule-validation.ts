@@ -11,7 +11,8 @@
  * just needs to map players down to their `id`s first.
  */
 
-import { pairKey, collectCoveragePairs, countAppearances } from './season-schedule';
+import { countAppearances } from './season-schedule';
+import { allPairs, buildLedger, pairCoverage, type Pair } from './matchup-ledger';
 
 export interface DraftScheduleMatch {
   match_number: number;
@@ -193,7 +194,7 @@ const SUMMARY_PAIRS_SHOWN = 5;
  * it is met, else one line per kind of missing pair (first few named, then "…"). */
 export function completenessSummary(result: CompletenessResult, nameOf: (playerId: number) => string): string[] {
   if (result.complete) return [`✓ ${COMPLETENESS_REQUIREMENT_INFO[result.requirement].description}`];
-  const groups: [[number, number][], string][] = [
+  const groups: [Pair[], string][] = [
     [result.missingTeammatePairs, 'never teamed'],
     [result.neverMetPairs, 'never met'],
     [result.missingOpponentPairs, 'never opposed'],
@@ -226,21 +227,13 @@ export interface CompletenessResult {
   /** The draft meets `requirement`; match counts don't affect it. */
   complete: boolean;
   /** Roster pairs never teammates; filled for `'round-robin'` only. */
-  missingTeammatePairs: [number, number][];
+  missingTeammatePairs: Pair[];
   /** Roster pairs never opponents; filled for `'round-robin'` only. */
-  missingOpponentPairs: [number, number][];
+  missingOpponentPairs: Pair[];
   /** Roster pairs neither teammates nor opponents; filled for `'every-pair-meets'` only. */
-  neverMetPairs: [number, number][];
+  neverMetPairs: Pair[];
   /** Set when roster match counts are more than `MAX_GAME_COUNT_SPREAD` apart; advisory, never blocks confirming. */
   gameCountWarning: GameCountWarning | null;
-}
-
-function rosterPairs(rosterPlayerIds: number[]): [number, number][] {
-  const pairs: [number, number][] = [];
-  for (let i = 0; i < rosterPlayerIds.length; i++) {
-    for (let j = i + 1; j < rosterPlayerIds.length; j++) pairs.push([rosterPlayerIds[i], rosterPlayerIds[j]]);
-  }
-  return pairs;
 }
 
 /** Checks a draft against the season's coverage `requirement` (default `'round-robin'`):
@@ -259,15 +252,12 @@ export function validateDraftCompleteness(
   rosterPlayerIds: number[],
   requirement: CompletenessRequirement = DEFAULT_COMPLETENESS_REQUIREMENT,
 ): CompletenessResult {
-  const { teammatePairs, opponentPairs } = collectCoveragePairs(weeks.flatMap((w) => w.matches));
-  const pairs = rosterPairs(rosterPlayerIds);
-  const partnered = ([a, b]: [number, number]) => teammatePairs.has(pairKey(a, b));
-  const opposed = ([a, b]: [number, number]) => opponentPairs.has(pairKey(a, b));
+  const coverage = pairCoverage(buildLedger(weeks.flatMap((w) => w.matches)), allPairs(rosterPlayerIds));
 
   const roundRobin = requirement === 'round-robin';
-  const missingTeammatePairs = roundRobin ? pairs.filter((p) => !partnered(p)) : [];
-  const missingOpponentPairs = roundRobin ? pairs.filter((p) => !opposed(p)) : [];
-  const neverMetPairs = requirement === 'every-pair-meets' ? pairs.filter((p) => !partnered(p) && !opposed(p)) : [];
+  const missingTeammatePairs = roundRobin ? coverage.unpartnered : [];
+  const missingOpponentPairs = roundRobin ? coverage.unopposed : [];
+  const neverMetPairs = requirement === 'every-pair-meets' ? coverage.neverMet : [];
 
   return {
     requirement,

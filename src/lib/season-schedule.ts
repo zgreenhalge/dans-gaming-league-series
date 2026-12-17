@@ -420,9 +420,9 @@ function attemptSchedule(seedCount: number, teammateRounds: TeammateRound[], pol
 }
 
 /** Teammate/opponent pair sets covered by a flat list of matches — shared by hasFullCoverage()
- * here and validateDraftCompleteness() in season-schedule-validation.ts, since both need the same
- * "what counts as a teammate pair vs. an opponent pair" rule applied to a differently-shaped but
- * structurally identical match list. */
+ * here and buildLedger() in matchup-ledger.ts, since both need the same "what counts as a teammate
+ * pair vs. an opponent pair" rule applied to a differently-shaped but structurally identical match
+ * list. */
 export function collectCoveragePairs(
   matches: readonly { shirts: [number, number]; skins: [number, number] }[],
 ): { teammatePairs: Set<string>; opponentPairs: Set<string> } {
