@@ -6,7 +6,7 @@
  */
 
 import assert from 'node:assert/strict';
-import { buildLedger } from './matchup-ledger';
+import { allPairs, buildLedger, pairCoverage } from './matchup-ledger';
 import { pairKey } from './season-schedule';
 import { test, report } from './test-support/miniTest';
 
@@ -51,6 +51,16 @@ async function main() {
     assert.equal(ledger.sideBalance.get(6), 0);
     assert.equal(ledger.distinctTeammates.get(6), 0);
     assert.ok(!ledger.lastPlayed.has(6));
+  });
+
+  await test('pairCoverage: lists the pairs never teamed, never opposed and never met', async () => {
+    const ledger = buildLedger(MATCHES);
+    const { unpartnered, unopposed, neverMet } = pairCoverage(ledger, allPairs([1, 2, 3, 4, 5, 6]));
+    assert.equal(neverMet.length, 5, 'player 6 has met no one');
+    assert.ok(neverMet.every(([a, b]) => a === 6 || b === 6));
+    assert.ok(unpartnered.some(([a, b]) => a === 1 && b === 4), '1 and 4 only opposed');
+    assert.ok(!unopposed.some(([a, b]) => a === 1 && b === 4));
+    assert.deepEqual(pairCoverage(ledger, allPairs([1, 2, 3])).neverMet, []);
   });
 
   report();
