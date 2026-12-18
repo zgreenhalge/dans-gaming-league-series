@@ -1,0 +1,108 @@
+/**
+ * The append path's DB-touching functions: `planNextStage()` refuses a stage count or a season whose
+ * week count doesn't match the settings, and `appendSeasonWeeks()` validates the weeks, calls
+ * `append_season_weeks()` and maps its statuses. The RPC body itself is covered by the pgTAP suite.
+ *
+ * Run:  npx vitest run src/lib/season-stage-engine.test.ts
+ */
+
+import assert from 'node:assert/strict';
+import { __setTestAdminClient } from './supabase-admin';
+import { createFakeSupabaseClient, FakeRpcError, type FakeDb } from './test-support/fakeSupabase';
+import { BASE_FORMAT_SETTINGS } from './test-support/formatPlanFixtures';
+import { test, report } from './test-support/miniTest';
+import { isFormatSettings } from './season-format';
+import { appendSeasonWeeks, planNextStage } from './season-stage-engine';
+import type { DraftScheduleWeek } from './season-schedule-validation';
+
+const SEASON_ID = 1;
+const ROSTER = [1, 2, 3, 4];
+
+function makeDb(): FakeDb {
+  return {
+    seasons: [{ id: SEASON_ID, name: 'Season 20', status: 'ACTIVE', is_gauntlet: false, target_win_rounds: 13 }],
+    weeks: [],
+    matches: [],
+    player_match_stats: [],
+    players: ROSTER.map((id) => ({ id, name: `Player ${id}` })),
+    season_players: ROSTER.map((id, i) => ({ id: i + 1, season_id: SEASON_ID, player_id: id })),
+    ops_errors: [],
+  };
+}
+
+const week = (week_number: number, shirts: [number, number], skins: [number, number]): DraftScheduleWeek => ({
+  week_number,
+  bye_player_ids: [],
+  matches: [{ match_number: 1, shirts, skins, pod_number: null, division: null }],
+});
+
+async function main() {
+  await test('isFormatSettings: accepts real settings, rejects a wrong shape', () => {
+    assert.equal(isFormatSettings(BASE_FORMAT_SETTINGS), true);
+    assert.equal(isFormatSettings({ ...BASE_FORMAT_SETTINGS, stageRedraft: 'nope' }), false);
+    assert.equal(isFormatSettings({ ...BASE_FORMAT_SETTINGS, stages: '2' }), false);
+    assert.equal(isFormatSettings(null), false);
+  });
+
+  await test('planNextStage: refuses played-stage counts outside 1..stages-1', async () => {
+    const db = makeDb();
+    __setTestAdminClient(createFakeSupabaseClient(db));
+    const settings = { ...BASE_FORMAT_SETTINGS, stages: 2 };
+    for (const played of [0, 2, 1.5]) {
+      const result = await planNextStage(SEASON_ID, settings, played);
+      assert.equal(result.ok, false, `played=${played}`);
+    }
+  });
+
+  await test('planNextStage: refuses a season whose week count disagrees with the settings', async () => {
+    const db = makeDb();
+    __setTestAdminClient(createFakeSupabaseClient(db));
+    const result = await planNextStage(SEASON_ID, { ...BASE_FORMAT_SETTINGS, stages: 2 }, 1);
+    assert.equal(result.ok, false);
+  });
+
+  await test('appendSeasonWeeks: rejects weeks that fail integrity without calling the RPC', async () => {
+    const db = makeDb();
+    let called = false;
+    const client = createFakeSupabaseClient(db, { append_season_weeks: () => ((called = true), { status: 'appended', weeks_created: 0, matches_created: 0 }) });
+    __setTestAdminClient(client);
+    const result = await appendSeasonWeeks(client, SEASON_ID, [week(3, [1, 2], [3, 99])]);
+    assert.equal(result.status, 'invalid');
+    assert.equal(called, false);
+  });
+
+  await test('appendSeasonWeeks: maps each RPC status', async () => {
+    const statuses: Record<string, unknown> = {
+      a: { status: 'not-materialized' },
+      b: { status: 'week-number-conflict', last_week_number: 4 },
+      c: { status: 'appended', weeks_created: 1, matches_created: 1 },
+    };
+    const outcomes: Record<string, unknown> = {
+      a: { status: 'not-materialized' },
+      b: { status: 'week-number-conflict', lastWeekNumber: 4 },
+      c: { status: 'appended', weeksCreated: 1, matchesCreated: 1 },
+    };
+    for (const key of Object.keys(statuses)) {
+      const db = makeDb();
+      const client = createFakeSupabaseClient(db, { append_season_weeks: () => statuses[key] });
+      __setTestAdminClient(client);
+      assert.deepEqual(await appendSeasonWeeks(client, SEASON_ID, [week(3, [1, 2], [3, 4])]), outcomes[key]);
+    }
+  });
+
+  await test('appendSeasonWeeks: an RPC error is recorded as an ops error and rethrown', async () => {
+    const db = makeDb();
+    const client = createFakeSupabaseClient(db, {
+      append_season_weeks: () => {
+        throw new FakeRpcError('boom');
+      },
+    });
+    __setTestAdminClient(client);
+    await assert.rejects(() => appendSeasonWeeks(client, SEASON_ID, [week(3, [1, 2], [3, 4])]));
+    assert.equal(db.ops_errors?.length, 1);
+  });
+
+  report();
+}
+
+await main();

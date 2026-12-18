@@ -75,7 +75,7 @@ function assertNotMaterialized(result: WriteRpcResult, seasonId: number): void {
   }
 }
 
-function toDraftWeeksPayload(weeks: DraftScheduleWeek[]) {
+export function toDraftWeeksPayload(weeks: DraftScheduleWeek[]) {
   return weeks.map((w) => ({
     week_number: w.week_number,
     bye_player_ids: w.bye_player_ids,

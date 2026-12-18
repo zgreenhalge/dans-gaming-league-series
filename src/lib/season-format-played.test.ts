@@ -32,10 +32,11 @@ async function main() {
 
   await test('played stages: stay as they were and the plan continues their numbering', async () => {
     const played = playedFrom(base, 1, RECORDS);
+    const before = structuredClone(played.stages[0].weeks);
     const result = buildFormatPlan(PLAYERS, SETTINGS, { effort: 0.2, played });
     assert.ok(result.ok);
     const { plan } = result;
-    assert.deepEqual(plan.weeks.slice(0, 3), played.stages[0].weeks);
+    assert.deepEqual(plan.weeks.slice(0, 3), before, 'the played games keep their sides');
     assert.deepEqual(plan.weeks.map((w) => w.week), [1, 2, 3, 4, 5, 6]);
     assert.deepEqual(plan.weeks.slice(3).map((w) => w.stage), [2, 2, 2]);
     assert.deepEqual(plan.stages[0].divisions, played.stages[0].divisions);

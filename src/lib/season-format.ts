@@ -274,12 +274,37 @@ function splitWeeks(weeks: number, parts: number): number[] {
 }
 
 /** Week counts of each stage. */
-function stageLengths(settings: SeasonFormatSettings): number[] {
+export function stageLengths(settings: SeasonFormatSettings): number[] {
   return splitWeeks(settings.weeks, stageCount(settings));
 }
 
 // ---------------------------------------------------------------------------------------------
 // Feasibility
+
+const WEEK_SHAPES: readonly WeekShape[] = ['match', 'group'];
+const DRAFT_BASES: readonly DraftBasis[] = ['ehog', 'win-rate', 'random'];
+const DRAFT_ORDERS: readonly DraftOrder[] = ['snake', 'straight', 'tiered', 'balanced'];
+const STAGE_REDRAFTS: readonly StageRedraft[] = ['win-rate', 'new-pairings'];
+
+/** Whether `value` has the shape of `SeasonFormatSettings` — every field present with the right
+ * type — for settings that arrive as JSON. It checks shape only; `formatIssues()` judges whether
+ * the numbers make a plan. */
+export function isFormatSettings(value: unknown): value is SeasonFormatSettings {
+  if (typeof value !== 'object' || value === null) return false;
+  const s = value as Record<string, unknown>;
+  return (
+    typeof s.weeks === 'number' &&
+    WEEK_SHAPES.includes(s.weekShape as WeekShape) &&
+    typeof s.divisions === 'number' &&
+    DRAFT_BASES.includes(s.draftBasis as DraftBasis) &&
+    DRAFT_ORDERS.includes(s.draftOrder as DraftOrder) &&
+    (s.tierSizes === null || (Array.isArray(s.tierSizes) && s.tierSizes.every((v) => typeof v === 'number'))) &&
+    typeof s.stages === 'number' &&
+    STAGE_REDRAFTS.includes(s.stageRedraft as StageRedraft) &&
+    typeof s.ehogBalance === 'boolean' &&
+    typeof s.seed === 'number'
+  );
+}
 
 /** Reasons a player count and settings can't produce an even plan; empty when they can. */
 export function formatIssues(playerCount: number, settings: SeasonFormatSettings): string[] {
@@ -909,10 +934,14 @@ export function buildFormatPlan(players: FormatPlayer[], settings: SeasonFormatS
     firstWeek += stageWeeks;
   }
 
-  // Sides start from the seed's side balance plus what the earlier matches already did.
+  // Sides start from the seed's side balance plus what the earlier matches and the played stages
+  // already did; only the weeks planned here are labelled, so played games keep their sides.
   const startBalance = new Map(options.seed?.sideBalance);
-  if (earlier) for (const [id, balance] of buildLedger(earlier).sideBalance) startBalance.set(id, (startBalance.get(id) ?? 0) + balance);
-  assignSides(weeks, rand, startBalance);
+  const playedGames = weeks.filter((w) => w.stage <= playedStages.length).flatMap((w) => w.divisions.flatMap((d) => d.games));
+  for (const matches of [earlier ?? [], playedGames]) {
+    for (const [id, balance] of buildLedger(matches).sideBalance) startBalance.set(id, (startBalance.get(id) ?? 0) + balance);
+  }
+  assignSides(weeks.filter((w) => w.stage > playedStages.length), rand, startBalance);
   return { ok: true, plan: { settings, stages, weeks, scorecard: scoreFormatPlan(players.map((p) => p.playerId), stages, weeks, settings.weekShape) } };
 }
 
