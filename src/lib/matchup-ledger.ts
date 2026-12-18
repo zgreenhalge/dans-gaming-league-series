@@ -1,9 +1,14 @@
 import { collectCoveragePairs, countAppearances, pairKey, type MatchPlan } from './season-schedule';
 
 /** History carried in from outside the matches being planned — what a season's real matches so far
- * (or earlier seasons) already did to each player. The round robin reads both parts; the format
- * planner reads `sideBalance`. An omitted part, or a player missing from it, counts as nothing. */
+ * (or earlier seasons, or a scrim night's earlier matches) already did to each player. The round
+ * robin reads `sideBalance` and `shortCounts`; the format planner reads `sideBalance` and `matches`.
+ * An omitted part, or a player missing from it, counts as nothing. */
 export interface LedgerSeed {
+  /** Matches already made, oldest first. The planner starts from them: it avoids repeating their
+   *  teammate and opponent pairs, evens out play counts so those who played more play less, and
+   *  balances sides against them. Players outside the plan are ignored. */
+  matches?: readonly MatchPlan[];
   /** Shirts matches minus Skins matches per player over their career (`getSideBalance()`). */
   sideBalance?: Map<number, number>;
   /** Past regular seasons each player spent on the short match count (`getShortCountHistory()`). */

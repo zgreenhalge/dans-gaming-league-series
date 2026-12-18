@@ -62,12 +62,15 @@ export default async function ScrimNightPage({ params }: { params: Promise<{ id:
   const names = Object.fromEntries([...playersById].map(([id, p]) => [id, p.name]));
   const model = buildScrimNightPageModel(night, { playerId: currentPlayerId, isAdmin }, now, scheduled);
   const { pool, lobbyMatch, scoredMatchIds } = model;
-  const [rounds, hasAdvancedStats, statsVersion] = await Promise.all([
+  const [labData, hasAdvancedStats, statsVersion] = await Promise.all([
     model.offerRounds ? getScheduleLabData(pool.map((p) => p.id)) : null,
     // The Advanced Stats tab shows once a scored match has parsed sabremetrics.
     hasScrimMatchSabremetrics(scoredMatchIds),
     getStatsVersion(),
   ]);
+
+  // Rounds continue from the night's earlier matches, as Next Match does.
+  const rounds = labData && { ...labData, history: night.matches };
 
   const content: Record<ScrimNightTab, { label: string; content: ReactNode }> = {
     lobby: {

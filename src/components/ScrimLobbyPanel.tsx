@@ -17,6 +17,7 @@ import { ScrimRoundsGenerator } from './ScrimRoundsGenerator';
 import type { ServerState } from '@/lib/dathost-lifecycle';
 import type { ScheduleLabPlayer, ScheduleLabRoster, ScrimMatch, WorkshopMapOption } from '@/lib/queries';
 import type { FormatRecord } from '@/lib/season-format';
+import type { MatchPlan } from '@/lib/season-schedule';
 import { SCRIM_SIDE_CHOICES, isScrimMatchDiscardable, isScrimMatchEditable, scrimTeamLabel, type ScrimSideChoice } from '@/lib/scrim-matches';
 import { toSentenceCase } from '@/lib/maps';
 import { SCRIM_MATCH_SIZE } from '@/lib/scrim-schedule';
@@ -47,7 +48,7 @@ interface Props {
   currentPlayerId: number | null;
   /** What Generate Rounds plans over — the checked-in players' ratings and season records — when the
    *  viewer may make matches and none is waiting; `null` otherwise. */
-  rounds: { players: ScheduleLabPlayer[]; rosters: ScheduleLabRoster[]; careerRecords: Record<number, FormatRecord> } | null;
+  rounds: { players: ScheduleLabPlayer[]; rosters: ScheduleLabRoster[]; careerRecords: Record<number, FormatRecord>; history: MatchPlan[] } | null;
 }
 
 const BTN_CLS = `${SMALL_BUTTON_CLS} disabled:opacity-40`;

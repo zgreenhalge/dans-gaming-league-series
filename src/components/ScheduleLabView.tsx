@@ -23,6 +23,7 @@ import {
   type WeekShape,
 } from '@/lib/season-format';
 import type { FormatWorkerRequest } from '@/lib/season-format.worker';
+import type { MatchPlan } from '@/lib/season-schedule';
 import type { ScheduleLabPlayer, ScheduleLabRoster } from '@/lib/queries';
 import { tabCls } from '@/lib/util';
 import TabBar from './TabBar';
@@ -161,6 +162,7 @@ export function ScheduleLabView({
   planActions,
   seasons,
   sideBalance,
+  history,
   comparePreviews = true,
 }: {
   players: ScheduleLabPlayer[];
@@ -177,8 +179,11 @@ export function ScheduleLabView({
    *  (`UsePlanForSeason`); none, or a non-admin viewer, shows no button. */
   seasons?: { id: number; label: string }[];
   /** Career side balance per player id; a plan's Shirts/Skins labels start from it. Omitted, every
-   *  player starts even (a scrim night's rounds). */
+   *  player starts even. */
   sideBalance?: Record<number, number>;
+  /** Matches already made tonight, oldest first (a scrim night's earlier matches): a plan avoids
+   *  repeating their pairings, gives those who played more fewer games and balances sides against them. */
+  history?: MatchPlan[];
   /** Keep several previews side by side in a comparison table (default). Off, each Generate replaces
    *  the one preview, its matchups lead, and its scorecard sits in a collapsed Details section. */
   comparePreviews?: boolean;
@@ -270,7 +275,7 @@ export function ScheduleLabView({
         stopWorker();
         setWorkerError('Generating the preview failed.');
       };
-      const request: FormatWorkerRequest = { players: roster, settings: { ...effective, seed }, sideBalance };
+      const request: FormatWorkerRequest = { players: roster, settings: { ...effective, seed }, sideBalance, history };
       worker.postMessage(request);
     } catch {
       stopWorker();

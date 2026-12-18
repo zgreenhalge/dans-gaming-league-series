@@ -481,6 +481,8 @@ interface HalfSearchInput {
   templates: WeekTemplate[];
   gamesPerPlayer: number;
   history: PairCounts;
+  /** Games each player (by league index) already has from before the plan. */
+  priorGames: Int16Array;
 }
 
 interface HalfSearchResult {
@@ -524,7 +526,13 @@ function searchHalf(
   rand: () => number,
   effort: number,
 ): HalfSearchResult {
-  const { members, templates, gamesPerPlayer, history } = input;
+  const { members, templates, gamesPerPlayer, history, priorGames } = input;
+  // A player's target game count: `gamesPerPlayer`, moved by how far their earlier games sit from
+  // the division's average, so those who already played more play less. With no earlier games it is
+  // `gamesPerPlayer` for everyone.
+  const priorMean = members.reduce((sum, m) => sum + priorGames[m], 0) / members.length;
+  const target = new Float64Array(n);
+  for (const m of members) target[m] = gamesPerPlayer + priorMean - priorGames[m];
   const size = members.length;
   const weeks = templates.length;
   const iterations = Math.max(1, Math.round(effort * (10000 + 900 * size * weeks)));
@@ -553,9 +561,9 @@ function searchHalf(
       return pairTerm(i) - before;
     };
     const bumpGames = (p: number, s: number) => {
-      const before = Math.abs(games[p] - gamesPerPlayer);
+      const before = Math.abs(games[p] - target[p]);
       games[p] += s;
-      return WEIGHT.gameCount * (Math.abs(games[p] - gamesPerPlayer) - before);
+      return WEIGHT.gameCount * (Math.abs(games[p] - target[p]) - before);
     };
     /** Game `g` of week `w`'s players under its current split, team (0, 1) against team (2, 3) —
      * written into one reused array, since this runs several times per move. */
@@ -622,7 +630,7 @@ function searchHalf(
     const weekRematches: number[] = [];
     let cost = 0;
     for (let i = 0; i < size; i++) {
-      cost += WEIGHT.gameCount * gamesPerPlayer;
+      cost += WEIGHT.gameCount * Math.abs(target[members[i]]);
       for (let j = i + 1; j < size; j++) cost += pairTerm(members[i] * n + members[j]);
     }
     for (let w = 0; w < weeks; w++) {
@@ -757,8 +765,9 @@ export interface FormatBuildOptions {
    *  soft goals such as equal game counts can be missed; it suits tests that sweep many settings,
    *  never a real build. */
   effort?: number;
-  /** History the sides start from: with a `sideBalance`, Shirts/Skins labels also even out each
-   *  player's career balance, not just the plan's own. Omitted, every player starts even. */
+  /** History the plan starts from (`LedgerSeed`): a `sideBalance` makes Shirts/Skins labels even out
+   *  each player's career balance, not just the plan's own, and earlier `matches` steer pairings,
+   *  game counts and sides away from what they already did. Omitted, every player starts fresh. */
   seed?: LedgerSeed;
 }
 
@@ -775,6 +784,16 @@ export function buildFormatPlan(players: FormatPlayer[], settings: SeasonFormatS
   const rand = mulberry32(settings.seed * 104729 + n);
   const history: PairCounts = { mates: new Int16Array(n * n), opps: new Int16Array(n * n) };
   const sizes = divisionSizes(n, settings);
+  const priorGames = new Int16Array(n);
+  const earlier = options.seed?.matches;
+  if (earlier) {
+    for (const m of earlier) {
+      const [a, b, c, d] = [...m.shirts, ...m.skins].map((id) => indexById.get(id));
+      if (a === undefined || b === undefined || c === undefined || d === undefined) continue;
+      recordGame(history, n, a, b, c, d);
+      for (const p of [a, b, c, d]) priorGames[p]++;
+    }
+  }
 
   const halves: FormatHalf[] = [];
   const weeks: FormatWeek[] = [];
@@ -822,7 +841,7 @@ export function buildFormatPlan(players: FormatPlayer[], settings: SeasonFormatS
     divisions.forEach((divisionIds, d) => {
       const members = divisionIds.map((id) => indexById.get(id)!);
       const { templates, gamesPerPlayer } = halfTemplates(members.length, halfWeeks, settings.weekShape, sizes);
-      const result = searchHalf({ members, templates, gamesPerPlayer, history }, n, winProb, settings.ehogBalance, rand, effort);
+      const result = searchHalf({ members, templates, gamesPerPlayer, history, priorGames }, n, winProb, settings.ehogBalance, rand, effort);
 
       templates.forEach((t, w) => {
         const playing = new Set<number>();
@@ -849,7 +868,10 @@ export function buildFormatPlan(players: FormatPlayer[], settings: SeasonFormatS
     firstWeek += halfWeeks;
   }
 
-  assignSides(weeks, rand, options.seed?.sideBalance ?? new Map());
+  // Sides start from the seed's side balance plus what the earlier matches already did.
+  const startBalance = new Map(options.seed?.sideBalance);
+  if (earlier) for (const [id, balance] of buildLedger(earlier).sideBalance) startBalance.set(id, (startBalance.get(id) ?? 0) + balance);
+  assignSides(weeks, rand, startBalance);
   return { ok: true, plan: { settings, halves, weeks, scorecard: scoreFormatPlan(players.map((p) => p.playerId), halves, weeks, settings.weekShape) } };
 }
 
