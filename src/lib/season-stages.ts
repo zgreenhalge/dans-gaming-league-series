@@ -20,6 +20,7 @@ export function playedStagesFromSchedule(schedule: WeekWithMatches[], stageWeekC
   }
 
   let next = 0;
+  let previousDivisionOf = new Map<number, number>();
   const stages = stageWeekCounts.map((count, s) => {
     const stageWeeks = weeks.slice(next, next + count);
     next += count;
@@ -32,7 +33,23 @@ export function playedStagesFromSchedule(schedule: WeekWithMatches[], stageWeekC
       for (const player of [...match.shirts, ...match.skins]) division.add(player.player_id);
       members.set(d, division);
     }
-    const divisionOf = new Map([...members].flatMap(([d, ids]) => [...ids].map((id) => [id, d] as const)));
+    // A player who only sat out this stage stays in the division they were in before it (a single
+    // division holds everyone).
+    const divisionOf = new Map(previousDivisionOf);
+    for (const [d, ids] of members) for (const id of ids) divisionOf.set(id, d);
+    for (const bye of stageWeeks.flatMap((w) => w.byes)) {
+      if (divisionOf.has(bye.player_id)) {
+        const d = divisionOf.get(bye.player_id)!;
+        members.set(d, (members.get(d) ?? new Set<number>()).add(bye.player_id));
+      } else if (members.size === 1) {
+        const [only] = members.keys();
+        divisionOf.set(bye.player_id, only);
+        members.get(only)!.add(bye.player_id);
+      } else {
+        throw new Error(`playedStagesFromSchedule: player ${bye.player_id} only sat out stage ${s + 1}, so their division is unknown`);
+      }
+    }
+    previousDivisionOf = divisionOf;
     const divisionNumbers = [...members.keys()].sort((a, b) => a - b);
 
     const formatWeeks: FormatWeek[] = stageWeeks.map((week) => ({

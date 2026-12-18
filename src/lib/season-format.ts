@@ -935,13 +935,11 @@ export function buildFormatPlan(players: FormatPlayer[], settings: SeasonFormatS
     firstWeek += stageWeeks;
   }
 
-  // Sides start from the seed's side balance plus what the earlier matches and the played stages
-  // already did; only the weeks planned here are labelled, so played games keep their sides.
+  // Sides start from the seed's side balance plus what the earlier matches did (a season's played
+  // stages are real matches, which the seed's balance already counts); only the weeks planned here
+  // are labelled, so played games keep their sides.
   const startBalance = new Map(options.seed?.sideBalance);
-  const playedGames = weeks.filter((w) => w.stage <= playedStages.length).flatMap((w) => w.divisions.flatMap((d) => d.games));
-  for (const matches of [earlier ?? [], playedGames]) {
-    for (const [id, balance] of buildLedger(matches).sideBalance) startBalance.set(id, (startBalance.get(id) ?? 0) + balance);
-  }
+  for (const [id, balance] of buildLedger(earlier ?? []).sideBalance) startBalance.set(id, (startBalance.get(id) ?? 0) + balance);
   assignSides(weeks.filter((w) => w.stage > playedStages.length), rand, startBalance);
   return { ok: true, plan: { settings, stages, weeks, scorecard: scoreFormatPlan(players.map((p) => p.playerId), stages, weeks, settings.weekShape) } };
 }

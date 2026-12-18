@@ -169,7 +169,7 @@ for (const { n, settings: overrides } of IDLE_WEEK_SETTINGS) {
     const p = plan(n, settings);
     assert.ok(p.weeks.some((w) => w.divisions.some((d) => d.games.length === 0)), 'a division sits a week out');
     assert.ok(p.weeks.every((w) => w.divisions.some((d) => d.games.length > 0)), 'every week has games somewhere');
-    // Without a reshuffle every player plays the same number of games: 4 units of the week shape.
+    // With one stage every player plays the same number of games: 4 units of the week shape.
     if (!settings.stages || settings.stages === 1) {
       const games = 4 * WEEK_UNIT[settings.weekShape].games;
       assert.deepEqual(p.scorecard.gamesPerPlayer, { min: games, max: games });
@@ -350,7 +350,7 @@ planTest('players who miss someone counts the whole league, including other divi
   assert.equal(plan(7, {}).scorecard.playersMissingSomeone, 0);
 });
 
-planTest('divisions without a shuffle keep one seeding all season', () => {
+planTest('divisions with one stage keep one seeding all season', () => {
   const p = plan(8, { divisions: 2, weeks: 4 });
   assertSound(p, 8, 4, 2);
   assert.equal(p.stages.length, 1);

@@ -27,19 +27,23 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   if (season.status !== 'ACTIVE') return NextResponse.json({ error: 'Season must be ACTIVE to plan its next stage' }, { status: 400 });
 
   const body = (await req.json().catch(() => null)) as { settings?: unknown; playedStages?: unknown; commit?: unknown } | null;
-  if (!body || !isFormatSettings(body.settings) || typeof body.playedStages !== 'number') {
+  if (!body || !isFormatSettings(body.settings) || !Number.isInteger(body.playedStages) || (body.playedStages as number) < 1) {
     return NextResponse.json({ error: 'Send format settings and the number of played stages' }, { status: 400 });
   }
 
-  const next = await planNextStage(seasonId, body.settings, body.playedStages);
-  if (!next.ok) return NextResponse.json({ error: next.issues.join(' ') }, { status: 400 });
-  if (body.commit !== true) return NextResponse.json({ ok: true, weeks: next.weeks });
+  try {
+    const next = await planNextStage(seasonId, body.settings, body.playedStages as number);
+    if (!next.ok) return NextResponse.json({ error: next.issues.join(' ') }, { status: 400 });
+    if (body.commit !== true) return NextResponse.json({ ok: true, weeks: next.weeks });
 
-  const result = await appendSeasonWeeks(getAdminClient(), seasonId, next.weeks);
-  if (result.status === 'invalid') return NextResponse.json({ error: 'The planned weeks are not valid', issues: result.issues }, { status: 400 });
-  if (result.status === 'not-materialized') return NextResponse.json({ error: 'This season has no real schedule to add to' }, { status: 409 });
-  if (result.status === 'week-number-conflict') {
-    return NextResponse.json({ error: `The season already has week ${result.lastWeekNumber}; the new weeks must follow it` }, { status: 409 });
+    const result = await appendSeasonWeeks(getAdminClient(), seasonId, next.weeks);
+    if (result.status === 'invalid') return NextResponse.json({ error: 'The planned weeks are not valid', issues: result.issues }, { status: 400 });
+    if (result.status === 'not-materialized') return NextResponse.json({ error: 'This season has no real schedule to add to' }, { status: 409 });
+    if (result.status === 'week-number-conflict') {
+      return NextResponse.json({ error: `The season already has week ${result.lastWeekNumber}; the new weeks must follow it` }, { status: 409 });
+    }
+    return NextResponse.json({ ok: true, weeksCreated: result.weeksCreated, matchesCreated: result.matchesCreated }, { status: 201 });
+  } catch (err) {
+    return NextResponse.json({ error: err instanceof Error ? err.message : 'Planning the next stage failed' }, { status: 500 });
   }
-  return NextResponse.json({ ok: true, weeksCreated: result.weeksCreated, matchesCreated: result.matchesCreated }, { status: 201 });
 }

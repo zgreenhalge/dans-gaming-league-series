@@ -12,7 +12,7 @@ import { planToDraftWeeks } from './season-plan-draft';
 import { playedStagesFromSchedule } from './season-stages';
 import { toDraftWeeksPayload } from './season-schedule-draft-engine';
 import { validateDraftIntegrity, type DraftScheduleWeek, type ValidationIssue } from './season-schedule-validation';
-import { getLedgerSeed, pickPlayers, getPlayersById, getRatedPlayers, getSeasonRoster, getSeasonSchedule } from './queries';
+import { getSideBalance, pickPlayers, getPlayersById, getRatedPlayers, getSeasonRoster, getSeasonSchedule } from './queries';
 import { recordOpsError, clearOpsError } from './ops-errors';
 
 export type NextStagePlan =
@@ -33,16 +33,18 @@ export async function planNextStage(seasonId: number, settings: SeasonFormatSett
   }
 
   const rosterIds = roster.map((r) => r.player_id);
-  const [players, seed] = await Promise.all([
+  const [players, sideBalance] = await Promise.all([
     getRatedPlayers(pickPlayers(allPlayers, rosterIds)),
-    getLedgerSeed(rosterIds),
+    getSideBalance(rosterIds, { includeUnplayedInSeasonId: seasonId }),
   ]);
 
   const played = playedStagesFromSchedule(schedule, stageWeekCounts);
-  const result = buildFormatPlan(players, settings, { played, seed: { sideBalance: seed.sideBalance } });
+  const result = buildFormatPlan(players, settings, { played, seed: { sideBalance } });
   if (!result.ok) return result;
 
-  const weeks = planToDraftWeeks(result.plan).filter((w) => w.week_number > playedWeeks);
+  // Only the next stage is stored: each later stage is drafted from the results of the one before.
+  const nextStageEnd = playedWeeks + stageLengths(settings)[playedStages];
+  const weeks = planToDraftWeeks(result.plan).filter((w) => w.week_number > playedWeeks && w.week_number <= nextStageEnd);
   return { ok: true, weeks };
 }
 

@@ -37,7 +37,7 @@ const week = (week_number: number, matches: MatchWithRoster[], byes: number[] = 
 async function main() {
   await test('playedStagesFromSchedule: places matches by division, with pods as groups and byes by division', async () => {
     const schedule = [
-      week(1, [match(1, [1, 2], [3, 4], { division: 1, pod_number: 1 }), match(2, [1, 3], [2, 4], { division: 1, pod_number: 1 }), match(3, [5, 6], [7, 8], { division: 2 })], [9]),
+      week(1, [match(1, [1, 2], [3, 4], { division: 1, pod_number: 1 }), match(2, [1, 3], [2, 4], { division: 1, pod_number: 1 }), match(3, [5, 6], [7, 8], { division: 2 })]),
       week(2, [match(1, [5, 7], [6, 8], { division: 2 })], [1]),
     ];
     const { stages } = playedStagesFromSchedule(schedule, [2]);
@@ -50,6 +50,13 @@ async function main() {
     assert.deepEqual(week2.divisions[0].idlePlayerIds, [1]);
     assert.deepEqual(week2.divisions[1].idlePlayerIds, []);
     assert.equal(week2.stage, 1);
+  });
+
+  await test('playedStagesFromSchedule: a bye-only player keeps the division they had, or is refused when it is unknown', async () => {
+    const stage1 = week(1, [match(1, [1, 2], [3, 4], { division: 1 }), match(2, [5, 6], [7, 8], { division: 2 })]);
+    const kept = playedStagesFromSchedule([stage1, week(2, [match(1, [5, 6], [7, 8], { division: 2 })], [1])], [1, 1]);
+    assert.deepEqual(kept.stages[1].divisions.map((d) => [...d].sort((a, b) => a - b)), [[1], [5, 6, 7, 8]]);
+    assert.throws(() => playedStagesFromSchedule([week(1, [match(1, [1, 2], [3, 4], { division: 1 }), match(2, [5, 6], [7, 8], { division: 2 })], [9])], [1]), /division is unknown/);
   });
 
   await test('playedStagesFromSchedule: counts a win or loss per player over played matches only', async () => {
