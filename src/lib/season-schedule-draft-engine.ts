@@ -173,7 +173,8 @@ async function writeDraft(
 /** Replaces a season's draft with weeks built elsewhere — a Schedule Lab plan through
  * `planToDraftWeeks()` — instead of the round robin `generateSeasonScheduleDraft()` builds. The weeks
  * must pass `validateDraftIntegrity()` against `rosterIds` (the season's roster) and play exactly that roster (a
- * plan for other players would leave someone out of the season), else nothing is written. `formatSettings`, when the weeks come from `buildFormatPlan()`, are stored with them (`seasons.format_settings`) so the season's later stages are planned from them; the weeks are then the plan's first stage, and its week count is the season's one planned stage (`seasons.format_stage_weeks`). The stored
+ * plan for other players would leave someone out of the season), else nothing is written. `formatSettings`, when the weeks come from `buildFormatPlan()`, are stored with them (`seasons.format_settings`) so the season's later stages are planned from them. The weeks are then the plan's first
+ * stage, and its week count is the season's one planned stage (`seasons.format_stage_weeks`). The stored
  * requirement is `requirement`, or the strictest one the weeks meet (`strongestMetRequirement()`).
  * Refuses with `ScheduleAlreadyMaterializedError` once the schedule has been confirmed. */
 export async function createSeasonScheduleDraftFromWeeks(
@@ -185,8 +186,9 @@ export async function createSeasonScheduleDraftFromWeeks(
   formatSettings: SeasonFormatSettings | null = null,
 ): Promise<SaveDraftResult> {
   const issues = validateDraftIntegrity(weeks, rosterIds).issues;
-  if (formatSettings && weeks.length !== stageLengths(formatSettings)[0]) {
-    issues.push({ message: `The draft holds the plan's first stage, ${stageLengths(formatSettings)[0]} weeks; these are ${weeks.length}` });
+  const firstStage = formatSettings && stageLengths(formatSettings)[0];
+  if (firstStage && weeks.length !== firstStage) {
+    issues.push({ message: `The draft holds the plan's first stage, ${firstStage} weeks; these are ${weeks.length}` });
   }
   const playing = new Set(weeks.flatMap((w) => w.matches.flatMap((m) => [...m.shirts, ...m.skins])));
   for (const id of rosterIds) {

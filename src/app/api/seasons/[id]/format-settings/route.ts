@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { requireAdminAccess } from '@/lib/admin-access';
 import { accessDenied } from '@/lib/access-control';
 import { getSeason, getSeasonRoster } from '@/lib/queries';
-import { formatEditIssues, isFormatSettings } from '@/lib/season-format';
+import { formatEditIssues, isFormatSettings, storedFormat } from '@/lib/season-format';
 import { saveFormatSettings } from '@/lib/season-stage-engine';
 import { getAdminClient } from '@/lib/supabase-admin';
 import { parseRouteId } from '@/lib/util';
@@ -26,7 +26,8 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   if (season.status !== 'UPCOMING' && season.status !== 'ACTIVE') {
     return NextResponse.json({ error: 'Season must be UPCOMING or ACTIVE to change its format settings' }, { status: 400 });
   }
-  if (!isFormatSettings(season.format_settings) || !season.format_stage_weeks) {
+  const format = storedFormat(season);
+  if (!format) {
     return NextResponse.json({ error: 'This season has no stored format settings to change' }, { status: 400 });
   }
 
@@ -36,7 +37,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   }
 
   const roster = await getSeasonRoster(seasonId);
-  const issues = formatEditIssues(roster.length, body.settings, season.format_stage_weeks);
+  const issues = formatEditIssues(roster.length, body.settings, format.plannedWeeks);
   if (issues.length > 0) return NextResponse.json({ error: issues.join(' '), issues }, { status: 400 });
 
   try {

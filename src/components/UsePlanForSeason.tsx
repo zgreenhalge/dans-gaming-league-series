@@ -20,8 +20,8 @@ function firstStageWeeks(plan: FormatPlan) {
 /** Schedule Lab action for admins: stores the previewed plan as an upcoming season's editable
  * schedule draft (`POST /api/seasons/[id]/schedule` with the plan's `planToDraftWeeks()` and the
  * `settings` it was built with, which the season keeps to plan its later stages), replacing any draft
- * it has, then opens the draft editor. A plan with several stages stores only its first. The server checks the plan against the season's
- * roster, so the roster has to be settled first. */
+ * it has, then opens the draft editor. The server checks the plan against the season's roster, so the
+ * roster has to be settled first. */
 export function UsePlanForSeason({ plan, seasons }: { plan: FormatPlan; seasons: { id: number; label: string }[] }) {
   const { data: session } = useSession();
   const router = useRouter();

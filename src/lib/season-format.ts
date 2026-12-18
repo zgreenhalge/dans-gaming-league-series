@@ -268,10 +268,22 @@ function splitWeeks(weeks: number, parts: number): number[] {
   return Array.from({ length: parts }, (_, i) => Math.floor(weeks / parts) + (i < weeks % parts ? 1 : 0));
 }
 
+/** The weeks the stages with these week counts hold together. */
+export function totalWeeks(weekCounts: number[]): number {
+  return weekCounts.reduce((sum, count) => sum + count, 0);
+}
+
+/** The format a season row stores: its settings and the week count of each stage planned so far, or
+ * null when it has none (or stored settings that no longer have the settings' shape). */
+export function storedFormat(season: { format_settings: unknown; format_stage_weeks: number[] | null }): { settings: SeasonFormatSettings; plannedWeeks: number[] } | null {
+  if (!isFormatSettings(season.format_settings) || !season.format_stage_weeks) return null;
+  return { settings: season.format_settings, plannedWeeks: season.format_stage_weeks };
+}
+
 /** Week counts of each stage. `plannedWeeks` are the week counts of the stages already planned, which
  * stay as they are: the weeks the settings leave are split evenly over the stages after them. */
 export function stageLengths(settings: SeasonFormatSettings, plannedWeeks: number[] = []): number[] {
-  const left = settings.weeks - plannedWeeks.reduce((sum, count) => sum + count, 0);
+  const left = settings.weeks - totalWeeks(plannedWeeks);
   return [...plannedWeeks, ...splitWeeks(left, stageCount(settings) - plannedWeeks.length)];
 }
 
@@ -367,7 +379,7 @@ export function formatIssues(playerCount: number, settings: SeasonFormatSettings
  * after the planned ones without a week. Empty when they can. */
 export function formatEditIssues(playerCount: number, settings: SeasonFormatSettings, plannedWeeks: number[]): string[] {
   const issues = formatIssues(playerCount, settings);
-  const plannedTotal = plannedWeeks.reduce((sum, count) => sum + count, 0);
+  const plannedTotal = totalWeeks(plannedWeeks);
   const stagesLeft = settings.stages - plannedWeeks.length;
   if (stagesLeft < 1) {
     issues.push(`${plannedWeeks.length} stage(s) are already planned, so the season needs more than ${plannedWeeks.length} stages.`);

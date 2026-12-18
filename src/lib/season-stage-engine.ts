@@ -7,7 +7,7 @@
  */
 
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { buildFormatPlan, stageLengths, type SeasonFormatSettings } from './season-format';
+import { buildFormatPlan, stageLengths, totalWeeks, type SeasonFormatSettings } from './season-format';
 import { planToDraftWeeks } from './season-plan-draft';
 import { PlayedStagesError, playedStagesFromSchedule } from './season-stages';
 import { toDraftWeeksPayload } from './season-schedule-draft-engine';
@@ -30,7 +30,7 @@ export async function planNextStage(seasonId: number, settings: SeasonFormatSett
   const [schedule, roster, allPlayers] = await Promise.all([getSeasonSchedule(seasonId), getSeasonRoster(seasonId), getPlayersById()]);
 
   const playedStages = plannedWeeks.length;
-  const playedWeeks = plannedWeeks.reduce((sum, count) => sum + count, 0);
+  const playedWeeks = totalWeeks(plannedWeeks);
   if (schedule.length !== playedWeeks) {
     return { ok: false, issues: [`The season has ${schedule.length} weeks, but its ${playedStages} planned stage(s) hold ${playedWeeks}.`] };
   }
@@ -38,8 +38,6 @@ export async function planNextStage(seasonId: number, settings: SeasonFormatSett
   if (playedStages >= lengths.length) {
     return { ok: false, issues: ['Every stage of the season is already planned.'] };
   }
-  const stageWeekCounts = plannedWeeks;
-
   const weekNumbers = schedule.map((w) => w.week_number);
   if (weekNumbers.some((number, i) => number !== i + 1)) {
     return { ok: false, issues: [`The next stage continues from week ${playedWeeks}, but the season's weeks are numbered ${weekNumbers.join(', ')}.`] };
@@ -57,7 +55,7 @@ export async function planNextStage(seasonId: number, settings: SeasonFormatSett
 
   let played;
   try {
-    played = playedStagesFromSchedule(schedule, stageWeekCounts);
+    played = playedStagesFromSchedule(schedule, plannedWeeks);
   } catch (err) {
     if (err instanceof PlayedStagesError) return { ok: false, issues: [err.message] };
     throw err;

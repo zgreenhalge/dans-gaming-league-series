@@ -42,7 +42,7 @@ import { FeedbackBanner } from '@/components/FeedbackBanner';
 import { SeasonFeedbackTabs } from '@/components/SeasonFeedbackTabs';
 import { buildSurveyTab, buildSuperlativesTab } from '@/components/feedbackTabs';
 import { authOptions } from '@/lib/authOptions';
-import { isFormatSettings, stageCount } from '@/lib/season-format';
+import { stageCount, storedFormat } from '@/lib/season-format';
 import { seasonTitle, weekWindow, matchTitle, extractSeasonNumber, parseRouteId } from '@/lib/util';
 import { buildSeasonJsonLd } from '@/lib/seo/structured-data';
 import { JsonLd } from '@/components/JsonLd';
@@ -236,6 +236,9 @@ export default async function SeasonPage({
   ]);
   const isAdmin = currentPlayerId != null ? !!playersById.get(currentPlayerId)?.is_admin : false;
   const isUpcoming = season.status === 'UPCOMING';
+  // An admin of a season planned from stored format settings can change them and plan the next stage
+  // while stages remain.
+  const format = isAdmin && (season.status === 'ACTIVE' || isUpcoming) ? storedFormat(season) : null;
   const seasonNumber = extractSeasonNumber(season.name);
 
   // The paired gauntlet's light cross-link data (bracket shape, seeded/started) plus this page's
@@ -243,12 +246,13 @@ export default async function SeasonPage({
   // tab `initialView` names (the other tab's light view is fetched lazily, client-side, once it's
   // actually opened — see CombinedSeasonTabView; either tab's own Stats/Advanced Stats data is a
   // further lazy fetch on top of that, owned by SeasonTabView itself).
-  const [gauntletBracketShape, gauntletSeasonProgress, hasSchedule, scheduleGenerated, roster, knownMaps, initialLight, leaderboard, matchSummaries, surveyView, superlativesView, matchesFilter, statsVersion] = await Promise.all([
+  const [gauntletBracketShape, gauntletSeasonProgress, hasSchedule, scheduleGenerated, roster, formatRosterSize, knownMaps, initialLight, leaderboard, matchSummaries, surveyView, superlativesView, matchesFilter, statsVersion] = await Promise.all([
     linkedGauntlet ? getGauntletBracketShape(linkedGauntlet.id) : Promise.resolve([]),
     linkedGauntlet ? getGauntletSeasonProgress(linkedGauntlet.id) : Promise.resolve({ seeded: false, started: false }),
     isUpcoming && isAdmin ? hasSeasonScheduleDraft(seasonId) : Promise.resolve(false),
     isUpcoming && isAdmin ? isSeasonScheduleGenerated(seasonId) : Promise.resolve(false),
     isUpcoming ? getSeasonRoster(seasonId) : Promise.resolve([]),
+    format ? getSeasonRoster(seasonId).then((r) => r.length) : Promise.resolve(0),
     isUpcoming && isAdmin ? getKnownMapNames() : Promise.resolve([]),
     initialView === 'gauntlet' && linkedGauntlet
       ? getGauntletSeasonLightView(linkedGauntlet.id, seasonNumber)
@@ -276,13 +280,7 @@ export default async function SeasonPage({
     initialLightData = { kind: 'regular', data: await getRegularSeasonLightView(seasonId, seasonNumber) };
   }
 
-  // An admin of a season planned from stored format settings can change them and plan the next stage
-  // while stages remain.
-  const formatSettings = isFormatSettings(season.format_settings) ? season.format_settings : null;
-  const plannedWeeks = season.format_stage_weeks;
-  const canEditFormat = isAdmin && (season.status === 'ACTIVE' || isUpcoming) && formatSettings !== null && plannedWeeks !== null;
-  const canPlanNextStage = canEditFormat && season.status === 'ACTIVE' && plannedWeeks.length < stageCount(formatSettings);
-  const formatRosterSize = canEditFormat ? (await getSeasonRoster(seasonId)).length : 0;
+  const canPlanNextStage = format !== null && season.status === 'ACTIVE' && format.plannedWeeks.length < stageCount(format.settings);
 
   const feedbackTabs = [...buildSurveyTab(season.id, surveyView, isAdmin), ...buildSuperlativesTab(season.id, superlativesView, isAdmin)];
 
@@ -346,9 +344,9 @@ export default async function SeasonPage({
             {isAdmin && <SeasonScheduleEntryPoint seasonId={season.id} hasSchedule={hasSchedule} />}
           </div>
         )}
-        {canEditFormat && (
+        {format && (
           <div className="mb-10 flex flex-col gap-3">
-            <SeasonFormatSettingsForm seasonId={season.id} settings={formatSettings} plannedWeeks={plannedWeeks} rosterSize={formatRosterSize} />
+            <SeasonFormatSettingsForm seasonId={season.id} settings={format.settings} plannedWeeks={format.plannedWeeks} rosterSize={formatRosterSize} />
             {canPlanNextStage && <PlanNextStage seasonId={season.id} />}
           </div>
         )}

@@ -7,7 +7,7 @@ import { ADMIN_PRIMARY_BUTTON_CLS } from './buttonStyles';
 import { FormatSettingsFields, normalizeFormatSettings, type FormatSettingsInput } from './FormatSettingsFields';
 import { sendJsonRequest } from './sendJsonRequest';
 import { useAsyncAction } from './useAsyncAction';
-import { formatEditIssues, type SeasonFormatSettings } from '@/lib/season-format';
+import { formatEditIssues, totalWeeks, type SeasonFormatSettings } from '@/lib/season-format';
 
 /** Season-page form for admins: edits the format settings the season's next stage is planned from
  * (`PATCH /api/seasons/[id]/format-settings`). The `plannedWeeks` stages (week counts, in order) are
@@ -29,7 +29,7 @@ export function SeasonFormatSettingsForm({
   const [chosen, setChosen] = useState<FormatSettingsInput>(settings);
   const next: SeasonFormatSettings = { ...normalizeFormatSettings(chosen, rosterSize).effective, seed: settings.seed };
   const issues = formatEditIssues(rosterSize, next, plannedWeeks);
-  const plannedTotal = plannedWeeks.reduce((sum, count) => sum + count, 0);
+  const plannedTotal = totalWeeks(plannedWeeks);
 
   return (
     <details className="self-start">
@@ -39,10 +39,7 @@ export function SeasonFormatSettingsForm({
           {plannedWeeks.length} stage(s) planned, {plannedTotal} weeks: they keep their weeks. A change applies to the stages after them.
         </div>
         <FormatSettingsFields chosen={chosen} rosterSize={rosterSize} onChange={setChosen} weeksLabel="Weeks" periodOne="week" />
-        {issues.map((issue) => (
-          <ErrorText key={issue} error={issue} size={12} />
-        ))}
-        <ErrorText error={error} size={12} />
+        <ErrorText error={[...issues, ...(error ? [error] : [])]} size={12} />
         <button
           type="button"
           className={`${ADMIN_PRIMARY_BUTTON_CLS} disabled:opacity-40 self-start`}

@@ -84,7 +84,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       return NextResponse.json({ error: 'weeks must be an array of draft weeks' }, { status: 400 });
     }
     const suppliedSettings = (body as { settings?: unknown })?.settings;
-    if (suppliedSettings !== undefined && suppliedSettings !== null && !isFormatSettings(suppliedSettings)) {
+    if (suppliedSettings != null && !isFormatSettings(suppliedSettings)) {
       return NextResponse.json({ error: 'settings must be season format settings' }, { status: 400 });
     }
     try {
