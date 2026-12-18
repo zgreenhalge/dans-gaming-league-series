@@ -37,11 +37,12 @@ import { UpcomingSeasonTag } from '@/components/UpcomingSeasonTag';
 import { SeasonRosterPanel } from '@/components/SeasonRosterPanel';
 import { SeasonScheduleEntryPoint } from '@/components/SeasonScheduleEntryPoint';
 import { PlanNextStage } from '@/components/PlanNextStage';
+import { SeasonFormatSettingsForm } from '@/components/SeasonFormatSettingsForm';
 import { FeedbackBanner } from '@/components/FeedbackBanner';
 import { SeasonFeedbackTabs } from '@/components/SeasonFeedbackTabs';
 import { buildSurveyTab, buildSuperlativesTab } from '@/components/feedbackTabs';
 import { authOptions } from '@/lib/authOptions';
-import { isFormatSettings, playedStageCount, stageLengths } from '@/lib/season-format';
+import { isFormatSettings, stageCount } from '@/lib/season-format';
 import { seasonTitle, weekWindow, matchTitle, extractSeasonNumber, parseRouteId } from '@/lib/util';
 import { buildSeasonJsonLd } from '@/lib/seo/structured-data';
 import { JsonLd } from '@/components/JsonLd';
@@ -275,11 +276,13 @@ export default async function SeasonPage({
     initialLightData = { kind: 'regular', data: await getRegularSeasonLightView(seasonId, seasonNumber) };
   }
 
-  // A season planned from stored format settings has a next stage to plan once the weeks it has end
-  // exactly on a stage's last week and stages remain.
+  // An admin of a season planned from stored format settings can change them and plan the next stage
+  // while stages remain.
   const formatSettings = isFormatSettings(season.format_settings) ? season.format_settings : null;
-  const playedStages = formatSettings ? playedStageCount(formatSettings, matchSummaries.weekCount) : null;
-  const canPlanNextStage = isAdmin && season.status === 'ACTIVE' && formatSettings !== null && playedStages !== null && playedStages < stageLengths(formatSettings).length;
+  const plannedWeeks = season.format_stage_weeks;
+  const canEditFormat = isAdmin && (season.status === 'ACTIVE' || isUpcoming) && formatSettings !== null && plannedWeeks !== null;
+  const canPlanNextStage = canEditFormat && season.status === 'ACTIVE' && plannedWeeks.length < stageCount(formatSettings);
+  const formatRosterSize = canEditFormat ? (await getSeasonRoster(seasonId)).length : 0;
 
   const feedbackTabs = [...buildSurveyTab(season.id, surveyView, isAdmin), ...buildSuperlativesTab(season.id, superlativesView, isAdmin)];
 
@@ -343,9 +346,10 @@ export default async function SeasonPage({
             {isAdmin && <SeasonScheduleEntryPoint seasonId={season.id} hasSchedule={hasSchedule} />}
           </div>
         )}
-        {canPlanNextStage && (
-          <div className="mb-10">
-            <PlanNextStage seasonId={season.id} />
+        {canEditFormat && (
+          <div className="mb-10 flex flex-col gap-3">
+            <SeasonFormatSettingsForm seasonId={season.id} settings={formatSettings} plannedWeeks={plannedWeeks} rosterSize={formatRosterSize} />
+            {canPlanNextStage && <PlanNextStage seasonId={season.id} />}
           </div>
         )}
         <FeedbackBanner seasonId={season.id} survey={surveyView} superlatives={superlativesView} />
