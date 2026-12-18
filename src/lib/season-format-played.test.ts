@@ -86,6 +86,33 @@ async function main() {
     }
   });
 
+  /** Games each of `ids` plays in the weeks of `plan` that are in stage `stage`. */
+  const stageGames = (plan: FormatPlan, stage: number, ids: number[]) => {
+    const games = plan.weeks.filter((w) => w.stage === stage).flatMap((w) => w.divisions.flatMap((d) => d.games));
+    const counts = buildLedger(games, { players: ids }).appearances;
+    return ids.map((id) => counts.get(id)!);
+  };
+  const UNEVEN = { ...BASE_FORMAT_SETTINGS, weeks: 6, stages: 2 };
+
+  await test('played stages: a player with fewer played games gets more in the next stage', async () => {
+    const played = playedFrom(formatPlanFor(8, UNEVEN), 1, new Map());
+    const result = buildFormatPlan(ratedPlayers(9), UNEVEN, { effort: 0.5, played });
+    assert.ok(result.ok);
+    const [others, newcomer] = [stageGames(result.plan, 2, [1, 2, 3, 4, 5, 6, 7, 8]), stageGames(result.plan, 2, [9])[0]];
+    assert.ok(newcomer > Math.max(...others), `the newcomer plays ${newcomer} against ${others.join(',')}`);
+  });
+
+  await test('played stages: a game with a player who has left still counts for the others', async () => {
+    const played = playedFrom(formatPlanFor(9, UNEVEN), 1, new Map());
+    const roster = [...ratedPlayers(8), { ...ratedPlayers(9)[8], playerId: 10 }];
+    const result = buildFormatPlan(roster, UNEVEN, { effort: 0.5, played });
+    assert.ok(result.ok);
+    const stillIn = [1, 2, 3, 4, 5, 6, 7, 8];
+    const [others, newcomer] = [stageGames(result.plan, 2, stillIn), stageGames(result.plan, 2, [10])[0]];
+    assert.ok(newcomer > Math.max(...others), `the newcomer plays ${newcomer} against ${others.join(',')}`);
+    assert.ok(Math.max(...others) - Math.min(...others) <= 1, `those still in play ${others.join(',')}`);
+  });
+
   await test('stages: a single division can be staged, re-drafting to the same division', async () => {
     const settings = { ...BASE_FORMAT_SETTINGS, weeks: 4, stages: 2, stageRedraft: 'new-pairings' as const };
     const plan = formatPlanFor(8, settings);
