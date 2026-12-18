@@ -10,10 +10,10 @@ import { parseRouteId } from '@/lib/util';
 /**
  * Plans the next stage of a regular season that is under way from its real weeks and results
  * (`planNextStage()`), and — with `commit: true` — adds those weeks to the season
- * (`appendSeasonWeeks()`). `POST { settings, playedStages, commit? }`: `settings` are the format
- * settings the season was planned with and `playedStages` how many of its stages are played. Without
+ * (`appendSeasonWeeks()`). `POST { commit? }`: the plan uses the format settings the season was
+ * planned with (`seasons.format_settings`) and treats the weeks it has as the stages played. Without
  * `commit` it returns the weeks and writes nothing. Admin-only, and only for an `ACTIVE` regular
- * season.
+ * season that has stored settings.
  */
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const access = await requireAdminAccess();
@@ -26,15 +26,16 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   if (!season || season.is_gauntlet) return NextResponse.json({ error: 'Regular season not found' }, { status: 404 });
   if (season.status !== 'ACTIVE') return NextResponse.json({ error: 'Season must be ACTIVE to plan its next stage' }, { status: 400 });
 
-  const body = (await req.json().catch(() => null)) as { settings?: unknown; playedStages?: unknown; commit?: unknown } | null;
-  if (!body || !isFormatSettings(body.settings) || !Number.isInteger(body.playedStages) || (body.playedStages as number) < 1) {
-    return NextResponse.json({ error: 'Send format settings and the number of played stages' }, { status: 400 });
+  if (!isFormatSettings(season.format_settings)) {
+    return NextResponse.json({ error: 'This season has no stored format settings to plan its next stage from' }, { status: 400 });
   }
 
+  const body = (await req.json().catch(() => null)) as { commit?: unknown } | null;
+
   try {
-    const next = await planNextStage(seasonId, body.settings, body.playedStages as number);
+    const next = await planNextStage(seasonId, season.format_settings);
     if (!next.ok) return NextResponse.json({ error: next.issues.join(' ') }, { status: 400 });
-    if (body.commit !== true) return NextResponse.json({ ok: true, weeks: next.weeks });
+    if (body?.commit !== true) return NextResponse.json({ ok: true, weeks: next.weeks });
 
     const result = await appendSeasonWeeks(getAdminClient(), seasonId, next.weeks);
     if (result.status === 'invalid') return NextResponse.json({ error: 'The planned weeks are not valid', issues: result.issues }, { status: 400 });

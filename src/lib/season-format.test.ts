@@ -13,6 +13,7 @@ import {
   buildFormatPlan,
   formatIssues,
   draftDivisions,
+  playedStageCount,
   WEEK_UNIT,
   type FormatPlan,
   type FormatPlayer,
@@ -140,6 +141,12 @@ test('draftDivisions deals a ranking as a snake, straight or in tiers', () => {
   assert.deepEqual(draftDivisions(ten, [5, 5], 'straight'), [[1, 3, 5, 7, 9], [2, 4, 6, 8, 10]]);
   assert.deepEqual(draftDivisions(thirteen, [7, 6], 'tiered'), [[1, 2, 3, 4, 5, 6, 7], [8, 9, 10, 11, 12, 13]]);
   assert.deepEqual(draftDivisions(thirteen, [4, 9], 'tiered'), [[1, 2, 3, 4], [5, 6, 7, 8, 9, 10, 11, 12, 13]]);
+});
+
+test('playedStageCount reads a week count as whole stages, or none', () => {
+  const settings: SeasonFormatSettings = { ...BASE, weeks: 7, stages: 3 };
+  // 7 weeks over 3 stages split 3, 2, 2.
+  assert.deepEqual([0, 1, 3, 4, 5, 7, 8].map((n) => playedStageCount(settings, n)), [null, null, 1, null, 2, 3, null]);
 });
 
 test('formatIssues refuses divisions smaller than a 2v2', () => {

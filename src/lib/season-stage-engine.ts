@@ -7,7 +7,7 @@
  */
 
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { buildFormatPlan, stageLengths, type SeasonFormatSettings } from './season-format';
+import { buildFormatPlan, playedStageCount, stageLengths, type SeasonFormatSettings } from './season-format';
 import { planToDraftWeeks } from './season-plan-draft';
 import { PlayedStagesError, playedStagesFromSchedule } from './season-stages';
 import { toDraftWeeksPayload } from './season-schedule-draft-engine';
@@ -21,18 +21,22 @@ export type NextStagePlan =
   /** The weeks after the played stages, as the draft shape `appendSeasonWeeks()` stores. */
   | { ok: true; weeks: DraftScheduleWeek[] };
 
-/** The plan for the stage after the first `playedStages` stages of `seasonId`, from its real weeks.
- * `settings` are the ones the season was planned with; the played stages' week counts come from
- * them and must add up to the weeks the season already has, numbered 1 to that count, with every
- * match of them scored. */
-export async function planNextStage(seasonId: number, settings: SeasonFormatSettings, playedStages: number): Promise<NextStagePlan> {
-  const stageWeekCounts = stageLengths(settings).slice(0, playedStages);
-  const playedWeeks = stageWeekCounts.reduce((sum, count) => sum + count, 0);
-
+/** The plan for the stage after the ones `seasonId` has played, from its real weeks. `settings` are
+ * the ones the season was planned with (`seasons.format_settings`): the season's weeks must end on a
+ * stage's last week (`playedStageCount()`) and be numbered 1 to that count, with every match of them
+ * scored. */
+export async function planNextStage(seasonId: number, settings: SeasonFormatSettings): Promise<NextStagePlan> {
   const [schedule, roster, allPlayers] = await Promise.all([getSeasonSchedule(seasonId), getSeasonRoster(seasonId), getPlayersById()]);
-  if (schedule.length !== playedWeeks) {
-    return { ok: false, issues: [`The season has ${schedule.length} weeks, but the first ${playedStages} stages of these settings hold ${playedWeeks}.`] };
+
+  const playedStages = playedStageCount(settings, schedule.length);
+  if (playedStages === null) {
+    return { ok: false, issues: [`The season has ${schedule.length} weeks, which doesn't end a stage of its settings (stages end at weeks ${stageEnds(settings).join(', ')}).`] };
   }
+  if (playedStages >= stageLengths(settings).length) {
+    return { ok: false, issues: ['Every stage of the season is already planned.'] };
+  }
+  const stageWeekCounts = stageLengths(settings).slice(0, playedStages);
+  const playedWeeks = schedule.length;
 
   const weekNumbers = schedule.map((w) => w.week_number);
   if (weekNumbers.some((number, i) => number !== i + 1)) {
@@ -63,6 +67,12 @@ export async function planNextStage(seasonId: number, settings: SeasonFormatSett
   const nextStageEnd = playedWeeks + stageLengths(settings)[playedStages];
   const weeks = planToDraftWeeks(result.plan).filter((w) => w.week_number > playedWeeks && w.week_number <= nextStageEnd);
   return { ok: true, weeks };
+}
+
+/** The last week of each stage, for messages. */
+function stageEnds(settings: SeasonFormatSettings): number[] {
+  let total = 0;
+  return stageLengths(settings).map((count) => (total += count));
 }
 
 export type AppendResult =

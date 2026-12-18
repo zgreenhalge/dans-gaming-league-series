@@ -14,7 +14,7 @@ import { jsonRequest, sessionFor } from '@/lib/test-support/nextRequest';
 import { test, report } from '@/lib/test-support/miniTest';
 import { buildRosterSchedule } from '@/lib/season-schedule-engine';
 import { planToDraftWeeks } from '@/lib/season-plan-draft';
-import { formatPlanFor } from '@/lib/test-support/formatPlanFixtures';
+import { BASE_FORMAT_SETTINGS, formatPlanFor } from '@/lib/test-support/formatPlanFixtures';
 import { POST, PATCH } from './route';
 
 const ADMIN_ID = 1;
@@ -48,6 +48,7 @@ const url = `http://localhost/api/seasons/${SEASON_ID}/schedule`;
 const params = { params: Promise.resolve({ id: String(SEASON_ID) }) };
 const post = (body: unknown) => POST(jsonRequest(url, 'POST', body), params);
 const patch = (body: unknown) => PATCH(jsonRequest(url, 'PATCH', body), params);
+const formatSettingsOf = (db: FakeDb) => db.seasons.find((s) => s.id === SEASON_ID)!.format_settings;
 const requirementOf = (db: FakeDb) => db.seasons.find((s) => s.id === SEASON_ID)!.schedule_requirement;
 
 /** The generated plan in the PATCH body's shape. */
@@ -137,6 +138,27 @@ async function main() {
     const explicit = installFixture();
     await post({ weeks: labWeeks(7, 'match', 3), requirement: 'none' });
     assert.equal(requirementOf(explicit), 'none');
+  });
+
+  await test('POST with weeks — the settings the plan was built with are stored on the season', async () => {
+    const db = installFixture();
+    const settings = { ...BASE_FORMAT_SETTINGS, weeks: 3 };
+    assert.equal((await post({ weeks: labWeeks(7, 'match', 3), settings })).status, 201);
+    assert.deepEqual(formatSettingsOf(db), settings);
+  });
+
+  await test('POST with weeks — settings of the wrong shape are refused (400) and nothing is written', async () => {
+    const db = installFixture();
+    const res = await post({ weeks: labWeeks(7, 'match', 3), settings: { weeks: 3 } });
+    assert.equal(res.status, 400);
+    assert.equal(db.season_schedule_draft_weeks.length, 0);
+  });
+
+  await test('POST — generating the round robin clears settings stored by an earlier plan', async () => {
+    const db = installFixture();
+    await post({ weeks: labWeeks(7, 'match', 3), settings: BASE_FORMAT_SETTINGS });
+    assert.equal((await post({})).status, 201);
+    assert.equal(formatSettingsOf(db), null);
   });
 
   await test('POST with weeks — a plan for a different roster is refused (400) and nothing is written', async () => {

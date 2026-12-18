@@ -273,6 +273,19 @@ export function stageLengths(settings: SeasonFormatSettings): number[] {
   return splitWeeks(settings.weeks, stageCount(settings));
 }
 
+/** How many of the settings' stages `weekCount` weeks make — the weeks of a season whose stages are
+ * stored one at a time, so they end exactly on a stage's last week — or null when `weekCount` falls
+ * mid-stage or is zero. */
+export function playedStageCount(settings: SeasonFormatSettings, weekCount: number): number | null {
+  let total = 0;
+  const lengths = stageLengths(settings);
+  for (let i = 0; i < lengths.length; i++) {
+    total += lengths[i];
+    if (total === weekCount) return i + 1;
+  }
+  return null;
+}
+
 // ---------------------------------------------------------------------------------------------
 // Feasibility
 
