@@ -708,6 +708,7 @@ export type Database = {
           is_playoff_game: boolean | null
           match_number: number
           pod_number: number | null
+          division: number | null
           skins_pick: string | null
           pre_match_win_prob: number | null
           pre_match_win_prob_formula_version: string | null
@@ -735,6 +736,7 @@ export type Database = {
           is_playoff_game?: boolean | null
           match_number: number
           pod_number?: number | null
+          division?: number | null
           skins_pick?: string | null
           pre_match_win_prob?: number | null
           pre_match_win_prob_formula_version?: string | null
@@ -762,6 +764,7 @@ export type Database = {
           is_playoff_game?: boolean | null
           match_number?: number
           pod_number?: number | null
+          division?: number | null
           skins_pick?: string | null
           pre_match_win_prob?: number | null
           pre_match_win_prob_formula_version?: string | null
@@ -1462,6 +1465,7 @@ export type Database = {
           id: number
           match_number: number
           pod_number: number | null
+          division: number | null
           shirts_player1_id: number
           shirts_player2_id: number
           skins_player1_id: number
@@ -1472,6 +1476,7 @@ export type Database = {
           id?: number
           match_number: number
           pod_number?: number | null
+          division?: number | null
           shirts_player1_id: number
           shirts_player2_id: number
           skins_player1_id: number
@@ -1482,6 +1487,7 @@ export type Database = {
           id?: number
           match_number?: number
           pod_number?: number | null
+          division?: number | null
           shirts_player1_id?: number
           shirts_player2_id?: number
           skins_player1_id?: number

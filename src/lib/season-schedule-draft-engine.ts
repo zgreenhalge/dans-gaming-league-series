@@ -82,6 +82,7 @@ function toDraftWeeksPayload(weeks: DraftScheduleWeek[]) {
     matches: w.matches.map((m) => ({
       match_number: m.match_number,
       pod_number: m.pod_number ?? null,
+      division: m.division ?? null,
       shirts_player1_id: m.shirts[0],
       shirts_player2_id: m.shirts[1],
       skins_player1_id: m.skins[0],

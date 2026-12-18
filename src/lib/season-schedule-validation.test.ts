@@ -149,6 +149,19 @@ async function main() {
     assert.equal(strongestMetRequirement(partial, [1, 2, 3, 4]), 'every-pair-meets');
   });
 
+  await test('validateDraftCompleteness — with divisions, only pairs that share a division must meet', () => {
+    // Two divisions of four: each plays one match, so players 1-4 never meet 5-8.
+    const weeks: DraftScheduleWeek[] = [
+      { week_number: 1, bye_player_ids: [], matches: [{ match_number: 1, division: 1, shirts: [1, 2], skins: [3, 4] }, { match_number: 2, division: 2, shirts: [5, 6], skins: [7, 8] }] },
+    ];
+    const roster = [1, 2, 3, 4, 5, 6, 7, 8];
+    assert.equal(validateDraftCompleteness(weeks, roster, 'every-pair-meets').complete, true);
+    assert.equal(strongestMetRequirement(weeks, roster), 'every-pair-meets');
+    // The same matches with no divisions leave 16 pairs across the groups unmet.
+    const flat = weeks.map((w) => ({ ...w, matches: w.matches.map((m) => ({ ...m, division: null })) }));
+    assert.equal(validateDraftCompleteness(flat, roster, 'every-pair-meets').neverMetPairs.length, 16);
+  });
+
   await test('completenessSummary — a met requirement shows its own ✓ line, per requirement', () => {
     const roster = [1, 2, 3, 4, 5, 6, 7];
     const weeks = toDraftWeeks(buildRosterSchedule(roster));

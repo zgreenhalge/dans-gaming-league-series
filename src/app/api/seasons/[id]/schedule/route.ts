@@ -138,6 +138,7 @@ function isPlausibleDraftWeeks(value: unknown): value is DraftScheduleWeek[] {
           m !== null &&
           typeof m.match_number === 'number' &&
           (m.pod_number == null || typeof m.pod_number === 'number') &&
+          (m.division == null || typeof m.division === 'number') &&
           Array.isArray(m.shirts) &&
           m.shirts.length === 2 &&
           m.shirts.every((id) => typeof id === 'number') &&

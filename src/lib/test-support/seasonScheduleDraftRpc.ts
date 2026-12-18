@@ -21,6 +21,7 @@ type RpcWeek = {
   matches: {
     match_number: number;
     pod_number?: number | null;
+    division?: number | null;
     shirts_player1_id: number;
     shirts_player2_id: number;
     skins_player1_id: number;
@@ -78,6 +79,7 @@ function insertDraft(db: FakeDb, seasonId: number, weeks: RpcWeek[]): void {
         draft_week_id: weekId,
         match_number: match.match_number,
         pod_number: match.pod_number ?? null,
+        division: match.division ?? null,
         shirts_player1_id: match.shirts_player1_id,
         shirts_player2_id: match.shirts_player2_id,
         skins_player1_id: match.skins_player1_id,
@@ -136,6 +138,7 @@ function makeSave(): RpcHandler {
           );
         }
         matchRow.pod_number = match.pod_number ?? null;
+        matchRow.division = match.division ?? null;
         matchRow.shirts_player1_id = match.shirts_player1_id;
         matchRow.shirts_player2_id = match.shirts_player2_id;
         matchRow.skins_player1_id = match.skins_player1_id;
@@ -175,6 +178,7 @@ function makeConfirm(): RpcHandler {
           week_id: weekId,
           match_number: match.match_number,
           pod_number: match.pod_number ?? null,
+          division: match.division ?? null,
           is_playoff_game: false,
           final_score: null,
           skins_pick: null,
