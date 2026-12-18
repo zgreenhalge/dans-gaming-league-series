@@ -758,6 +758,16 @@ function simulateRecords(games: FormatGame[], rand: () => number): Map<number, F
   return records;
 }
 
+/** The weeks of a season already played, which a plan continues from instead of searching them. */
+export interface PlayedHalf {
+  /** The played weeks in order; their games are the history the rest of the plan builds on. */
+  weeks: FormatWeek[];
+  /** Player ids per division of the played weeks, division 1 first. */
+  divisions: number[][];
+  /** Each player's real record over the played weeks, which a reshuffle ranks by. */
+  records: Map<number, FormatRecord>;
+}
+
 export interface FormatBuildOptions {
   /** Scales the annealing search length: a finite number above 0 (1 = the full search, the default;
    *  0.01 = a hundredth of the moves), else `buildFormatPlan()` throws a `RangeError`. A lower effort
@@ -769,6 +779,9 @@ export interface FormatBuildOptions {
    *  each player's career balance, not just the plan's own, and earlier `matches` steer pairings,
    *  game counts and sides away from what they already did. Omitted, every player starts fresh. */
   seed?: LedgerSeed;
+  /** Weeks already played: the plan keeps them as its first half and plans only the weeks after
+   *  them, drafting a reshuffled second half from their real records instead of simulated ones. */
+  played?: PlayedHalf;
 }
 
 /** Builds a plan for `players` under `settings`, or the reasons it can't. */
@@ -776,6 +789,10 @@ export function buildFormatPlan(players: FormatPlayer[], settings: SeasonFormatS
   const effort = options.effort ?? 1;
   if (!Number.isFinite(effort) || effort <= 0) throw new RangeError(`effort must be a finite number above 0, got ${effort}`);
   const issues = formatIssues(players.length, settings);
+  const played = options.played;
+  if (played && (played.weeks.length < 1 || played.weeks.length >= settings.weeks)) {
+    issues.push(`Played weeks must be from 1 to ${settings.weeks - 1}.`);
+  }
   if (issues.length > 0) return { ok: false, issues };
 
   const n = players.length;
@@ -798,11 +815,25 @@ export function buildFormatPlan(players: FormatPlayer[], settings: SeasonFormatS
   const halves: FormatHalf[] = [];
   const weeks: FormatWeek[] = [];
   let firstWeek = 1;
-  for (const [h, halfWeeks] of halfLengths(settings).entries()) {
+  for (const [h, halfWeeks] of (played ? [played.weeks.length, settings.weeks - played.weeks.length] : halfLengths(settings)).entries()) {
     let draftedBy: FormatHalf['draftedBy'];
     let records: Map<number, FormatRecord> | null = null;
     let divisions: number[][];
-    if (h === 1 && settings.halfwayRedraft === 'new-pairings') {
+    if (h === 0 && played) {
+      halves.push({ half: 1, firstWeek: 1, lastWeek: halfWeeks, divisions: played.divisions, draftedBy: settings.draftBasis, records: null });
+      for (const week of played.weeks) {
+        weeks.push(week);
+        for (const game of week.divisions.flatMap((d) => d.games)) {
+          const [a, b, c, d] = [...game.shirts, ...game.skins].map((id) => indexById.get(id)!);
+          recordGame(history, n, a, b, c, d);
+        }
+      }
+      firstWeek += halfWeeks;
+      continue;
+    } else if (h === 1 && played && !reshuffles(settings)) {
+      draftedBy = halves[0].draftedBy;
+      divisions = halves[0].divisions;
+    } else if (h === 1 && settings.halfwayRedraft === 'new-pairings') {
       draftedBy = 'new-pairings';
       const met = (a: number, b: number) => {
         const i = indexById.get(a)! * n + indexById.get(b)!;
@@ -815,11 +846,11 @@ export function buildFormatPlan(players: FormatPlayer[], settings: SeasonFormatS
         draftedBy = basis = settings.draftBasis;
         if (basis === 'win-rate') records = new Map(players.flatMap((p) => (p.record ? [[p.playerId, p.record] as const] : [])));
       } else {
-        // The halfway re-draft values players by first-half win rate (simulated — see
-        // simulateRecords()), in the season's draft order.
+        // The halfway re-draft values players by first-half win rate (the played weeks' real records,
+        // else simulated — see simulateRecords()), in the season's draft order.
         draftedBy = 'first-half-win-rate';
         basis = 'win-rate';
-        records = simulateRecords(weeks.flatMap((w) => w.divisions.flatMap((d) => d.games)), rand);
+        records = played ? played.records : simulateRecords(weeks.flatMap((w) => w.divisions.flatMap((d) => d.games)), rand);
       }
       const values = draftValues(players, basis, records ?? new Map());
       const ranked = rankByValues(players, values, rand);
