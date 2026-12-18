@@ -24,6 +24,7 @@ export function ScrimRoundsGenerator({
   players,
   rosters,
   careerRecords,
+  sideBalance,
   onClose,
 }: {
   nightId: number;
@@ -31,6 +32,8 @@ export function ScrimRoundsGenerator({
   players: ScheduleLabPlayer[];
   rosters: ScheduleLabRoster[];
   careerRecords: Record<number, FormatRecord>;
+  /** Each player's Shirts-minus-Skins balance over the night's earlier matches. */
+  sideBalance: Record<number, number>;
   onClose: () => void;
 }) {
   const { busy, error, act } = useRefreshingAction();
@@ -46,6 +49,7 @@ export function ScrimRoundsGenerator({
         players={players}
         rosters={rosters}
         careerRecords={careerRecords}
+        sideBalance={sideBalance}
         period={ROUND}
         fixedRoster
         comparePreviews={false}

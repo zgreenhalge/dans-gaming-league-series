@@ -47,7 +47,7 @@ interface Props {
   currentPlayerId: number | null;
   /** What Generate Rounds plans over — the checked-in players' ratings and season records — when the
    *  viewer may make matches and none is waiting; `null` otherwise. */
-  rounds: { players: ScheduleLabPlayer[]; rosters: ScheduleLabRoster[]; careerRecords: Record<number, FormatRecord> } | null;
+  rounds: { players: ScheduleLabPlayer[]; rosters: ScheduleLabRoster[]; careerRecords: Record<number, FormatRecord>; sideBalance: Record<number, number> } | null;
 }
 
 const BTN_CLS = `${SMALL_BUTTON_CLS} disabled:opacity-40`;

@@ -27,7 +27,8 @@ export interface ScheduleLabData {
   /** Each player's record summed over every regular season — a career win-rate draft's ranking. */
   careerRecords: Record<number, FormatRecord>;
   /** Each player's career Shirts-minus-Skins balance (`getSideBalance()`), which a plan's sides can
-   *  start from. Empty for a fixed roster (a scrim night's rounds start even), which skips the query. */
+   *  start from. Empty for a fixed roster (a scrim night's rounds use the night's own matches instead), which skips
+   *  the query. */
   sideBalance: Record<number, number>;
 }
 

@@ -19,6 +19,7 @@ import { scrimNightHref } from '@/lib/crumbs';
 import { hasScrimNightEnded, scrimNightBoundaries } from '@/lib/scrim-schedule';
 import { LocalDateInTitle } from '@/components/LocalDateInTitle';
 import { formatLeagueDate, formatLeagueDateTime, nextRefreshInstant, parseRouteId } from '@/lib/util';
+import { buildLedger } from '@/lib/matchup-ledger';
 import { buildScrimNightPageModel, scrimNightTabOrder, type ScrimNightTab } from '@/lib/scrim-night-page';
 
 // What the night shows (lobby, check-in, live server state) depends on the current time.
@@ -62,12 +63,15 @@ export default async function ScrimNightPage({ params }: { params: Promise<{ id:
   const names = Object.fromEntries([...playersById].map(([id, p]) => [id, p.name]));
   const model = buildScrimNightPageModel(night, { playerId: currentPlayerId, isAdmin }, now, scheduled);
   const { pool, lobbyMatch, scoredMatchIds } = model;
-  const [rounds, hasAdvancedStats, statsVersion] = await Promise.all([
+  const [labData, hasAdvancedStats, statsVersion] = await Promise.all([
     model.offerRounds ? getScheduleLabData(pool.map((p) => p.id)) : null,
     // The Advanced Stats tab shows once a scored match has parsed sabremetrics.
     hasScrimMatchSabremetrics(scoredMatchIds),
     getStatsVersion(),
   ]);
+
+  // Rounds start from the night's own history, as Next Match does: sides even out over tonight's matches.
+  const rounds = labData && { ...labData, sideBalance: Object.fromEntries(buildLedger(night.matches).sideBalance) };
 
   const content: Record<ScrimNightTab, { label: string; content: ReactNode }> = {
     lobby: {
