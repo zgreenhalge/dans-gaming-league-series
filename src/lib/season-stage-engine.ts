@@ -40,7 +40,7 @@ export async function planNextStage(seasonId: number, settings: SeasonFormatSett
   }
   const unscored = schedule.flatMap((w) => w.matches).filter((m) => !isPlayedScore(m.final_score)).length;
   if (unscored > 0) {
-    return { ok: false, issues: [`The first ${playedStages} stages still have ${unscored} unscored ${unscored === 1 ? 'match' : 'matches'}; score or remove ${unscored === 1 ? 'it' : 'them'} before planning the next stage.`] };
+    return { ok: false, issues: [`The first ${playedStages} stages still have ${unscored} unscored match(es); score or remove them before planning the next stage.`] };
   }
 
   const rosterIds = roster.map((r) => r.player_id);

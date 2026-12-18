@@ -83,7 +83,7 @@ async function main() {
     __setTestAdminClient(createFakeSupabaseClient(seasonWithWeeks([1, 2], 2)));
     const result = await planNextStage(SEASON_ID, twoStages, 1);
     assert.ok(!result.ok);
-    assert.match(result.issues[0], /1 unscored match;/);
+    assert.match(result.issues[0], /1 unscored match\(es\)/);
   });
 
   await test('appendSeasonWeeks: rejects weeks that fail integrity without calling the RPC', async () => {
