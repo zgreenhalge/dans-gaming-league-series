@@ -17,7 +17,9 @@ export interface FormatWorkerRequest {
 self.onmessage = (e: MessageEvent<FormatWorkerRequest>) => {
   const result: FormatResult = buildFormatPlan(e.data.players, e.data.settings, {
     seed: {
-      matches: e.data.history, sideBalance: new Map(Object.entries(e.data.sideBalance ?? {}).map(([id, balance]) => [Number(id), balance])) },
+      matches: e.data.history,
+      sideBalance: new Map(Object.entries(e.data.sideBalance ?? {}).map(([id, balance]) => [Number(id), balance])),
+    },
   });
   self.postMessage(result);
 };
