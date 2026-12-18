@@ -19,7 +19,6 @@ import { scrimNightHref } from '@/lib/crumbs';
 import { hasScrimNightEnded, scrimNightBoundaries } from '@/lib/scrim-schedule';
 import { LocalDateInTitle } from '@/components/LocalDateInTitle';
 import { formatLeagueDate, formatLeagueDateTime, nextRefreshInstant, parseRouteId } from '@/lib/util';
-import { buildLedger } from '@/lib/matchup-ledger';
 import { buildScrimNightPageModel, scrimNightTabOrder, type ScrimNightTab } from '@/lib/scrim-night-page';
 
 // What the night shows (lobby, check-in, live server state) depends on the current time.
@@ -70,8 +69,8 @@ export default async function ScrimNightPage({ params }: { params: Promise<{ id:
     getStatsVersion(),
   ]);
 
-  // Rounds start from the night's own history, as Next Match does: sides even out over tonight's matches.
-  const rounds = labData && { ...labData, sideBalance: Object.fromEntries(buildLedger(night.matches).sideBalance) };
+  // Rounds continue from the night's earlier matches, as Next Match does.
+  const rounds = labData && { ...labData, history: night.matches };
 
   const content: Record<ScrimNightTab, { label: string; content: ReactNode }> = {
     lobby: {

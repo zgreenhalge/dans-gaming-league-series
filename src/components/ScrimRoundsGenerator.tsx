@@ -5,6 +5,7 @@ import ErrorText from './ErrorText';
 import { SMALL_BUTTON_CLS, SMALL_GREEN_BUTTON_CLS } from './buttonStyles';
 import { useRefreshingAction } from './useRefreshingAction';
 import type { ScheduleLabPlayer, ScheduleLabRoster } from '@/lib/queries';
+import type { MatchPlan } from '@/lib/season-schedule';
 import type { FormatPlan, FormatRecord } from '@/lib/season-format';
 import SectionLabel from './SectionLabel';
 
@@ -24,7 +25,7 @@ export function ScrimRoundsGenerator({
   players,
   rosters,
   careerRecords,
-  sideBalance,
+  history,
   onClose,
 }: {
   nightId: number;
@@ -32,8 +33,8 @@ export function ScrimRoundsGenerator({
   players: ScheduleLabPlayer[];
   rosters: ScheduleLabRoster[];
   careerRecords: Record<number, FormatRecord>;
-  /** Each player's Shirts-minus-Skins balance over the night's earlier matches. */
-  sideBalance: Record<number, number>;
+  /** The night's earlier matches, oldest first, which the rounds continue from. */
+  history: MatchPlan[];
   onClose: () => void;
 }) {
   const { busy, error, act } = useRefreshingAction();
@@ -49,7 +50,7 @@ export function ScrimRoundsGenerator({
         players={players}
         rosters={rosters}
         careerRecords={careerRecords}
-        sideBalance={sideBalance}
+        history={history}
         period={ROUND}
         fixedRoster
         comparePreviews={false}
