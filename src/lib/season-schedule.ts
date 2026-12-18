@@ -258,12 +258,11 @@ function pickDonorPlayer(
 // restart still landing in a bad optimum.
 const BALANCE_SEARCH_RESTARTS = 8;
 
-/** Counts `m` into `balance`, one per player: +1 for each Shirts player and -1 for each Skins player
- * (`sign` -1 takes it back out). The one definition of side balance, behind the ledger, the greedy
- * pick and the season-wide search. */
-export function tallySides(m: MatchPlan, balance: Map<number, number>, sign = 1): void {
-  for (const id of m.shirts) balance.set(id, (balance.get(id) ?? 0) + sign);
-  for (const id of m.skins) balance.set(id, (balance.get(id) ?? 0) - sign);
+/** Counts `m` into `balance`: +1 for each Shirts player and -1 for each Skins player. The one
+ * definition of side balance, behind the ledger, the greedy pick and the season-wide search. */
+export function tallySides(m: MatchPlan, balance: Map<number, number>): void {
+  for (const id of m.shirts) balance.set(id, (balance.get(id) ?? 0) + 1);
+  for (const id of m.skins) balance.set(id, (balance.get(id) ?? 0) - 1);
 }
 
 /** The probability that `to`'s shirts side wins, given `p` is the probability that `from`'s shirts

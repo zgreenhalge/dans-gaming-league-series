@@ -44,7 +44,7 @@ export function buildLedger(matches: readonly MatchPlan[], options: { players?: 
   const distinctTeammates = seed();
   const teammateCounts = new Map<string, number>();
   const lastPlayed = new Map<number, number>();
-  const bump = (counts: Map<number, number>, id: number, by = 1) => counts.set(id, (counts.get(id) ?? 0) + by);
+  const bump = (counts: Map<number, number>, id: number) => counts.set(id, (counts.get(id) ?? 0) + 1);
 
   matches.forEach((m, index) => {
     for (const id of [...m.shirts, ...m.skins]) lastPlayed.set(id, index);
