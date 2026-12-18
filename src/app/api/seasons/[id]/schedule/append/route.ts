@@ -40,7 +40,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     if (result.status === 'invalid') return NextResponse.json({ error: 'The planned weeks are not valid', issues: result.issues }, { status: 400 });
     if (result.status === 'not-materialized') return NextResponse.json({ error: 'This season has no real schedule to add to' }, { status: 409 });
     if (result.status === 'week-number-conflict') {
-      return NextResponse.json({ error: `The season already has week ${result.lastWeekNumber}; the new weeks must follow it` }, { status: 409 });
+      return NextResponse.json({ error: `The season's last week is ${result.lastWeekNumber}; the new weeks must continue from week ${result.lastWeekNumber + 1} with no gaps` }, { status: 409 });
     }
     return NextResponse.json({ ok: true, weeksCreated: result.weeksCreated, matchesCreated: result.matchesCreated }, { status: 201 });
   } catch (err) {

@@ -743,15 +743,35 @@ function swap(arr: number[], i: number, j: number): void {
 // ---------------------------------------------------------------------------------------------
 // Plan assembly
 
+function addPair(arr: Int16Array, n: number, x: number, y: number): void {
+  arr[x * n + y]++;
+  arr[y * n + x]++;
+}
+
 /** Counts a played game — team (a, b) against team (c, d), by league index — into `counts`. */
 export function recordGame(counts: PairCounts, n: number, a: number, b: number, c: number, d: number): void {
-  const add = (arr: Int16Array, x: number, y: number) => {
-    arr[x * n + y]++;
-    arr[y * n + x]++;
-  };
-  add(counts.mates, a, b);
-  add(counts.mates, c, d);
-  for (const x of [a, b]) for (const y of [c, d]) add(counts.opps, x, y);
+  addPair(counts.mates, n, a, b);
+  addPair(counts.mates, n, c, d);
+  for (const x of [a, b]) for (const y of [c, d]) addPair(counts.opps, n, x, y);
+}
+
+/** Counts a game made before the plan into `history`, and into `priorGames` for each player in it.
+ * A player not in `indexById` (no longer in the plan) is left out; the game still counts for the
+ * others, as played, with whichever teammate and opponent pairs they still have. */
+function recordEarlierGame(
+  history: PairCounts,
+  priorGames: Int16Array,
+  n: number,
+  indexById: ReadonlyMap<number, number>,
+  game: { shirts: readonly number[]; skins: readonly number[] },
+): void {
+  const inPlan = (ids: readonly number[]) => ids.flatMap((id) => indexById.get(id) ?? []);
+  const shirts = inPlan(game.shirts);
+  const skins = inPlan(game.skins);
+  if (shirts.length === 2) addPair(history.mates, n, shirts[0], shirts[1]);
+  if (skins.length === 2) addPair(history.mates, n, skins[0], skins[1]);
+  for (const x of shirts) for (const y of skins) addPair(history.opps, n, x, y);
+  for (const p of [...shirts, ...skins]) priorGames[p]++;
 }
 
 /** A simulated record per player over `games`: each game's winner is drawn from its predicted
@@ -829,12 +849,7 @@ export function buildFormatPlan(players: FormatPlayer[], settings: SeasonFormatS
   const priorGames = new Int16Array(n);
   const earlier = options.seed?.matches;
   if (earlier) {
-    for (const m of earlier) {
-      const [a, b, c, d] = [...m.shirts, ...m.skins].map((id) => indexById.get(id));
-      if (a === undefined || b === undefined || c === undefined || d === undefined) continue;
-      recordGame(history, n, a, b, c, d);
-      for (const p of [a, b, c, d]) priorGames[p]++;
-    }
+    for (const m of earlier) recordEarlierGame(history, priorGames, n, indexById, m);
   }
 
   const stages: FormatStage[] = [];
@@ -846,13 +861,11 @@ export function buildFormatPlan(players: FormatPlayer[], settings: SeasonFormatS
     let records: Map<number, FormatRecord> | null = null;
     let divisions: number[][];
     if (h < playedStages.length) {
+      // A played stage's draft isn't stored, so it carries the settings' basis and no records.
       stages.push({ stage: h + 1, firstWeek, lastWeek: firstWeek + stageWeeks - 1, divisions: playedStages[h].divisions, draftedBy: settings.draftBasis, records: null });
       for (const week of playedStages[h].weeks) {
         weeks.push(week);
-        for (const game of week.divisions.flatMap((d) => d.games)) {
-          const [a, b, c, d] = [...game.shirts, ...game.skins].map((id) => indexById.get(id)!);
-          recordGame(history, n, a, b, c, d);
-        }
+        for (const game of week.divisions.flatMap((d) => d.games)) recordEarlierGame(history, priorGames, n, indexById, game);
       }
       firstWeek += stageWeeks;
       continue;

@@ -7,7 +7,7 @@
 
 import assert from 'node:assert/strict';
 import { buildFormatPlan } from './season-format';
-import { playedStagesFromSchedule } from './season-stages';
+import { PlayedStagesError, playedStagesFromSchedule } from './season-stages';
 import type { MatchWithRoster, WeekWithMatches } from './stage-types';
 import { BASE_FORMAT_SETTINGS, formatPlanFor, ratedPlayers } from './test-support/formatPlanFixtures';
 import { test, report } from './test-support/miniTest';
@@ -56,7 +56,7 @@ async function main() {
     const stage1 = week(1, [match(1, [1, 2], [3, 4], { division: 1 }), match(2, [5, 6], [7, 8], { division: 2 })]);
     const kept = playedStagesFromSchedule([stage1, week(2, [match(1, [5, 6], [7, 8], { division: 2 })], [1])], [1, 1]);
     assert.deepEqual(kept.stages[1].divisions.map((d) => [...d].sort((a, b) => a - b)), [[1], [5, 6, 7, 8]]);
-    assert.throws(() => playedStagesFromSchedule([week(1, [match(1, [1, 2], [3, 4], { division: 1 }), match(2, [5, 6], [7, 8], { division: 2 })], [9])], [1]), /division is unknown/);
+    assert.throws(() => playedStagesFromSchedule([week(1, [match(1, [1, 2], [3, 4], { division: 1 }), match(2, [5, 6], [7, 8], { division: 2 })], [9])], [1]), (err) => err instanceof PlayedStagesError && /division is unknown/.test(err.message));
   });
 
   await test('playedStagesFromSchedule: counts a win or loss per player over played matches only', async () => {
@@ -68,7 +68,7 @@ async function main() {
   });
 
   await test('playedStagesFromSchedule: a stage needing more weeks than the season has is refused', async () => {
-    assert.throws(() => playedStagesFromSchedule([week(1, [])], [2]), /needs 2 weeks/);
+    assert.throws(() => playedStagesFromSchedule([week(1, [])], [2]), (err) => err instanceof PlayedStagesError && /needs 2 weeks/.test(err.message));
   });
 
   await test('playedStagesFromSchedule: a plan read back from real weeks continues like the plan itself', async () => {

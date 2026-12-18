@@ -9,11 +9,12 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { buildFormatPlan, stageLengths, type SeasonFormatSettings } from './season-format';
 import { planToDraftWeeks } from './season-plan-draft';
-import { playedStagesFromSchedule } from './season-stages';
+import { PlayedStagesError, playedStagesFromSchedule } from './season-stages';
 import { toDraftWeeksPayload } from './season-schedule-draft-engine';
 import { validateDraftIntegrity, type DraftScheduleWeek, type ValidationIssue } from './season-schedule-validation';
 import { getSideBalance, pickPlayers, getPlayersById, getRatedPlayers, getSeasonRoster, getSeasonSchedule } from './queries';
 import { recordOpsError, clearOpsError } from './ops-errors';
+import { isPlayedScore } from './util';
 
 export type NextStagePlan =
   | { ok: false; issues: string[] }
@@ -22,7 +23,8 @@ export type NextStagePlan =
 
 /** The plan for the stage after the first `playedStages` stages of `seasonId`, from its real weeks.
  * `settings` are the ones the season was planned with; the played stages' week counts come from
- * them and must add up to the weeks the season already has. */
+ * them and must add up to the weeks the season already has, numbered 1 to that count, with every
+ * match of them scored. */
 export async function planNextStage(seasonId: number, settings: SeasonFormatSettings, playedStages: number): Promise<NextStagePlan> {
   const stageWeekCounts = stageLengths(settings).slice(0, playedStages);
   const playedWeeks = stageWeekCounts.reduce((sum, count) => sum + count, 0);
@@ -32,13 +34,28 @@ export async function planNextStage(seasonId: number, settings: SeasonFormatSett
     return { ok: false, issues: [`The season has ${schedule.length} weeks, but the first ${playedStages} stages of these settings hold ${playedWeeks}.`] };
   }
 
+  const weekNumbers = schedule.map((w) => w.week_number);
+  if (weekNumbers.some((number, i) => number !== i + 1)) {
+    return { ok: false, issues: [`The next stage continues from week ${playedWeeks}, but the season's weeks are numbered ${weekNumbers.join(', ')}.`] };
+  }
+  const unscored = schedule.flatMap((w) => w.matches).filter((m) => !isPlayedScore(m.final_score)).length;
+  if (unscored > 0) {
+    return { ok: false, issues: [`The first ${playedStages} stages still have ${unscored} unscored match(es); score or remove them before planning the next stage.`] };
+  }
+
   const rosterIds = roster.map((r) => r.player_id);
   const [players, sideBalance] = await Promise.all([
     getRatedPlayers(pickPlayers(allPlayers, rosterIds)),
     getSideBalance(rosterIds, { includeUnplayedInSeasonId: seasonId }),
   ]);
 
-  const played = playedStagesFromSchedule(schedule, stageWeekCounts);
+  let played;
+  try {
+    played = playedStagesFromSchedule(schedule, stageWeekCounts);
+  } catch (err) {
+    if (err instanceof PlayedStagesError) return { ok: false, issues: [err.message] };
+    throw err;
+  }
   const result = buildFormatPlan(players, settings, { played, seed: { sideBalance } });
   if (!result.ok) return result;
 
