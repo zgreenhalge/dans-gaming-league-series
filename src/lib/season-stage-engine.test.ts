@@ -44,12 +44,12 @@ async function main() {
     assert.equal(isFormatSettings(null), false);
   });
 
-  await test('planNextStage: refuses a season whose week count ends no stage of the settings', async () => {
+  await test('planNextStage: refuses a season whose weeks differ from its planned stages', async () => {
     const db = makeDb();
     __setTestAdminClient(createFakeSupabaseClient(db));
-    const result = await planNextStage(SEASON_ID, { ...BASE_FORMAT_SETTINGS, stages: 2 });
+    const result = await planNextStage(SEASON_ID, { ...BASE_FORMAT_SETTINGS, stages: 2 }, [2]);
     assert.ok(!result.ok);
-    assert.match(result.issues[0], /season has 0 weeks.*end at weeks 2, 4/);
+    assert.match(result.issues[0], /season has 0 weeks, but its 1 planned stage\(s\) hold 2/);
   });
 
   /** A season with weeks 1-2 numbered as `numbers`, each holding one match scored unless `unscoredWeek` is its number. */
@@ -65,21 +65,21 @@ async function main() {
 
   await test('planNextStage: refuses weeks that are not numbered 1 to the played count', async () => {
     __setTestAdminClient(createFakeSupabaseClient(seasonWithWeeks([1, 3])));
-    const result = await planNextStage(SEASON_ID, twoStages);
+    const result = await planNextStage(SEASON_ID, twoStages, [2]);
     assert.ok(!result.ok);
     assert.match(result.issues[0], /numbered 1, 3/);
   });
 
   await test('planNextStage: refuses a season whose stages are all planned', async () => {
     __setTestAdminClient(createFakeSupabaseClient(seasonWithWeeks([1, 2, 3, 4])));
-    const result = await planNextStage(SEASON_ID, twoStages);
+    const result = await planNextStage(SEASON_ID, twoStages, [2, 2]);
     assert.ok(!result.ok);
     assert.match(result.issues[0], /Every stage .* already planned/);
   });
 
   await test('planNextStage: refuses played stages that still hold an unscored match', async () => {
     __setTestAdminClient(createFakeSupabaseClient(seasonWithWeeks([1, 2], 2)));
-    const result = await planNextStage(SEASON_ID, twoStages);
+    const result = await planNextStage(SEASON_ID, twoStages, [2]);
     assert.ok(!result.ok);
     assert.match(result.issues[0], /1 unscored match\(es\)/);
   });

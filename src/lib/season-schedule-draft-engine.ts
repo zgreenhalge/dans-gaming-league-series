@@ -20,7 +20,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { buildRosterSchedule } from './season-schedule-engine';
 import type { DoubleheaderPolicy } from './season-schedule';
-import type { SeasonFormatSettings } from './season-format';
+import { stageLengths, type SeasonFormatSettings } from './season-format';
 import { getSeason, getSeasonScheduleDraft, getSeasonRoster, getLedgerSeed, toDraftScheduleWeeks } from './queries';
 import {
   validateDraftIntegrity,
@@ -131,11 +131,15 @@ export async function generateSeasonScheduleDraft(
   );
 }
 
-/** Stores the format settings a season's draft was planned with (`seasons.format_settings`), or clears
- * them with null. The settings describe the draft's plan, so every write that replaces or removes the
- * draft sets or clears them with it. */
-async function writeFormatSettings(supabaseAdmin: SupabaseClient, seasonId: number, settings: SeasonFormatSettings | null): Promise<void> {
-  const { error } = await supabaseAdmin.from('seasons').update({ format_settings: settings }).eq('id', seasonId);
+/** Stores the format settings a season's draft was planned with (`seasons.format_settings`) and the
+ * week count of the one stage the draft holds (`seasons.format_stage_weeks`), or clears both with
+ * null. They describe the draft's plan, so every write that replaces or removes the draft sets or
+ * clears them with it. */
+async function writeFormatSettings(supabaseAdmin: SupabaseClient, seasonId: number, plan: { settings: SeasonFormatSettings; stageWeeks: number } | null): Promise<void> {
+  const { error } = await supabaseAdmin
+    .from('seasons')
+    .update({ format_settings: plan?.settings ?? null, format_stage_weeks: plan ? [plan.stageWeeks] : null })
+    .eq('id', seasonId);
   if (error) {
     await recordOpsError(supabaseAdmin, 'season', seasonId, 'schedule_generate', `Storing the season's format settings failed: ${error.message}`);
     throw error;
@@ -162,14 +166,14 @@ async function writeDraft(
     throw error;
   }
   assertNotMaterialized(data as WriteRpcResult, seasonId);
-  await writeFormatSettings(supabaseAdmin, seasonId, formatSettings);
+  await writeFormatSettings(supabaseAdmin, seasonId, formatSettings && { settings: formatSettings, stageWeeks: weeks.length });
   await clearOpsError(supabaseAdmin, 'season', seasonId, 'schedule_generate');
 }
 
 /** Replaces a season's draft with weeks built elsewhere — a Schedule Lab plan through
  * `planToDraftWeeks()` — instead of the round robin `generateSeasonScheduleDraft()` builds. The weeks
  * must pass `validateDraftIntegrity()` against `rosterIds` (the season's roster) and play exactly that roster (a
- * plan for other players would leave someone out of the season), else nothing is written. `formatSettings`, when the weeks come from `buildFormatPlan()`, are stored with them (`seasons.format_settings`) so the season's later stages are planned from the same settings. The stored
+ * plan for other players would leave someone out of the season), else nothing is written. `formatSettings`, when the weeks come from `buildFormatPlan()`, are stored with them (`seasons.format_settings`) so the season's later stages are planned from them; the weeks are then the plan's first stage, and its week count is the season's one planned stage (`seasons.format_stage_weeks`). The stored
  * requirement is `requirement`, or the strictest one the weeks meet (`strongestMetRequirement()`).
  * Refuses with `ScheduleAlreadyMaterializedError` once the schedule has been confirmed. */
 export async function createSeasonScheduleDraftFromWeeks(
@@ -181,6 +185,9 @@ export async function createSeasonScheduleDraftFromWeeks(
   formatSettings: SeasonFormatSettings | null = null,
 ): Promise<SaveDraftResult> {
   const issues = validateDraftIntegrity(weeks, rosterIds).issues;
+  if (formatSettings && weeks.length !== stageLengths(formatSettings)[0]) {
+    issues.push({ message: `The draft holds the plan's first stage, ${stageLengths(formatSettings)[0]} weeks; these are ${weeks.length}` });
+  }
   const playing = new Set(weeks.flatMap((w) => w.matches.flatMap((m) => [...m.shirts, ...m.skins])));
   for (const id of rosterIds) {
     if (!playing.has(id)) issues.push({ message: `Player ${id} is on the season's roster but plays in none of the weeks` });

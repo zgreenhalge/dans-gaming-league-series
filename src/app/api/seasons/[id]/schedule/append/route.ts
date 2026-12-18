@@ -11,7 +11,7 @@ import { parseRouteId } from '@/lib/util';
  * Plans the next stage of a regular season that is under way from its real weeks and results
  * (`planNextStage()`), and — with `commit: true` — adds those weeks to the season
  * (`appendSeasonWeeks()`). `POST { commit? }`: the plan uses the format settings the season was
- * planned with (`seasons.format_settings`) and treats the weeks it has as the stages played. Without
+ * planned with (`seasons.format_settings`) and its planned stages (`seasons.format_stage_weeks`); the stage it adds takes the weeks the settings leave. Without
  * `commit` it returns the weeks and writes nothing. Admin-only, and only for an `ACTIVE` regular
  * season that has stored settings.
  */
@@ -26,14 +26,14 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   if (!season || season.is_gauntlet) return NextResponse.json({ error: 'Regular season not found' }, { status: 404 });
   if (season.status !== 'ACTIVE') return NextResponse.json({ error: 'Season must be ACTIVE to plan its next stage' }, { status: 400 });
 
-  if (!isFormatSettings(season.format_settings)) {
+  if (!isFormatSettings(season.format_settings) || !season.format_stage_weeks) {
     return NextResponse.json({ error: 'This season has no stored format settings to plan its next stage from' }, { status: 400 });
   }
 
   const body = (await req.json().catch(() => null)) as { commit?: unknown } | null;
 
   try {
-    const next = await planNextStage(seasonId, season.format_settings);
+    const next = await planNextStage(seasonId, season.format_settings, season.format_stage_weeks);
     if (!next.ok) return NextResponse.json({ error: next.issues.join(' ') }, { status: 400 });
     if (body?.commit !== true) return NextResponse.json({ ok: true, weeks: next.weeks });
 

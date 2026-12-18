@@ -268,22 +268,11 @@ function splitWeeks(weeks: number, parts: number): number[] {
   return Array.from({ length: parts }, (_, i) => Math.floor(weeks / parts) + (i < weeks % parts ? 1 : 0));
 }
 
-/** Week counts of each stage. */
-export function stageLengths(settings: SeasonFormatSettings): number[] {
-  return splitWeeks(settings.weeks, stageCount(settings));
-}
-
-/** How many of the settings' stages `weekCount` weeks make — the weeks of a season whose stages are
- * stored one at a time, so they end exactly on a stage's last week — or null when `weekCount` falls
- * mid-stage or is zero. */
-export function playedStageCount(settings: SeasonFormatSettings, weekCount: number): number | null {
-  let total = 0;
-  const lengths = stageLengths(settings);
-  for (let i = 0; i < lengths.length; i++) {
-    total += lengths[i];
-    if (total === weekCount) return i + 1;
-  }
-  return null;
+/** Week counts of each stage. `plannedWeeks` are the week counts of the stages already planned, which
+ * stay as they are: the weeks the settings leave are split evenly over the stages after them. */
+export function stageLengths(settings: SeasonFormatSettings, plannedWeeks: number[] = []): number[] {
+  const left = settings.weeks - plannedWeeks.reduce((sum, count) => sum + count, 0);
+  return [...plannedWeeks, ...splitWeeks(left, stageCount(settings) - plannedWeeks.length)];
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -369,6 +358,21 @@ export function formatIssues(playerCount: number, settings: SeasonFormatSettings
         return issues;
       }
     }
+  }
+  return issues;
+}
+
+/** Reasons `settings` can't replace those of a season whose stages `plannedWeeks` (week counts, in
+ * order) are already planned: everything `formatIssues()` refuses, and settings that leave a stage
+ * after the planned ones without a week. Empty when they can. */
+export function formatEditIssues(playerCount: number, settings: SeasonFormatSettings, plannedWeeks: number[]): string[] {
+  const issues = formatIssues(playerCount, settings);
+  const plannedTotal = plannedWeeks.reduce((sum, count) => sum + count, 0);
+  const stagesLeft = settings.stages - plannedWeeks.length;
+  if (stagesLeft < 1) {
+    issues.push(`${plannedWeeks.length} stage(s) are already planned, so the season needs more than ${plannedWeeks.length} stages.`);
+  } else if (settings.weeks - plannedTotal < stagesLeft) {
+    issues.push(`The planned stages hold ${plannedTotal} weeks; the ${stagesLeft} stage(s) after them need at least ${stagesLeft} more.`);
   }
   return issues;
 }

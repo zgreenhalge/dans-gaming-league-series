@@ -64,6 +64,26 @@ async function main() {
     assert.ok(repeats <= 1, `${repeats} played teammate pairs repeated`);
   });
 
+  await test('played stages: settings changed after a stage re-split only the weeks it leaves', async () => {
+    const played = playedFrom(base, 1, RECORDS);
+    const stageWeeks = (settings: typeof SETTINGS) => {
+      const result = buildFormatPlan(PLAYERS, settings, { effort: 0.2, played });
+      assert.ok(result.ok);
+      return result.plan.stages.map((stage) => stage.lastWeek - stage.firstWeek + 1);
+    };
+    assert.deepEqual(stageWeeks({ ...SETTINGS, weeks: 7 }), [3, 4], 'an extra week goes to the next stage');
+    assert.deepEqual(stageWeeks({ ...SETTINGS, weeks: 8, stages: 3 }), [3, 3, 2], 'more stages split what stage 1 leaves');
+    assert.deepEqual(stageWeeks({ ...SETTINGS, weeks: 5 }), [3, 2], 'fewer weeks shorten the next stage');
+  });
+
+  await test('played stages: a setting changed after a stage applies to the next stage only', async () => {
+    const played = playedFrom(base, 1, RECORDS);
+    const result = buildFormatPlan(PLAYERS, { ...SETTINGS, divisions: 3, draftOrder: 'straight' }, { effort: 0.2, played });
+    assert.ok(result.ok);
+    assert.equal(result.plan.stages[0].divisions.length, 2, 'the played stage keeps its two divisions');
+    assert.equal(result.plan.stages[1].divisions.length, 3);
+  });
+
   await test('played stages: a three-stage season steps stage by stage', async () => {
     const settings = { ...SETTINGS, weeks: 9, stages: 3 };
     const planned = formatPlanFor(12, settings);

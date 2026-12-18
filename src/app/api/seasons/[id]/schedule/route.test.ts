@@ -48,6 +48,7 @@ const url = `http://localhost/api/seasons/${SEASON_ID}/schedule`;
 const params = { params: Promise.resolve({ id: String(SEASON_ID) }) };
 const post = (body: unknown) => POST(jsonRequest(url, 'POST', body), params);
 const patch = (body: unknown) => PATCH(jsonRequest(url, 'PATCH', body), params);
+const stageWeeksOf = (db: FakeDb) => db.seasons.find((s) => s.id === SEASON_ID)!.format_stage_weeks;
 const formatSettingsOf = (db: FakeDb) => db.seasons.find((s) => s.id === SEASON_ID)!.format_settings;
 const requirementOf = (db: FakeDb) => db.seasons.find((s) => s.id === SEASON_ID)!.schedule_requirement;
 
@@ -59,8 +60,8 @@ const PLAN_WEEKS = buildRosterSchedule(ROSTER).map((w) => ({
 }));
 
 /** A Schedule Lab plan over `n` players as draft weeks. */
-function labWeeks(n: number, weekShape: 'match' | 'group', weeks: number) {
-  return planToDraftWeeks(formatPlanFor(n, { weekShape, weeks }));
+function labWeeks(n: number, weekShape: 'match' | 'group', weeks: number, stages = 1) {
+  return planToDraftWeeks(formatPlanFor(n, { weekShape, weeks, stages }));
 }
 
 async function main() {
@@ -145,6 +146,16 @@ async function main() {
     const settings = { ...BASE_FORMAT_SETTINGS, weeks: 3 };
     assert.equal((await post({ weeks: labWeeks(7, 'match', 3), settings })).status, 201);
     assert.deepEqual(formatSettingsOf(db), settings);
+    assert.deepEqual(stageWeeksOf(db), [3]);
+  });
+
+  await test('POST with weeks — a staged plan stores its first stage, and that stage is the one planned', async () => {
+    const db = installFixture();
+    const settings = { ...BASE_FORMAT_SETTINGS, weeks: 6, stages: 2 };
+    assert.equal((await post({ weeks: labWeeks(7, 'match', 6, 2).slice(0, 3), settings })).status, 201);
+    assert.deepEqual(stageWeeksOf(db), [3]);
+    // The whole plan is not the first stage.
+    assert.equal((await post({ weeks: labWeeks(7, 'match', 6, 2), settings })).status, 400);
   });
 
   await test('POST with weeks — settings of the wrong shape are refused (400) and nothing is written', async () => {
@@ -159,6 +170,7 @@ async function main() {
     await post({ weeks: labWeeks(7, 'match', 3), settings: BASE_FORMAT_SETTINGS });
     assert.equal((await post({})).status, 201);
     assert.equal(formatSettingsOf(db), null);
+    assert.equal(stageWeeksOf(db), null);
   });
 
   await test('POST with weeks — a plan for a different roster is refused (400) and nothing is written', async () => {
