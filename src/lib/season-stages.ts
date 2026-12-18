@@ -27,9 +27,10 @@ export function playedStagesFromSchedule(schedule: WeekWithMatches[], stageWeekC
 
     const members = new Map<number, Set<number>>();
     for (const match of stageWeeks.flatMap((w) => w.matches)) {
-      const division = members.get(match.division ?? 1) ?? new Set<number>();
+      const d = match.division ?? 1;
+      const division = members.get(d) ?? new Set<number>();
       for (const player of [...match.shirts, ...match.skins]) division.add(player.player_id);
-      members.set(match.division ?? 1, division);
+      members.set(d, division);
     }
     const divisionOf = new Map([...members].flatMap(([d, ids]) => [...ids].map((id) => [id, d] as const)));
     const divisionNumbers = [...members.keys()].sort((a, b) => a - b);

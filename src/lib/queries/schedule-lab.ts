@@ -1,6 +1,6 @@
 import type { FormatPlayer, FormatRecord } from '../season-format';
 import { seasonTitle } from '../util';
-import { getPlayersById } from './player';
+import { getPlayersById, pickPlayers } from './player';
 import { getSeasons, getSeasonParticipants } from './seasons';
 import { getRatedPlayers } from './ehog';
 import { getRawSeasonLeaderboardRows, getSideBalance } from './leaderboard';
@@ -41,7 +41,7 @@ export interface ScheduleLabData {
  *  such a lab never loads a season's roster. */
 export async function getScheduleLabData(fixedRoster?: number[]): Promise<ScheduleLabData> {
   const [allPlayers, seasons, leaderboardRows] = await Promise.all([getPlayersById(), getSeasons(), getRawSeasonLeaderboardRows()]);
-  const playersById = fixedRoster ? new Map(fixedRoster.flatMap((id) => (allPlayers.has(id) ? [[id, allPlayers.get(id)!] as const] : []))) : allPlayers;
+  const playersById = fixedRoster ? pickPlayers(allPlayers, fixedRoster) : allPlayers;
   const regular = seasons.filter((s) => !s.is_gauntlet).sort((a, b) => b.id - a.id);
   const [players, participants, sideBalance] = await Promise.all([
     getRatedPlayers(playersById),

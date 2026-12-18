@@ -7,30 +7,23 @@
  */
 
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { buildFormatPlan, stageCount, stageLengths, type FormatPlan, type SeasonFormatSettings } from './season-format';
+import { buildFormatPlan, stageLengths, type SeasonFormatSettings } from './season-format';
 import { planToDraftWeeks } from './season-plan-draft';
 import { playedStagesFromSchedule } from './season-stages';
 import { toDraftWeeksPayload } from './season-schedule-draft-engine';
 import { validateDraftIntegrity, type DraftScheduleWeek, type ValidationIssue } from './season-schedule-validation';
-import { getLedgerSeed, getPlayersById, getRatedPlayers, getSeasonRoster, getSeasonSchedule } from './queries';
+import { getLedgerSeed, pickPlayers, getPlayersById, getRatedPlayers, getSeasonRoster, getSeasonSchedule } from './queries';
 import { recordOpsError, clearOpsError } from './ops-errors';
 
 export type NextStagePlan =
   | { ok: false; issues: string[] }
-  | {
-      ok: true;
-      plan: FormatPlan;
-      /** The weeks after the played stages, as the draft shape `appendSeasonWeeks()` stores. */
-      weeks: DraftScheduleWeek[];
-    };
+  /** The weeks after the played stages, as the draft shape `appendSeasonWeeks()` stores. */
+  | { ok: true; weeks: DraftScheduleWeek[] };
 
 /** The plan for the stage after the first `playedStages` stages of `seasonId`, from its real weeks.
  * `settings` are the ones the season was planned with; the played stages' week counts come from
  * them and must add up to the weeks the season already has. */
 export async function planNextStage(seasonId: number, settings: SeasonFormatSettings, playedStages: number): Promise<NextStagePlan> {
-  if (!Number.isInteger(playedStages) || playedStages < 1 || playedStages >= stageCount(settings)) {
-    return { ok: false, issues: [`Played stages must be from 1 to ${stageCount(settings) - 1}.`] };
-  }
   const stageWeekCounts = stageLengths(settings).slice(0, playedStages);
   const playedWeeks = stageWeekCounts.reduce((sum, count) => sum + count, 0);
 
@@ -41,7 +34,7 @@ export async function planNextStage(seasonId: number, settings: SeasonFormatSett
 
   const rosterIds = roster.map((r) => r.player_id);
   const [players, seed] = await Promise.all([
-    getRatedPlayers(new Map(rosterIds.flatMap((id) => (allPlayers.has(id) ? [[id, allPlayers.get(id)!] as const] : [])))),
+    getRatedPlayers(pickPlayers(allPlayers, rosterIds)),
     getLedgerSeed(rosterIds),
   ]);
 
@@ -50,7 +43,7 @@ export async function planNextStage(seasonId: number, settings: SeasonFormatSett
   if (!result.ok) return result;
 
   const weeks = planToDraftWeeks(result.plan).filter((w) => w.week_number > playedWeeks);
-  return { ok: true, plan: result.plan, weeks };
+  return { ok: true, weeks };
 }
 
 export type AppendResult =

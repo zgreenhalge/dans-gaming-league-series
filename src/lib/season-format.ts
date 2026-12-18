@@ -786,7 +786,7 @@ function simulateRecords(games: FormatGame[], rand: () => number): Map<number, F
 }
 
 /** One stage of a season already played. */
-export interface PlayedStage {
+interface PlayedStage {
   /** The stage's weeks, whose games are the history the rest of the plan builds on. */
   weeks: FormatWeek[];
   /** Player ids per division of the stage, division 1 first. */
@@ -868,7 +868,8 @@ export function buildFormatPlan(players: FormatPlayer[], settings: SeasonFormatS
       }
       firstWeek += stageWeeks;
       continue;
-    } else if (h > 0 && settings.stageRedraft === 'new-pairings') {
+    }
+    if (h > 0 && settings.stageRedraft === 'new-pairings') {
       draftedBy = 'new-pairings';
       const met = (a: number, b: number) => {
         const i = indexById.get(a)! * n + indexById.get(b)!;
