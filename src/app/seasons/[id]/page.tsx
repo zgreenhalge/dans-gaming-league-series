@@ -36,10 +36,12 @@ import { SeasonSetupDetails } from '@/components/SeasonSetupDetails';
 import { UpcomingSeasonTag } from '@/components/UpcomingSeasonTag';
 import { SeasonRosterPanel } from '@/components/SeasonRosterPanel';
 import { SeasonScheduleEntryPoint } from '@/components/SeasonScheduleEntryPoint';
+import { PlanNextStage } from '@/components/PlanNextStage';
 import { FeedbackBanner } from '@/components/FeedbackBanner';
 import { SeasonFeedbackTabs } from '@/components/SeasonFeedbackTabs';
 import { buildSurveyTab, buildSuperlativesTab } from '@/components/feedbackTabs';
 import { authOptions } from '@/lib/authOptions';
+import { isFormatSettings, playedStageCount, stageLengths } from '@/lib/season-format';
 import { seasonTitle, weekWindow, matchTitle, extractSeasonNumber, parseRouteId } from '@/lib/util';
 import { buildSeasonJsonLd } from '@/lib/seo/structured-data';
 import { JsonLd } from '@/components/JsonLd';
@@ -273,6 +275,12 @@ export default async function SeasonPage({
     initialLightData = { kind: 'regular', data: await getRegularSeasonLightView(seasonId, seasonNumber) };
   }
 
+  // A season planned from stored format settings has a next stage to plan once the weeks it has end
+  // exactly on a stage's last week and stages remain.
+  const formatSettings = isFormatSettings(season.format_settings) ? season.format_settings : null;
+  const playedStages = formatSettings ? playedStageCount(formatSettings, matchSummaries.weekCount) : null;
+  const canPlanNextStage = isAdmin && season.status === 'ACTIVE' && formatSettings !== null && playedStages !== null && playedStages < stageLengths(formatSettings).length;
+
   const feedbackTabs = [...buildSurveyTab(season.id, surveyView, isAdmin), ...buildSuperlativesTab(season.id, superlativesView, isAdmin)];
 
   const matchCount = matchSummaries.matches.length;
@@ -333,6 +341,11 @@ export default async function SeasonPage({
               buyInAmount={season.buy_in_amount}
             />
             {isAdmin && <SeasonScheduleEntryPoint seasonId={season.id} hasSchedule={hasSchedule} />}
+          </div>
+        )}
+        {canPlanNextStage && (
+          <div className="mb-10">
+            <PlanNextStage seasonId={season.id} />
           </div>
         )}
         <FeedbackBanner seasonId={season.id} survey={surveyView} superlatives={superlativesView} />

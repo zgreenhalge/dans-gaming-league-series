@@ -18,6 +18,7 @@ import {
   type FormatRecord,
   type FormatResult,
   type StageRedraft,
+  isFormatSettings,
   type SeasonFormatSettings,
   type WeekShape,
 } from '@/lib/season-format';
@@ -204,6 +205,8 @@ export function ScheduleLabView({
   // A win-rate draft ranks by one season's records, or every regular season's; default to the
   // newest season with any.
   const seasonsWithRecords = rosters.filter((r) => Object.values(r.records).some((rec) => rec.wins + rec.losses > 0));
+  // Seasons planned from a stored format, whose settings can be loaded back into the form.
+  const seasonsWithSettings = fixedRoster ? [] : rosters.flatMap((r) => (isFormatSettings(r.formatSettings) ? [{ ...r, formatSettings: r.formatSettings }] : []));
   const [draftSource, setDraftSource] = useState<number | typeof CAREER>(seasonsWithRecords[0]?.seasonId ?? CAREER);
   const [previews, setPreviews] = useState<Preview[]>([]);
   const [shownId, setShownId] = useState<number | null>(null);
@@ -344,7 +347,30 @@ export function ScheduleLabView({
       </section>}
 
       <section className="flex flex-col gap-5">
-        <SectionLabel className="mb-2">Format</SectionLabel>
+        <div className="flex flex-wrap items-center gap-3">
+          <SectionLabel className="mb-2">Format</SectionLabel>
+          {seasonsWithSettings.length > 0 && (
+            <select
+              aria-label="Load a season's format settings"
+              className={`${SELECT_CLS} mb-2`}
+              value=""
+              onChange={(e) => {
+                // Each Generate sets its own seed, so the loaded one is simply overridden.
+                const loaded = seasonsWithSettings.find((r) => r.seasonId === Number(e.target.value));
+                if (loaded) setSettings(loaded.formatSettings);
+              }}
+            >
+              <option value="" disabled>
+                Load a season’s settings…
+              </option>
+              {seasonsWithSettings.map((r) => (
+                <option key={r.seasonId} value={r.seasonId}>
+                  {r.label}
+                </option>
+              ))}
+            </select>
+          )}
+        </div>
         <div className="flex flex-wrap items-end gap-x-8 gap-y-5">
           <Stepper label={cap(period.many)} value={settings.weeks} min={FORMAT_MIN_WEEKS} max={FORMAT_MAX_WEEKS} onChange={(weeks) => update({ weeks })} />
           <Choice label={`Each ${period.one}`} options={WEEK_SHAPES} value={settings.weekShape} onChange={(weekShape) => update({ weekShape })} />

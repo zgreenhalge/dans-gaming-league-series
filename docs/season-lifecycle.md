@@ -40,7 +40,7 @@ starts the next. The status transitions themselves are drawn in
 | Create season | Admin | — | `POST /api/seasons` names it with `nextRegularSeasonName()` |
 | Configure | Admin | Season `UPCOMING` for map pool and buy-in | `PATCH /api/seasons/[id]/map-pool`, `/buy-in`, `/start-date`, from the season page's setup admin menu (`SeasonSetupDetails`) |
 | Roster signup | A player for themself, or an admin for anyone | Season `UPCOMING` | `POST`/`DELETE /api/seasons/[id]/players`, from `SeasonRosterPanel`: its Join / Leave Season button for any viewer signed in as a player, an admin included, and an admin's `AdminMenu`s for everyone else: Remove on each other player's row, Add player… on the roster header |
-| Schedule draft | Admin | Season `UPCOMING`; roster of `MIN_SEED_COUNT`–`MAX_SEED_COUNT` | `generateSeasonScheduleDraft()` → `buildRosterSchedule()`, or a Schedule Lab plan through `createSeasonScheduleDraftFromWeeks()` (`planToDraftWeeks()`); hand-edits through `saveSeasonScheduleDraft()` |
+| Schedule draft | Admin | Season `UPCOMING`; roster of `MIN_SEED_COUNT`–`MAX_SEED_COUNT` | `generateSeasonScheduleDraft()` → `buildRosterSchedule()`, or a Schedule Lab plan through `createSeasonScheduleDraftFromWeeks()` (`planToDraftWeeks()`, with its settings stored as `seasons.format_settings`); hand-edits through `saveSeasonScheduleDraft()` |
 | Confirm (go live) | Admin | Map pool set; `validateDraftIntegrity()` and `validateDraftCompleteness()` (against the season's `schedule_requirement`) pass | `confirmSeasonScheduleDraft()`, then `activateSeason()` → `tryBuildGauntletShape()` |
 
 A new player first registers through Steam sign-in (`POST /api/players/register`), creating a record
@@ -70,6 +70,7 @@ rolled-back schedule can't be regenerated or confirmed again.
 
 | Stage | Who | Gate | Code |
 |---|---|---|---|
+| Plan the next stage | Admin | Season planned from a staged Lab plan (`format_settings`); weeks end on a stage's last week; those stages fully scored | `PlanNextStage` → `POST /api/seasons/[id]/schedule/append` → `planNextStage()`, `appendSeasonWeeks()` |
 | Publish match threads | Admin | Discord configured | `publishWeekThreads()` |
 | Schedule a match | Any of the match's 4 players, or an admin | — (`findScheduleCollision()` warns about a clash) | `PATCH /api/matches/[id]/schedule` → `scheduleMatchReminder()`; Discord events sync in through `syncSeasonScheduledEvents()` |
 | Veto | A player on the step's faction, or an admin | Match unplayed; players only once it's scheduled and inside the veto window ([`glossary.md`](./glossary.md), Veto) | `PATCH /api/matches/[id]/veto`; `isVetoComplete()` |

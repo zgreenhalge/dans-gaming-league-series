@@ -12,8 +12,9 @@ import { planToDraftWeeks } from '@/lib/season-plan-draft';
 import type { FormatPlan } from '@/lib/season-format';
 
 /** Schedule Lab action for admins: stores the previewed plan as an upcoming season's editable
- * schedule draft (`POST /api/seasons/[id]/schedule` with the plan's `planToDraftWeeks()`), replacing
- * any draft it has, then opens the draft editor. The server checks the plan against the season's
+ * schedule draft (`POST /api/seasons/[id]/schedule` with the plan's `planToDraftWeeks()` and the
+ * `settings` it was built with, which the season keeps to plan its later stages), replacing any draft
+ * it has, then opens the draft editor. The server checks the plan against the season's
  * roster, so the roster has to be settled first. */
 export function UsePlanForSeason({ plan, seasons }: { plan: FormatPlan; seasons: { id: number; label: string }[] }) {
   const { data: session } = useSession();
@@ -45,7 +46,7 @@ export function UsePlanForSeason({ plan, seasons }: { plan: FormatPlan; seasons:
           className={`${SMALL_GREEN_BUTTON_CLS} disabled:opacity-40`}
           onClick={() =>
             run(async () => {
-              await sendJsonRequest('POST', `/api/seasons/${target}/schedule`, { weeks: planToDraftWeeks(plan) });
+              await sendJsonRequest('POST', `/api/seasons/${target}/schedule`, { weeks: planToDraftWeeks(plan), settings: plan.settings });
               router.push(`/admin/seasons/schedule/${target}`);
             })
           }
