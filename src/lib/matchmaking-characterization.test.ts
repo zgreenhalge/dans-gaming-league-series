@@ -13,7 +13,7 @@ import assert from 'node:assert/strict';
 import { fromEhog, SIGMA_DEFAULT, type PlayerRating } from './ehog';
 import { buildGauntletBracket, GAUNTLET_MIN_QUALIFIERS, GAUNTLET_MAX_QUALIFIERS } from './gauntlet-bracket';
 import { buildFormatPlan, type SeasonFormatSettings } from './season-format';
-import { mulberry32 } from './season-schedule';
+import { mulberry32 } from './rng';
 import { buildRosterSchedule } from './season-schedule-engine';
 import { pickNextScrimMatch, type ScrimTeams } from './scrim-matchmaking';
 import { BASE_FORMAT_SETTINGS, ratedPlayers } from './test-support/formatPlanFixtures';

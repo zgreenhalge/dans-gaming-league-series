@@ -15,10 +15,10 @@
 
 import { SCRIM_MATCH_SIZE } from './scrim-schedule';
 import type { PlayerRating } from './ehog';
-import { pairKey, chooseSides } from './season-schedule';
+import { pairKey, chooseSides, sidedWinProb } from './season-schedule';
 import { buildLedger } from './matchup-ledger';
 import { rankSplits, lopsidedness } from './win-probability';
-import { shuffled } from './season-format';
+import { shuffled } from './rng';
 
 export interface ScrimTeams {
   shirts: [number, number];
@@ -69,6 +69,5 @@ export function pickNextScrimMatch(players: PlayerRating[], history: ScrimTeams[
     );
 
   const sided = chooseSides(best.shirts, best.skins, balance);
-  const flipped = sided.shirts[0] !== best.shirts[0] && sided.shirts[0] !== best.shirts[1];
-  return { shirts: sided.shirts, skins: sided.skins, pShirtsWin: flipped ? 1 - best.m.pShirtsWin : best.m.pShirtsWin };
+  return { shirts: sided.shirts, skins: sided.skins, pShirtsWin: sidedWinProb(best.m.pShirtsWin, best, sided) };
 }

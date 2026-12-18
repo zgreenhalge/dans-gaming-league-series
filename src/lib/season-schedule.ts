@@ -18,6 +18,8 @@
  *   with the phantom in a given round has no teammate that round (`byeSeed`).
  */
 
+import { mulberry32 } from './rng';
+
 export interface TeammateRound {
   round: number; // 1-based
   teams: [number, number][]; // disjoint pairs of seeds, teammates this round
@@ -123,19 +125,6 @@ function newOpponentPairCount(a: [number, number], b: [number, number], seen: Re
   let count = 0;
   for (const p of a) for (const q of b) if (!seen.has(pairKey(p, q))) count++;
   return count;
-}
-
-/** Deterministic PRNG (mulberry32) so a retry attempt is reproducible from its seed alone. Shared
- * with `season-format.ts`, whose search is seeded the same way. */
-export function mulberry32(seed: number): () => number {
-  let a = seed;
-  return () => {
-    a |= 0;
-    a = (a + 0x6d2b79f5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
 }
 
 /** Reservoir-samples a uniformly random pick among candidates tied for the best score seen so far
@@ -269,6 +258,20 @@ function pickDonorPlayer(
 // restart still landing in a bad optimum.
 const BALANCE_SEARCH_RESTARTS = 8;
 
+/** Counts `m` into `balance`, one per player: +1 for each Shirts player and -1 for each Skins player
+ * (`sign` -1 takes it back out). The one definition of side balance, behind the ledger, the greedy
+ * pick and the season-wide search. */
+export function tallySides(m: MatchPlan, balance: Map<number, number>, sign = 1): void {
+  for (const id of m.shirts) balance.set(id, (balance.get(id) ?? 0) + sign);
+  for (const id of m.skins) balance.set(id, (balance.get(id) ?? 0) - sign);
+}
+
+/** The probability that `to`'s shirts side wins, given `p` is the probability that `from`'s shirts
+ * side wins and `to` is `from` with its sides kept or flipped. */
+export function sidedWinProb(p: number, from: MatchPlan, to: MatchPlan): number {
+  return from.shirts.includes(to.shirts[0]) ? p : 1 - p;
+}
+
 /** Swaps `m`'s shirts/skins labels in place and updates `balance` to match (each of the 4 players'
  * running balance moves by ∓2 — from +1 to -1, or -1 to +1). */
 function flipMatch(m: MatchPlan, balance: Map<number, number>): void {
@@ -304,8 +307,7 @@ export function chooseSides(
   balance: Map<number, number>,
 ): MatchPlan {
   const m: MatchPlan = { shirts: teamA, skins: teamB };
-  for (const seed of teamA) balance.set(seed, (balance.get(seed) ?? 0) + 1);
-  for (const seed of teamB) balance.set(seed, (balance.get(seed) ?? 0) - 1);
+  tallySides(m, balance);
   if (flipCostDelta(m, balance) < 0) flipMatch(m, balance);
   return m;
 }
@@ -366,8 +368,7 @@ export function optimizeSideBalance(matches: MatchPlan[], initialBalance: Map<nu
     const balance = new Map(initialBalance);
     for (const m of matches) {
       if (rand() < 0.5) [m.shirts, m.skins] = [m.skins, m.shirts];
-      for (const seed of m.shirts) balance.set(seed, (balance.get(seed) ?? 0) + 1);
-      for (const seed of m.skins) balance.set(seed, (balance.get(seed) ?? 0) - 1);
+      tallySides(m, balance);
     }
 
     hillClimbSideBalance(matches, balance, rand);
@@ -446,6 +447,12 @@ function hasFullCoverage(weeks: WeekPlan[], seedCount: number): boolean {
   return teammatePairs.size === expected && opponentPairs.size === expected;
 }
 
+/** A count of 0 for each of `ids` — the starting tally that makes a player with nothing yet read 0
+ * rather than absent. */
+export function zeroCounts(ids: readonly number[]): Map<number, number> {
+  return new Map(ids.map((id) => [id, 0]));
+}
+
 /** How many of `matches` each player (or seed) appears in — the one definition of an appearance,
  * shared by the schedule generator, the format scorecard, the draft validators and scrim
  * matchmaking. `into` seeds the tally (zeros for everyone expected, so a player with no match still
@@ -463,9 +470,7 @@ export function countAppearances(
 /** How many matches each seed 1..seedCount plays across `weeks`, counting a seed with none as 0.
  * The one counting rule behind donor picks, hasEvenGameCounts() and the tests. */
 export function gamesPerSeed(weeks: WeekPlan[], seedCount: number): Map<number, number> {
-  const zeros = new Map<number, number>();
-  for (let seed = 1; seed <= seedCount; seed++) zeros.set(seed, 0);
-  return countAppearances(weeks.flatMap((w) => w.matches), zeros);
+  return countAppearances(weeks.flatMap((w) => w.matches), zeroCounts(Array.from({ length: seedCount }, (_, i) => i + 1)));
 }
 
 /** Match counts differ by at most one across seeds — the evenest any schedule can be, checked here
