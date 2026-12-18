@@ -2,6 +2,10 @@ import type { FormatGame, FormatRecord, FormatWeek, PlayedStages } from './seaso
 import type { WeekWithMatches } from './stage-types';
 import { isPlayedScore } from './util';
 
+/** The season's real weeks can't be read as the stages the settings describe (a stage with fewer
+ * weeks than it needs, or a player whose division can't be told). The message is for an admin. */
+export class PlayedStagesError extends Error {}
+
 /** The weeks of `schedule` (a season's real weeks, `getSeasonSchedule()`) as the stages already
  * played, which `buildFormatPlan()` continues from. `stageWeekCounts` is how many weeks each played
  * stage holds, in order, and must cover the first weeks of `schedule`. A match's `division` places it
@@ -24,7 +28,7 @@ export function playedStagesFromSchedule(schedule: WeekWithMatches[], stageWeekC
   const stages = stageWeekCounts.map((count, s) => {
     const stageWeeks = weeks.slice(next, next + count);
     next += count;
-    if (stageWeeks.length !== count) throw new Error(`playedStagesFromSchedule: stage ${s + 1} needs ${count} weeks, the season has ${stageWeeks.length} left`);
+    if (stageWeeks.length !== count) throw new PlayedStagesError(`Stage ${s + 1} needs ${count} weeks, the season has ${stageWeeks.length} left.`);
 
     const members = new Map<number, Set<number>>();
     for (const match of stageWeeks.flatMap((w) => w.matches)) {
@@ -46,7 +50,7 @@ export function playedStagesFromSchedule(schedule: WeekWithMatches[], stageWeekC
         divisionOf.set(bye.player_id, only);
         members.get(only)!.add(bye.player_id);
       } else {
-        throw new Error(`playedStagesFromSchedule: player ${bye.player_id} only sat out stage ${s + 1}, so their division is unknown`);
+        throw new PlayedStagesError(`Player ${bye.player_id} only sat out stage ${s + 1}, so their division is unknown.`);
       }
     }
     previousDivisionOf = divisionOf;

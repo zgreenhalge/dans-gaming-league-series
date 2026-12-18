@@ -61,6 +61,31 @@ async function main() {
     assert.equal(result.ok, false);
   });
 
+  /** A season with weeks 1-2 numbered as `numbers`, each holding one match scored unless `unscoredWeek` is its number. */
+  const seasonWithWeeks = (numbers: number[], unscoredWeek?: number): FakeDb => {
+    const db = makeDb();
+    db.weeks = numbers.map((week_number, i) => ({ id: i + 1, season_id: SEASON_ID, week_number }));
+    db.week_byes = [];
+    db.matches = numbers.map((week_number, i) => ({ id: i + 1, week_id: i + 1, match_number: 1, final_score: week_number === unscoredWeek ? null : '13-5' }));
+    db.player_match_stats = [];
+    return db;
+  };
+  const twoStages = { ...BASE_FORMAT_SETTINGS, weeks: 4, stages: 2 };
+
+  await test('planNextStage: refuses weeks that are not numbered 1 to the played count', async () => {
+    __setTestAdminClient(createFakeSupabaseClient(seasonWithWeeks([1, 3])));
+    const result = await planNextStage(SEASON_ID, twoStages, 1);
+    assert.ok(!result.ok);
+    assert.match(result.issues[0], /numbered 1, 3/);
+  });
+
+  await test('planNextStage: refuses played stages that still hold an unscored match', async () => {
+    __setTestAdminClient(createFakeSupabaseClient(seasonWithWeeks([1, 2], 2)));
+    const result = await planNextStage(SEASON_ID, twoStages, 1);
+    assert.ok(!result.ok);
+    assert.match(result.issues[0], /1 unscored match;/);
+  });
+
   await test('appendSeasonWeeks: rejects weeks that fail integrity without calling the RPC', async () => {
     const db = makeDb();
     let called = false;
