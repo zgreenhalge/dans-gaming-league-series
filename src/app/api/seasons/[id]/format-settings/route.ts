@@ -11,8 +11,9 @@ import { parseRouteId } from '@/lib/util';
  * Replaces the format settings a regular season was planned with (`seasons.format_settings`), which
  * its next stage is planned from. `PATCH { settings }`. The stages already planned keep the weeks
  * they have (`seasons.format_stage_weeks`); the new settings split the weeks they leave over the
- * stages after them, and must leave each of those a week (`formatEditIssues()`). Admin-only, for an
- * `UPCOMING` or `ACTIVE` season that has stored settings.
+ * stages after them, and must leave each of those a week (`formatEditIssues()`, and again in the DB
+ * under the season's lock, which refuses with 409 when a stage was planned in between). Admin-only,
+ * for an `UPCOMING` or `ACTIVE` season that has stored settings.
  */
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const access = await requireAdminAccess();
@@ -41,7 +42,14 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   if (issues.length > 0) return NextResponse.json({ error: issues.join(' '), issues }, { status: 400 });
 
   try {
-    await saveFormatSettings(getAdminClient(), seasonId, body.settings);
+    const saved = await saveFormatSettings(getAdminClient(), seasonId, body.settings);
+    if (saved.status === 'no-settings') return NextResponse.json({ error: 'This season has no stored format settings to change' }, { status: 400 });
+    if (saved.status === 'stage-conflict') {
+      return NextResponse.json(
+        { error: `The season's planned stages changed (they now hold ${saved.plannedStageWeeks.join(', ')} weeks); reload and try again.` },
+        { status: 409 },
+      );
+    }
   } catch (err) {
     return NextResponse.json({ error: err instanceof Error ? err.message : 'Saving the format settings failed' }, { status: 500 });
   }

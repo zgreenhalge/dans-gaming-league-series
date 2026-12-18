@@ -102,14 +102,31 @@ export async function appendSeasonWeeks(supabaseAdmin: SupabaseClient, seasonId:
   return { status: 'appended', weeksCreated: result.weeks_created, matchesCreated: result.matches_created };
 }
 
-/** Replaces the format settings stored for a season (`seasons.format_settings`) with `settings`. The
- * stages already planned (`seasons.format_stage_weeks`) are untouched, so the caller must have
- * checked `settings` against them (`formatEditIssues()`). */
-export async function saveFormatSettings(supabaseAdmin: SupabaseClient, seasonId: number, settings: SeasonFormatSettings): Promise<void> {
-  const { error } = await supabaseAdmin.from('seasons').update({ format_settings: settings }).eq('id', seasonId);
+export type SaveFormatResult =
+  | { status: 'saved' }
+  | { status: 'no-settings' }
+  | { status: 'stage-conflict'; plannedStageWeeks: number[] };
+
+type SaveFormatRpcResult =
+  | { status: 'ok' }
+  | { status: 'no-settings' }
+  | { status: 'stage-conflict'; planned_stage_weeks: number[] };
+
+/** Replaces the format settings stored for a season (`seasons.format_settings`) with `settings`, via
+ * `set_season_format_settings()`. The stages already planned (`seasons.format_stage_weeks`) are
+ * untouched, and the DB function checks them again under the season's lock: settings that leave a
+ * later stage no week come back as `stage-conflict` with the stages now planned, as does a stage
+ * appended since the caller checked `settings` (`formatEditIssues()`). */
+export async function saveFormatSettings(supabaseAdmin: SupabaseClient, seasonId: number, settings: SeasonFormatSettings): Promise<SaveFormatResult> {
+  const { data, error } = await supabaseAdmin.rpc('set_season_format_settings', { p_season_id: seasonId, p_settings: settings });
   if (error) {
     await recordOpsError(supabaseAdmin, 'season', seasonId, 'schedule_append', `Saving the season's format settings failed: ${error.message}`);
     throw error;
   }
   await clearOpsError(supabaseAdmin, 'season', seasonId, 'schedule_append');
+
+  const result = data as SaveFormatRpcResult;
+  if (result.status === 'no-settings') return result;
+  if (result.status === 'stage-conflict') return { status: 'stage-conflict', plannedStageWeeks: result.planned_stage_weeks };
+  return { status: 'saved' };
 }

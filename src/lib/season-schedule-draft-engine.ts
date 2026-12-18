@@ -131,24 +131,10 @@ export async function generateSeasonScheduleDraft(
   );
 }
 
-/** Stores the format settings a season's draft was planned with (`seasons.format_settings`) and the
- * week count of the one stage the draft holds (`seasons.format_stage_weeks`), or clears both with
- * null. They describe the draft's plan, so every write that replaces or removes the draft sets or
- * clears them with it. */
-async function writeFormatSettings(supabaseAdmin: SupabaseClient, seasonId: number, plan: { settings: SeasonFormatSettings; stageWeeks: number } | null): Promise<void> {
-  const { error } = await supabaseAdmin
-    .from('seasons')
-    .update({ format_settings: plan?.settings ?? null, format_stage_weeks: plan ? [plan.stageWeeks] : null })
-    .eq('id', seasonId);
-  if (error) {
-    await recordOpsError(supabaseAdmin, 'season', seasonId, 'schedule_generate', `Storing the season's format settings failed: ${error.message}`);
-    throw error;
-  }
-}
-
 /** Replaces a season's draft with `weeks` through the `generate_season_schedule_draft()` DB function,
- * recording or clearing the `schedule_generate` ops error around it, then stores `formatSettings`
- * (the settings the weeks were planned with, null for weeks planned any other way). */
+ * recording or clearing the `schedule_generate` ops error around it. The function stores
+ * `formatSettings` (the settings the weeks were planned with, null for weeks planned any other way)
+ * with the draft, and the draft's week count as the season's one planned stage. */
 async function writeDraft(
   supabaseAdmin: SupabaseClient,
   seasonId: number,
@@ -160,21 +146,23 @@ async function writeDraft(
     p_season_id: seasonId,
     p_weeks: toDraftWeeksPayload(weeks),
     p_requirement: requirement,
+    p_format_settings: formatSettings,
   });
   if (error) {
     await recordOpsError(supabaseAdmin, 'season', seasonId, 'schedule_generate', `Schedule generate failed: ${error.message}`);
     throw error;
   }
   assertNotMaterialized(data as WriteRpcResult, seasonId);
-  await writeFormatSettings(supabaseAdmin, seasonId, formatSettings && { settings: formatSettings, stageWeeks: weeks.length });
   await clearOpsError(supabaseAdmin, 'season', seasonId, 'schedule_generate');
 }
 
 /** Replaces a season's draft with weeks built elsewhere — a Schedule Lab plan through
  * `planToDraftWeeks()` — instead of the round robin `generateSeasonScheduleDraft()` builds. The weeks
  * must pass `validateDraftIntegrity()` against `rosterIds` (the season's roster) and play exactly that roster (a
- * plan for other players would leave someone out of the season), else nothing is written. `formatSettings`, when the weeks come from `buildFormatPlan()`, are stored with them (`seasons.format_settings`) so the season's later stages are planned from them. The weeks are then the plan's first
- * stage, and its week count is the season's one planned stage (`seasons.format_stage_weeks`). The stored
+ * plan for other players would leave someone out of the season), else nothing is written. `formatSettings`, when the weeks come from `buildFormatPlan()`, are stored
+ * with them (`seasons.format_settings`) so the season's later stages are planned from them; the weeks
+ * are then the plan's first stage, whose week count is the season's one planned stage
+ * (`seasons.format_stage_weeks`). The stored
  * requirement is `requirement`, or the strictest one the weeks meet (`strongestMetRequirement()`).
  * Refuses with `ScheduleAlreadyMaterializedError` once the schedule has been confirmed. */
 export async function createSeasonScheduleDraftFromWeeks(
@@ -208,7 +196,6 @@ export async function deleteSeasonScheduleDraft(supabaseAdmin: SupabaseClient, s
   const { data, error } = await supabaseAdmin.rpc('delete_season_schedule_draft', { p_season_id: seasonId });
   if (error) throw error;
   assertNotMaterialized(data as WriteRpcResult, seasonId);
-  await writeFormatSettings(supabaseAdmin, seasonId, null);
 }
 
 export type SaveDraftResult = { ok: true } | { ok: false; issues: ValidationIssue[] };
