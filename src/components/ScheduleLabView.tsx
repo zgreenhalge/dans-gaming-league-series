@@ -1,35 +1,26 @@
 'use client';
 
-import { memo, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
+import { memo, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
-  divisionSizesFor,
   formatIssues,
   isLopsided,
-  FORMAT_MAX_WEEKS,
-  FORMAT_MIN_DIVISION_SIZE,
-  FORMAT_MIN_WEEKS,
   LOPSIDED_MARGIN,
   stageCount,
-  type DraftBasis,
   type DraftOrder,
   type FormatGame,
   type FormatStage,
   type FormatPlan,
   type FormatRecord,
   type FormatResult,
-  type StageRedraft,
-  type SeasonFormatSettings,
-  type WeekShape,
+  isFormatSettings,
 } from '@/lib/season-format';
 import type { FormatWorkerRequest } from '@/lib/season-format.worker';
 import type { MatchPlan } from '@/lib/season-schedule';
 import type { ScheduleLabPlayer, ScheduleLabRoster } from '@/lib/queries';
-import { tabCls } from '@/lib/util';
-import TabBar from './TabBar';
 import Th from './Th';
 import { StatTable, Td, Tr } from './StatTable';
 import SectionLabel from './SectionLabel';
-import { Stepper } from './Stepper';
+import { DRAFT_BASES, DRAFT_ORDERS, FormatSettingsFields, normalizeFormatSettings, STAGE_REDRAFTS, WEEK_SHAPES, type FormatSettingsInput } from './FormatSettingsFields';
 import EmptyState from './EmptyState';
 import ErrorText from './ErrorText';
 import { ADMIN_PRIMARY_BUTTON_CLS, SMALL_BUTTON_CLS } from './buttonStyles';
@@ -37,7 +28,7 @@ import { SELECT_CLS } from './formStyles';
 import { RemoveXButton } from './RemoveXButton';
 import { UsePlanForSeason } from './UsePlanForSeason';
 
-type Settings = Omit<SeasonFormatSettings, 'seed'>;
+type Settings = FormatSettingsInput;
 
 /** A generated plan, identified by its seed (each Generate uses the next one). */
 interface Preview {
@@ -46,25 +37,6 @@ interface Preview {
   draftSeasonLabel: string | null;
 }
 
-const WEEK_SHAPES: { value: WeekShape; label: string }[] = [
-  { value: 'match', label: '1 match' },
-  { value: 'group', label: '1 group (2 games)' },
-];
-const DRAFT_BASES: { value: DraftBasis; label: string }[] = [
-  { value: 'ehog', label: 'EHOG' },
-  { value: 'win-rate', label: 'Win rate' },
-  { value: 'random', label: 'Random' },
-];
-const DRAFT_ORDERS: { value: DraftOrder; label: string }[] = [
-  { value: 'snake', label: 'Snake' },
-  { value: 'straight', label: 'Straight' },
-  { value: 'tiered', label: 'Tiered' },
-  { value: 'balanced', label: 'Balanced' },
-];
-const STAGE_REDRAFTS: { value: StageRedraft; label: string }[] = [
-  { value: 'win-rate', label: 'Win rate so far' },
-  { value: 'new-pairings', label: 'Most new pairings' },
-];
 const CAREER = 'career';
 
 /** What a plan's `weeks` count: a season's weeks, or a scrim night's rounds. `span` is what the plan
@@ -204,6 +176,8 @@ export function ScheduleLabView({
   // A win-rate draft ranks by one season's records, or every regular season's; default to the
   // newest season with any.
   const seasonsWithRecords = rosters.filter((r) => Object.values(r.records).some((rec) => rec.wins + rec.losses > 0));
+  // Seasons planned from a stored format, whose settings can be loaded back into the form.
+  const seasonsWithSettings = fixedRoster ? [] : rosters.flatMap((r) => (isFormatSettings(r.formatSettings) ? [{ ...r, formatSettings: r.formatSettings }] : []));
   const [draftSource, setDraftSource] = useState<number | typeof CAREER>(seasonsWithRecords[0]?.seasonId ?? CAREER);
   const [previews, setPreviews] = useState<Preview[]>([]);
   const [shownId, setShownId] = useState<number | null>(null);
@@ -215,26 +189,12 @@ export function ScheduleLabView({
   useEffect(() => () => workerRef.current?.terminate(), []);
 
   const namesById = useMemo(() => new Map(players.map((p) => [p.playerId, p.name])), [players]);
-  const maxDivisions = Math.max(1, Math.floor(selected.size / FORMAT_MIN_DIVISION_SIZE));
-  // The chosen division count, lowered to what the roster supports so the controls and the
-  // generated settings agree when the roster shrinks.
-  const settings: Settings = { ...chosen, divisions: Math.min(chosen.divisions, maxDivisions) };
-  // Tier sizes the admin set, as long as they still fit the roster and division count; otherwise even.
-  const evenSizes = divisionSizesFor(selected.size, settings.divisions);
-  const setSizes = settings.tierSizes;
-  const tierSizes =
-    setSizes && setSizes.length === settings.divisions && setSizes.reduce((a, v) => a + v, 0) === selected.size ? setSizes : evenSizes;
-  const effective: Settings = { ...settings, tierSizes: settings.draftOrder === 'tiered' ? tierSizes : null };
+  // The chosen settings as the roster supports them, so the controls and the generated settings agree
+  // when the roster shrinks.
+  const { effective } = normalizeFormatSettings(chosen, selected.size);
   const issues = formatIssues(selected.size, { ...effective, seed: 0 });
-  const setTierSize = (d: number, size: number) => {
-    const next = [...tierSizes];
-    next[d] = size;
-    next[next.length - 1] = selected.size - next.slice(0, -1).reduce((a, v) => a + v, 0);
-    update({ tierSizes: next });
-  };
   const shown = previews.find((p) => previewId(p) === shownId) ?? null;
 
-  const update = (patch: Partial<Settings>) => setSettings((s) => ({ ...s, ...patch }));
   const togglePlayer = (id: number) =>
     setPicked((s) => {
       const next = new Set(s);
@@ -247,7 +207,7 @@ export function ScheduleLabView({
     const seed = generated + 1;
     // Records only matter to a win-rate draft, which needs divisions to draft into.
     const source =
-      settings.divisions === 1 || settings.draftBasis !== 'win-rate'
+      effective.divisions === 1 || effective.draftBasis !== 'win-rate'
         ? null
         : draftSource === CAREER
           ? { label: 'Career', records: careerRecords }
@@ -344,75 +304,52 @@ export function ScheduleLabView({
       </section>}
 
       <section className="flex flex-col gap-5">
-        <SectionLabel className="mb-2">Format</SectionLabel>
-        <div className="flex flex-wrap items-end gap-x-8 gap-y-5">
-          <Stepper label={cap(period.many)} value={settings.weeks} min={FORMAT_MIN_WEEKS} max={FORMAT_MAX_WEEKS} onChange={(weeks) => update({ weeks })} />
-          <Choice label={`Each ${period.one}`} options={WEEK_SHAPES} value={settings.weekShape} onChange={(weekShape) => update({ weekShape })} />
-          <Stepper label="Divisions" value={settings.divisions} min={1} max={maxDivisions} onChange={(divisions) => update({ divisions })} />
+        <div className="flex flex-wrap items-center gap-3">
+          <SectionLabel className="mb-2">Format</SectionLabel>
+          {seasonsWithSettings.length > 0 && (
+            <select
+              aria-label="Load a season's format settings"
+              className={`${SELECT_CLS} mb-2`}
+              value=""
+              onChange={(e) => {
+                // Each Generate sets its own seed, so the loaded one is simply overridden.
+                const loaded = seasonsWithSettings.find((r) => r.seasonId === Number(e.target.value));
+                if (loaded) setSettings(loaded.formatSettings);
+              }}
+            >
+              <option value="" disabled>
+                Load a season’s settings…
+              </option>
+              {seasonsWithSettings.map((r) => (
+                <option key={r.seasonId} value={r.seasonId}>
+                  {r.label}
+                </option>
+              ))}
+            </select>
+          )}
         </div>
-        {settings.divisions > 1 && (
-          <div className="flex flex-wrap items-end gap-x-8 gap-y-5">
-            <div className="flex flex-wrap items-end gap-3">
-              <Choice label="Draft divisions by" options={DRAFT_BASES} value={settings.draftBasis} onChange={(draftBasis) => update({ draftBasis })} />
-              {settings.draftBasis === 'win-rate' && (
-                <select
-                  aria-label="Season whose win rates the draft ranks by"
-                  className={SELECT_CLS}
-                  value={draftSource}
-                  onChange={(e) => setDraftSource(e.target.value === CAREER ? CAREER : Number(e.target.value))}
-                >
-                  {seasonsWithRecords.map((r) => (
-                    <option key={r.seasonId} value={r.seasonId}>
-                      {r.label}
-                    </option>
-                  ))}
-                  <option value={CAREER}>All regular seasons</option>
-                </select>
-              )}
-            </div>
-            <Choice label="Draft order" options={DRAFT_ORDERS} value={settings.draftOrder} onChange={(draftOrder) => update({ draftOrder })} />
-            {settings.draftOrder === 'tiered' && (
-              <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
-                {tierSizes.slice(0, -1).map((size, d) => (
-                  <Stepper
-                    key={d}
-                    label={`Division ${d + 1}`}
-                    value={size}
-                    min={FORMAT_MIN_DIVISION_SIZE}
-                    max={size + tierSizes[tierSizes.length - 1] - FORMAT_MIN_DIVISION_SIZE}
-                    onChange={(v) => setTierSize(d, v)}
-                  />
-                ))}
-                <div className="flex flex-col gap-1.5">
-                  <span className="tracked text-[10px] text-[var(--color-text-secondary)]">Division {tierSizes.length}</span>
-                  <span className="font-mono text-[14px] h-8 flex items-center">{tierSizes[tierSizes.length - 1]}</span>
-                </div>
-              </div>
-            )}
-          </div>
-        )}
-        <div className="flex flex-wrap items-end gap-x-8 gap-y-5">
-          <div className="flex flex-col gap-2 font-mono text-[12px]">
-            <label className="flex items-center gap-2">
-              <input
-                type="number"
-                min={1}
-                max={Math.max(1, settings.weeks)}
-                value={settings.stages}
-                onChange={(e) => update({ stages: Math.max(1, Math.floor(Number(e.target.value)) || 1) })}
-                className="w-14 bg-transparent border border-[var(--color-border-primary)] px-1 py-0.5"
-              />
-              Stages (divisions re-draft at each)
-            </label>
-            <label className="flex items-center gap-2">
-              <input type="checkbox" checked={settings.ehogBalance} onChange={(e) => update({ ehogBalance: e.target.checked })} />
-              Avoid lopsided teams (EHOG)
-            </label>
-          </div>
-        </div>
-        {stageCount(settings) > 1 && (
-          <Choice label="Re-draft by" options={STAGE_REDRAFTS} value={settings.stageRedraft} onChange={(stageRedraft) => update({ stageRedraft })} />
-        )}
+        <FormatSettingsFields
+          chosen={chosen}
+          rosterSize={selected.size}
+          onChange={setSettings}
+          weeksLabel={cap(period.many)}
+          periodOne={period.one}
+          draftSource={
+            <select
+              aria-label="Season whose win rates the draft ranks by"
+              className={SELECT_CLS}
+              value={draftSource}
+              onChange={(e) => setDraftSource(e.target.value === CAREER ? CAREER : Number(e.target.value))}
+            >
+              {seasonsWithRecords.map((r) => (
+                <option key={r.seasonId} value={r.seasonId}>
+                  {r.label}
+                </option>
+              ))}
+              <option value={CAREER}>All regular seasons</option>
+            </select>
+          }
+        />
         <div className="flex flex-col gap-2">
           <div className="flex items-center gap-2">
             <button type="button" className={`${ADMIN_PRIMARY_BUTTON_CLS} disabled:opacity-40 self-start`} disabled={busy || issues.length > 0} onClick={generate}>
@@ -501,24 +438,6 @@ export function ScheduleLabView({
           </div>
         </details>
       )}
-    </div>
-  );
-}
-
-function Choice<T extends string>({ label, options, value, onChange }: { label: string; options: { value: T; label: string }[]; value: T; onChange: (v: T) => void }) {
-  const labelId = useId();
-  return (
-    <div role="group" aria-labelledby={labelId} className="flex flex-col gap-1.5">
-      <SectionLabel as="span" id={labelId}>
-        {label}
-      </SectionLabel>
-      <TabBar bordered>
-        {options.map((o) => (
-          <button key={o.value} type="button" role="tab" aria-selected={value === o.value} className={tabCls(value === o.value, { compact: true })} onClick={() => onChange(o.value)}>
-            {o.label}
-          </button>
-        ))}
-      </TabBar>
     </div>
   );
 }

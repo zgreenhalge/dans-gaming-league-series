@@ -11,6 +11,7 @@ import {
 } from '@/lib/season-schedule-draft-engine';
 import { MIN_SEED_COUNT, MAX_SEED_COUNT, type DoubleheaderPolicy } from '@/lib/season-schedule';
 import { isCompletenessRequirement, type CompletenessRequirement, type DraftScheduleWeek } from '@/lib/season-schedule-validation';
+import { isFormatSettings } from '@/lib/season-format';
 import { parseRouteId } from '@/lib/util';
 import { accessDenied } from '@/lib/access-control';
 
@@ -32,7 +33,9 @@ function parseRequirement(body: unknown): { ok: true; requirement: CompletenessR
  * matching the window `SeasonRosterPanel` keeps the roster editable in — the draft is meant to be
  * generated once the roster is settled, then hand-edited, then confirmed. A body with `weeks` (draft
  * weeks built by `planToDraftWeeks()`) stores those instead of generating the round robin, after
- * `createSeasonScheduleDraftFromWeeks()` validates them. An optional `requirement`
+ * `createSeasonScheduleDraftFromWeeks()` validates them; the optional `settings` those weeks were
+ * planned with (`SeasonFormatSettings`) are stored on the season, which later plans its next stage
+ * from them (`POST /api/seasons/[id]/schedule/append`). An optional `requirement`
  * (`round-robin`, `every-pair-meets` or `none`) is stored with the draft. Always a full regenerate;
  * there's no partial/reset-remaining mode yet since that depends on confirm/materialize existing
  * first. Refuses with 409 once the season's schedule has already been confirmed
@@ -80,6 +83,10 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     if (!isPlausibleDraftWeeks(suppliedWeeks)) {
       return NextResponse.json({ error: 'weeks must be an array of draft weeks' }, { status: 400 });
     }
+    const suppliedSettings = (body as { settings?: unknown })?.settings;
+    if (suppliedSettings != null && !isFormatSettings(suppliedSettings)) {
+      return NextResponse.json({ error: 'settings must be season format settings' }, { status: 400 });
+    }
     try {
       const result = await createSeasonScheduleDraftFromWeeks(
         supabaseAdmin,
@@ -87,6 +94,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
         suppliedWeeks,
         roster.map((r) => r.player_id),
         requirement,
+        suppliedSettings ?? null,
       );
       if (!result.ok) {
         return NextResponse.json({ error: result.issues.map((i) => i.message).join('; '), issues: result.issues }, { status: 400 });

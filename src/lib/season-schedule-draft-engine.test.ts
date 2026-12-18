@@ -224,6 +224,14 @@ async function main() {
     assert.equal(db.season_schedule_draft_matches.length, 0);
   });
 
+  await test('deleteSeasonScheduleDraft: clears the format settings stored with the draft', async () => {
+    const db = makeDb();
+    const client = installFixture(db);
+    db.seasons.find((x) => x.id === SEASON_ID)!.format_settings = { weeks: 4 };
+    await deleteSeasonScheduleDraft(client as never, SEASON_ID);
+    assert.equal(db.seasons.find((x) => x.id === SEASON_ID)!.format_settings, null);
+  });
+
   await test('deleteSeasonScheduleDraft: refuses once the season has a real schedule', async () => {
     const db = makeDb();
     db.weeks.push({ id: 999, season_id: SEASON_ID, week_number: 1 });

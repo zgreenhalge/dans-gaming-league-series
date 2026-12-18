@@ -11,10 +11,17 @@ import { useAsyncAction } from './useAsyncAction';
 import { planToDraftWeeks } from '@/lib/season-plan-draft';
 import type { FormatPlan } from '@/lib/season-format';
 
+/** The weeks a season starts from: the plan's first stage. Each later stage is planned once the one
+ * before it is played, from its results, rather than from the simulated ones the plan used. */
+function firstStageWeeks(plan: FormatPlan) {
+  return planToDraftWeeks(plan).filter((w) => w.week_number <= plan.stages[0].lastWeek);
+}
+
 /** Schedule Lab action for admins: stores the previewed plan as an upcoming season's editable
- * schedule draft (`POST /api/seasons/[id]/schedule` with the plan's `planToDraftWeeks()`), replacing
- * any draft it has, then opens the draft editor. The server checks the plan against the season's
- * roster, so the roster has to be settled first. */
+ * schedule draft (`POST /api/seasons/[id]/schedule` with the plan's `planToDraftWeeks()` and the
+ * `settings` it was built with, which the season keeps to plan its later stages), replacing any draft
+ * it has, then opens the draft editor. The server checks the plan against the season's roster, so the
+ * roster has to be settled first. */
 export function UsePlanForSeason({ plan, seasons }: { plan: FormatPlan; seasons: { id: number; label: string }[] }) {
   const { data: session } = useSession();
   const router = useRouter();
@@ -41,11 +48,11 @@ export function UsePlanForSeason({ plan, seasons }: { plan: FormatPlan; seasons:
         <button
           type="button"
           disabled={busy}
-          title="Replaces the season’s schedule draft with this plan"
+          title={`Replaces the season’s schedule draft with ${plan.stages.length > 1 ? 'the first stage of this plan' : 'this plan'}`}
           className={`${SMALL_GREEN_BUTTON_CLS} disabled:opacity-40`}
           onClick={() =>
             run(async () => {
-              await sendJsonRequest('POST', `/api/seasons/${target}/schedule`, { weeks: planToDraftWeeks(plan) });
+              await sendJsonRequest('POST', `/api/seasons/${target}/schedule`, { weeks: firstStageWeeks(plan), settings: plan.settings });
               router.push(`/admin/seasons/schedule/${target}`);
             })
           }

@@ -17,6 +17,11 @@ export interface Season {
   map_pool: string[] | null;
   /** What the season's schedule draft must cover before it can be confirmed. */
   schedule_requirement: CompletenessRequirement;
+  /** The `SeasonFormatSettings` the season was planned with, as stored JSON (null when planned another
+   * way); check it with `isFormatSettings()` before use. */
+  format_settings: unknown;
+  /** The week count of each stage planned so far; null when the season has no stored settings. */
+  format_stage_weeks: number[] | null;
 }
 
 export interface Week {

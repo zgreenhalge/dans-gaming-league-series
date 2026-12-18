@@ -1588,6 +1588,8 @@ export type Database = {
       seasons: {
         Row: {
           buy_in_amount: number | null
+          format_settings: Json | null
+          format_stage_weeks: number[] | null
           id: number
           is_gauntlet: boolean
           map_pool: string[] | null
@@ -1599,6 +1601,8 @@ export type Database = {
         }
         Insert: {
           buy_in_amount?: number | null
+          format_settings?: Json | null
+          format_stage_weeks?: number[] | null
           id?: number
           is_gauntlet?: boolean
           map_pool?: string[] | null
@@ -1610,6 +1614,8 @@ export type Database = {
         }
         Update: {
           buy_in_amount?: number | null
+          format_settings?: Json | null
+          format_stage_weeks?: number[] | null
           id?: number
           is_gauntlet?: boolean
           map_pool?: string[] | null

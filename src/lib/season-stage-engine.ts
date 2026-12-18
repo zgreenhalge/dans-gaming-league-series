@@ -7,7 +7,7 @@
  */
 
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { buildFormatPlan, stageLengths, type SeasonFormatSettings } from './season-format';
+import { buildFormatPlan, stageLengths, totalWeeks, type SeasonFormatSettings } from './season-format';
 import { planToDraftWeeks } from './season-plan-draft';
 import { PlayedStagesError, playedStagesFromSchedule } from './season-stages';
 import { toDraftWeeksPayload } from './season-schedule-draft-engine';
@@ -21,19 +21,23 @@ export type NextStagePlan =
   /** The weeks after the played stages, as the draft shape `appendSeasonWeeks()` stores. */
   | { ok: true; weeks: DraftScheduleWeek[] };
 
-/** The plan for the stage after the first `playedStages` stages of `seasonId`, from its real weeks.
- * `settings` are the ones the season was planned with; the played stages' week counts come from
- * them and must add up to the weeks the season already has, numbered 1 to that count, with every
- * match of them scored. */
-export async function planNextStage(seasonId: number, settings: SeasonFormatSettings, playedStages: number): Promise<NextStagePlan> {
-  const stageWeekCounts = stageLengths(settings).slice(0, playedStages);
-  const playedWeeks = stageWeekCounts.reduce((sum, count) => sum + count, 0);
-
+/** The plan for the stage after the ones `seasonId` has planned, from its real weeks. `settings` are
+ * the season's current ones (`seasons.format_settings`) and `plannedWeeks` the week counts of the
+ * stages planned so far (`seasons.format_stage_weeks`): those weeks must be the season's, numbered 1
+ * to their total, with every match scored, and the settings split the weeks they leave over the
+ * stages after them. */
+export async function planNextStage(seasonId: number, settings: SeasonFormatSettings, plannedWeeks: number[]): Promise<NextStagePlan> {
   const [schedule, roster, allPlayers] = await Promise.all([getSeasonSchedule(seasonId), getSeasonRoster(seasonId), getPlayersById()]);
-  if (schedule.length !== playedWeeks) {
-    return { ok: false, issues: [`The season has ${schedule.length} weeks, but the first ${playedStages} stages of these settings hold ${playedWeeks}.`] };
-  }
 
+  const playedStages = plannedWeeks.length;
+  const playedWeeks = totalWeeks(plannedWeeks);
+  if (schedule.length !== playedWeeks) {
+    return { ok: false, issues: [`The season has ${schedule.length} weeks, but its ${playedStages} planned stage(s) hold ${playedWeeks}.`] };
+  }
+  const lengths = stageLengths(settings, plannedWeeks);
+  if (playedStages >= lengths.length) {
+    return { ok: false, issues: ['Every stage of the season is already planned.'] };
+  }
   const weekNumbers = schedule.map((w) => w.week_number);
   if (weekNumbers.some((number, i) => number !== i + 1)) {
     return { ok: false, issues: [`The next stage continues from week ${playedWeeks}, but the season's weeks are numbered ${weekNumbers.join(', ')}.`] };
@@ -51,7 +55,7 @@ export async function planNextStage(seasonId: number, settings: SeasonFormatSett
 
   let played;
   try {
-    played = playedStagesFromSchedule(schedule, stageWeekCounts);
+    played = playedStagesFromSchedule(schedule, plannedWeeks);
   } catch (err) {
     if (err instanceof PlayedStagesError) return { ok: false, issues: [err.message] };
     throw err;
@@ -60,7 +64,7 @@ export async function planNextStage(seasonId: number, settings: SeasonFormatSett
   if (!result.ok) return result;
 
   // Only the next stage is stored: each later stage is drafted from the results of the one before.
-  const nextStageEnd = playedWeeks + stageLengths(settings)[playedStages];
+  const nextStageEnd = playedWeeks + lengths[playedStages];
   const weeks = planToDraftWeeks(result.plan).filter((w) => w.week_number > playedWeeks && w.week_number <= nextStageEnd);
   return { ok: true, weeks };
 }
@@ -96,4 +100,16 @@ export async function appendSeasonWeeks(supabaseAdmin: SupabaseClient, seasonId:
 
   await clearOpsError(supabaseAdmin, 'season', seasonId, 'schedule_append');
   return { status: 'appended', weeksCreated: result.weeks_created, matchesCreated: result.matches_created };
+}
+
+/** Replaces the format settings stored for a season (`seasons.format_settings`) with `settings`. The
+ * stages already planned (`seasons.format_stage_weeks`) are untouched, so the caller must have
+ * checked `settings` against them (`formatEditIssues()`). */
+export async function saveFormatSettings(supabaseAdmin: SupabaseClient, seasonId: number, settings: SeasonFormatSettings): Promise<void> {
+  const { error } = await supabaseAdmin.from('seasons').update({ format_settings: settings }).eq('id', seasonId);
+  if (error) {
+    await recordOpsError(supabaseAdmin, 'season', seasonId, 'schedule_append', `Saving the season's format settings failed: ${error.message}`);
+    throw error;
+  }
+  await clearOpsError(supabaseAdmin, 'season', seasonId, 'schedule_append');
 }
