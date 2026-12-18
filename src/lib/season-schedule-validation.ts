@@ -11,8 +11,8 @@
  * just needs to map players down to their `id`s first.
  */
 
-import { allPairs, buildLedger, pairCoverage, type Pair } from './matchup-ledger';
-import { countAppearances, pairKey } from './season-schedule';
+import { allPairs, buildLedger, pairCoverage, pairsWithin, type Pair } from './matchup-ledger';
+import { countAppearances } from './season-schedule';
 
 export interface DraftScheduleMatch {
   match_number: number;
@@ -243,8 +243,7 @@ export interface CompletenessResult {
 function promisedPairs(weeks: DraftScheduleWeek[], rosterPlayerIds: number[]): Pair[] {
   if (!weeks.some((w) => w.matches.some((m) => m.division != null))) return allPairs(rosterPlayerIds);
   const roster = new Set(rosterPlayerIds);
-  const seen = new Set<string>();
-  const pairs: Pair[] = [];
+  const groups: number[][] = [];
   for (const week of weeks) {
     const byDivision = new Map<number | null, Set<number>>();
     for (const m of week.matches) {
@@ -252,17 +251,9 @@ function promisedPairs(weeks: DraftScheduleWeek[], rosterPlayerIds: number[]): P
       for (const id of [...m.shirts, ...m.skins]) if (roster.has(id)) players.add(id);
       byDivision.set(m.division ?? null, players);
     }
-    for (const players of byDivision.values()) {
-      for (const pair of allPairs([...players])) {
-        const key = pairKey(...pair);
-        if (!seen.has(key)) {
-          seen.add(key);
-          pairs.push(pair);
-        }
-      }
-    }
+    groups.push(...[...byDivision.values()].map((players) => [...players]));
   }
-  return pairs;
+  return pairsWithin(groups);
 }
 
 /** Checks a draft against the season's coverage `requirement` (default `'round-robin'`):

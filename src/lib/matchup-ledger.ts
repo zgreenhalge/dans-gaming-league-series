@@ -74,6 +74,22 @@ export function allPairs(playerIds: number[]): Pair[] {
   return pairs;
 }
 
+/** Every distinct pair that shares a group (a division's players, say), each pair once however many
+ * groups hold it. */
+export function pairsWithin(groups: readonly (readonly number[])[]): Pair[] {
+  const seen = new Set<string>();
+  const pairs: Pair[] = [];
+  for (const group of groups) {
+    for (const pair of allPairs([...group])) {
+      const key = pairKey(...pair);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      pairs.push(pair);
+    }
+  }
+  return pairs;
+}
+
 /** Which of `pairs` the ledger's matches have not covered: pairs never teammates, never opponents,
  * and neither (never met). The one place a "pair is covered" rule lives, read by the format
  * scorecard's pair totals and by the draft completeness check's requirements. */

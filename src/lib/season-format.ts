@@ -47,8 +47,8 @@
 
 import { predictWinProbability, type PlayerRating } from './ehog';
 import { snakeGroups } from './gauntlet-bracket';
-import { balanceCost, countAppearances, mulberry32, optimizeSideBalance, pairKey, type MatchPlan } from './season-schedule';
-import { allPairs, buildLedger, pairCoverage, type LedgerSeed, type Pair } from './matchup-ledger';
+import { balanceCost, countAppearances, mulberry32, optimizeSideBalance, type MatchPlan } from './season-schedule';
+import { allPairs, buildLedger, pairCoverage, pairsWithin, type LedgerSeed, type Pair } from './matchup-ledger';
 
 export type WeekShape = 'match' | 'group';
 /** What players are ranked by before they're dealt into divisions. */
@@ -895,22 +895,11 @@ function assignSides(weeks: FormatWeek[], rand: () => number, initialBalance: Ma
 /** Every pair of players who share a division in at least one half: the only pairs a plan can make
  * teammates or opponents. `mates` counts each player's distinct reachable division-mates. */
 function reachablePairs(halves: FormatHalf[]): { pairs: Pair[]; mates: Map<number, number> } {
-  const seen = new Set<string>();
-  const pairs: Pair[] = [];
+  const pairs = pairsWithin(halves.flatMap((half) => half.divisions));
   const mates = new Map<number, number>();
-  for (const half of halves) {
-    for (const ids of half.divisions) {
-      for (let i = 0; i < ids.length; i++) {
-        for (let j = i + 1; j < ids.length; j++) {
-          const key = pairKey(ids[i], ids[j]);
-          if (seen.has(key)) continue;
-          seen.add(key);
-          pairs.push([ids[i], ids[j]]);
-          mates.set(ids[i], (mates.get(ids[i]) ?? 0) + 1);
-          mates.set(ids[j], (mates.get(ids[j]) ?? 0) + 1);
-        }
-      }
-    }
+  for (const [a, b] of pairs) {
+    mates.set(a, (mates.get(a) ?? 0) + 1);
+    mates.set(b, (mates.get(b) ?? 0) + 1);
   }
   return { pairs, mates };
 }
