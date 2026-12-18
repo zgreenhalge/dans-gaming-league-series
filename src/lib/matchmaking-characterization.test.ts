@@ -13,7 +13,7 @@ import assert from 'node:assert/strict';
 import { fromEhog, SIGMA_DEFAULT, type PlayerRating } from './ehog';
 import { buildGauntletBracket, GAUNTLET_MIN_QUALIFIERS, GAUNTLET_MAX_QUALIFIERS } from './gauntlet-bracket';
 import { buildFormatPlan, type SeasonFormatSettings } from './season-format';
-import { mulberry32 } from './rng';
+import { seededRandom } from './rng';
 import { buildRosterSchedule } from './season-schedule-engine';
 import { pickNextScrimMatch, type ScrimTeams } from './scrim-matchmaking';
 import { BASE_FORMAT_SETTINGS, ratedPlayers } from './test-support/formatPlanFixtures';
@@ -128,7 +128,7 @@ async function main() {
     }));
     const out: Record<string, string[]> = {};
     for (const seed of [1, 2, 3]) {
-      const rand = mulberry32(seed);
+      const rand = seededRandom(seed);
       const history: ScrimTeams[] = [];
       for (let round = 0; round < 8; round++) {
         const next = pickNextScrimMatch(players, history, rand);

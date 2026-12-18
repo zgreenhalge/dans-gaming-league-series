@@ -7,7 +7,7 @@
 
 import assert from 'node:assert/strict';
 import { test, report } from './test-support/miniTest';
-import { mulberry32 } from './rng';
+import { seededRandom } from './rng';
 import { pairKey } from './season-schedule';
 import { MU_DEFAULT, SIGMA_DEFAULT, toEhog, type PlayerRating } from './ehog';
 import { pickNextFour, pickNextScrimMatch, type ScrimTeams } from './scrim-matchmaking';
@@ -19,17 +19,17 @@ const everyone = (n: number) => Array.from({ length: n }, (_, i) => rated(i + 1)
 const idsIn = (m: ScrimTeams) => [...m.shirts, ...m.skins].sort((a, b) => a - b);
 
 test('pickNextScrimMatch: null with fewer than four players', () => {
-  assert.equal(pickNextScrimMatch(everyone(3), [], mulberry32(1)), null);
+  assert.equal(pickNextScrimMatch(everyone(3), [], seededRandom(1)), null);
 });
 
 test('pickNextScrimMatch: exactly four players all play, each once', () => {
-  const m = pickNextScrimMatch(everyone(4), [], mulberry32(1))!;
+  const m = pickNextScrimMatch(everyone(4), [], seededRandom(1))!;
   assert.deepEqual(idsIn(m), [1, 2, 3, 4]);
 });
 
 test('pickNextFour: players who sat out go next', () => {
   const history: ScrimTeams[] = [{ shirts: [1, 2], skins: [3, 4] }];
-  const four = pickNextFour([1, 2, 3, 4, 5, 6], history, mulberry32(7));
+  const four = pickNextFour([1, 2, 3, 4, 5, 6], history, seededRandom(7));
   assert.ok(four.includes(5) && four.includes(6));
 });
 
@@ -39,12 +39,12 @@ test('pickNextFour: among equal counts, the longest-waiting player goes first', 
     { shirts: [1, 2], skins: [3, 4] },
     { shirts: [5, 6], skins: [7, 8] },
   ];
-  assert.deepEqual(pickNextFour([1, 2, 3, 4, 5, 6, 7, 8], history, mulberry32(3)).sort(), [1, 2, 3, 4]);
+  assert.deepEqual(pickNextFour([1, 2, 3, 4, 5, 6, 7, 8], history, seededRandom(3)).sort(), [1, 2, 3, 4]);
 });
 
 test('pickNextScrimMatch: avoids repeating a teammate pair when another split exists', () => {
   const history: ScrimTeams[] = [{ shirts: [1, 2], skins: [3, 4] }];
-  const m = pickNextScrimMatch(everyone(4), history, mulberry32(5))!;
+  const m = pickNextScrimMatch(everyone(4), history, seededRandom(5))!;
   assert.notEqual(pairKey(...m.shirts), pairKey(1, 2));
   assert.notEqual(pairKey(...m.skins), pairKey(1, 2));
   assert.notEqual(pairKey(...m.shirts), pairKey(3, 4));
@@ -53,7 +53,7 @@ test('pickNextScrimMatch: avoids repeating a teammate pair when another split ex
 
 test('pickNextScrimMatch: with no repeats in play, pairs the strongest with the weakest', () => {
   const players = [rated(1, 35), rated(2, 30), rated(3, 20), rated(4, 15)];
-  const m = pickNextScrimMatch(players, [], mulberry32(9))!;
+  const m = pickNextScrimMatch(players, [], seededRandom(9))!;
   const team = (id: number) => (m.shirts.includes(id) ? m.shirts : m.skins);
   assert.ok(team(1).includes(4), 'the strongest and weakest share a team');
   assert.ok(Math.abs(m.pShirtsWin - 0.5) < 0.25);
@@ -63,9 +63,9 @@ test('pickNextScrimMatch: pShirtsWin follows the side the teams land on', () => 
   const players = [rated(1, 35), rated(2, 30), rated(3, 20), rated(4, 15)];
   // Each history makes chooseSides() orient the same teams differently.
   const plans = [
-    pickNextScrimMatch(players, [], mulberry32(9))!,
-    pickNextScrimMatch(players, [{ shirts: [1, 4], skins: [2, 3] }], mulberry32(9))!,
-    pickNextScrimMatch(players, [{ shirts: [2, 3], skins: [1, 4] }], mulberry32(9))!,
+    pickNextScrimMatch(players, [], seededRandom(9))!,
+    pickNextScrimMatch(players, [{ shirts: [1, 4], skins: [2, 3] }], seededRandom(9))!,
+    pickNextScrimMatch(players, [{ shirts: [2, 3], skins: [1, 4] }], seededRandom(9))!,
   ];
   for (const plan of plans) {
     const shirtsMu = plan.shirts.reduce((s, id) => s + players.find((p) => p.playerId === id)!.mu, 0);
@@ -78,7 +78,7 @@ test('a simulated night: match counts stay within one of each other, and sides s
   for (const size of [5, 6, 7, 9]) {
     const players = everyone(size);
     const history: ScrimTeams[] = [];
-    const rand = mulberry32(size);
+    const rand = seededRandom(size);
     for (let i = 0; i < 12; i++) history.push(pickNextScrimMatch(players, history, rand)!);
 
     const played = new Map<number, number>();
@@ -96,7 +96,7 @@ test('a simulated night: match counts stay within one of each other, and sides s
 
 test('a late arrival is picked for the very next match', () => {
   const history: ScrimTeams[] = [];
-  const rand = mulberry32(11);
+  const rand = seededRandom(11);
   const early = everyone(5);
   for (let i = 0; i < 3; i++) history.push(pickNextScrimMatch(early, history, rand)!);
   const m = pickNextScrimMatch([...early, rated(6)], history, rand)!;

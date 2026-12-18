@@ -48,7 +48,7 @@
 
 import { predictWinProbability, type PlayerRating } from './ehog';
 import { snakeGroups } from './gauntlet-bracket';
-import { mulberry32, shuffled } from './rng';
+import { seededRandom, shuffled } from './rng';
 import { SPLITS } from './win-probability';
 import { balanceCost, countAppearances, optimizeSideBalance, sidedWinProb, zeroCounts, type MatchPlan } from './season-schedule';
 import { allPairs, buildLedger, pairCoverage, pairsWithin, type LedgerSeed, type Pair } from './matchup-ledger';
@@ -823,7 +823,7 @@ export function buildFormatPlan(players: FormatPlayer[], settings: SeasonFormatS
   const n = players.length;
   const winProb = memoWinProb(players);
   const indexById = new Map(players.map((p, i) => [p.playerId, i]));
-  const rand = mulberry32(settings.seed * 104729 + n);
+  const rand = seededRandom(settings.seed * 104729 + n);
   const history: PairCounts = { mates: new Int16Array(n * n), opps: new Int16Array(n * n) };
   const sizes = divisionSizes(n, settings);
   const priorGames = new Int16Array(n);

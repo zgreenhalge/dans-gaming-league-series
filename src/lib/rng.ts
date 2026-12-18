@@ -1,8 +1,9 @@
 /** Seeded randomness shared by the matchmaking engines: a reproducible PRNG and a shuffle drawn
  * from it. */
 
-/** Deterministic PRNG (mulberry32) so a search attempt is reproducible from its seed alone. */
-export function mulberry32(seed: number): () => number {
+/** A deterministic random-number source: `seed` always yields the same sequence of values in [0, 1),
+ * so a search attempt is reproducible from its seed alone. (Algorithm: mulberry32.) */
+export function seededRandom(seed: number): () => number {
   let a = seed;
   return () => {
     a |= 0;

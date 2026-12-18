@@ -18,7 +18,7 @@
  *   with the phantom in a given round has no teammate that round (`byeSeed`).
  */
 
-import { mulberry32 } from './rng';
+import { seededRandom } from './rng';
 
 export interface TeammateRound {
   round: number; // 1-based
@@ -512,7 +512,7 @@ export function buildSeasonSchedule(
   }
 
   for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
-    const rand = mulberry32(seedCount * 100003 + attempt);
+    const rand = seededRandom(seedCount * 100003 + attempt);
     const weeks = attemptSchedule(seedCount, teammateRounds, policy, rand);
     if (hasEvenGameCounts(weeks, seedCount) && hasFullCoverage(weeks, seedCount)) {
       // Side-balance labeling doesn't affect coverage (see the comment above chooseSides()), so it's

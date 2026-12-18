@@ -8,7 +8,7 @@
 
 import assert from 'node:assert/strict';
 import { buildLedger } from './matchup-ledger';
-import { mulberry32, shuffled } from './rng';
+import { seededRandom, shuffled } from './rng';
 import { recordGame, type PairCounts } from './season-format';
 import { pairKey, type MatchPlan } from './season-schedule';
 import { test, report } from './test-support/miniTest';
@@ -47,7 +47,7 @@ async function main() {
 
   await test('PairCounts and buildLedger() agree on teammate counts and opponent pairs', async () => {
     for (const seed of [1, 2, 3]) {
-      const games = randomGames(playerIds, 20, mulberry32(seed));
+      const games = randomGames(playerIds, 20, seededRandom(seed));
       const fromArrays = typedArrayHistory(playerIds, games);
       const ledger = buildLedger(games);
       assert.deepEqual([...fromArrays.teammateCounts].sort(), [...ledger.teammateCounts].sort());
