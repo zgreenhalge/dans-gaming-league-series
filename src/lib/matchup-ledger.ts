@@ -1,4 +1,4 @@
-import { collectCoveragePairs, countAppearances, pairKey, type MatchPlan } from './season-schedule';
+import { collectCoveragePairs, countAppearances, pairKey, tallySides, zeroCounts, type MatchPlan } from './season-schedule';
 
 /** History carried in from outside the matches being planned — what a season's real matches so far
  * (or earlier seasons, or a scrim night's earlier matches) already did to each player. The round
@@ -38,18 +38,17 @@ export interface MatchupLedger {
  * match still reads 0 appearances, an even side balance and no teammates; without it, only players
  * who appear are present. */
 export function buildLedger(matches: readonly MatchPlan[], options: { players?: number[] } = {}): MatchupLedger {
-  const seed = () => new Map<number, number>((options.players ?? []).map((id) => [id, 0]));
+  const seed = () => zeroCounts(options.players ?? []);
   const appearances = countAppearances(matches, seed());
   const sideBalance = seed();
   const distinctTeammates = seed();
   const teammateCounts = new Map<string, number>();
   const lastPlayed = new Map<number, number>();
-  const bump = (counts: Map<number, number>, id: number, by = 1) => counts.set(id, (counts.get(id) ?? 0) + by);
+  const bump = (counts: Map<number, number>, id: number) => counts.set(id, (counts.get(id) ?? 0) + 1);
 
   matches.forEach((m, index) => {
     for (const id of [...m.shirts, ...m.skins]) lastPlayed.set(id, index);
-    for (const id of m.shirts) bump(sideBalance, id);
-    for (const id of m.skins) bump(sideBalance, id, -1);
+    tallySides(m, sideBalance);
     for (const [a, b] of [m.shirts, m.skins]) {
       const key = pairKey(a, b);
       if (!teammateCounts.has(key)) {

@@ -48,7 +48,9 @@
 
 import { predictWinProbability, type PlayerRating } from './ehog';
 import { snakeGroups } from './gauntlet-bracket';
-import { balanceCost, countAppearances, mulberry32, optimizeSideBalance, type MatchPlan } from './season-schedule';
+import { seededRandom, shuffled } from './rng';
+import { SPLITS } from './win-probability';
+import { balanceCost, countAppearances, optimizeSideBalance, sidedWinProb, zeroCounts, type MatchPlan } from './season-schedule';
 import { allPairs, buildLedger, pairCoverage, pairsWithin, type LedgerSeed, type Pair } from './matchup-ledger';
 
 export type WeekShape = 'match' | 'group';
@@ -179,13 +181,6 @@ interface WeekTemplate {
   games: number[][];
   group: (number | null)[];
 }
-
-/** The three ways to split four players into two teams, as indices into a game's slot list. */
-const SPLITS: [[number, number], [number, number]][] = [
-  [[0, 1], [2, 3]],
-  [[0, 2], [1, 3]],
-  [[0, 3], [1, 2]],
-];
 
 /** What one unit of a week — a match or a group — holds, per week shape. */
 export const WEEK_UNIT: Record<WeekShape, { games: number; noun: string }> = {
@@ -498,7 +493,7 @@ const WEIGHT = {
 const RESTARTS = 3;
 
 /** League-wide pair counts — accumulate across stages so a later stage avoids earlier stages' pairs. */
-interface PairCounts {
+export interface PairCounts {
   mates: Int16Array;
   opps: Int16Array;
 }
@@ -745,18 +740,11 @@ function swap(arr: number[], i: number, j: number): void {
   arr[j] = tmp;
 }
 
-/** A shuffled copy of `items` (Fisher–Yates) drawn from `rand`. */
-export function shuffled(items: number[], rand: () => number): number[] {
-  const a = [...items];
-  for (let i = a.length - 1; i > 0; i--) swap(a, i, Math.floor(rand() * (i + 1)));
-  return a;
-}
-
 // ---------------------------------------------------------------------------------------------
 // Plan assembly
 
 /** Counts a played game — team (a, b) against team (c, d), by league index — into `counts`. */
-function recordGame(counts: PairCounts, n: number, a: number, b: number, c: number, d: number): void {
+export function recordGame(counts: PairCounts, n: number, a: number, b: number, c: number, d: number): void {
   const add = (arr: Int16Array, x: number, y: number) => {
     arr[x * n + y]++;
     arr[y * n + x]++;
@@ -835,7 +823,7 @@ export function buildFormatPlan(players: FormatPlayer[], settings: SeasonFormatS
   const n = players.length;
   const winProb = memoWinProb(players);
   const indexById = new Map(players.map((p, i) => [p.playerId, i]));
-  const rand = mulberry32(settings.seed * 104729 + n);
+  const rand = seededRandom(settings.seed * 104729 + n);
   const history: PairCounts = { mates: new Int16Array(n * n), opps: new Int16Array(n * n) };
   const sizes = divisionSizes(n, settings);
   const priorGames = new Int16Array(n);
@@ -953,11 +941,9 @@ function assignSides(weeks: FormatWeek[], rand: () => number, initialBalance: Ma
   optimizeSideBalance(plans, initialBalance, rand);
   plans.forEach((m, i) => {
     const g = games[i];
-    if (m.shirts !== g.shirts) {
-      g.shirtsWinProb = 1 - g.shirtsWinProb;
-      g.shirts = m.shirts;
-      g.skins = m.skins;
-    }
+    g.shirtsWinProb = sidedWinProb(g.shirtsWinProb, g, m);
+    g.shirts = m.shirts;
+    g.skins = m.skins;
   });
 }
 
@@ -986,7 +972,7 @@ function scoreFormatPlan(playerIds: number[], stages: FormatStage[], weeks: Form
   let byeWeeks = 0;
   let maxGamesInAWeek = 0;
   for (const w of weeks) {
-    const thisWeek = countAppearances(w.divisions.flatMap((d) => d.games), new Map(playerIds.map((id) => [id, 0])));
+    const thisWeek = countAppearances(w.divisions.flatMap((d) => d.games), zeroCounts(playerIds));
     const counts = [...thisWeek.values()];
     if (counts.some((c) => c > WEEK_UNIT[shape].games)) doubleheaderWeeks++;
     if (counts.some((c) => c < WEEK_UNIT[shape].games)) byeWeeks++;
