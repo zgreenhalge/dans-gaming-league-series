@@ -58,6 +58,7 @@ function season(overrides: Partial<Season> & { id: number; name: string }): Seas
     start_date: null,
     map_pool: null,
     schedule_requirement: 'round-robin',
+    format_settings: null,
     ...overrides,
   };
 }

@@ -17,6 +17,9 @@ export interface Season {
   map_pool: string[] | null;
   /** What the season's schedule draft must cover before it can be confirmed. */
   schedule_requirement: CompletenessRequirement;
+  /** The `SeasonFormatSettings` the season was planned with, as stored JSON (null when planned another
+   * way); check it with `isFormatSettings()` before use. */
+  format_settings: unknown;
 }
 
 export interface Week {
