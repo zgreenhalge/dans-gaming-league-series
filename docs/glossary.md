@@ -198,8 +198,9 @@ see [`season-lifecycle.md`](./season-lifecycle.md).
   - **Division** — a drafted slice of the roster, at least 4 players, whose games stay inside it.
     The draft values players (EHOG, a season's or career win rate, or random) and deals them as a
     snake, straight, in tiers (skill divisions, sizes configurable), or balanced (closest division
-    averages). The **halfway re-draft** either re-drafts by first-half win rate in the same order —
-    with tiers, that is promotion and relegation — or picks the split with the most new pairings.
+    averages). A season can run in **stages**: a run of weeks with one division assignment, where each
+    stage after the first re-drafts either by the season's win rate so far in the same order — with
+    tiers, that is promotion and relegation — or picks the split with the most new pairings.
   - **Group week** — instead of about one match a week, each player is in about one group: four
     players playing two games back to back with two different team splits.
     When a division doesn't divide by 4, some weeks give the leftover players a bye and others

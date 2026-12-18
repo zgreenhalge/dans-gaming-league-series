@@ -18,13 +18,14 @@
  *   (1-2-2-1, even skill spread), straight (1-2-1-2) or tiered (top players together — skill
  *   divisions, sized by `tierSizes`), or searched into the split whose division averages are
  *   closest (`balanced`, `balanceDivisions()`).
- * - `halfwayShuffle` / `halfwayRedraft` — with more than one division and two or more weeks, the second half re-drafts
- *   the divisions. `'win-rate'` re-drafts by first-half win rate in the same order (with `tiered`,
- *   promotion and relegation); a plan is built before any game is played, so it simulates the
- *   first half — each game's winner drawn from its predicted win probability with the plan's seed
- *   (`simulateRecords()`); a real season uses actual results. `'new-pairings'` keeps the division
- *   sizes and searches for the split that puts the most first-half strangers together
- *   (`mostNewPairings()`).
+ * - `stages` / `stageRedraft` — a stage is a run of weeks with one division assignment; the weeks
+ *   split into `stages` stages (`stageLengths()`), and each stage after the first re-drafts the
+ *   divisions. `'win-rate'` re-drafts by the season's win rate so far in the same order (with
+ *   `tiered`, promotion and relegation); a plan is built before any game is played, so it simulates
+ *   the weeks so far — each game's winner drawn from its predicted win probability with the plan's
+ *   seed (`simulateRecords()`); a plan continued from played stages (`FormatBuildOptions.played`)
+ *   uses actual results. `'new-pairings'` keeps the division sizes and searches for the split that
+ *   puts the most strangers together (`mostNewPairings()`).
  * - `ehogBalance` — steer team splits away from the most lopsided pairings (see
  *   `LOPSIDED_MARGIN`). EHOG only ever shapes who plays whom and which division a player starts
  *   in; standings stay Wins → RWR% → ADR (`canonicalSort()`).
@@ -36,7 +37,7 @@
  * — a doubleheader. Settings that can't keep that promise are refused with a reason by
  * `formatIssues()` rather than producing an uneven plan.
  *
- * Search: each (half, division) is a simulated-annealing search over which player fills which slot
+ * Search: each (stage, division) is a simulated-annealing search over which player fills which slot
  * of a fixed week template, and which of a game's three possible 2v2 splits is played. The cost
  * function, in order of weight: equal game counts, no exact rematch in a week, no repeat
  * teammates, every pair meets (as teammates or opponents), lopsided games (only beyond the margin),
@@ -55,8 +56,8 @@ export type WeekShape = 'match' | 'group';
 export type DraftBasis = 'ehog' | 'win-rate' | 'random';
 /** How players are dealt into divisions — see `draftDivisions()` and `balanceDivisions()`. */
 export type DraftOrder = 'snake' | 'straight' | 'tiered' | 'balanced';
-/** How the second half re-drafts divisions — see `halfwayShuffle`. */
-export type HalfwayRedraft = 'win-rate' | 'new-pairings';
+/** How each stage after the first re-drafts divisions — see `stages`. */
+export type StageRedraft = 'win-rate' | 'new-pairings';
 
 export interface SeasonFormatSettings {
   weeks: number;
@@ -66,8 +67,9 @@ export interface SeasonFormatSettings {
   draftOrder: DraftOrder;
   /** `'tiered'` only: players per division, division 1 first; null splits the roster evenly. */
   tierSizes: number[] | null;
-  halfwayShuffle: boolean;
-  halfwayRedraft: HalfwayRedraft;
+  /** How many stages the weeks split into; 1 drafts the divisions once. */
+  stages: number;
+  stageRedraft: StageRedraft;
   ehogBalance: boolean;
   /** Search seed — the same players and settings with the same seed always produce the same plan. */
   seed: number;
@@ -118,21 +120,22 @@ export interface FormatDivisionWeek {
 
 export interface FormatWeek {
   week: number; // 1-based
-  half: number; // 1-based
+  stage: number; // 1-based
   divisions: FormatDivisionWeek[];
 }
 
-export interface FormatHalf {
-  half: number;
+export interface FormatStage {
+  stage: number;
   firstWeek: number;
   lastWeek: number;
   /** Player ids per division (index 0 = division 1), in draft order. */
   divisions: number[][];
-  /** How this half's divisions were drafted: the season's draft basis, or (a reshuffled second
-   *  half) the simulated first-half win rate or the most-new-pairings search. */
-  draftedBy: DraftBasis | 'first-half-win-rate' | 'new-pairings';
+  /** How this stage's divisions were drafted: the season's draft basis, or (a later stage) the
+   *  season's win rate so far — simulated, or real for a plan continued from played stages — or the
+   *  most-new-pairings search. */
+  draftedBy: DraftBasis | 'season-win-rate' | 'new-pairings';
   /** The records the ranking used, per player id — a `'win-rate'` draft's supplied records, or a
-   *  reshuffled half's simulated first-half records; null otherwise. */
+   *  re-drafted stage's records so far; null otherwise. */
   records: Record<number, FormatRecord> | null;
 }
 
@@ -160,7 +163,7 @@ export interface FormatScorecard {
 
 export interface FormatPlan {
   settings: SeasonFormatSettings;
-  halves: FormatHalf[];
+  stages: FormatStage[];
   weeks: FormatWeek[];
   scorecard: FormatScorecard;
 }
@@ -216,7 +219,7 @@ function weekTemplate(size: number, units: number, shape: WeekShape): WeekTempla
   return { games, group };
 }
 
-/** Matches or groups per player in a half: the count nearest one per week (the higher one on a tie)
+/** Matches or groups per player in a stage: the count nearest one per week (the higher one on a tie)
  * that every division can split into whole units of four (players × units must be a multiple of
  * 4). Shared across divisions so standings stay comparable league-wide. */
 function unitsPerPlayer(divisionSizes: number[], weeks: number): number {
@@ -227,8 +230,8 @@ function unitsPerPlayer(divisionSizes: number[], weeks: number): number {
   }
 }
 
-/** Matches or groups per week for one division's half: the total spread as evenly as the weeks
- * allow, with the extra units placed evenly through the half rather than bunched at the start. */
+/** Matches or groups per week for one division's stage: the total spread as evenly as the weeks
+ * allow, with the extra units placed evenly through the stage rather than bunched at the start. */
 function unitsPerWeek(size: number, weeks: number, perPlayer: number): number[] {
   const total = (size * perPlayer) / 4;
   const base = Math.floor(total / weeks);
@@ -238,7 +241,7 @@ function unitsPerWeek(size: number, weeks: number, perPlayer: number): number[] 
   return counts;
 }
 
-function halfTemplates(size: number, weeks: number, shape: WeekShape, divisionSizes: number[]): { templates: WeekTemplate[]; gamesPerPlayer: number } {
+function stageTemplates(size: number, weeks: number, shape: WeekShape, divisionSizes: number[]): { templates: WeekTemplate[]; gamesPerPlayer: number } {
   const perPlayer = unitsPerPlayer(divisionSizes, weeks);
   return {
     templates: unitsPerWeek(size, weeks, perPlayer).map((units) => weekTemplate(size, units, shape)),
@@ -260,21 +263,19 @@ function divisionSizes(n: number, settings: SeasonFormatSettings): number[] {
   return divisionSizesFor(n, settings.divisions);
 }
 
-/** Week counts of each half: one half, or two when the divisions reshuffle at the halfway point. */
-function halfLengths(settings: SeasonFormatSettings): number[] {
-  if (!reshuffles(settings)) return [settings.weeks];
-  return [Math.ceil(settings.weeks / 2), Math.floor(settings.weeks / 2)];
+/** How many stages the weeks split into: `settings.stages`, at most one per week. */
+export function stageCount(settings: Pick<SeasonFormatSettings, 'stages' | 'weeks'>): number {
+  return Math.max(1, Math.min(settings.stages, settings.weeks));
 }
 
-/** Whether a plan can re-draft its divisions at halfway: more than one division, and at least two
- * weeks to split into halves. */
-export function canReshuffle(settings: Pick<SeasonFormatSettings, 'divisions' | 'weeks'>): boolean {
-  return settings.divisions > 1 && settings.weeks >= 2;
+/** `weeks` split into `parts` runs as evenly as possible, the longer runs first. */
+function splitWeeks(weeks: number, parts: number): number[] {
+  return Array.from({ length: parts }, (_, i) => Math.floor(weeks / parts) + (i < weeks % parts ? 1 : 0));
 }
 
-/** Whether the divisions re-draft at halfway: asked for, and possible (`canReshuffle()`). */
-export function reshuffles(settings: Pick<SeasonFormatSettings, 'halfwayShuffle' | 'divisions' | 'weeks'>): boolean {
-  return settings.halfwayShuffle && canReshuffle(settings);
+/** Week counts of each stage. */
+function stageLengths(settings: SeasonFormatSettings): number[] {
+  return splitWeeks(settings.weeks, stageCount(settings));
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -289,6 +290,7 @@ export function formatIssues(playerCount: number, settings: SeasonFormatSettings
     issues.push(`Weeks must be a whole number from ${FORMAT_MIN_WEEKS} to ${FORMAT_MAX_WEEKS}.`);
   }
   if (!Number.isInteger(settings.divisions) || settings.divisions < 1) issues.push('Divisions must be a whole number of at least 1.');
+  if (!Number.isInteger(settings.stages) || settings.stages < 1) issues.push('Stages must be a whole number of at least 1.');
   if (issues.length > 0) return issues;
 
   if (settings.draftOrder === 'balanced' && settings.draftBasis === 'random' && settings.divisions > 1) {
@@ -318,7 +320,7 @@ export function formatIssues(playerCount: number, settings: SeasonFormatSettings
   }
 
   const unit = WEEK_UNIT[settings.weekShape].noun;
-  for (const w of halfLengths(settings)) {
+  for (const w of stageLengths(settings)) {
     const u = unitsPerPlayer(sizes, w);
     for (const s of sizes) {
       const busiest = Math.max(...unitsPerWeek(s, w, u));
@@ -470,13 +472,13 @@ const WEIGHT = {
 };
 const RESTARTS = 3;
 
-/** League-wide pair counts — accumulate across halves so the second half avoids first-half pairs. */
+/** League-wide pair counts — accumulate across stages so a later stage avoids earlier stages' pairs. */
 interface PairCounts {
   mates: Int16Array;
   opps: Int16Array;
 }
 
-interface HalfSearchInput {
+interface StageSearchInput {
   members: number[]; // league indices of the division's players
   templates: WeekTemplate[];
   gamesPerPlayer: number;
@@ -485,7 +487,7 @@ interface HalfSearchInput {
   priorGames: Int16Array;
 }
 
-interface HalfSearchResult {
+interface StageSearchResult {
   /** Per week: slot → league index. */
   slots: number[][];
   /** Per week: split index per game. */
@@ -518,14 +520,14 @@ function memoWinProb(players: PlayerRating[]): WinProb {
   };
 }
 
-function searchHalf(
-  input: HalfSearchInput,
+function searchStage(
+  input: StageSearchInput,
   n: number,
   winProb: WinProb,
   ehogBalance: boolean,
   rand: () => number,
   effort: number,
-): HalfSearchResult {
+): StageSearchResult {
   const { members, templates, gamesPerPlayer, history, priorGames } = input;
   // A player's target game count: `gamesPerPlayer`, moved by how far their earlier games sit from
   // the division's average, so those who already played more play less. With no earlier games it is
@@ -539,7 +541,7 @@ function searchHalf(
   // Per week: the games each slot plays in, so a move only rescores the games it actually touches.
   const slotGames = templates.map((t) => Array.from({ length: size }, (_, slot) => t.games.flatMap((g, gi) => (g.includes(slot) ? [gi] : []))));
 
-  let best: { cost: number; result: HalfSearchResult } | null = null;
+  let best: { cost: number; result: StageSearchResult } | null = null;
   for (let restart = 0; restart < RESTARTS; restart++) {
     const mates = Int16Array.from(history.mates);
     const opps = Int16Array.from(history.opps);
@@ -740,8 +742,8 @@ function recordGame(counts: PairCounts, n: number, a: number, b: number, c: numb
 }
 
 /** A simulated record per player over `games`: each game's winner is drawn from its predicted
- * win probability. Stands in for real first-half results when a plan reshuffles at the halfway
- * point before any game has been played. */
+ * win probability. Stands in for real results when a plan re-drafts at a stage boundary before any
+ * game has been played. */
 function simulateRecords(games: FormatGame[], rand: () => number): Map<number, FormatRecord> {
   const records = new Map<number, FormatRecord>();
   const add = (id: number, won: boolean) => {
@@ -758,13 +760,19 @@ function simulateRecords(games: FormatGame[], rand: () => number): Map<number, F
   return records;
 }
 
-/** The weeks of a season already played, which a plan continues from instead of searching them. */
-export interface PlayedHalf {
-  /** The played weeks in order; their games are the history the rest of the plan builds on. */
+/** One stage of a season already played. */
+export interface PlayedStage {
+  /** The stage's weeks, whose games are the history the rest of the plan builds on. */
   weeks: FormatWeek[];
-  /** Player ids per division of the played weeks, division 1 first. */
+  /** Player ids per division of the stage, division 1 first. */
   divisions: number[][];
-  /** Each player's real record over the played weeks, which a reshuffle ranks by. */
+}
+
+/** The stages of a season already played, which a plan continues from instead of searching them. */
+export interface PlayedStages {
+  /** The played stages in order. */
+  stages: PlayedStage[];
+  /** Each player's real record over every played week, which the next re-draft ranks by. */
   records: Map<number, FormatRecord>;
 }
 
@@ -779,9 +787,9 @@ export interface FormatBuildOptions {
    *  each player's career balance, not just the plan's own, and earlier `matches` steer pairings,
    *  game counts and sides away from what they already did. Omitted, every player starts fresh. */
   seed?: LedgerSeed;
-  /** Weeks already played: the plan keeps them as its first half and plans only the weeks after
-   *  them, drafting a reshuffled second half from their real records instead of simulated ones. */
-  played?: PlayedHalf;
+  /** Stages already played: the plan keeps them and plans only the stages after them, drafting each
+   *  from the real records so far rather than simulated ones. */
+  played?: PlayedStages;
 }
 
 /** Builds a plan for `players` under `settings`, or the reasons it can't. */
@@ -790,8 +798,12 @@ export function buildFormatPlan(players: FormatPlayer[], settings: SeasonFormatS
   if (!Number.isFinite(effort) || effort <= 0) throw new RangeError(`effort must be a finite number above 0, got ${effort}`);
   const issues = formatIssues(players.length, settings);
   const played = options.played;
-  if (played && (played.weeks.length < 1 || played.weeks.length >= settings.weeks)) {
-    issues.push(`Played weeks must be from 1 to ${settings.weeks - 1}.`);
+  const playedStages = played?.stages ?? [];
+  const playedWeeks = playedStages.reduce((sum, stage) => sum + stage.weeks.length, 0);
+  if (played && (playedStages.length < 1 || playedStages.length >= stageCount(settings))) {
+    issues.push(`Played stages must be from 1 to ${stageCount(settings) - 1}.`);
+  } else if (played && settings.weeks - playedWeeks < stageCount(settings) - playedStages.length) {
+    issues.push('Every stage after the played ones needs at least one week.');
   }
   if (issues.length > 0) return { ok: false, issues };
 
@@ -812,43 +824,41 @@ export function buildFormatPlan(players: FormatPlayer[], settings: SeasonFormatS
     }
   }
 
-  const halves: FormatHalf[] = [];
+  const stages: FormatStage[] = [];
   const weeks: FormatWeek[] = [];
   let firstWeek = 1;
-  for (const [h, halfWeeks] of (played ? [played.weeks.length, settings.weeks - played.weeks.length] : halfLengths(settings)).entries()) {
-    let draftedBy: FormatHalf['draftedBy'];
+  const lengths = [...playedStages.map((stage) => stage.weeks.length), ...splitWeeks(settings.weeks - playedWeeks, stageCount(settings) - playedStages.length)];
+  for (const [h, stageWeeks] of lengths.entries()) {
+    let draftedBy: FormatStage['draftedBy'];
     let records: Map<number, FormatRecord> | null = null;
     let divisions: number[][];
-    if (h === 0 && played) {
-      halves.push({ half: 1, firstWeek: 1, lastWeek: halfWeeks, divisions: played.divisions, draftedBy: settings.draftBasis, records: null });
-      for (const week of played.weeks) {
+    if (h < playedStages.length) {
+      stages.push({ stage: h + 1, firstWeek, lastWeek: firstWeek + stageWeeks - 1, divisions: playedStages[h].divisions, draftedBy: settings.draftBasis, records: null });
+      for (const week of playedStages[h].weeks) {
         weeks.push(week);
         for (const game of week.divisions.flatMap((d) => d.games)) {
           const [a, b, c, d] = [...game.shirts, ...game.skins].map((id) => indexById.get(id)!);
           recordGame(history, n, a, b, c, d);
         }
       }
-      firstWeek += halfWeeks;
+      firstWeek += stageWeeks;
       continue;
-    } else if (h === 1 && played && !reshuffles(settings)) {
-      draftedBy = halves[0].draftedBy;
-      divisions = halves[0].divisions;
-    } else if (h === 1 && settings.halfwayRedraft === 'new-pairings') {
+    } else if (h > 0 && settings.stageRedraft === 'new-pairings') {
       draftedBy = 'new-pairings';
       const met = (a: number, b: number) => {
         const i = indexById.get(a)! * n + indexById.get(b)!;
         return history.mates[i] + history.opps[i] > 0;
       };
-      divisions = mostNewPairings(halves[0].divisions, met, new Map(players.map((p) => [p.playerId, p.ehogRating])), rand);
+      divisions = mostNewPairings(stages[h - 1].divisions, met, new Map(players.map((p) => [p.playerId, p.ehogRating])), rand);
     } else {
       let basis: DraftBasis;
       if (h === 0) {
         draftedBy = basis = settings.draftBasis;
         if (basis === 'win-rate') records = new Map(players.flatMap((p) => (p.record ? [[p.playerId, p.record] as const] : [])));
       } else {
-        // The halfway re-draft values players by first-half win rate (the played weeks' real records,
-        // else simulated — see simulateRecords()), in the season's draft order.
-        draftedBy = 'first-half-win-rate';
+        // A later stage's re-draft values players by the season's win rate so far (the played
+        // weeks' real records, else simulated — see simulateRecords()), in the season's draft order.
+        draftedBy = 'season-win-rate';
         basis = 'win-rate';
         records = played ? played.records : simulateRecords(weeks.flatMap((w) => w.divisions.flatMap((d) => d.games)), rand);
       }
@@ -859,20 +869,20 @@ export function buildFormatPlan(players: FormatPlayer[], settings: SeasonFormatS
           ? balanceDivisions(ranked, settings.divisions, values, rand)
           : draftDivisions(ranked, sizes, settings.draftOrder === 'balanced' ? 'snake' : settings.draftOrder);
     }
-    halves.push({
-      half: h + 1,
+    stages.push({
+      stage: h + 1,
       firstWeek,
-      lastWeek: firstWeek + halfWeeks - 1,
+      lastWeek: firstWeek + stageWeeks - 1,
       divisions,
       draftedBy,
       records: records ? Object.fromEntries(records) : null,
     });
 
-    const halfWeeksOut: FormatWeek[] = Array.from({ length: halfWeeks }, (_, i) => ({ week: firstWeek + i, half: h + 1, divisions: [] }));
+    const stageWeeksOut: FormatWeek[] = Array.from({ length: stageWeeks }, (_, i) => ({ week: firstWeek + i, stage: h + 1, divisions: [] }));
     divisions.forEach((divisionIds, d) => {
       const members = divisionIds.map((id) => indexById.get(id)!);
-      const { templates, gamesPerPlayer } = halfTemplates(members.length, halfWeeks, settings.weekShape, sizes);
-      const result = searchHalf({ members, templates, gamesPerPlayer, history, priorGames }, n, winProb, settings.ehogBalance, rand, effort);
+      const { templates, gamesPerPlayer } = stageTemplates(members.length, stageWeeks, settings.weekShape, sizes);
+      const result = searchStage({ members, templates, gamesPerPlayer, history, priorGames }, n, winProb, settings.ehogBalance, rand, effort);
 
       templates.forEach((t, w) => {
         const playing = new Set<number>();
@@ -888,22 +898,22 @@ export function buildFormatPlan(players: FormatPlayer[], settings: SeasonFormatS
             shirtsWinProb: winProb(pa, pb, pc, pd),
           };
         });
-        halfWeeksOut[w].divisions.push({
+        stageWeeksOut[w].divisions.push({
           division: d + 1,
           games,
           idlePlayerIds: members.filter((m) => !playing.has(m)).map((m) => players[m].playerId),
         });
       });
     });
-    weeks.push(...halfWeeksOut);
-    firstWeek += halfWeeks;
+    weeks.push(...stageWeeksOut);
+    firstWeek += stageWeeks;
   }
 
   // Sides start from the seed's side balance plus what the earlier matches already did.
   const startBalance = new Map(options.seed?.sideBalance);
   if (earlier) for (const [id, balance] of buildLedger(earlier).sideBalance) startBalance.set(id, (startBalance.get(id) ?? 0) + balance);
   assignSides(weeks, rand, startBalance);
-  return { ok: true, plan: { settings, halves, weeks, scorecard: scoreFormatPlan(players.map((p) => p.playerId), halves, weeks, settings.weekShape) } };
+  return { ok: true, plan: { settings, stages, weeks, scorecard: scoreFormatPlan(players.map((p) => p.playerId), stages, weeks, settings.weekShape) } };
 }
 
 /** Labels each game's teams shirts/skins with `optimizeSideBalance()`, the search the round-robin
@@ -923,10 +933,10 @@ function assignSides(weeks: FormatWeek[], rand: () => number, initialBalance: Ma
   });
 }
 
-/** Every pair of players who share a division in at least one half: the only pairs a plan can make
+/** Every pair of players who share a division in at least one stage: the only pairs a plan can make
  * teammates or opponents. `mates` counts each player's distinct reachable division-mates. */
-function reachablePairs(halves: FormatHalf[]): { pairs: Pair[]; mates: Map<number, number> } {
-  const pairs = pairsWithin(halves.flatMap((half) => half.divisions));
+function reachablePairs(stages: FormatStage[]): { pairs: Pair[]; mates: Map<number, number> } {
+  const pairs = pairsWithin(stages.flatMap((stage) => stage.divisions));
   const mates = new Map<number, number>();
   for (const [a, b] of pairs) {
     mates.set(a, (mates.get(a) ?? 0) + 1);
@@ -938,8 +948,8 @@ function reachablePairs(halves: FormatHalf[]): { pairs: Pair[]; mates: Map<numbe
 /** The comparison numbers for a plan — what the Schedule Lab shows side by side. `pairs` and
  * `distinctTeammates.possible` count only reachable pairs (see `reachablePairs()`), so plans with
  * different division counts are measured against what each can actually achieve. */
-function scoreFormatPlan(playerIds: number[], halves: FormatHalf[], weeks: FormatWeek[], shape: WeekShape): FormatScorecard {
-  const { pairs: reachable, mates: reachableMates } = reachablePairs(halves);
+function scoreFormatPlan(playerIds: number[], stages: FormatStage[], weeks: FormatWeek[], shape: WeekShape): FormatScorecard {
+  const { pairs: reachable, mates: reachableMates } = reachablePairs(stages);
   const games = weeks.flatMap((w) => w.divisions.flatMap((d) => d.games));
   const ledger = buildLedger(games, { players: playerIds });
   const { appearances, teammateCounts, distinctTeammates, sideBalance } = ledger;

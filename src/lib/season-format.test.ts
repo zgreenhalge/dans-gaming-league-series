@@ -1,7 +1,7 @@
 /**
  * Invariants for the fixed-length season planner: every player plays the same number of games, no
  * game seats a player twice, nobody plays more than the week shape allows, divisions keep their
- * matches inside, a reshuffled second half re-snakes, plans are reproducible from their seed, and
+ * matches inside, a later stage re-snakes, plans are reproducible from their seed, and
  * settings that can't keep those promises are refused with a reason instead.
  *
  * Run:  npx vitest run src/lib/season-format.test.ts
@@ -35,8 +35,8 @@ const BASE: SeasonFormatSettings = {
   draftBasis: 'ehog',
   draftOrder: 'snake',
   tierSizes: null,
-  halfwayShuffle: false,
-  halfwayRedraft: 'win-rate',
+  stages: 1,
+  stageRedraft: 'win-rate',
   ehogBalance: true,
   seed: 1,
 };
@@ -90,9 +90,9 @@ function assertSound(p: FormatPlan, n: number, gamesEach: number, maxPerWeek: nu
   assert.equal(p.weeks.length, p.settings.weeks, `${label}: week count`);
   const weekly = weeklyGames(p);
   p.weeks.forEach((w, wi) => {
-    const half = p.halves.find((h) => w.week >= h.firstWeek && w.week <= h.lastWeek)!;
+    const stage = p.stages.find((st) => w.week >= st.firstWeek && w.week <= st.lastWeek)!;
     for (const d of w.divisions) {
-      const members = new Set(half.divisions[d.division - 1]);
+      const members = new Set(stage.divisions[d.division - 1]);
       for (const g of d.games) {
         const seated = [...g.shirts, ...g.skins];
         assert.equal(new Set(seated).size, 4, `${label} week ${w.week}: a player is seated twice in one game`);
@@ -154,12 +154,12 @@ test('formatIssues accepts group seasons of any roster size and length', () => {
 
 /** Settings `formatIssues()` accepts where a division has fewer matches or groups than weeks, so it sits
  *  a week out: every player plays 4 in 5 weeks (a multiple of 4 that fits a 5-player division), which a
- *  4-player division spreads over 4 of the weeks. With a halfway shuffle each half is searched on its own. */
+ *  4-player division spreads over 4 of the weeks. With several stages each stage is searched on its own. */
 const IDLE_WEEK_SETTINGS: { n: number; settings: Partial<SeasonFormatSettings> }[] = [
   { n: 9, settings: { weeks: 5, divisions: 2, weekShape: 'match' } },
   { n: 9, settings: { weeks: 5, divisions: 2, weekShape: 'group' } },
   { n: 13, settings: { weeks: 5, divisions: 3, weekShape: 'match' } },
-  { n: 9, settings: { weeks: 9, divisions: 2, weekShape: 'match', halfwayShuffle: true } },
+  { n: 9, settings: { weeks: 9, divisions: 2, weekShape: 'match', stages: 2 } },
 ];
 
 for (const { n, settings: overrides } of IDLE_WEEK_SETTINGS) {
@@ -170,7 +170,7 @@ for (const { n, settings: overrides } of IDLE_WEEK_SETTINGS) {
     assert.ok(p.weeks.some((w) => w.divisions.some((d) => d.games.length === 0)), 'a division sits a week out');
     assert.ok(p.weeks.every((w) => w.divisions.some((d) => d.games.length > 0)), 'every week has games somewhere');
     // Without a reshuffle every player plays the same number of games: 4 units of the week shape.
-    if (!settings.halfwayShuffle) {
+    if (!settings.stages || settings.stages === 1) {
       const games = 4 * WEEK_UNIT[settings.weekShape].games;
       assert.deepEqual(p.scorecard.gamesPerPlayer, { min: games, max: games });
     }
@@ -190,7 +190,7 @@ for (const n of [7, 13]) {
     const p = plan(n, {});
     assertSound(p, n, 8, 2);
     assert.equal(p.scorecard.pairsNeverMet, 0, `n=${n}: every pair meets`);
-    assert.equal(p.halves.length, 1);
+    assert.equal(p.stages.length, 1);
   });
 }
 
@@ -214,7 +214,7 @@ planTest('a doubleheader week never replays the same matchup in a 4-player divis
   }
 });
 
-for (const settings of [{}, { weekShape: 'group' as const }, { divisions: 2, halfwayShuffle: true }]) {
+for (const settings of [{}, { weekShape: 'group' as const }, { divisions: 2, stages: 2 }]) {
   planTest(`every doubleheader pays back a bye, and the scorecard counts the weeks they fall in (${JSON.stringify(settings)})`, () => {
     const p = plan(13, settings);
     const label = JSON.stringify(p.settings);
@@ -263,17 +263,17 @@ for (const n of [7, 13]) {
   });
 }
 
-planTest('two divisions with a halfway shuffle re-snake the second half', () => {
-  const p = plan(13, { divisions: 2, halfwayShuffle: true });
+planTest('two divisions with two stages re-snake the second stage', () => {
+  const p = plan(13, { divisions: 2, stages: 2 });
   assertSound(p, 13, 8, 2);
-  assert.equal(p.halves.length, 2);
-  const [first, second] = p.halves;
+  assert.equal(p.stages.length, 2);
+  const [first, second] = p.stages;
   assert.equal(first.draftedBy, 'ehog');
   assert.equal(first.records, null);
   assert.deepEqual(first.divisions, draftDivisions(players(13).map((pl) => pl.playerId), [7, 6], 'snake'));
-  assert.equal(second.draftedBy, 'first-half-win-rate');
+  assert.equal(second.draftedBy, 'season-win-rate');
   assert.equal(second.firstWeek, 5);
-  assert.ok(second.records, 'second half carries the simulated first-half records');
+  assert.ok(second.records, 'second stage carries the simulated records so far');
   for (const r of Object.values(second.records!)) assert.equal(r.wins + r.losses, 4);
   assert.deepEqual(second.divisions.map((d) => d.length).sort(), [6, 7]);
 });
@@ -283,18 +283,18 @@ planTest('a win-rate draft ranks by the supplied records, a player without one a
   const roster = players(8).map((p) => ({ ...p, record: p.playerId === 4 ? null : { wins: p.playerId, losses: 8 - p.playerId } }));
   const p = plan(8, { divisions: 2, weeks: 4, draftBasis: 'win-rate', draftOrder: 'tiered' }, roster);
   // Win rates: 8 → 100%, 7 → 88%, 6 → 75%, 5 → 63%, then 4 (no record, 50%) ties nobody.
-  assert.deepEqual(p.halves[0].divisions, [[8, 7, 6, 5], [4, 3, 2, 1]]);
-  assert.equal(p.halves[0].draftedBy, 'win-rate');
-  assert.equal(p.halves[0].records![8].wins, 8);
+  assert.deepEqual(p.stages[0].divisions, [[8, 7, 6, 5], [4, 3, 2, 1]]);
+  assert.equal(p.stages[0].draftedBy, 'win-rate');
+  assert.equal(p.stages[0].records![8].wins, 8);
 });
 
-planTest('a tiered draft with a halfway shuffle promotes and relegates by first-half win rate', () => {
-  const p = plan(8, { divisions: 2, weeks: 4, draftOrder: 'tiered', halfwayShuffle: true });
+planTest('a tiered draft with two stages promotes and relegates by win rate so far', () => {
+  const p = plan(8, { divisions: 2, weeks: 4, draftOrder: 'tiered', stages: 2 });
   assertSound(p, 8, 4, 2);
-  const second = p.halves[1];
+  const second = p.stages[1];
   const rate = (id: number) => second.records![id].wins / (second.records![id].wins + second.records![id].losses);
   const [top, bottom] = second.divisions;
-  assert.ok(Math.min(...top.map(rate)) >= Math.max(...bottom.map(rate)), 'division 1 holds the best first-half records');
+  assert.ok(Math.min(...top.map(rate)) >= Math.max(...bottom.map(rate)), 'division 1 holds the best first-stage records');
 });
 
 planTest('a random draft is reproducible from the seed and still sound', () => {
@@ -302,14 +302,14 @@ planTest('a random draft is reproducible from the seed and still sound', () => {
   assertSound(a, 10, 8, 2);
   const again = buildFormatPlan(players(10), { ...BASE, divisions: 2, draftBasis: 'random' });
   assert.ok(again.ok);
-  assert.deepEqual(again.plan.halves, a.halves);
+  assert.deepEqual(again.plan.stages, a.stages);
 });
 
 planTest('tier sizes set each tiered division, and promotion keeps them', () => {
-  const p = plan(13, { divisions: 2, draftOrder: 'tiered', tierSizes: [5, 8], halfwayShuffle: true });
+  const p = plan(13, { divisions: 2, draftOrder: 'tiered', tierSizes: [5, 8], stages: 2 });
   assertSound(p, 13, 8, 2);
-  for (const half of p.halves) assert.deepEqual(half.divisions.map((d) => d.length), [5, 8]);
-  assert.deepEqual(p.halves[0].divisions[0], [1, 2, 3, 4, 5]);
+  for (const stage of p.stages) assert.deepEqual(stage.divisions.map((d) => d.length), [5, 8]);
+  assert.deepEqual(p.stages[0].divisions[0], [1, 2, 3, 4, 5]);
 });
 
 test('formatIssues checks tier sizes against the roster and the 4-player floor', () => {
@@ -328,22 +328,22 @@ planTest('a balanced draft evens out division EHOG averages at least as well as 
   const balanced = plan(12, { divisions: 3, draftOrder: 'balanced', weeks: 4 }, roster);
   const snake = plan(12, { divisions: 3, draftOrder: 'snake', weeks: 4 }, roster);
   assertSound(balanced, 12, 4, 2);
-  assert.ok(spread(balanced.halves[0].divisions) <= spread(snake.halves[0].divisions));
+  assert.ok(spread(balanced.stages[0].divisions) <= spread(snake.stages[0].divisions));
   assert.equal(formatIssues(12, { ...BASE, divisions: 3, draftOrder: 'balanced', draftBasis: 'random' }).length, 1);
 });
 
-planTest('a new-pairings re-draft brings more first-half strangers together than a win-rate re-draft', () => {
-  const settings = { divisions: 2, halfwayShuffle: true };
-  const fresh = plan(13, { ...settings, halfwayRedraft: 'new-pairings' });
-  const byRate = plan(13, { ...settings, halfwayRedraft: 'win-rate' });
+planTest('a new-pairings re-draft brings more first-stage strangers together than a win-rate re-draft', () => {
+  const settings = { divisions: 2, stages: 2 };
+  const fresh = plan(13, { ...settings, stageRedraft: 'new-pairings' });
+  const byRate = plan(13, { ...settings, stageRedraft: 'win-rate' });
   assertSound(fresh, 13, 8, 2);
-  assert.equal(fresh.halves[1].draftedBy, 'new-pairings');
-  assert.deepEqual(fresh.halves[1].divisions.map((d) => d.length), [7, 6]);
+  assert.equal(fresh.stages[1].draftedBy, 'new-pairings');
+  assert.deepEqual(fresh.stages[1].divisions.map((d) => d.length), [7, 6]);
   assert.ok(fresh.scorecard.pairsNeverMet <= byRate.scorecard.pairsNeverMet, `${fresh.scorecard.pairsNeverMet} vs ${byRate.scorecard.pairsNeverMet}`);
 });
 
 planTest('players who miss someone counts the whole league, including other divisions', () => {
-  // Two divisions with no halfway re-draft never meet across divisions, so every player misses
+  // Two divisions with no re-draft never meet across divisions, so every player misses
   // someone even though every reachable pair may meet.
   const p = plan(8, { divisions: 2, weeks: 4 });
   assert.equal(p.scorecard.playersMissingSomeone, 8);
@@ -353,20 +353,20 @@ planTest('players who miss someone counts the whole league, including other divi
 planTest('divisions without a shuffle keep one seeding all season', () => {
   const p = plan(8, { divisions: 2, weeks: 4 });
   assertSound(p, 8, 4, 2);
-  assert.equal(p.halves.length, 1);
+  assert.equal(p.stages.length, 1);
 });
 
-planTest('the scorecard counts only pairs that share a division in some half', () => {
+planTest('the scorecard counts only pairs that share a division in some stage', () => {
   const fixed = plan(12, { weeks: 4, divisions: 2 });
   assert.equal(fixed.scorecard.distinctTeammates.possible, 5);
   assert.equal(fixed.scorecard.pairs, 30);
   assert.ok(fixed.scorecard.distinctTeammates.max <= 5);
   assert.ok(fixed.scorecard.pairsPartnered <= 30 && fixed.scorecard.pairsNeverMet <= 30);
 
-  const redrafted = plan(12, { weeks: 4, divisions: 2, halfwayShuffle: true, halfwayRedraft: 'new-pairings' });
+  const redrafted = plan(12, { weeks: 4, divisions: 2, stages: 2, stageRedraft: 'new-pairings' });
   const reachable = new Set<string>();
-  for (const half of redrafted.halves) {
-    for (const ids of half.divisions) for (const a of ids) for (const b of ids) if (a < b) reachable.add(`${a}:${b}`);
+  for (const stage of redrafted.stages) {
+    for (const ids of stage.divisions) for (const a of ids) for (const b of ids) if (a < b) reachable.add(`${a}:${b}`);
   }
   assert.equal(redrafted.scorecard.pairs, reachable.size);
   assert.ok(redrafted.scorecard.pairs > 30 && redrafted.scorecard.pairs <= 66);
@@ -394,13 +394,13 @@ planTest('the same players, settings and seed produce the same plan', () => {
   assert.deepEqual(a, b);
 });
 
-planTest('a one-week plan: every player plays the same count, and a halfway shuffle has no second half', () => {
+planTest('a one-week plan: every player plays the same count, and two stages have no second stage', () => {
   const p = plan(6, { weeks: 1, divisions: 1 });
   assert.equal(p.weeks.length, 1);
   const counts = [...weeklyGames(p).values()].map((w) => w[0]);
   assert.equal(new Set(counts).size, 1);
-  const shuffled = plan(8, { weeks: 1, divisions: 2, halfwayShuffle: true });
-  assert.equal(shuffled.halves.length, 1);
+  const shuffled = plan(8, { weeks: 1, divisions: 2, stages: 2 });
+  assert.equal(shuffled.stages.length, 1);
 });
 
 report();

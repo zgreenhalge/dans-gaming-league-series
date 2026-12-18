@@ -99,7 +99,7 @@ async function main() {
       { name: 'season1-roster-7x7', n: 7, settings: { weeks: 7 } },
       { name: 'season2-roster-9x9', n: 9, settings: { weeks: 9 } },
       { name: 'season3-roster-13x13', n: 13, settings: { weeks: 13 } },
-      { name: 'divisions-12x6', n: 12, settings: { weeks: 6, divisions: 2, halfwayShuffle: true } },
+      { name: 'divisions-12x6', n: 12, settings: { weeks: 6, divisions: 2, stages: 2 } },
     ];
     const out: Record<string, unknown> = {};
     for (const c of cases) {

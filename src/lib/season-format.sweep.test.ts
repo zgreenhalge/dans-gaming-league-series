@@ -16,7 +16,7 @@ import { fromEhog, SIGMA_DEFAULT } from './ehog';
 import {
   buildFormatPlan,
   formatIssues,
-  reshuffles,
+  stageCount,
   FORMAT_MAX_WEEKS,
   FORMAT_MIN_WEEKS,
   type DraftOrder,
@@ -36,7 +36,7 @@ const FULL = process.env.FORMAT_SWEEP === 'full';
 const SWEEP_TIMEOUT_MS = 600_000;
 
 /** The default grid: roster sizes either side of each division-size boundary, and week counts that
- *  cover idle weeks, doubleheaders and odd and even halves. */
+ *  cover idle weeks, doubleheaders and odd and even stages. */
 const SPREAD_PLAYERS = new Set([4, 5, 8, 9, 13, 24]);
 const SPREAD_WEEKS = new Set([1, 2, 5, 8, 9, 16]);
 
@@ -66,7 +66,7 @@ function roster(n: number): FormatPlayer[] {
   return players;
 }
 
-/** Every combination in the grid: both week shapes, a halfway shuffle on and off, the snake draft
+/** Every combination in the grid: both week shapes, one stage or two, the snake draft
  *  at every week count, and the balanced and tiered drafts (tiered splits the roster evenly) at a
  *  spread of week counts. */
 function* grid(): Generator<{ n: number; settings: SeasonFormatSettings }> {
@@ -76,7 +76,7 @@ function* grid(): Generator<{ n: number; settings: SeasonFormatSettings }> {
       for (let weeks = FORMAT_MIN_WEEKS; weeks <= FORMAT_MAX_WEEKS; weeks++) {
         if (!FULL && !SPREAD_WEEKS.has(weeks)) continue;
         for (const weekShape of WEEK_SHAPES) {
-          for (const halfwayShuffle of [false, true]) {
+          for (const stages of [1, 2]) {
             const draftOrders: DraftOrder[] = OTHER_DRAFT_WEEKS.has(weeks) ? ['snake', ...OTHER_DRAFT_ORDERS] : ['snake'];
             for (const draftOrder of draftOrders) {
               yield {
@@ -88,10 +88,10 @@ function* grid(): Generator<{ n: number; settings: SeasonFormatSettings }> {
                   draftBasis: 'ehog',
                   draftOrder,
                   tierSizes: null,
-                  halfwayShuffle,
-                  halfwayRedraft: n % 2 === 0 ? 'win-rate' : 'new-pairings',
+                  stages,
+                  stageRedraft: n % 2 === 0 ? 'win-rate' : 'new-pairings',
                   ehogBalance: true,
-                  seed: n * 1000 + weeks * 10 + divisions + (halfwayShuffle ? 5 : 0) + (weekShape === 'group' ? 3 : 0),
+                  seed: n * 1000 + weeks * 10 + divisions + (stages === 2 ? 5 : 0) + (weekShape === 'group' ? 3 : 0),
                 },
               };
             }
@@ -131,7 +131,7 @@ test(
       const { plan } = result;
       if (plan.weeks.length !== settings.weeks) problems.push(`${label}: ${plan.weeks.length} weeks`);
       if (!plan.weeks.every((w) => w.divisions.some((d) => d.games.length > 0))) problems.push(`${label}: a week has no games`);
-      if (!reshuffles(settings) && !equalGames(plan)) {
+      if (stageCount(settings) === 1 && !equalGames(plan)) {
         // Equal game counts are a search cost term, not a structural guarantee, so a short search
         // can miss them; a normal build must not.
         const full = buildFormatPlan(roster(n), settings);
