@@ -466,7 +466,7 @@ export const SEASON_SCHEDULE_DRAFT_WEEKS: Row[] = [{ id: 1, season_id: 3, week_n
 export const SEASON_SCHEDULE_DRAFT_BYES: Row[] = [{ draft_week_id: 1, player_id: 5 }];
 
 export const SEASON_SCHEDULE_DRAFT_MATCHES: Row[] = [
-  { id: 1, draft_week_id: 1, match_number: 1, shirts_player1_id: 1, shirts_player2_id: 2, skins_player1_id: 3, skins_player2_id: 4, pod_number: null },
+  { id: 1, draft_week_id: 1, match_number: 1, shirts_player1_id: 1, shirts_player2_id: 2, skins_player1_id: 3, skins_player2_id: 4, pod_number: null, division: null },
 ];
 
 // ─── Assembly ────────────────────────────────────────────────────────────

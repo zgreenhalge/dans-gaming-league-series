@@ -58,7 +58,7 @@ async function main() {
       {
         week_number: 1,
         bye_player_ids: [5],
-        matches: [{ match_number: 1, shirts: [1, 2], skins: [3, 4], pod_number: null }],
+        matches: [{ match_number: 1, shirts: [1, 2], skins: [3, 4], pod_number: null, division: null }],
       },
     ]);
   });

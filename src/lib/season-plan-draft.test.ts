@@ -8,7 +8,7 @@
 
 import assert from 'node:assert/strict';
 import { formatPlanFor as planFor } from './test-support/formatPlanFixtures';
-import { planDraftIssue, planToDraftWeeks } from './season-plan-draft';
+import { planToDraftWeeks } from './season-plan-draft';
 import { strongestMetRequirement, validateDraftIntegrity } from './season-schedule-validation';
 import { test, report } from './test-support/miniTest';
 
@@ -60,9 +60,11 @@ async function main() {
     assert.notEqual(strongestMetRequirement(planToDraftWeeks(planFor(7, { weeks: 7 })), roster(7)), 'none');
   });
 
-  await test('planDraftIssue: refuses a plan with more than one division', async () => {
-    assert.equal(planDraftIssue(planFor(8, {})), null);
-    assert.match(planDraftIssue(planFor(8, { divisions: 2 })) ?? '', /divisions/);
+  await test('planToDraftWeeks: a plan with divisions numbers each match\'s division, a single division none', async () => {
+    assert.ok(planToDraftWeeks(planFor(8, {})).every((w) => w.matches.every((m) => m.division === null)));
+    const divided = planToDraftWeeks(planFor(8, { divisions: 2 }));
+    const used = new Set(divided.flatMap((w) => w.matches.map((m) => m.division)));
+    assert.deepEqual([...used].sort(), [1, 2]);
   });
 
   report();

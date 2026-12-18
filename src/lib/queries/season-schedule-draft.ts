@@ -7,6 +7,7 @@ export interface DraftMatchWithPlayers {
   id: number;
   match_number: number;
   pod_number: number | null;
+  division: number | null;
   shirts: [Player, Player];
   skins: [Player, Player];
 }
@@ -64,7 +65,7 @@ export async function getSeasonScheduleDraft(seasonId: number): Promise<DraftWee
   const [{ data: matchRows, error: matchErr }, { data: byeRows, error: byeErr }] = await Promise.all([
     getAdminClient()
       .from('season_schedule_draft_matches')
-      .select('id, draft_week_id, match_number, pod_number, shirts_player1_id, shirts_player2_id, skins_player1_id, skins_player2_id')
+      .select('id, draft_week_id, match_number, pod_number, division, shirts_player1_id, shirts_player2_id, skins_player1_id, skins_player2_id')
       .in('draft_week_id', weekIds)
       .order('match_number', { ascending: true }),
     getAdminClient().from('season_schedule_draft_byes').select('draft_week_id, player_id').in('draft_week_id', weekIds),
@@ -77,6 +78,7 @@ export async function getSeasonScheduleDraft(seasonId: number): Promise<DraftWee
     draft_week_id: number;
     match_number: number;
     pod_number: number | null;
+    division: number | null;
     shirts_player1_id: number;
     shirts_player2_id: number;
     skins_player1_id: number;
@@ -113,6 +115,7 @@ export async function getSeasonScheduleDraft(seasonId: number): Promise<DraftWee
       id: m.id,
       match_number: m.match_number,
       pod_number: m.pod_number,
+      division: m.division,
       shirts: [player(m.shirts_player1_id), player(m.shirts_player2_id)] as [Player, Player],
       skins: [player(m.skins_player1_id), player(m.skins_player2_id)] as [Player, Player],
     })),
@@ -130,6 +133,7 @@ export function toDraftScheduleWeeks(weeks: DraftWeekWithMatches[]): DraftSchedu
     matches: w.matches.map((m) => ({
       match_number: m.match_number,
       pod_number: m.pod_number,
+      division: m.division,
       shirts: [m.shirts[0].id, m.shirts[1].id] as [number, number],
       skins: [m.skins[0].id, m.skins[1].id] as [number, number],
     })),

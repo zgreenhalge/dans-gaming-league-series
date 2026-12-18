@@ -71,6 +71,8 @@ export interface Match {
   replay_status?: ReplayStatus | null;
   /** Set when the match is one of a pod's two games: both share the pod's number within the week. */
   pod_number?: number | null;
+  /** The division the match is played in; null for a season without divisions. */
+  division?: number | null;
 }
 
 export interface Player {
@@ -118,6 +120,7 @@ export interface SeasonScheduleDraftMatch {
   skins_player1_id: number;
   skins_player2_id: number;
   pod_number: number | null;
+  division: number | null;
 }
 
 export interface PlayerMatchStat {

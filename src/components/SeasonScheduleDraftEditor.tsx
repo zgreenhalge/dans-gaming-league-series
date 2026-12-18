@@ -53,6 +53,7 @@ function isWeekEdited(week: DraftScheduleWeek, initialWeeks: DraftScheduleWeek[]
     if (!om) return true;
     return (
       (om.pod_number ?? null) !== (m.pod_number ?? null) ||
+      (om.division ?? null) !== (m.division ?? null) ||
       om.shirts[0] !== m.shirts[0] || om.shirts[1] !== m.shirts[1] || om.skins[0] !== m.skins[0] || om.skins[1] !== m.skins[1]
     );
   });
@@ -330,6 +331,7 @@ export function SeasonScheduleDraftEditor({ seasonId, players, initialWeeks, ini
                       )}
                       <div className="flex items-center gap-2 flex-wrap font-mono text-[11px] text-[var(--color-text-secondary)]">
                         <span className="tracked text-[9px] w-14 shrink-0">Match {m.match_number}</span>
+                        {m.division != null && <span className="tracked text-[9px] shrink-0">Div {m.division}</span>}
                         <PlayerSelect players={players} value={m.shirts[0]} excludeIds={excludeFor('shirts0')} onChange={onSlotChange('shirts0')} />
                         <PlayerSelect players={players} value={m.shirts[1]} excludeIds={excludeFor('shirts1')} onChange={onSlotChange('shirts1')} />
                         <span>vs</span>

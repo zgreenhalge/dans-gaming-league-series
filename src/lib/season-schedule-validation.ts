@@ -11,13 +11,15 @@
  * just needs to map players down to their `id`s first.
  */
 
+import { allPairs, buildLedger, pairCoverage, pairsWithin, type Pair } from './matchup-ledger';
 import { countAppearances } from './season-schedule';
-import { allPairs, buildLedger, pairCoverage, type Pair } from './matchup-ledger';
 
 export interface DraftScheduleMatch {
   match_number: number;
   /** Matches of one week with the same number form a pod; absent or null for a plain match. */
   pod_number?: number | null;
+  /** The division the match is played in; absent or null for a season without divisions. */
+  division?: number | null;
   shirts: [number, number];
   skins: [number, number];
 }
@@ -236,6 +238,24 @@ export interface CompletenessResult {
   gameCountWarning: GameCountWarning | null;
 }
 
+/** The roster pairs a draft promises to cover: every pair, or — once matches carry a division — the
+ * pairs that share a division in some week, since players in different divisions never meet. */
+function promisedPairs(weeks: DraftScheduleWeek[], rosterPlayerIds: number[]): Pair[] {
+  if (!weeks.some((w) => w.matches.some((m) => m.division != null))) return allPairs(rosterPlayerIds);
+  const roster = new Set(rosterPlayerIds);
+  const groups: number[][] = [];
+  for (const week of weeks) {
+    const byDivision = new Map<number | null, Set<number>>();
+    for (const m of week.matches) {
+      const players = byDivision.get(m.division ?? null) ?? new Set<number>();
+      for (const id of [...m.shirts, ...m.skins]) if (roster.has(id)) players.add(id);
+      byDivision.set(m.division ?? null, players);
+    }
+    groups.push(...[...byDivision.values()].map((players) => [...players]));
+  }
+  return pairsWithin(groups);
+}
+
 /** Checks a draft against the season's coverage `requirement` (default `'round-robin'`):
  * - `'round-robin'`: every roster pair partners at least once and opposes at least once, the two
  *   coverage guarantees `buildSeasonSchedule()` makes for a fresh draft, re-checked because a
@@ -243,6 +263,7 @@ export interface CompletenessResult {
  * - `'every-pair-meets'`: every roster pair is teammates or opponents at least once, what a
  *   fixed-length schedule can promise when the roster is too large for everyone to partner.
  * - `'none'`: always complete.
+ * With divisions, the pairs checked are those sharing a division (`promisedPairs()`).
  * Reports every pair still missing (not just a yes/no), so the editor can show what's left.
  *
  * Match counts more than `MAX_GAME_COUNT_SPREAD` apart are reported as `gameCountWarning`: a
@@ -252,7 +273,7 @@ export function validateDraftCompleteness(
   rosterPlayerIds: number[],
   requirement: CompletenessRequirement = DEFAULT_COMPLETENESS_REQUIREMENT,
 ): CompletenessResult {
-  const coverage = pairCoverage(buildLedger(weeks.flatMap((w) => w.matches)), allPairs(rosterPlayerIds));
+  const coverage = pairCoverage(buildLedger(weeks.flatMap((w) => w.matches)), promisedPairs(weeks, rosterPlayerIds));
 
   const roundRobin = requirement === 'round-robin';
   const missingTeammatePairs = roundRobin ? coverage.unpartnered : [];
