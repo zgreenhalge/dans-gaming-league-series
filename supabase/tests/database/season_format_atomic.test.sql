@@ -1,7 +1,7 @@
 -- The season format written with the draft and checked under the season's lock
 -- (supabase/migrations/20261220130000_store_format_settings_atomically.sql): generate stores the
 -- settings and the draft's week count, null or delete clears them, and set_season_format_settings()
--- replaces the settings only when every stage after the planned ones keeps a week. Run with
+-- replaces the settings only while the planned stages are the ones the caller checked. Run with
 -- `npx supabase test db` against the local stack (docs/e2e.md). Everything happens inside one
 -- transaction that rolls back, so the stack's data is untouched.
 begin;
@@ -46,19 +46,17 @@ select delete_season_schedule_draft(9421);
 select is((select format_settings from seasons where id = 9421), null, 'delete clears the settings');
 select is((select format_stage_weeks from seasons where id = 9421), null, 'delete clears the planned stages');
 
--- set_season_format_settings replaces the settings while a week remains for each later stage.
+-- set_season_format_settings replaces the settings while the planned stages are the expected ones.
 select is(
-  (select set_season_format_settings(9422, '{"weeks": 9, "stages": 2}'::jsonb)),
-  '{"status":"ok"}'::jsonb, 'an edit that keeps a week for the next stage is stored');
+  (select set_season_format_settings(9422, '{"weeks": 9, "stages": 2}'::jsonb, array[4])),
+  '{"status":"saved"}'::jsonb, 'settings checked against the planned stages are stored');
 select is((select format_settings->>'weeks' from seasons where id = 9422), '9', 'the stored settings are the new ones');
 select is(
-  (select set_season_format_settings(9422, '{"weeks": 4, "stages": 2}'::jsonb)),
-  '{"status":"stage-conflict","planned_stage_weeks":[4]}'::jsonb, 'weeks that leave no week for the next stage are refused');
-select is(
-  (select set_season_format_settings(9422, '{"weeks": 8, "stages": 1}'::jsonb) ->> 'status'),
-  'stage-conflict', 'a stage count that leaves no stage after the planned ones is refused');
-select is((select set_season_format_settings(9423, '{"weeks": 8, "stages": 2}'::jsonb) ->> 'status'), 'no-settings', 'a season without a stored format is refused');
-select throws_ok($$select set_season_format_settings(999999, '{}'::jsonb)$$, 'P0001', null, 'an unknown season raises');
+  (select set_season_format_settings(9422, '{"weeks": 12, "stages": 3}'::jsonb, array[4, 4])),
+  '{"status":"stage-conflict","planned_stage_weeks":[4]}'::jsonb, 'settings checked against other planned stages are refused');
+select is((select format_settings->>'weeks' from seasons where id = 9422), '9', 'a refused edit stores nothing');
+select throws_ok($$select set_season_format_settings(9423, '{"weeks": 8, "stages": 2}'::jsonb, array[4])$$, 'P0001', null, 'a season without a stored format raises');
+select throws_ok($$select set_season_format_settings(999999, '{}'::jsonb, array[4])$$, 'P0001', null, 'an unknown season raises');
 
 select * from finish();
 rollback;

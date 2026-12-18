@@ -2018,7 +2018,7 @@ export type Database = {
         Returns: Json
       }
       set_season_format_settings: {
-        Args: { p_season_id: number; p_settings: Json }
+        Args: { p_expected_planned: number[]; p_season_id: number; p_settings: Json }
         Returns: Json
       }
       start_scrim_night: {

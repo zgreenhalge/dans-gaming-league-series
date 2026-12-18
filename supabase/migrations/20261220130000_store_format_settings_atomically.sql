@@ -1,13 +1,13 @@
 -- A season's format (`seasons.format_settings`, `seasons.format_stage_weeks`) changes in the same
--- transaction as the draft it describes, and a settings edit is checked against the planned stages
--- under the season's row lock.
+-- transaction as the draft it describes, and a settings edit is written only if the planned stages
+-- are still the ones it was checked against.
 --
 --   generate_season_schedule_draft()  takes the settings the draft was planned with and stores them
 --                                     with it, the draft's week count as the one planned stage; null
 --                                     clears both (a generated round robin has no stored format).
 --   delete_season_schedule_draft()    clears both with the draft.
 --   set_season_format_settings()      replaces the settings of a season whose stages are planned,
---                                     refusing settings that leave a later stage no week. The
+--                                     given the planned stages the caller checked them against. The
 --                                     planned stages are read after the lock that append_season_weeks()
 --                                     also takes, so an append can't slip between check and write.
 
@@ -33,12 +33,9 @@ begin
     return jsonb_build_object('status', 'already-materialized');
   end if;
 
-  if p_requirement is not null then
-    update seasons set schedule_requirement = p_requirement where id = p_season_id;
-  end if;
-
   update seasons
-  set format_settings = p_format_settings,
+  set schedule_requirement = coalesce(p_requirement, schedule_requirement),
+      format_settings = p_format_settings,
       format_stage_weeks = case when p_format_settings is null then null else array[jsonb_array_length(p_weeks)] end
   where id = p_season_id;
 
@@ -96,7 +93,8 @@ $function$;
 
 create function public.set_season_format_settings(
   p_season_id integer,
-  p_settings jsonb
+  p_settings jsonb,
+  p_expected_planned integer[]
 )
 returns jsonb
 language plpgsql
@@ -104,23 +102,19 @@ set search_path = public
 as $function$
 declare
   planned integer[];
-  planned_weeks integer;
 begin
   select format_stage_weeks into planned from seasons where id = p_season_id for update;
   if not found then
     raise exception 'set_season_format_settings: no season %', p_season_id;
   end if;
   if planned is null then
-    return jsonb_build_object('status', 'no-settings');
+    raise exception 'set_season_format_settings: season % has no stored format', p_season_id;
   end if;
-
-  select sum(w) into planned_weeks from unnest(planned) as w;
-  if (p_settings->>'stages')::integer <= cardinality(planned)
-     or (p_settings->>'weeks')::integer - planned_weeks < (p_settings->>'stages')::integer - cardinality(planned) then
+  if planned is distinct from p_expected_planned then
     return jsonb_build_object('status', 'stage-conflict', 'planned_stage_weeks', to_jsonb(planned));
   end if;
 
   update seasons set format_settings = p_settings where id = p_season_id;
-  return jsonb_build_object('status', 'ok');
+  return jsonb_build_object('status', 'saved');
 end;
 $function$;

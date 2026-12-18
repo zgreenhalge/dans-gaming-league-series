@@ -78,6 +78,7 @@ export const OPERATION_LABELS: Record<string, string> = {
   schedule_confirm: 'Schedule Confirm',
   schedule_confirm_cleanup: 'Schedule Confirm Cleanup',
   schedule_append: 'Schedule Append',
+  format_settings_save: 'Format Settings Save',
   scrim_announce: 'Scrim Announcement',
   scrim_announcement_edit: 'Scrim Announcement Edit',
   scrim_night_message: 'Scrim Night Message',

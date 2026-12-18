@@ -102,31 +102,30 @@ export async function appendSeasonWeeks(supabaseAdmin: SupabaseClient, seasonId:
   return { status: 'appended', weeksCreated: result.weeks_created, matchesCreated: result.matches_created };
 }
 
-export type SaveFormatResult =
-  | { status: 'saved' }
-  | { status: 'no-settings' }
-  | { status: 'stage-conflict'; plannedStageWeeks: number[] };
-
-type SaveFormatRpcResult =
-  | { status: 'ok' }
-  | { status: 'no-settings' }
-  | { status: 'stage-conflict'; planned_stage_weeks: number[] };
+export type SaveFormatResult = { status: 'saved' } | { status: 'stage-conflict'; planned_stage_weeks: number[] };
 
 /** Replaces the format settings stored for a season (`seasons.format_settings`) with `settings`, via
- * `set_season_format_settings()`. The stages already planned (`seasons.format_stage_weeks`) are
- * untouched, and the DB function checks them again under the season's lock: settings that leave a
- * later stage no week come back as `stage-conflict` with the stages now planned, as does a stage
- * appended since the caller checked `settings` (`formatEditIssues()`). */
-export async function saveFormatSettings(supabaseAdmin: SupabaseClient, seasonId: number, settings: SeasonFormatSettings): Promise<SaveFormatResult> {
-  const { data, error } = await supabaseAdmin.rpc('set_season_format_settings', { p_season_id: seasonId, p_settings: settings });
+ * `set_season_format_settings()`. `plannedWeeks` are the planned stages (`seasons.format_stage_weeks`)
+ * the caller checked `settings` against (`formatEditIssues()`); the DB function compares them with the
+ * stages planned now, under the season's lock, and a stage appended in between comes back as
+ * `stage-conflict` with the stages planned now. */
+export async function saveFormatSettings(
+  supabaseAdmin: SupabaseClient,
+  seasonId: number,
+  settings: SeasonFormatSettings,
+  plannedWeeks: number[],
+): Promise<SaveFormatResult> {
+  const { data, error } = await supabaseAdmin.rpc('set_season_format_settings', {
+    p_season_id: seasonId,
+    p_settings: settings,
+    p_expected_planned: plannedWeeks,
+  });
   if (error) {
-    await recordOpsError(supabaseAdmin, 'season', seasonId, 'schedule_append', `Saving the season's format settings failed: ${error.message}`);
+    await recordOpsError(supabaseAdmin, 'season', seasonId, 'format_settings_save', `Saving the season's format settings failed: ${error.message}`);
     throw error;
   }
-  await clearOpsError(supabaseAdmin, 'season', seasonId, 'schedule_append');
 
-  const result = data as SaveFormatRpcResult;
-  if (result.status === 'no-settings') return result;
-  if (result.status === 'stage-conflict') return { status: 'stage-conflict', plannedStageWeeks: result.planned_stage_weeks };
-  return { status: 'saved' };
+  const result = data as SaveFormatResult;
+  if (result.status === 'saved') await clearOpsError(supabaseAdmin, 'season', seasonId, 'format_settings_save');
+  return result;
 }

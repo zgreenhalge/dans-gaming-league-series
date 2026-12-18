@@ -160,9 +160,8 @@ async function writeDraft(
  * `planToDraftWeeks()` — instead of the round robin `generateSeasonScheduleDraft()` builds. The weeks
  * must pass `validateDraftIntegrity()` against `rosterIds` (the season's roster) and play exactly that roster (a
  * plan for other players would leave someone out of the season), else nothing is written. `formatSettings`, when the weeks come from `buildFormatPlan()`, are stored
- * with them (`seasons.format_settings`) so the season's later stages are planned from them; the weeks
- * are then the plan's first stage, whose week count is the season's one planned stage
- * (`seasons.format_stage_weeks`). The stored
+ * with them so the season's later stages are planned from them; the weeks are then the plan's first
+ * stage. The stored
  * requirement is `requirement`, or the strictest one the weeks meet (`strongestMetRequirement()`).
  * Refuses with `ScheduleAlreadyMaterializedError` once the schedule has been confirmed. */
 export async function createSeasonScheduleDraftFromWeeks(

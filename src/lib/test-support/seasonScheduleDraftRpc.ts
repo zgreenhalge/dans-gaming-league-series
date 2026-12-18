@@ -97,12 +97,17 @@ function storeRequirement(db: FakeDb, seasonId: number, requirement: unknown): v
 }
 
 /** Mirrors the real functions' format columns: generate stores the settings and the draft's weeks as
- * the one planned stage, and null settings (or a delete) clear both. */
+ * the one planned stage, and null settings clear both. */
 function storeFormat(db: FakeDb, seasonId: number, settings: unknown, weekCount: number): void {
   const season = (db.seasons ?? []).find((s) => s.id === seasonId);
   if (!season) return;
   season.format_settings = settings ?? null;
   season.format_stage_weeks = settings == null ? null : [weekCount];
+}
+
+/** A delete clears the season's format with the draft. */
+function clearFormat(db: FakeDb, seasonId: number): void {
+  storeFormat(db, seasonId, null, 0);
 }
 
 function makeGenerate(): RpcHandler {
@@ -121,7 +126,7 @@ function makeDelete(): RpcHandler {
   return (args, db) => {
     const seasonId = args.p_season_id as number;
     if (isMaterialized(db, seasonId)) return { status: 'already-materialized' };
-    storeFormat(db, seasonId, null, 0);
+    clearFormat(db, seasonId);
     deleteDraft(db, seasonId);
     return { status: 'ok' };
   };
@@ -240,26 +245,22 @@ function makeRollback(): RpcHandler {
   };
 }
 
-/** Registers all five RPC fakes at once — pass as `createFakeSupabaseClient(db,
- * makeSeasonScheduleDraftRpcHandlers())`. */
-/** `set_season_format_settings()`: stores the settings unless the planned stages leave a later stage
- * no week, as the real function checks under the season's lock. */
+/** `set_season_format_settings()`: stores the settings unless the planned stages differ from the ones
+ * the caller expected. */
 function makeSetFormatSettings(): RpcHandler {
   return (args, db) => {
     const season = (db.seasons ?? []).find((s) => s.id === args.p_season_id);
     if (!season) throw new Error(`set_season_format_settings: no season ${args.p_season_id}`);
     const planned = season.format_stage_weeks as number[] | null;
-    if (!planned) return { status: 'no-settings' };
-    const { weeks, stages } = args.p_settings as { weeks: number; stages: number };
-    const plannedWeeks = planned.reduce((sum, count) => sum + count, 0);
-    if (stages <= planned.length || weeks - plannedWeeks < stages - planned.length) {
-      return { status: 'stage-conflict', planned_stage_weeks: planned };
-    }
+    if (!planned) throw new Error(`set_season_format_settings: season ${args.p_season_id} has no stored format`);
+    if (planned.join() !== (args.p_expected_planned as number[]).join()) return { status: 'stage-conflict', planned_stage_weeks: planned };
     season.format_settings = args.p_settings;
-    return { status: 'ok' };
+    return { status: 'saved' };
   };
 }
 
+/** Registers all six RPC fakes at once — pass as `createFakeSupabaseClient(db,
+ * makeSeasonScheduleDraftRpcHandlers())`. */
 export function makeSeasonScheduleDraftRpcHandlers(): Record<string, RpcHandler> {
   return {
     generate_season_schedule_draft: makeGenerate(),
