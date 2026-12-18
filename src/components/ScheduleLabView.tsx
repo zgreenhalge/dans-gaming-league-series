@@ -9,16 +9,15 @@ import {
   FORMAT_MIN_DIVISION_SIZE,
   FORMAT_MIN_WEEKS,
   LOPSIDED_MARGIN,
-  canReshuffle,
-  reshuffles,
+  stageCount,
   type DraftBasis,
   type DraftOrder,
   type FormatGame,
-  type FormatHalf,
+  type FormatStage,
   type FormatPlan,
   type FormatRecord,
   type FormatResult,
-  type HalfwayRedraft,
+  type StageRedraft,
   type SeasonFormatSettings,
   type WeekShape,
 } from '@/lib/season-format';
@@ -62,8 +61,8 @@ const DRAFT_ORDERS: { value: DraftOrder; label: string }[] = [
   { value: 'tiered', label: 'Tiered' },
   { value: 'balanced', label: 'Balanced' },
 ];
-const HALFWAY_REDRAFTS: { value: HalfwayRedraft; label: string }[] = [
-  { value: 'win-rate', label: 'First-half win rate' },
+const STAGE_REDRAFTS: { value: StageRedraft; label: string }[] = [
+  { value: 'win-rate', label: 'Win rate so far' },
   { value: 'new-pairings', label: 'Most new pairings' },
 ];
 const CAREER = 'career';
@@ -122,34 +121,34 @@ function range({ min, max }: { min: number; max: number }): string {
 
 const previewId = (p: Preview) => p.plan.settings.seed;
 const previewLetter = (p: Preview) => String.fromCharCode(65 + ((previewId(p) - 1) % 26));
-const playerCount = (p: Preview) => p.plan.halves[0].divisions.flat().length;
+const playerCount = (p: Preview) => p.plan.stages[0].divisions.flat().length;
 const labelOf = <T extends string>(options: { value: T; label: string }[], value: T) => options.find((o) => o.value === value)!.label;
 
-/** A preview's settings line, e.g. "8 weeks · 1 match a week · 2 divisions (snake, EHOG), halfway
+/** A preview's settings line, e.g. "8 weeks · 1 match a week · 2 divisions (snake, EHOG), 2 stages,
  * re-draft: most new pairings", naming the season a win-rate draft ranked by. */
 function previewSummary({ plan: { settings: s }, draftSeasonLabel }: Preview, period: PlanPeriod): string {
   const parts = [`${s.weeks} ${s.weeks === 1 ? period.one : period.many}`, `${labelOf(WEEK_SHAPES, s.weekShape)} a ${period.one}`];
   if (s.divisions > 1) {
     const order = labelOf(DRAFT_ORDERS, s.draftOrder).toLowerCase() + (s.draftOrder === 'tiered' && s.tierSizes ? ` ${s.tierSizes.join('/')}` : '');
-    const halfway = reshuffles(s) ? `, halfway re-draft: ${labelOf(HALFWAY_REDRAFTS, s.halfwayRedraft).toLowerCase()}` : '';
-    parts.push(`${s.divisions} divisions (${order}, ${labelOf(DRAFT_BASES, s.draftBasis)})${halfway}`);
+    const stages = stageCount(s) > 1 ? `, ${stageCount(s)} stages, re-draft: ${labelOf(STAGE_REDRAFTS, s.stageRedraft).toLowerCase()}` : '';
+    parts.push(`${s.divisions} divisions (${order}, ${labelOf(DRAFT_BASES, s.draftBasis)})${stages}`);
   }
   if (!s.ehogBalance) parts.push('no EHOG balancing');
   if (draftSeasonLabel) parts.push(`${draftSeasonLabel} records`);
   return parts.join(' · ');
 }
 
-/** How a half's divisions were drafted, e.g. "snake draft by EHOG", "tiered re-draft by simulated
- * first-half win rate" or "re-drafted for the most new pairings". */
-function halfDraftLabel(half: FormatHalf, order: DraftOrder, seasonLabel: string | null): string {
-  if (half.draftedBy === 'new-pairings') return 're-drafted for the most new pairings';
+/** How a stage's divisions were drafted, e.g. "snake draft by EHOG", "tiered re-draft by season
+ * win rate so far" or "re-drafted for the most new pairings". */
+function stageDraftLabel(stage: FormatStage, order: DraftOrder, seasonLabel: string | null): string {
+  if (stage.draftedBy === 'new-pairings') return 're-drafted for the most new pairings';
   const basis = {
     ehog: 'by EHOG',
     'win-rate': `by ${seasonLabel ?? 'season'} win rate`,
     random: 'at random',
-    'first-half-win-rate': 'by simulated first-half win rate',
-  }[half.draftedBy];
-  return `${order} ${half.draftedBy === 'first-half-win-rate' ? 're-draft' : 'draft'} ${basis}`;
+    'season-win-rate': 'by season win rate so far',
+  }[stage.draftedBy];
+  return `${order} ${stage.draftedBy === 'season-win-rate' ? 're-draft' : 'draft'} ${basis}`;
 }
 
 export function ScheduleLabView({
@@ -198,8 +197,8 @@ export function ScheduleLabView({
     draftBasis: 'ehog',
     draftOrder: 'snake',
     tierSizes: null,
-    halfwayShuffle: true,
-    halfwayRedraft: 'win-rate',
+    stages: 1,
+    stageRedraft: 'win-rate',
     ehogBalance: true,
   });
   // A win-rate draft ranks by one season's records, or every regular season's; default to the
@@ -394,9 +393,16 @@ export function ScheduleLabView({
         )}
         <div className="flex flex-wrap items-end gap-x-8 gap-y-5">
           <div className="flex flex-col gap-2 font-mono text-[12px]">
-            <label className={`flex items-center gap-2 ${canReshuffle(settings) ? '' : 'opacity-40'}`}>
-              <input type="checkbox" checked={settings.halfwayShuffle} disabled={!canReshuffle(settings)} onChange={(e) => update({ halfwayShuffle: e.target.checked })} />
-              Re-draft divisions at halfway
+            <label className="flex items-center gap-2">
+              <input
+                type="number"
+                min={1}
+                max={Math.max(1, settings.weeks)}
+                value={settings.stages}
+                onChange={(e) => update({ stages: Math.max(1, Math.floor(Number(e.target.value)) || 1) })}
+                className="w-14 bg-transparent border border-[var(--color-border-primary)] px-1 py-0.5"
+              />
+              Stages (divisions re-draft at each)
             </label>
             <label className="flex items-center gap-2">
               <input type="checkbox" checked={settings.ehogBalance} onChange={(e) => update({ ehogBalance: e.target.checked })} />
@@ -404,8 +410,8 @@ export function ScheduleLabView({
             </label>
           </div>
         </div>
-        {reshuffles(settings) && (
-          <Choice label="Halfway re-draft by" options={HALFWAY_REDRAFTS} value={settings.halfwayRedraft} onChange={(halfwayRedraft) => update({ halfwayRedraft })} />
+        {stageCount(settings) > 1 && (
+          <Choice label="Re-draft by" options={STAGE_REDRAFTS} value={settings.stageRedraft} onChange={(stageRedraft) => update({ stageRedraft })} />
         )}
         <div className="flex flex-col gap-2">
           <div className="flex items-center gap-2">
@@ -541,19 +547,19 @@ const PlanSchedule = memo(function PlanSchedule({
         <SectionLabel className="mb-2">{title ?? `Preview ${previewLetter(preview)} schedule`}</SectionLabel>
         <div className="font-mono text-[12px] text-[var(--color-text-secondary)]">{previewSummary(preview, period)}</div>
       </div>
-      {plan.halves.map((half) => (
-        <div key={half.half} className="flex flex-col gap-4">
+      {plan.stages.map((stage) => (
+        <div key={stage.stage} className="flex flex-col gap-4">
           {multiDivision && (
             <div className="flex flex-col gap-2">
               <div className="tracked text-[11px]">
-                {cap(period.many)} {half.firstWeek}–{half.lastWeek} · {halfDraftLabel(half, plan.settings.draftOrder, preview.draftSeasonLabel)}
+                {cap(period.many)} {stage.firstWeek}–{stage.lastWeek} · {stageDraftLabel(stage, plan.settings.draftOrder, preview.draftSeasonLabel)}
               </div>
               <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-                {half.divisions.map((ids, d) => (
+                {stage.divisions.map((ids, d) => (
                   <div key={d} className="border border-[var(--color-border-primary)] p-2 font-mono text-[12px]">
                     <div className="text-[10px] text-[var(--color-text-secondary)] mb-1">Division {d + 1}</div>
                     {ids.map((id) => {
-                      const record = half.records?.[id];
+                      const record = stage.records?.[id];
                       return (
                         <div key={id} className="flex justify-between gap-2">
                           <span>{name(id)}</span>
@@ -572,7 +578,7 @@ const PlanSchedule = memo(function PlanSchedule({
           )}
           <div className="grid gap-3 md:grid-cols-2">
             {plan.weeks
-              .filter((w) => w.half === half.half)
+              .filter((w) => w.stage === stage.stage)
               .map((w) => (
                 <div key={w.week} className="border border-[var(--color-border-primary)]">
                   <div className="px-3 py-1.5 bg-[var(--color-bg-secondary)] border-b border-[var(--color-border-primary)] tracked text-[11px]">{cap(period.one)} {w.week}</div>

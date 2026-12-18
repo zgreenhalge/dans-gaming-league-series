@@ -17,8 +17,8 @@ export const BASE_FORMAT_SETTINGS: SeasonFormatSettings = {
   draftBasis: 'ehog',
   draftOrder: 'snake',
   tierSizes: null,
-  halfwayShuffle: false,
-  halfwayRedraft: 'win-rate',
+  stages: 1,
+  stageRedraft: 'win-rate',
   ehogBalance: true,
   seed: 1,
 };

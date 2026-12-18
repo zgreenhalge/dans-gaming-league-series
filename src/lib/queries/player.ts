@@ -75,6 +75,11 @@ export const getPlayersById = persistentQuery('getPlayersById', async (client?: 
   return map;
 });
 
+/** The entries of `players` (a `getPlayersById()` map) for `ids`, skipping ids with no player. */
+export function pickPlayers(players: Map<number, Player>, ids: number[]): Map<number, Player> {
+  return new Map(ids.flatMap((id) => (players.has(id) ? [[id, players.get(id)!] as const] : [])));
+}
+
 /** `players` keyed by Steam ID (`players.steam_id`) instead of the internal id, scoped to just
  *  `steamIds` — for a caller matching a small, known set of players by the game server's own
  *  identifier (MatchZy's live remote-log events, e.g.) rather than a DB-known roster. A dedicated
