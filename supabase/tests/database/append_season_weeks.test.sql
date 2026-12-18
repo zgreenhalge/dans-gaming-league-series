@@ -1,9 +1,10 @@
 -- append_season_weeks(), and confirm_season_schedule_draft() running through insert_schedule_weeks()
--- (supabase/migrations/20261219120000_add_append_season_weeks.sql). Run with `npx supabase test db`
+-- (supabase/migrations/20261219120000_add_append_season_weeks.sql, and the continuity rule in
+-- 20261219130000_append_season_weeks_contiguous.sql). Run with `npx supabase test db`
 -- against the local stack (docs/e2e.md). Everything happens inside one transaction that rolls back,
 -- so the stack's data is untouched.
 begin;
-select plan(12);
+select plan(16);
 
 -- Fixtures: players 1-7 come from supabase/seed.sql.
 --   9401 UPCOMING season with a draft to confirm
@@ -54,6 +55,20 @@ select is(
   (select append_season_weeks(9402, '[{"week_number":4,"bye_player_ids":[],"matches":[]}]'::jsonb)),
   '{"status":"week-number-conflict","last_week_number":4}'::jsonb, 'a week number that already exists is refused');
 select is((select count(*)::int from weeks where season_id = 9402), 4, 'a refused append adds no weeks');
+
+-- The new weeks must continue straight on from the last: no gap, no repeat.
+select is(
+  (select append_season_weeks(9402, '[{"week_number":6,"bye_player_ids":[],"matches":[]}]'::jsonb)),
+  '{"status":"week-number-conflict","last_week_number":4}'::jsonb, 'a week number that leaves a gap is refused');
+select is(
+  (select append_season_weeks(9402, '[{"week_number":5,"bye_player_ids":[],"matches":[]},{"week_number":7,"bye_player_ids":[],"matches":[]}]'::jsonb) ->> 'status'),
+  'week-number-conflict', 'a block with a gap inside it is refused');
+select is(
+  (select append_season_weeks(9402, '[{"week_number":5,"bye_player_ids":[],"matches":[]},{"week_number":5,"bye_player_ids":[],"matches":[]}]'::jsonb) ->> 'status'),
+  'week-number-conflict', 'a repeated week number is refused');
+select is(
+  (select append_season_weeks(9402, '[{"week_number":6,"bye_player_ids":[],"matches":[]},{"week_number":5,"bye_player_ids":[],"matches":[]}]'::jsonb) ->> 'status'),
+  'appended', 'a continuous block is accepted in any order');
 
 -- A season with no real weeks is for confirm, not append.
 select is(
