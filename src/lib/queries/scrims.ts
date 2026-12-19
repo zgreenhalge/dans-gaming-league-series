@@ -200,9 +200,9 @@ export interface ScrimMatch {
   map: string | null;
   /** The workshop item the server loads for it (`scrim_workshop_id`). */
   workshop_id: string | null;
-  /** The lobby's starting-side choice; it becomes `skins_starting_side` as the match starts. */
+  /** The lobby's starting-side choice (`sideSelection()`); a set or random side becomes `skins_starting_side` as the match starts. */
   side_choice: ScrimSideChoice;
-  /** The side SKINS started on, once the match has started with a side (none for a knife round). */
+  /** The side SKINS started on: set as the match starts, or for a knife round once it is scored. */
   skins_starting_side: 'CT' | 'T' | null;
   shirts: [number, number];
   skins: [number, number];

@@ -337,6 +337,7 @@ export default function SeasonTabView(props: SeasonTabViewProps) {
         skins_pick: m.skins_pick,
         shirts_pick: m.shirts_pick,
         skins_starting_side: m.skins_starting_side,
+        is_gauntlet: true,
         shirts_stats: m.shirts_stats,
         skins_stats: m.skins_stats,
       }));
@@ -346,6 +347,7 @@ export default function SeasonTabView(props: SeasonTabViewProps) {
       skins_pick: m.skins_pick,
       shirts_pick: m.shirts_pick,
       skins_starting_side: m.skins_starting_side,
+      is_gauntlet: false,
       shirts_stats: m.shirts_stats,
       skins_stats: m.skins_stats,
       shirts_ban: m.shirts_ban,

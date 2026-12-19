@@ -8,6 +8,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { RosterEntry } from '../demoParser';
 import type { Side } from './types';
 import { effectivePickedMap } from '../veto';
+import { playsKnifeRound } from '../side-selection';
 
 /** Rounds to win for a match with no season to set `target_win_rounds` — a scrim match. */
 export const DEFAULT_TARGET_WIN_ROUNDS = 13;
@@ -17,8 +18,8 @@ export interface ReplayInputs {
   skinsSide: Side | null;
   targetWinRounds: number;
   roster: RosterEntry[];
-  /** A knife round decides sides, so no starting side is stored: gauntlet matches, and scrim matches
-   *  whose lobby chose one (`scrim_side_choice` `knife`). See `BuildReplayInput.includeKnifeRound`. */
+  /** A knife round decides sides (`playsKnifeRound()`), so the demo opens with one and the side is
+   *  known only from the demo until the score is written. See `BuildReplayInput.includeKnifeRound`. */
   knifeRound: boolean;
   /** `matches.scheduled_at`, unparsed — feeds `demoBaseName()`'s date component (`matchzy.ts`). */
   scheduledAt: string | null;
@@ -57,7 +58,7 @@ export async function getReplayInputs(
   const seasonsArr = Array.isArray(firstWeek?.seasons) ? firstWeek!.seasons : [firstWeek?.seasons];
   const firstSeason = seasonsArr[0] as { target_win_rounds?: number; is_gauntlet?: boolean } | undefined;
   const targetWinRounds = firstSeason?.target_win_rounds ?? DEFAULT_TARGET_WIN_ROUNDS;
-  const knifeRound = (firstSeason?.is_gauntlet ?? false) || match.scrim_side_choice === 'knife';
+  const knifeRound = playsKnifeRound({ ...match, is_gauntlet: firstSeason?.is_gauntlet ?? false });
 
   const allStats = (matchStats ?? []) as { player_id: number; faction: string }[];
   const playerIds = allStats.map((s) => s.player_id);
