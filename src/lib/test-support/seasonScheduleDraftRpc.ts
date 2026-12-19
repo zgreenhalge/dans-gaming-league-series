@@ -249,8 +249,13 @@ function makeRollback(): RpcHandler {
       const remaining = new Set(db.weeks.filter((w) => w.season_id === seasonId).map((w) => w.week_number as number));
       let intact = 0;
       while (remaining.has(intact + 1)) intact++;
-      let total = 0;
-      const kept = planned.filter((weeks) => (total += weeks) <= intact);
+      const kept: number[] = [];
+      let throughWeek = 0;
+      for (const weeks of planned) {
+        throughWeek += weeks;
+        if (throughWeek > intact) break;
+        kept.push(weeks);
+      }
       season.format_stage_weeks = kept.length > 0 ? kept : planned.slice(0, 1);
     }
 

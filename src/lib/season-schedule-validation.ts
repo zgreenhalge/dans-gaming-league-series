@@ -44,30 +44,26 @@ export interface ValidationIssue {
 /** Whether `value` has the shape of draft weeks — for weeks that arrive as JSON. It checks shape only;
  * `validateDraftIntegrity()` judges whether they make a sound schedule. */
 export function isDraftScheduleWeeks(value: unknown): value is DraftScheduleWeek[] {
-  if (!Array.isArray(value)) return false;
-  return value.every(
-    (w) =>
-      typeof w === 'object' &&
-      w !== null &&
-      typeof (w as DraftScheduleWeek).week_number === 'number' &&
-      Array.isArray((w as DraftScheduleWeek).bye_player_ids) &&
-      (w as DraftScheduleWeek).bye_player_ids.every((id) => typeof id === 'number') &&
-      Array.isArray((w as DraftScheduleWeek).matches) &&
-      (w as DraftScheduleWeek).matches.every(
-        (m) =>
-          typeof m === 'object' &&
-          m !== null &&
-          typeof m.match_number === 'number' &&
-          (m.pod_number == null || typeof m.pod_number === 'number') &&
-          (m.division == null || typeof m.division === 'number') &&
-          Array.isArray(m.shirts) &&
-          m.shirts.length === 2 &&
-          m.shirts.every((id) => typeof id === 'number') &&
-          Array.isArray(m.skins) &&
-          m.skins.length === 2 &&
-          m.skins.every((id) => typeof id === 'number'),
-      ),
-  );
+  const isId = (id: unknown) => typeof id === 'number';
+  const isTeam = (team: unknown) => Array.isArray(team) && team.length === 2 && team.every(isId);
+  const isOptionalNumber = (v: unknown) => v == null || typeof v === 'number';
+  const isMatch = (m: unknown) => {
+    if (typeof m !== 'object' || m === null) return false;
+    const match = m as Record<string, unknown>;
+    return isId(match.match_number) && isOptionalNumber(match.pod_number) && isOptionalNumber(match.division) && isTeam(match.shirts) && isTeam(match.skins);
+  };
+  const isWeek = (w: unknown) => {
+    if (typeof w !== 'object' || w === null) return false;
+    const week = w as Record<string, unknown>;
+    return (
+      isId(week.week_number) &&
+      Array.isArray(week.bye_player_ids) &&
+      week.bye_player_ids.every(isId) &&
+      Array.isArray(week.matches) &&
+      week.matches.every(isMatch)
+    );
+  };
+  return Array.isArray(value) && value.every(isWeek);
 }
 
 /** Matches of one week grouped by `pod_number` (stand-alone matches, whose number is null, are left out). */

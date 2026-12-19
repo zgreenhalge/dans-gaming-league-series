@@ -50,9 +50,12 @@ begin
   update seasons s
   set format_stage_weeks = coalesce(
     (
-      select array_agg(stage.weeks order by stage.n)
-      from unnest(s.format_stage_weeks) with ordinality as stage(weeks, n)
-      where (select sum(w) from unnest(s.format_stage_weeks[1:stage.n]) as w) <= intact_weeks
+      select array_agg(weeks order by n)
+      from (
+        select weeks, n, sum(weeks) over (order by n) as through_week
+        from unnest(s.format_stage_weeks) with ordinality as stage(weeks, n)
+      ) staged
+      where through_week <= intact_weeks
     ),
     s.format_stage_weeks[1:1]
   )

@@ -9,7 +9,7 @@
 
 import assert from 'node:assert/strict';
 import { buildRosterSchedule, type PlayerWeekPlan } from './season-schedule-engine';
-import { validateDraftIntegrity, validateDraftCompleteness, isCompletenessRequirement, completenessSummary, strongestMetRequirement, COMPLETENESS_REQUIREMENTS, COMPLETENESS_REQUIREMENT_INFO, MAX_GAME_COUNT_SPREAD, type DraftScheduleWeek } from './season-schedule-validation';
+import { validateDraftIntegrity, validateDraftCompleteness, isCompletenessRequirement, isDraftScheduleWeeks, completenessSummary, strongestMetRequirement, COMPLETENESS_REQUIREMENTS, COMPLETENESS_REQUIREMENT_INFO, MAX_GAME_COUNT_SPREAD, type DraftScheduleWeek } from './season-schedule-validation';
 import { test, report } from './test-support/miniTest';
 
 /** Test-only: buildRosterSchedule()'s pre-persistence week shape as the draft's `DraftScheduleWeek`
@@ -379,6 +379,26 @@ async function main() {
   await test('isCompletenessRequirement — accepts exactly the three requirements', () => {
     for (const r of ['round-robin', 'every-pair-meets', 'none']) assert.equal(isCompletenessRequirement(r), true, r);
     for (const r of ['', 'Round-Robin', 'all', null, undefined, 3]) assert.equal(isCompletenessRequirement(r), false, String(r));
+  });
+
+  await test('isDraftScheduleWeeks: accepts draft weeks and rejects anything of another shape', async () => {
+    const match = { match_number: 1, pod_number: null, division: 2, shirts: [1, 2], skins: [3, 4] };
+    const week = { week_number: 1, bye_player_ids: [5], matches: [match] };
+    assert.equal(isDraftScheduleWeeks([week, { week_number: 2, bye_player_ids: [], matches: [] }]), true);
+    assert.equal(isDraftScheduleWeeks([{ ...week, matches: [{ match_number: 1, shirts: [1, 2], skins: [3, 4] }] }]), true, 'pod and division are optional');
+    for (const bad of [
+      null,
+      week,
+      [null],
+      [{ ...week, bye_player_ids: undefined }],
+      [{ ...week, bye_player_ids: ['5'] }],
+      [{ ...week, matches: [{ ...match, shirts: [1] }] }],
+      [{ ...week, matches: [{ ...match, skins: [3, '4'] }] }],
+      [{ ...week, matches: [{ ...match, pod_number: '1' }] }],
+      [{ ...week, week_number: '1' }],
+    ]) {
+      assert.equal(isDraftScheduleWeeks(bad), false, JSON.stringify(bad));
+    }
   });
 
   report();
