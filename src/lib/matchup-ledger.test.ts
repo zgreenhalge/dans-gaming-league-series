@@ -6,8 +6,7 @@
  */
 
 import assert from 'node:assert/strict';
-import { allPairs, buildLedger, pairCoverage } from './matchup-ledger';
-import { pairKey } from './season-schedule';
+import { allPairs, buildLedger, pairCoverage, pairKey } from './matchup-ledger';
 import { test, report } from './test-support/miniTest';
 
 const MATCHES: { shirts: [number, number]; skins: [number, number] }[] = [

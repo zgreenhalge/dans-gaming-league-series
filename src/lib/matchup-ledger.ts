@@ -1,4 +1,63 @@
-import { collectCoveragePairs, countAppearances, pairKey, tallySides, zeroCounts, type MatchPlan } from './season-schedule';
+/**
+ * The matchmaking engines' shared vocabulary for matches already made: one 2v2 match (`MatchPlan`),
+ * a pair's key, appearance and side tallies, and the ledger built from them. The round robin
+ * (`season-schedule.ts`), the format planner (`season-format.ts`), the scrim picker
+ * (`scrim-matchmaking.ts`) and the draft validators (`season-schedule-validation.ts`) all count
+ * through these, so each rule has one definition.
+ */
+
+/** One 2v2 match, by player id (or seed). */
+export interface MatchPlan {
+  shirts: [number, number];
+  skins: [number, number];
+}
+
+/** One key per unordered pair, whichever order the two are given in. */
+export function pairKey(a: number, b: number): string {
+  return a < b ? `${a}:${b}` : `${b}:${a}`;
+}
+
+/** The teammate and opponent pairs a list of matches covers, by `pairKey()`. */
+export function collectCoveragePairs(matches: readonly MatchPlan[]): { teammatePairs: Set<string>; opponentPairs: Set<string> } {
+  const teammatePairs = new Set<string>();
+  const opponentPairs = new Set<string>();
+  for (const m of matches) {
+    teammatePairs.add(pairKey(m.shirts[0], m.shirts[1]));
+    teammatePairs.add(pairKey(m.skins[0], m.skins[1]));
+    for (const p of m.shirts) for (const q of m.skins) opponentPairs.add(pairKey(p, q));
+  }
+  return { teammatePairs, opponentPairs };
+}
+
+/** A count of 0 for each of `ids` — the starting tally that makes a player with nothing yet read 0
+ * rather than absent. */
+export function zeroCounts(ids: readonly number[]): Map<number, number> {
+  return new Map(ids.map((id) => [id, 0]));
+}
+
+/** How many of `matches` each player (or seed) appears in — the one definition of an appearance,
+ * shared by the schedule generator, the format scorecard, the draft validators and scrim
+ * matchmaking. `into` seeds the tally (zeros for everyone expected, so a player with no match still
+ * reads 0) and is the map returned; players not in it are added as they appear. */
+export function countAppearances(matches: readonly MatchPlan[], into: Map<number, number> = new Map()): Map<number, number> {
+  for (const m of matches) {
+    for (const id of [...m.shirts, ...m.skins]) into.set(id, (into.get(id) ?? 0) + 1);
+  }
+  return into;
+}
+
+/** Counts `m` into `balance`: +1 for each Shirts player and -1 for each Skins player. The one
+ * definition of side balance, behind the ledger, the greedy pick and the season-wide search. */
+export function tallySides(m: MatchPlan, balance: Map<number, number>): void {
+  for (const id of m.shirts) balance.set(id, (balance.get(id) ?? 0) + 1);
+  for (const id of m.skins) balance.set(id, (balance.get(id) ?? 0) - 1);
+}
+
+/** The probability that `to`'s shirts side wins, given `p` is the probability that `from`'s shirts
+ * side wins and `to` is `from` with its sides kept or flipped. */
+export function sidedWinProb(p: number, from: MatchPlan, to: MatchPlan): number {
+  return from.shirts.includes(to.shirts[0]) ? p : 1 - p;
+}
 
 /** History carried in from outside the matches being planned — what a season's real matches so far
  * (or earlier seasons, or a scrim night's earlier matches) already did to each player. The round

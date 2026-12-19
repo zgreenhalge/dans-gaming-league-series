@@ -10,7 +10,7 @@
 
 import assert from 'node:assert/strict';
 import { buildRosterSchedule } from './season-schedule-engine';
-import { pairKey } from './season-schedule';
+import { pairKey } from './matchup-ledger';
 import { shortCountPlayerIds } from './util';
 import { test, report } from './test-support/miniTest';
 

@@ -15,8 +15,8 @@
 
 import { SCRIM_MATCH_SIZE } from './scrim-schedule';
 import type { PlayerRating } from './ehog';
-import { pairKey, chooseSides, sidedWinProb } from './season-schedule';
-import { buildLedger } from './matchup-ledger';
+import { chooseSides } from './season-schedule';
+import { buildLedger, pairKey, sidedWinProb } from './matchup-ledger';
 import { rankSplits, lopsidedness } from './win-probability';
 import { shuffled } from './rng';
 

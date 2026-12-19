@@ -7,10 +7,9 @@
  */
 
 import assert from 'node:assert/strict';
-import { buildLedger } from './matchup-ledger';
+import { buildLedger, pairKey, type MatchPlan } from './matchup-ledger';
 import { seededRandom, shuffled } from './rng';
 import { recordGame, type PairCounts } from './season-format';
-import { pairKey, type MatchPlan } from './season-schedule';
 import { test, report } from './test-support/miniTest';
 
 /** `count` random games over `playerIds` (ids deliberately not equal to their index). */

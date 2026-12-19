@@ -19,6 +19,7 @@
  */
 
 import { seededRandom } from './rng';
+import { collectCoveragePairs, countAppearances, pairKey, tallySides, zeroCounts, type MatchPlan } from './matchup-ledger';
 
 export interface TeammateRound {
   round: number; // 1-based
@@ -94,11 +95,6 @@ export function buildTeammateRounds(seedCount: number): TeammateRound[] {
 
 export type DoubleheaderPolicy = 'auto' | 'never';
 
-export interface MatchPlan {
-  shirts: [number, number];
-  skins: [number, number];
-}
-
 export interface WeekPlan {
   week: number; // 1-based, same numbering as TeammateRound.round
   matches: MatchPlan[];
@@ -106,10 +102,6 @@ export interface WeekPlan {
    * individual seed left over by an odd seedCount, per buildTeammateRounds' byeSeed) — a whole
    * leftover team is always absorbed into a bonus match instead. */
   byeSeeds: number[];
-}
-
-export function pairKey(a: number, b: number): string {
-  return a < b ? `${a}:${b}` : `${b}:${a}`;
 }
 
 function opponentPairsOf(m: MatchPlan): string[] {
@@ -127,8 +119,9 @@ function newOpponentPairCount(a: [number, number], b: [number, number], seen: Re
   return count;
 }
 
-/** Reservoir-samples a uniformly random pick among candidates tied for the best score seen so far
- * — call once per candidate in order; `isFirst`/`isNewBest` reset the reservoir. */
+/** Reservoir sampling over candidates tied for the best score: called for each further tie, with
+ * `tieCount` ties seen so far (this one included), it says whether this one replaces the pick, so
+ * every tied candidate ends up equally likely. A new best score restarts the count at 1. */
 function shouldTakeTiedCandidate(tieCount: number, rand: () => number): boolean {
   return rand() < 1 / tieCount;
 }
@@ -257,19 +250,6 @@ function pickDonorPlayer(
 // structural symmetry; running several random restarts and keeping the best guards against any one
 // restart still landing in a bad optimum.
 const BALANCE_SEARCH_RESTARTS = 8;
-
-/** Counts `m` into `balance`: +1 for each Shirts player and -1 for each Skins player. The one
- * definition of side balance, behind the ledger, the greedy pick and the season-wide search. */
-export function tallySides(m: MatchPlan, balance: Map<number, number>): void {
-  for (const id of m.shirts) balance.set(id, (balance.get(id) ?? 0) + 1);
-  for (const id of m.skins) balance.set(id, (balance.get(id) ?? 0) - 1);
-}
-
-/** The probability that `to`'s shirts side wins, given `p` is the probability that `from`'s shirts
- * side wins and `to` is `from` with its sides kept or flipped. */
-export function sidedWinProb(p: number, from: MatchPlan, to: MatchPlan): number {
-  return from.shirts.includes(to.shirts[0]) ? p : 1 - p;
-}
 
 /** Swaps `m`'s shirts/skins labels in place and updates `balance` to match (each of the 4 players'
  * running balance moves by ∓2 — from +1 to -1, or -1 to +1). */
@@ -419,23 +399,6 @@ function attemptSchedule(seedCount: number, teammateRounds: TeammateRound[], pol
   return weeks;
 }
 
-/** Teammate/opponent pair sets covered by a flat list of matches — shared by hasFullCoverage()
- * here and buildLedger() in matchup-ledger.ts, since both need the same "what counts as a teammate
- * pair vs. an opponent pair" rule applied to a differently-shaped but structurally identical match
- * list. */
-export function collectCoveragePairs(
-  matches: readonly { shirts: [number, number]; skins: [number, number] }[],
-): { teammatePairs: Set<string>; opponentPairs: Set<string> } {
-  const teammatePairs = new Set<string>();
-  const opponentPairs = new Set<string>();
-  for (const m of matches) {
-    teammatePairs.add(pairKey(m.shirts[0], m.shirts[1]));
-    teammatePairs.add(pairKey(m.skins[0], m.skins[1]));
-    for (const p of m.shirts) for (const q of m.skins) opponentPairs.add(pairKey(p, q));
-  }
-  return { teammatePairs, opponentPairs };
-}
-
 /** Every pair must appear as teammates at least once *and* as opponents at least once — the two
  * hard requirements a generated schedule has to satisfy before it's usable. Teammate coverage is
  * already guaranteed by construction (Layer 1's proof), but checked here too since it's cheap and
@@ -444,26 +407,6 @@ function hasFullCoverage(weeks: WeekPlan[], seedCount: number): boolean {
   const { teammatePairs, opponentPairs } = collectCoveragePairs(weeks.flatMap((w) => w.matches));
   const expected = (seedCount * (seedCount - 1)) / 2;
   return teammatePairs.size === expected && opponentPairs.size === expected;
-}
-
-/** A count of 0 for each of `ids` — the starting tally that makes a player with nothing yet read 0
- * rather than absent. */
-export function zeroCounts(ids: readonly number[]): Map<number, number> {
-  return new Map(ids.map((id) => [id, 0]));
-}
-
-/** How many of `matches` each player (or seed) appears in — the one definition of an appearance,
- * shared by the schedule generator, the format scorecard, the draft validators and scrim
- * matchmaking. `into` seeds the tally (zeros for everyone expected, so a player with no match still
- * reads 0) and is the map returned; players not in it are added as they appear. */
-export function countAppearances(
-  matches: readonly MatchPlan[],
-  into: Map<number, number> = new Map(),
-): Map<number, number> {
-  for (const m of matches) {
-    for (const id of [...m.shirts, ...m.skins]) into.set(id, (into.get(id) ?? 0) + 1);
-  }
-  return into;
 }
 
 /** How many matches each seed 1..seedCount plays across `weeks`, counting a seed with none as 0.

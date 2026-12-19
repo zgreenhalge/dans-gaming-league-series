@@ -50,8 +50,8 @@ import { predictWinProbability, type PlayerRating } from './ehog';
 import { snakeGroups } from './gauntlet-bracket';
 import { seededRandom, shuffled } from './rng';
 import { SPLITS } from './win-probability';
-import { balanceCost, countAppearances, optimizeSideBalance, sidedWinProb, zeroCounts, type MatchPlan } from './season-schedule';
-import { allPairs, buildLedger, pairCoverage, pairsWithin, type LedgerSeed, type Pair } from './matchup-ledger';
+import { balanceCost, optimizeSideBalance } from './season-schedule';
+import { allPairs, buildLedger, countAppearances, pairCoverage, pairsWithin, sidedWinProb, zeroCounts, type LedgerSeed, type MatchPlan, type Pair } from './matchup-ledger';
 
 export type WeekShape = 'match' | 'group';
 /** What players are ranked by before they're dealt into divisions. */

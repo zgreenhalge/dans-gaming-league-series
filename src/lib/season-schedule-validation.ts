@@ -11,8 +11,7 @@
  * just needs to map players down to their `id`s first.
  */
 
-import { allPairs, buildLedger, pairCoverage, pairsWithin, type Pair } from './matchup-ledger';
-import { countAppearances } from './season-schedule';
+import { allPairs, buildLedger, countAppearances, pairCoverage, pairsWithin, zeroCounts, type Pair } from './matchup-ledger';
 
 export interface DraftScheduleMatch {
   match_number: number;
@@ -66,10 +65,11 @@ export interface IntegrityResult {
 }
 
 /** Structural soundness only — not "does this look like a good schedule" (that's
- * `validateDraftCompleteness()`'s job). Checks, per week: every match's 4 players are distinct, no
- * player appears in more than 2 matches (2 = a legitimate doubleheader, 3+ isn't), the bye player
- * (if any) doesn't also appear in a match, `match_number`s are unique, `week_number`s are unique
- * across the whole draft, and every referenced player (in a match slot or as the bye) is on
+ * `validateDraftCompleteness()`'s job). Checks, per week: every match's 4 players are distinct, a
+ * pod is exactly 2 matches between the same 4 players, no player is in more than 2 units — a match,
+ * or a whole pod (2 = a legitimate doubleheader, 3+ isn't), no bye player also appears in a match
+ * or is listed twice, `match_number`s are unique, `week_number`s are unique across the whole draft,
+ * and every referenced player (in a match slot or as a bye) is on
  * `rosterPlayerIds` — a season's roster can change after a draft is generated or hand-edited (a
  * player removed from `season_players`), and a draft still referencing someone no longer on the
  * roster can't be played as scheduled, so it's treated as a structural violation rather than left
@@ -161,10 +161,9 @@ export function validateDraftIntegrity(weeks: DraftScheduleWeek[], rosterPlayerI
 }
 
 /** What a draft must cover before it can be confirmed. Stored per season
- * (`seasons.schedule_requirement`) so the editor, the confirm route and a generated plan all
- * apply the same rule. */
-/** Ordered strictest first: `strongestMetRequirement()` returns the first one a draft meets, and the
- * editor's select lists them in this order. */
+ * (`seasons.schedule_requirement`) so the editor, the confirm route and a generated plan all apply
+ * the same rule. Ordered strictest first: `strongestMetRequirement()` returns the first one a draft
+ * meets, and the editor's select lists them in this order. */
 export const COMPLETENESS_REQUIREMENTS = ['round-robin', 'every-pair-meets', 'none'] as const;
 export type CompletenessRequirement = (typeof COMPLETENESS_REQUIREMENTS)[number];
 
@@ -298,10 +297,7 @@ export function strongestMetRequirement(weeks: DraftScheduleWeek[], rosterPlayer
 
 function gameCountWarningFor(weeks: DraftScheduleWeek[], rosterPlayerIds: number[]): GameCountWarning | null {
   if (rosterPlayerIds.length === 0) return null;
-  const counts = countAppearances(
-    weeks.flatMap((w) => w.matches),
-    new Map(rosterPlayerIds.map((id) => [id, 0])),
-  );
+  const counts = countAppearances(weeks.flatMap((w) => w.matches), zeroCounts(rosterPlayerIds));
   const rosterCounts = rosterPlayerIds.map((id) => ({ id, count: counts.get(id)! }));
   const min = Math.min(...rosterCounts.map((c) => c.count));
   const max = Math.max(...rosterCounts.map((c) => c.count));
