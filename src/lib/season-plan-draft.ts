@@ -34,3 +34,10 @@ export function planToDraftWeeks(plan: FormatPlan): DraftScheduleWeek[] {
     };
   });
 }
+
+/** The draft weeks of one stage of `plan` (`stageIndex` 0 = the first): what a season stores at a
+ * time, since each later stage is planned from the real results of the one before it. */
+export function stageDraftWeeks(plan: FormatPlan, stageIndex: number): DraftScheduleWeek[] {
+  const { firstWeek, lastWeek } = plan.stages[stageIndex];
+  return planToDraftWeeks(plan).filter((w) => w.week_number >= firstWeek && w.week_number <= lastWeek);
+}

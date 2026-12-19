@@ -13,8 +13,8 @@ import { parseRouteId } from '@/lib/util';
  * (`appendSeasonWeeks()`). `POST { commit? }`: the plan uses the format settings the season was
  * planned with (`seasons.format_settings`) and its planned stages (`seasons.format_stage_weeks`);
  * the stage it adds takes the weeks the settings leave. Without `commit` it returns the weeks and
- * writes nothing. Admin-only, and only for an `ACTIVE` regular
- * season that has stored settings.
+ * writes nothing. Admin-only, and only for an `ACTIVE` regular season that has
+ * stored settings.
  */
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const access = await requireAdminAccess();

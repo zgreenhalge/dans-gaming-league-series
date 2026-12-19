@@ -1,14 +1,14 @@
 /**
  * The Schedule Lab plan → season draft adapter: matches are numbered in play order, a group week's
- * two games become one pod, idle players become byes, the result passes the draft validators, and a
- * plan with divisions is refused.
+ * two games become one pod, idle players become byes, the result passes the draft validators, a plan
+ * with divisions numbers each match's division, and one stage's weeks can be taken on their own.
  *
  * Run:  npx vitest run src/lib/season-plan-draft.test.ts
  */
 
 import assert from 'node:assert/strict';
 import { formatPlanFor as planFor } from './test-support/formatPlanFixtures';
-import { planToDraftWeeks } from './season-plan-draft';
+import { planToDraftWeeks, stageDraftWeeks } from './season-plan-draft';
 import { strongestMetRequirement, validateDraftIntegrity } from './season-schedule-validation';
 import { test, report } from './test-support/miniTest';
 
@@ -65,6 +65,13 @@ async function main() {
     const divided = planToDraftWeeks(planFor(8, { divisions: 2 }));
     const used = new Set(divided.flatMap((w) => w.matches.map((m) => m.division)));
     assert.deepEqual([...used].sort(), [1, 2]);
+  });
+
+  await test('stageDraftWeeks: each stage\'s weeks, which together are the whole plan', async () => {
+    const plan = planFor(8, { weeks: 7, stages: 3 });
+    const stages = plan.stages.map((_, i) => stageDraftWeeks(plan, i));
+    assert.deepEqual(stages.map((weeks) => weeks.map((w) => w.week_number)), [[1, 2, 3], [4, 5], [6, 7]]);
+    assert.deepEqual(stages.flat(), planToDraftWeeks(plan));
   });
 
   report();

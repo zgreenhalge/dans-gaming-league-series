@@ -31,14 +31,13 @@ function parseRequirement(body: unknown): { ok: true; requirement: CompletenessR
  * (`season_players`) — `buildRosterSchedule()`'s output persisted into
  * `season_schedule_draft_weeks`/`_matches`. Admin-only, and only while the season is `UPCOMING`,
  * matching the window `SeasonRosterPanel` keeps the roster editable in — the draft is meant to be
- * generated once the roster is settled, then hand-edited, then confirmed. A body with `weeks` (draft
- * weeks built by `planToDraftWeeks()`) stores those instead of generating the round robin, after
- * `createSeasonScheduleDraftFromWeeks()` validates them; the optional `settings` those weeks were
- * planned with (`SeasonFormatSettings`) are stored on the season, which later plans its next stage
- * from them (`POST /api/seasons/[id]/schedule/append`). An optional `requirement`
- * (`round-robin`, `every-pair-meets` or `none`) is stored with the draft. Always a full regenerate;
- * there's no partial/reset-remaining mode yet since that depends on confirm/materialize existing
- * first. Refuses with 409 once the season's schedule has already been confirmed
+ * generated once the roster is settled, then hand-edited, then confirmed. A body with `weeks` (a
+ * Schedule Lab plan's first stage, from `stageDraftWeeks()`) stores those instead of generating the
+ * round robin, after `createSeasonScheduleDraftFromWeeks()` validates them; the optional `settings`
+ * those weeks were planned with (`SeasonFormatSettings`) are stored on the season, which later plans
+ * its next stage from them (`POST /api/seasons/[id]/schedule/append`). An optional `requirement`
+ * (`round-robin`, `every-pair-meets` or `none`) is stored with the draft. Always a full regenerate.
+ * Refuses with 409 once the season's schedule has already been confirmed
  * (generateSeasonScheduleDraft()'s ScheduleAlreadyMaterializedError) — the UPCOMING check above
  * doesn't catch this, since confirming deliberately leaves season.status alone.
  */

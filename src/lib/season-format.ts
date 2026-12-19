@@ -861,10 +861,10 @@ export function buildFormatPlan(players: FormatPlayer[], settings: SeasonFormatS
   const issues = formatIssues(players.length, settings);
   const played = options.played;
   const playedStages = played?.stages ?? [];
-  const playedWeeks = playedStages.reduce((sum, stage) => sum + stage.weeks.length, 0);
+  const playedLengths = playedStages.map((stage) => stage.weeks.length);
   if (played && (playedStages.length < 1 || playedStages.length >= stageCount(settings))) {
     issues.push(`Played stages must be from 1 to ${stageCount(settings) - 1}.`);
-  } else if (played && settings.weeks - playedWeeks < stageCount(settings) - playedStages.length) {
+  } else if (played && settings.weeks - totalWeeks(playedLengths) < stageCount(settings) - playedStages.length) {
     issues.push('Every stage after the played ones needs at least one week.');
   }
   if (issues.length > 0) return { ok: false, issues };
@@ -884,8 +884,7 @@ export function buildFormatPlan(players: FormatPlayer[], settings: SeasonFormatS
   const stages: FormatStage[] = [];
   const weeks: FormatWeek[] = [];
   let firstWeek = 1;
-  const lengths = [...playedStages.map((stage) => stage.weeks.length), ...splitWeeks(settings.weeks - playedWeeks, stageCount(settings) - playedStages.length)];
-  for (const [h, stageWeeks] of lengths.entries()) {
+  for (const [h, stageWeeks] of stageLengths(settings, playedLengths).entries()) {
     let draftedBy: FormatStage['draftedBy'];
     let records: Map<number, FormatRecord> | null = null;
     let divisions: number[][];
