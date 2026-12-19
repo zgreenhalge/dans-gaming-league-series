@@ -7,10 +7,10 @@ export interface AutoCommitInput {
   quarantinePassed: boolean;
   /** Combined parser warning count (parseDemoFile + parseDemoSabremetrics). */
   warningCount: number;
-  /** Whether the match's starting side is trustworthy enough to auto-commit on. A regular-season
-   *  match needs its `skins_starting_side` actually STORED, not just demo-inferred; a gauntlet/knife
-   *  match's side is always demo-inferred (#137's self-derived score never has a stored side) and is
-   *  trusted on its own. The caller resolves which rule applies — this predicate only cares whether
+  /** Whether the match's starting side is trustworthy enough to auto-commit on. A match whose sides
+   *  are set before it needs its `skins_starting_side` actually STORED, not just demo-inferred; a
+   *  knife-round match's side (`playsKnifeRound()`) is known only from the demo until its score is
+   *  written, and is trusted on its own. The caller resolves which rule applies — this predicate only cares whether
    *  the side, however it was determined, is trustworthy. */
   sideTrusted: boolean;
   /** The match already has a confirmed score. Auto-commit never overwrites a played match — a

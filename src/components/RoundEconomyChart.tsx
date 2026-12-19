@@ -149,8 +149,8 @@ export default function RoundEconomyChart({
 
     // A side holds at most two players when every side resolved — each gets its own color (see
     // `playerColor()`), keyed by which one is seen first for that side. When side resolution
-    // fails for the whole roster (e.g. a gauntlet/knife match with no stored
-    // `skins_starting_side` — teamSides is {shirts: null, skins: null} in that case), every
+    // fails for the whole roster (e.g. a match whose `skins_starting_side` isn't known —
+    // teamSides is {shirts: null, skins: null} in that case), every
     // player collapses into the one shared "null" bucket, so seenCount can climb past 1;
     // PLAYER_DASH is indexed with a clamp below for exactly that case.
     const seenPerSide = new Map<string, number>();

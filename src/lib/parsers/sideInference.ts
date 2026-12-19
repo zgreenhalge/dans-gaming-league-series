@@ -3,8 +3,8 @@ import { DEFAULT_OT_ROUNDS_PER_HALF, sideForRealRound } from './roundSides';
 
 // Infer skins' starting side (the round-1 anchor `buildRoundSides` needs) directly
 // from the demo, instead of relying on a stored `skins_starting_side`. The demo is
-// ground truth for who was on which side, so this lets gauntlet/knife matches — which
-// have no stored side — self-derive their score + stats with no manual entry.
+// ground truth for who was on which side, so this lets a knife-round match — whose side
+// isn't stored until its score is — self-derive its score + stats with no manual entry.
 //
 // Precedence (decided with the user): a *stored* side always wins (it was entered for
 // a reason); the demo only fills the gap when nothing is stored, and a stored-vs-demo

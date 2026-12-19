@@ -206,11 +206,9 @@ export function buildReplay(input: BuildReplayInput): BuildReplayResult {
   ) as (PlayerDeathRow & Record<string, unknown>)[];
   const midairByTickSteam = collectMidairAttackers(demoBuffer, deathRows);
 
-  // --- Starting side: stored wins; fall back to inferring it from the demo (the round-1
-  // anchor gauntlet/knife matches have no stored value for) — same as parseDemoFile()/
-  // parseDemoSabremetrics(), which this previously diverged from: a gauntlet match's
-  // skins_starting_side is never stored, so without this fallback every gauntlet replay
-  // silently came back with zero rounds ("Starting side unknown" / "No live rounds found").
+  // --- Starting side: stored wins; otherwise infer it from the demo (a knife-round match has no
+  // stored side until its score is written) — same as parseDemoFile()/parseDemoSabremetrics().
+  // Without the fallback, an unscored knife-round replay would find no live rounds.
   const matchStartTick = findMatchStartTick(demoBuffer);
   const liveRoundEnds = filterLiveRoundEnds(roundEndRows, matchStartTick);
   const { effectiveSide, otRoundsPerHalf, disagreementWarning } = resolveStartingSide(

@@ -31,7 +31,7 @@ import { getPlayersById } from '@/lib/queries';
 import { FeatureMatchBanner } from '@/components/FeatureMatch';
 import { SchedulingOverlapBanner } from '@/components/SchedulingOverlapBanner';
 import { findScheduleCollision } from '@/lib/server-schedule-collision';
-import { isVetoComplete, isVetoWindowOpen, vetoWindowOpensAt, effectivePickedMap, effectiveSkinsStartingSide } from '@/lib/veto';
+import { isVetoComplete, isVetoWindowOpen, vetoWindowOpensAt, effectivePickedMap } from '@/lib/veto';
 import { RefreshAt } from '@/components/RefreshAt';
 import SectionLabel from '@/components/SectionLabel';
 
@@ -173,7 +173,7 @@ export default async function MatchPage({
   const mvpPlayerId = matchMvpPlayerId(stats, played);
 
   const shirtsWon = score ? score.shirts > score.skins : false;
-  const skinsStartingSide = effectiveSkinsStartingSide(match);
+  const skinsStartingSide = match.skins_starting_side;
   const shirtsF = shirtsFaction(skinsStartingSide);
   const skinsF: Faction = skinsStartingSide;
 
