@@ -119,8 +119,9 @@ see [`season-lifecycle.md`](./season-lifecycle.md).
   `pick` (a regular-season match: the team that didn't pick the map picks its side in the veto),
   `knife` (a gauntlet match, or a scrim whose lobby chose a knife round) or `preset` (a scrim lobby's
   set or random side). A picked side is stored by the veto route and a preset one by
-  `applyScrimSideChoice()` as the match starts; a knife round's is stored by `writeMatchScore()` from
-  the scored `round_history` (`skinsSideFromRoundHistory()`). Anything that depends on how the sides
+  `applyScrimSideChoice()` as the match starts; `writeMatchScore()` stores the side the scored
+  `round_history` shows (`skinsSideFromRoundHistory()`) with every score, which is how a knife round's
+  side is known (a demo parse anchors on a picked or preset side, so that side is unchanged). Anything that depends on how the sides
   were decided — the server's `map_sides`, whether a replay includes the knife round, demo
   auto-commit's `sideTrusted`, and the "side chosen" stats (`chosenSide()`, which counts only a
   `pick`) — goes through `sideSelection()`, so changing how a kind of match picks its sides is a

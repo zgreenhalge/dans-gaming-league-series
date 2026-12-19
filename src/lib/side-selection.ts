@@ -38,7 +38,7 @@ export interface SideSelectionMatch {
 export function sideSelection(m: SideSelectionMatch): SideSelection {
   if (m.scrim_side_choice != null) return m.scrim_side_choice === 'knife' ? { method: 'knife' } : { method: 'preset' };
   if (m.is_gauntlet) return { method: 'knife' };
-  return { method: 'pick', chooser: m.skins_pick != null ? 'SHIRTS' : 'SKINS' };
+  return { method: 'pick', chooser: m.shirts_pick != null ? 'SKINS' : 'SHIRTS' };
 }
 
 /** Whether `m` opens with a knife round on the server — the one case where the starting side is

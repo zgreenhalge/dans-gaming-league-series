@@ -354,30 +354,23 @@ export async function writeMatchScore(
   const roundHistory = sanitizeRoundHistory(round_history);
 
   const finalScore = `${shirts}-${skins}`;
+  // The scored round history shows the side SKINS actually started on, so it is stored with the score:
+  // this is how a knife round's side is known, and a corrected score corrects it. A side set before
+  // the match is the one the parser anchored the round history on, so it is unchanged (see
+  // src/lib/side-selection.ts).
+  const demoSide = skinsSideFromRoundHistory(roundHistory);
   const { error: matchErr } = await supabaseAdmin
     .from('matches')
     .update({
       final_score: finalScore,
       round_history: roundHistory,
+      ...(demoSide ? { skins_starting_side: demoSide } : {}),
       ...(Number.isInteger(ot_rounds_per_half) && (ot_rounds_per_half as number) > 0
         ? { ot_rounds_per_half }
         : {}),
     })
     .eq('id', matchId);
   if (matchErr) return { ok: false, error: matchErr.message, status: 500 };
-
-  // A knife round leaves the starting side to the demo: fill it from the round history, so
-  // `skins_starting_side` is `null` only while the side isn't known. A side set before the match is
-  // kept (see src/lib/side-selection.ts).
-  const demoSide = skinsSideFromRoundHistory(roundHistory);
-  if (demoSide) {
-    const { error: sideErr } = await supabaseAdmin
-      .from('matches')
-      .update({ skins_starting_side: demoSide })
-      .eq('id', matchId)
-      .is('skins_starting_side', null);
-    if (sideErr) return { ok: false, error: sideErr.message, status: 500 };
-  }
 
   // Normally a no-op: the demo-ingest/replay-extract pipeline already cleared this row once the demo
   // landed, well before any demo-backed score reaches here. This is the fallback for a score confirmed

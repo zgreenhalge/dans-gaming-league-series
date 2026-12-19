@@ -334,7 +334,7 @@ export function aggregatePerSideStats(
 
 // ─── Player-perspective stat interfaces & aggregators ───────────────────────
 
-export interface PlayerMatchInput extends VetoFields {
+export interface PlayerMatchInput extends VetoFields, SideSelectionMatch {
   match_id: number;
   map: string | null;
   faction: 'SHIRTS' | 'SKINS';
@@ -474,8 +474,7 @@ export function aggregatePlayerSideStats(
       bucket.roundsPlayed += m.rounds_played;
     }
 
-    const playerTeamChoseSide = m.faction === 'SHIRTS' ? m.skins_pick != null : m.shirts_pick != null;
-    if (playerTeamChoseSide) bucket.numTimesPicked++;
+    if (chosenSide(m)?.chooser === m.faction) bucket.numTimesPicked++;
   }
 
   return [

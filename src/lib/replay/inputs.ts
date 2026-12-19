@@ -16,6 +16,7 @@ export const DEFAULT_TARGET_WIN_ROUNDS = 13;
 
 export interface ReplayInputs {
   map: string;
+  /** The stored side SKINS start on — `null` for a knife-round match, whose side the demo decides. */
   skinsSide: Side | null;
   targetWinRounds: number;
   roster: RosterEntry[];
@@ -90,7 +91,9 @@ export async function getReplayInputs(
 
   return {
     map: effectivePickedMap(match) ?? '',
-    skinsSide: match.skins_starting_side,
+    // A knife round's side comes from the demo every time it is parsed, so a re-parse never anchors on
+    // the side an earlier score stored.
+    skinsSide: knifeRound ? null : match.skins_starting_side,
     targetWinRounds,
     roster,
     knifeRound,

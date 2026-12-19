@@ -19,6 +19,7 @@ import {
   aggregatePlayerMapStats,
   aggregateMapIndexStats,
   aggregatePerSideStats,
+  aggregatePlayerSideStats,
   type MatchPickBanInput,
   type PlayerMatchInput,
   type RoundOutcome,
@@ -206,6 +207,7 @@ function playerMatch(opts: Partial<PlayerMatchInput>): PlayerMatchInput {
     skins_starting_side: null,
     shirts_pick: null,
     skins_pick: null,
+    is_gauntlet: false,
     is_win: false,
     rounds_won: 0,
     rounds_played: 0,
@@ -414,6 +416,17 @@ test('aggregateMapIndexStats: seasonsPlayed counts distinct regular-season numbe
   ];
   const out = aggregateMapIndexStats(maps, seasonSelectionPredicate('all', new Map(), false, false));
   assert.equal(out.get('palais')!.seasonsPlayed, 2); // Season 1 and Season 2 (gauntlet excluded, filter ignored)
+});
+
+test('aggregatePlayerSideStats: a side counts as picked only when the player\'s team picked it in the veto', () => {
+  const [ct] = aggregatePlayerSideStats([
+    // Regular season: SHIRTS picked the map, SKINS picked CT.
+    playerMatch({ faction: 'SKINS', shirts_pick: 'Palais', skins_starting_side: 'CT' }),
+    // Gauntlet: a knife round put SKINS on CT, so no team picked it.
+    playerMatch({ faction: 'SKINS', shirts_pick: 'Palais', skins_starting_side: 'CT', is_gauntlet: true }),
+  ]);
+  assert.equal(ct.played, 2);
+  assert.equal(ct.numTimesPicked, 1);
 });
 
 report();
