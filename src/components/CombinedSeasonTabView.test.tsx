@@ -107,6 +107,8 @@ function baseProps() {
     leaderboard: [leaderboardRow()],
     seasonStartDate: null,
     seasonStatus: 'ACTIVE',
+    vetoFormat: 'regular',
+    gauntletVetoFormat: 'gauntlet',
     gauntletBracketShape: [],
     gauntletStatus: 'ACTIVE',
     gauntletStarted: false,

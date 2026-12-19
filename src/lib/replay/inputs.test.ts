@@ -15,8 +15,8 @@ import { test, report } from '../test-support/miniTest';
 function buildDb(): FakeDb {
   return {
     seasons: [
-      { id: 1, target_win_rounds: 13, is_gauntlet: false },
-      { id: 2, target_win_rounds: 16, is_gauntlet: true },
+      { id: 1, target_win_rounds: 13, is_gauntlet: false, veto_format: 'regular' },
+      { id: 2, target_win_rounds: 16, is_gauntlet: true, veto_format: 'gauntlet' },
     ],
     weeks: [
       { id: 10, season_id: 1 },

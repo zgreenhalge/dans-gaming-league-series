@@ -23,6 +23,8 @@ export default function CombinedSeasonTabView({
   leaderboard,
   seasonStartDate,
   seasonStatus,
+  vetoFormat,
+  gauntletVetoFormat,
   mapPool,
   gauntletBracketShape,
   gauntletStatus,
@@ -40,6 +42,9 @@ export default function CombinedSeasonTabView({
   leaderboard: LeaderboardRowWithId[];
   seasonStartDate: string | null;
   seasonStatus: string;
+  /** The regular season's and the gauntlet's pick/ban formats (`seasons.veto_format`). */
+  vetoFormat: string;
+  gauntletVetoFormat: string;
   /** The regular season's map pool — feeds the Bans/No-picks columns in the Maps & Sides tab. */
   mapPool?: string[] | null;
   gauntletBracketShape: BracketPod[];
@@ -213,6 +218,7 @@ export default function CombinedSeasonTabView({
             schedule={regularData.schedule}
             seasonStartDate={seasonStartDate}
             seasonStatus={seasonStatus}
+            vetoFormat={vetoFormat}
             mapPool={mapPool}
             gauntletBracketShape={gauntletBracketShape}
             currentPlayerId={currentPlayerId}
@@ -253,6 +259,7 @@ export default function CombinedSeasonTabView({
             bracketShape={gauntletBracketShape}
             seedNames={seedNames}
             seasonStatus={gauntletStatus}
+            vetoFormat={gauntletVetoFormat}
             currentPlayerId={currentPlayerId}
             h2hData={gauntletData.h2hData}
             subStyle

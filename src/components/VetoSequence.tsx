@@ -9,25 +9,8 @@ import { useMapLookup } from './MapContext';
 import { SIDE_ICON } from './icons/SideIcons';
 import type { Match } from '@/lib/types';
 import ErrorText from '@/components/ErrorText';
-import { effectivePickedMap } from '@/lib/veto';
+import { effectivePickedMap, vetoFormat, vetoStep } from '@/lib/veto';
 import { routeError } from '@/lib/util';
-
-const REGULAR_STEPS = [
-  { field: 'shirts_ban', label: 'Shirts ban', type: 'ban' },
-  { field: 'skins_ban1', label: 'Skins ban', type: 'ban' },
-  { field: 'skins_ban2', label: 'Skins ban', type: 'ban' },
-  { field: 'shirts_pick', label: 'Shirts pick', type: 'pick' },
-  { field: 'skins_starting_side', label: 'Skins start', type: 'side' },
-] as const;
-
-// Gauntlet = playoffs — see docs/glossary.md's Gauntlet entry.
-// Simultaneous: either player fills either of their faction's two slots, in this display order
-const GAUNTLET_STEPS = [
-  { field: 'shirts_ban', label: 'Shirts ban', type: 'ban' },
-  { field: 'skins_ban1', label: 'Skins ban', type: 'ban' },
-  { field: 'shirts_ban2', label: 'Shirts ban', type: 'ban' },
-  { field: 'skins_ban2', label: 'Skins ban', type: 'ban' },
-] as const;
 
 type StepField =
   | 'shirts_ban'
@@ -65,12 +48,13 @@ interface Props {
   match: Match;
   mapPool: string[] | null;
   canVeto: boolean;
-  isGauntlet: boolean;
+  /** The season's pick/ban format (`seasons.veto_format`, a `VETO_FORMATS` name). */
+  vetoFormatName: string;
   playerFaction: 'SHIRTS' | 'SKINS' | null;
   isAdmin: boolean;
 }
 
-export default function VetoSequence({ match, mapPool, canVeto, isGauntlet, playerFaction, isAdmin }: Props) {
+export default function VetoSequence({ match, mapPool, canVeto, vetoFormatName, playerFaction, isAdmin }: Props) {
   const router = useRouter();
   const mapLookup = useMapLookup();
   const [isPending, startTransition] = useTransition();
@@ -88,7 +72,8 @@ export default function VetoSequence({ match, mapPool, canVeto, isGauntlet, play
     router.refresh(),
   );
 
-  const steps = isGauntlet ? GAUNTLET_STEPS : REGULAR_STEPS;
+  const format = vetoFormat(vetoFormatName);
+  const steps = format.steps;
 
   const side = match.skins_starting_side;
   const sideCls =
@@ -110,7 +95,7 @@ export default function VetoSequence({ match, mapPool, canVeto, isGauntlet, play
     return optimisticFields.has(field) ? optimisticFields.get(field)! : getFieldValue(match, field);
   }
 
-  // For non-gauntlet: the first unfilled step in sequence order (excluding optimistically submitted fields)
+  // For a sequential format: the first unfilled step in order (excluding optimistically submitted fields)
   const sequenceNextField = steps.find((s) => {
     const f = s.field as StepField;
     return displayValue(f) === null;
@@ -118,17 +103,15 @@ export default function VetoSequence({ match, mapPool, canVeto, isGauntlet, play
 
   function isMyFaction(field: StepField): boolean {
     if (!playerFaction) return false;
-    const fieldFaction = field.startsWith('shirts_') ? 'SHIRTS' : 'SKINS';
-    return fieldFaction === playerFaction;
+    return vetoStep(format, field)?.faction === playerFaction;
   }
 
-  // Whether the viewer could fill this still-empty field. Gauntlet bans are simultaneous and shared
-  // per faction — either player (or admin) may fill any of their faction's open slots, in any order,
-  // right up until the 4th ban locks in the auto-picked map; a regular-season pick/ban is strictly
-  // sequential, one team-wide slot at a time.
+  // Whether the viewer could fill this still-empty field. In an `open` format either player on a faction
+  // (or an admin) may fill any of their faction's open steps, in any order; a `sequential` one is filled
+  // one team-wide step at a time.
   function isFillable(field: StepField): boolean {
     if (!canVeto || displayValue(field) !== null) return false;
-    if (!isGauntlet && field !== sequenceNextField) return false;
+    if (format.order === 'sequential' && field !== sequenceNextField) return false;
     return isAdmin || isMyFaction(field);
   }
 
@@ -145,19 +128,19 @@ export default function VetoSequence({ match, mapPool, canVeto, isGauntlet, play
     return isAdmin || isMyFaction(field);
   }
 
-  function tileCls(step: { field: string; type: string }, val: string | null, isNext: boolean) {
+  function tileCls(step: { field: string; kind: string }, val: string | null, isNext: boolean) {
     const clickable = isNext || (val !== null && isOverwritable(step.field as StepField));
     if (val !== null) {
-      if (step.type === 'side') return `${sideCls}${clickable ? ' cursor-pointer' : ''}`;
-      if (step.type === 'pick') return `${pickCls}${clickable ? ' cursor-pointer' : ''}`;
+      if (step.kind === 'side') return `${sideCls}${clickable ? ' cursor-pointer' : ''}`;
+      if (step.kind === 'pick') return `${pickCls}${clickable ? ' cursor-pointer' : ''}`;
       return `${lockedBanCls}${clickable ? ' cursor-pointer' : ''}`;
     }
     if (isNext) return `${nextCls} cursor-pointer`;
     return pendingCls;
   }
 
-  // Gauntlet: show auto-picked map tile
-  const autoPickedMap = isGauntlet ? effectivePickedMap(match) : null;
+  // An auto-pick format shows the map its bans leave as a tile of its own
+  const autoPickedMap = format.autoPick ? effectivePickedMap(match) : null;
 
   async function submitVeto(field: StepField, value: string | null) {
     setError(null);
@@ -235,7 +218,7 @@ export default function VetoSequence({ match, mapPool, canVeto, isGauntlet, play
             const val = displayValue(s.field as StepField);
             const isNext = isFillable(s.field as StepField);
             const isActive = activeField === s.field;
-            const banImg = s.type === 'ban' && val ? (mapLookup[mapSlug(val)]?.image_url ?? null) : null;
+            const banImg = s.kind === 'ban' && val ? (mapLookup[mapSlug(val)]?.image_url ?? null) : null;
             return (
               <span key={s.field} className="flex items-center gap-1 flex-1 min-w-[88px]">
                 {i > 0 && (
@@ -272,12 +255,12 @@ export default function VetoSequence({ match, mapPool, canVeto, isGauntlet, play
                       {s.label}
                       {isYourTurn(s.field as StepField) && (
                         <span className="ml-auto text-[var(--color-accent-amber-strong)] text-[8px] font-bold tracking-wide">
-                          {s.type === 'pick' ? 'YOUR PICK' : s.type === 'side' ? 'YOUR SIDE' : 'YOUR BAN'}
+                          {s.kind === 'pick' ? 'YOUR PICK' : s.kind === 'side' ? 'YOUR SIDE' : 'YOUR BAN'}
                         </span>
                       )}
                     </div>
                     <div className="val font-display text-[14px] font-semibold leading-tight flex items-center gap-1">
-                      {val && !canVeto && s.type !== 'side' ? (
+                      {val && !canVeto && s.kind !== 'side' ? (
                         <Link
                           href={`/maps/${mapSlug(val)}`}
                           onClick={(e) => e.stopPropagation()}
@@ -285,7 +268,7 @@ export default function VetoSequence({ match, mapPool, canVeto, isGauntlet, play
                         >
                           {toSentenceCase(val)}
                         </Link>
-                      ) : val && s.type === 'side' && (val === 'CT' || val === 'T') ? (
+                      ) : val && s.kind === 'side' && (val === 'CT' || val === 'T') ? (
                         (() => {
                           const SideIcon = SIDE_ICON[val];
                           return (
@@ -303,8 +286,8 @@ export default function VetoSequence({ match, mapPool, canVeto, isGauntlet, play
             );
           })}
 
-          {/* Auto-picked map tile for gauntlet */}
-          {isGauntlet && (
+          {/* Auto-picked map tile */}
+          {format.autoPick && (
             <span className="flex items-center gap-1 flex-1 min-w-[88px]">
               <span className="text-[var(--color-text-secondary)] text-sm shrink-0 font-mono">›</span>
               <div className={`flex-1 min-w-[88px] px-2.5 py-2 border ${autoPickedMap ? pickCls : pendingCls}`}>

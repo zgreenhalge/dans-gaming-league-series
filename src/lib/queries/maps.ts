@@ -36,6 +36,8 @@ export interface MapMatchRow {
   season_number: number | null;
   season_name: string;
   is_gauntlet: boolean;
+  /** The season's pick/ban format (`seasons.veto_format`). */
+  veto_format: string;
   final_score: string | null;
   pre_match_win_prob: number | null;
   shirts_stats: MapPlayerStat[];
@@ -122,6 +124,7 @@ export const getAllMatchesWithPickBan = persistentQuery('getAllMatchesWithPickBa
         season_number: extractSeasonNumber(season.name),
         season_name: season.name,
         is_gauntlet: season.is_gauntlet,
+        veto_format: season.veto_format,
         final_score: m.final_score,
         pre_match_win_prob: m.pre_match_win_prob,
         shirts_stats: roster.shirts,
@@ -155,7 +158,7 @@ type RawMatch = {
 };
 
 type RawWeek = { id: number; season_id: number; week_number: number };
-type RawSeason = { id: number; name: string; is_gauntlet: boolean; map_pool: string[] | null };
+type RawSeason = { id: number; name: string; is_gauntlet: boolean; veto_format: string; map_pool: string[] | null };
 
 /** `persistentQuery()`-wrapped so `getAllMatchesWithPickBan()`, `getMapIndex()`, and `getMapDetail()` share
  *  a single paginated read of `matches`/`seasons`, same reasoning as `getMapDetail`
@@ -176,7 +179,7 @@ const fetchMapRawData = persistentQuery('fetchMapRawData', async (): Promise<{
   return {
     matches,
     weeks: weekRowsFromLookup(weekLookup),
-    seasons: seasons.map(({ id, name, is_gauntlet, map_pool }): RawSeason => ({ id, name, is_gauntlet, map_pool })),
+    seasons: seasons.map(({ id, name, is_gauntlet, veto_format, map_pool }): RawSeason => ({ id, name, is_gauntlet, veto_format, map_pool })),
   };
 });
 
@@ -474,6 +477,7 @@ export const getMapDetail = persistentQuery('getMapDetail', async (slug: string)
         season_number: extractSeasonNumber(season.name),
         season_name: season.name,
         is_gauntlet: season.is_gauntlet,
+        veto_format: season.veto_format,
         final_score: m.final_score,
         pre_match_win_prob: m.pre_match_win_prob,
         shirts_stats: roster.shirts,

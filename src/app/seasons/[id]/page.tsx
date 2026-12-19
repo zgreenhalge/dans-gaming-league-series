@@ -201,6 +201,7 @@ export default async function SeasonPage({
                 bracketShape={bracketShape}
                 leaderboard={leaderboard}
                 seasonStatus={season.status}
+                vetoFormat={season.veto_format}
                 currentPlayerId={currentPlayerId}
                 h2hData={h2hData}
                 ehogRatings={ehogRatings}
@@ -361,6 +362,8 @@ export default async function SeasonPage({
                 mapPool={season.map_pool}
                 gauntletBracketShape={gauntletBracketShape}
                 gauntletStatus={linkedGauntlet.status}
+                vetoFormat={season.veto_format}
+                gauntletVetoFormat={linkedGauntlet.veto_format}
                 gauntletStarted={gauntletSeasonProgress.started}
                 currentPlayerId={currentPlayerId}
                 isAdmin={isAdmin}
@@ -381,6 +384,7 @@ export default async function SeasonPage({
                   schedule={initialLightData.data.schedule}
                   seasonStartDate={season.start_date}
                   seasonStatus={season.status}
+                  vetoFormat={season.veto_format}
                   mapPool={season.map_pool}
                   currentPlayerId={currentPlayerId}
                   h2hData={initialLightData.data.h2hData}

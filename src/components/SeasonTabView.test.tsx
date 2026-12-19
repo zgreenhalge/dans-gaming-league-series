@@ -50,6 +50,7 @@ describe('SeasonTabView — tab state', () => {
         schedule={[week(1, 1), week(2, 2)]}
         seasonStartDate={null}
         seasonStatus="ACTIVE"
+        vetoFormat="regular"
         currentPlayerId={null}
         h2hData={EMPTY_H2H}
       />,
@@ -65,6 +66,7 @@ describe('SeasonTabView — tab state', () => {
         schedule={[week(1, 1)]}
         seasonStartDate={null}
         seasonStatus="ACTIVE"
+        vetoFormat="regular"
         currentPlayerId={null}
         h2hData={EMPTY_H2H}
       />,
@@ -89,6 +91,7 @@ describe('SeasonTabView — expand/collapse writes to the URL', () => {
         schedule={[week(1, 1), week(2, 2)]}
         seasonStartDate={null}
         seasonStatus="ACTIVE"
+        vetoFormat="regular"
         currentPlayerId={null}
         h2hData={EMPTY_H2H}
       />,
@@ -109,6 +112,7 @@ describe('SeasonTabView — expand/collapse writes to the URL', () => {
         schedule={[week(1, 1), week(2, 2)]}
         seasonStartDate={null}
         seasonStatus="ACTIVE"
+        vetoFormat="regular"
         currentPlayerId={null}
         h2hData={EMPTY_H2H}
       />,
@@ -129,6 +133,7 @@ describe('SeasonTabView — expand/collapse writes to the URL', () => {
         schedule={[week(1, 1), week(2, 2), week(3, 3)]}
         seasonStartDate={null}
         seasonStatus="ACTIVE"
+        vetoFormat="regular"
         currentPlayerId={null}
         h2hData={EMPTY_H2H}
       />,
@@ -147,6 +152,7 @@ describe('SeasonTabView — expand/collapse writes to the URL', () => {
         schedule={[week(1, 1), week(2, 2), week(3, 3)]}
         seasonStartDate={null}
         seasonStatus="ACTIVE"
+        vetoFormat="regular"
         currentPlayerId={null}
         h2hData={EMPTY_H2H}
       />,
@@ -164,6 +170,7 @@ describe('SeasonTabView — expand/collapse writes to the URL', () => {
         schedule={[week(1, 1), week(2, 2), week(3, 3)]}
         seasonStartDate={null}
         seasonStatus="ACTIVE"
+        vetoFormat="regular"
         currentPlayerId={null}
         h2hData={EMPTY_H2H}
       />,
@@ -183,6 +190,7 @@ describe('SeasonTabView — expand/collapse writes to the URL', () => {
         schedule={[week(1, 1), week(2, 2)]}
         seasonStartDate={null}
         seasonStatus="ACTIVE"
+        vetoFormat="regular"
         currentPlayerId={7}
         h2hData={EMPTY_H2H}
       />,
@@ -207,6 +215,7 @@ describe('SeasonTabView — expand/collapse writes to the URL', () => {
         schedule={[week(1, 1)]}
         seasonStartDate={null}
         seasonStatus="ACTIVE"
+        vetoFormat="regular"
         currentPlayerId={null}
         h2hData={EMPTY_H2H}
       />,
@@ -229,6 +238,7 @@ describe('SeasonTabView — expand/collapse writes to the URL', () => {
         schedule={[week(1, 1)]}
         seasonStartDate={null}
         seasonStatus="ACTIVE"
+        vetoFormat="regular"
         currentPlayerId={null}
         h2hData={EMPTY_H2H}
       />,
@@ -248,6 +258,7 @@ describe('SeasonTabView — week/round deep link', () => {
         schedule={[week(1, 1), week(2, 2)]}
         seasonStartDate={null}
         seasonStatus="ACTIVE"
+        vetoFormat="regular"
         currentPlayerId={null}
         h2hData={EMPTY_H2H}
       />,
@@ -265,6 +276,7 @@ describe('SeasonTabView — week/round deep link', () => {
         bracketShape={[]}
         leaderboard={[leaderboardRow()]}
         seasonStatus="ACTIVE"
+        vetoFormat="gauntlet"
         currentPlayerId={null}
         h2hData={EMPTY_H2H}
       />,
@@ -307,6 +319,7 @@ describe('SeasonTabView — week/round deep link', () => {
         bracketShape={[pendingPod]}
         leaderboard={[leaderboardRow()]}
         seasonStatus="ACTIVE"
+        vetoFormat="gauntlet"
         currentPlayerId={5}
         h2hData={EMPTY_H2H}
       />,
@@ -329,6 +342,7 @@ describe('SeasonTabView — week/round deep link', () => {
         bracketShape={[finalPod]}
         leaderboard={[leaderboardRow()]}
         seasonStatus="ACTIVE"
+        vetoFormat="gauntlet"
         currentPlayerId={null}
         h2hData={EMPTY_H2H}
       />,
@@ -372,6 +386,7 @@ describe('SeasonTabView — week/round deep link', () => {
         bracketShape={[finalPod]}
         leaderboard={[leaderboardRow({ player_id: 1 }), leaderboardRow({ player_id: 2, player_name: 'Bob' })]}
         seasonStatus="ACTIVE"
+        vetoFormat="gauntlet"
         currentPlayerId={null}
         h2hData={EMPTY_H2H}
       />,
@@ -392,6 +407,7 @@ describe('SeasonTabView — H2H pair writes to the URL', () => {
         schedule={[week(1, 1)]}
         seasonStartDate={null}
         seasonStatus="ACTIVE"
+        vetoFormat="regular"
         currentPlayerId={null}
         h2hData={h2hDataWithDuo()}
       />,

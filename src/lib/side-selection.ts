@@ -5,15 +5,18 @@
 // a knife round leaves it to the demo, and `writeMatchScore()` fills it from the scored match's
 // `round_history`.
 //
-// *How* the sides were decided is not stored: `sideSelection()` works it out from the kind of match.
-// Every reader that needs that answer — the server config, replays, demo auto-commit, the "side
-// chosen" stats — asks `sideSelection()` rather than reading match kind or a `null` side itself, so
-// changing how any kind of match picks its sides is a change to `sideSelection()` alone.
+// *How* the sides were decided is not stored on the match: `sideSelection()` works it out from a
+// scrim match's lobby choice, or a league match's season veto format (`VETO_FORMATS`, src/lib/veto.ts),
+// whose `side` step, when it has one, names the faction that picks. Every reader that needs that
+// answer — the server config, replays, demo auto-commit, the "side chosen" stats — asks
+// `sideSelection()` rather than reading match kind or a `null` side itself, so a new way of picking
+// sides is a new veto format or lobby choice, with no reader to change.
 
 import type { RoundHistoryEntry } from './types';
 import type { Side } from './replay/types';
 import type { ScrimSideChoice } from './scrim-matches';
 import { oppositeSide } from './parsers/roundSides';
+import { vetoFormat } from './veto';
 
 export type SideSelection =
   /** A team picks its starting side as a step of the pick/ban. */
@@ -24,21 +27,19 @@ export type SideSelection =
   | { method: 'preset' };
 
 export interface SideSelectionMatch {
-  /** The match's season is a gauntlet. `false` for a scrim match, which has no season. */
-  is_gauntlet: boolean;
+  /** A league match's season veto format (`seasons.veto_format`); `null` for a scrim match. */
+  veto_format: string | null;
   /** A scrim match's lobby choice; absent or `null` for every league match. */
   scrim_side_choice?: ScrimSideChoice | null;
-  shirts_pick: string | null;
-  skins_pick: string | null;
 }
 
-/** How `m`'s starting sides are decided. A scrim match follows its lobby choice, a gauntlet match
- *  plays a knife round, and in a regular-season match the team that didn't pick the map picks its
- *  side (SKINS, in the current veto order — see docs/glossary.md's Veto entry). */
+/** How `m`'s starting sides are decided. A scrim match follows its lobby choice. A league match whose
+ *  veto format has a `side` step has that step's faction pick; a format without one leaves the side to
+ *  a knife round. */
 export function sideSelection(m: SideSelectionMatch): SideSelection {
   if (m.scrim_side_choice != null) return m.scrim_side_choice === 'knife' ? { method: 'knife' } : { method: 'preset' };
-  if (m.is_gauntlet) return { method: 'knife' };
-  return { method: 'pick', chooser: m.shirts_pick != null ? 'SKINS' : 'SHIRTS' };
+  const sideStep = m.veto_format ? vetoFormat(m.veto_format).steps.find((s) => s.kind === 'side') : undefined;
+  return sideStep ? { method: 'pick', chooser: sideStep.faction } : { method: 'knife' };
 }
 
 /** Whether `m` opens with a knife round on the server — the one case where the starting side is

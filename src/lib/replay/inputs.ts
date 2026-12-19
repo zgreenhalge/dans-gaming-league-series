@@ -34,7 +34,7 @@ export async function getReplayInputs(
   const [{ data: matchRow, error: matchErr }, { data: matchStats }] = await Promise.all([
     supabaseAdmin
       .from('matches')
-      .select('id, shirts_pick, skins_pick, skins_starting_side, scheduled_at, scrim_side_choice, weeks(seasons(target_win_rounds, is_gauntlet))')
+      .select('id, shirts_pick, skins_pick, skins_starting_side, scheduled_at, scrim_side_choice, weeks(seasons(target_win_rounds, veto_format))')
       .eq('id', matchId)
       .maybeSingle(),
     supabaseAdmin
@@ -58,9 +58,9 @@ export async function getReplayInputs(
   const weeksArr = Array.isArray(match.weeks) ? match.weeks : [match.weeks];
   const firstWeek = weeksArr[0] as { seasons: unknown } | undefined;
   const seasonsArr = Array.isArray(firstWeek?.seasons) ? firstWeek!.seasons : [firstWeek?.seasons];
-  const firstSeason = seasonsArr[0] as { target_win_rounds?: number; is_gauntlet?: boolean } | undefined;
+  const firstSeason = seasonsArr[0] as { target_win_rounds?: number; veto_format?: string } | undefined;
   const targetWinRounds = firstSeason?.target_win_rounds ?? DEFAULT_TARGET_WIN_ROUNDS;
-  const knifeRound = playsKnifeRound({ ...match, is_gauntlet: firstSeason?.is_gauntlet ?? false });
+  const knifeRound = playsKnifeRound({ scrim_side_choice: match.scrim_side_choice, veto_format: firstSeason?.veto_format ?? null });
 
   const allStats = (matchStats ?? []) as { player_id: number; faction: string }[];
   const playerIds = allStats.map((s) => s.player_id);

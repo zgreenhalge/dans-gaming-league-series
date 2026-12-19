@@ -67,7 +67,7 @@ function baseProps(overrides: Partial<ComponentProps<typeof VetoSequence>> = {})
     match: baseMatch(),
     mapPool: ['Foroglio', 'Vertigo', 'Cobblestone'],
     canVeto: true,
-    isGauntlet: false,
+    vetoFormatName: 'regular',
     playerFaction: 'SHIRTS',
     isAdmin: false,
     ...overrides,
