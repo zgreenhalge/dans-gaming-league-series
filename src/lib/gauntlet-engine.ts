@@ -648,6 +648,7 @@ async function createGauntletSeasonRow(
     .insert({
       name: gauntletName,
       is_gauntlet: true,
+      veto_format: 'gauntlet',
       status: 'ACTIVE',
       start_date: opts.startDate ?? null,
       target_win_rounds: regularSeason.target_win_rounds,
