@@ -48,6 +48,7 @@ function historyRow(overrides: Partial<PlayerHistoryRow> = {}): PlayerHistoryRow
     season_number: 1,
     season_name: 'Season 1',
     is_gauntlet: false,
+    veto_format: 'regular',
     map: 'de_dust2',
     final_score: '13-9',
     pre_match_win_prob: null,

@@ -31,7 +31,7 @@ function buildDb(overrides: Partial<{ match: FakeDb['matches'][number] }> = {}):
       },
     ],
     weeks: [{ id: 1, season_id: 1 }],
-    seasons: [{ id: 1, target_win_rounds: 13, is_gauntlet: false }],
+    seasons: [{ id: 1, target_win_rounds: 13, is_gauntlet: false, veto_format: 'regular' }],
     player_match_stats: [
       { match_id: 500, player_id: 10, faction: 'SHIRTS' },
       { match_id: 500, player_id: 11, faction: 'SKINS' },
@@ -91,7 +91,7 @@ async function main() {
 
   await test('map_sides: a gauntlet match plays a knife round even once its side is stored, with no warning', async () => {
     const db = buildDb({ match: { skins_starting_side: 'T' } });
-    db.seasons = [{ id: 1, target_win_rounds: 13, is_gauntlet: true }];
+    db.seasons = [{ id: 1, target_win_rounds: 13, is_gauntlet: true, veto_format: 'gauntlet' }];
     const { config, warnings } = await buildMatchzyConfig(createFakeSupabaseClient(db), 500);
     assert.deepEqual(config.map_sides, ['knife']);
     assert.ok(!warnings.some((w) => /skins_starting_side/.test(w)), warnings.join('; '));

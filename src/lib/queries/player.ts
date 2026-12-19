@@ -19,6 +19,8 @@ export interface PlayerHistoryRow extends PlayerMatchStat {
   season_number: number | null;
   season_name: string;
   is_gauntlet: boolean;
+  /** The season's pick/ban format (`seasons.veto_format`). */
+  veto_format: string;
   map: string | null;
   final_score: string | null;
   pre_match_win_prob: number | null;
@@ -254,6 +256,7 @@ function toHistory(
       season_number: extractSeasonNumber(se.name),
       season_name: se.name,
       is_gauntlet: se.is_gauntlet,
+      veto_format: se.veto_format,
       map: effectivePickedMap(m),
       final_score: m.final_score,
       pre_match_win_prob: m.pre_match_win_prob,

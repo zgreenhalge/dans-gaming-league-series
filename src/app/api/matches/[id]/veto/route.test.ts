@@ -54,8 +54,8 @@ function makeDb(): FakeDb {
     // The gauntlet season's own map_pool is always null (never written at creation) — its bans come
     // from the paired regular season's pool, so only "Season 60" carries one here.
     seasons: [
-      { id: 1, name: 'Season 60 Gauntlet', is_gauntlet: true, map_pool: null, status: 'ACTIVE' },
-      { id: 2, name: 'Season 60', is_gauntlet: false, map_pool: MAP_POOL, status: 'ACTIVE' },
+      { id: 1, name: 'Season 60 Gauntlet', is_gauntlet: true, veto_format: 'gauntlet', map_pool: null, status: 'ACTIVE' },
+      { id: 2, name: 'Season 60', is_gauntlet: false, veto_format: 'regular', map_pool: MAP_POOL, status: 'ACTIVE' },
     ],
     weeks: [
       { id: 1, season_id: 1, week_number: 1 },
@@ -179,14 +179,14 @@ async function main() {
     installFixture();
     const res = await call(GAUNTLET_MATCH_ID, ADMIN_ID, { field: 'shirts_pick', value: 'Foroglio' });
     assert.equal(res.status, 400);
-    assert.equal((await res.json()).error, 'Not a valid gauntlet field');
+    assert.equal((await res.json()).error, 'Invalid field for this match type');
   });
 
   await test('PATCH — gauntlet: a player banning for the wrong faction is rejected (403)', async () => {
     installFixture();
     const res = await call(GAUNTLET_MATCH_ID, G_SHIRTS1, { field: 'skins_ban1', value: 'Foroglio' });
     assert.equal(res.status, 403);
-    assert.equal((await res.json()).error, "Not your faction's ban");
+    assert.equal((await res.json()).error, "Not your faction's turn");
   });
 
   await test('PATCH — gauntlet: a player may fill either of their faction\'s two ban slots', async () => {

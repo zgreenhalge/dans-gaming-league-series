@@ -151,7 +151,7 @@ export function MatchManager({
                         match={m.match}
                         mapPool={m.mapPool}
                         canVeto
-                        isGauntlet={m.isGauntlet}
+                        vetoFormatName={m.vetoFormat}
                         playerFaction={null}
                         isAdmin
                       />

@@ -38,7 +38,7 @@ async function jobStatus(matchId: number): Promise<{ status: string | null; stal
 type OrphanGateRow = VetoFields & {
   final_score: string | null;
   scrim_night_id: number | null;
-  weeks: { seasons: { is_gauntlet: boolean } | null } | null;
+  weeks: { seasons: { veto_format: string } | null } | null;
 };
 
 /**
@@ -52,7 +52,7 @@ async function isAwaitingScoreAfterVeto(matchId: number): Promise<boolean> {
   const { data } = await getAdminClient()
     .from('matches')
     .select(
-      'final_score, shirts_ban, shirts_ban2, skins_ban1, skins_ban2, shirts_pick, skins_starting_side, scrim_night_id, weeks(seasons(is_gauntlet))',
+      'final_score, shirts_ban, shirts_ban2, skins_ban1, skins_ban2, shirts_pick, skins_starting_side, scrim_night_id, weeks(seasons(veto_format))',
     )
     .eq('id', matchId)
     .maybeSingle()
@@ -60,8 +60,7 @@ async function isAwaitingScoreAfterVeto(matchId: number): Promise<boolean> {
   if (!data) return false;
   const m = data as unknown as OrphanGateRow;
   if (isPlayedScore(m.final_score)) return false;
-  const isGauntlet = m.weeks?.seasons?.is_gauntlet ?? false;
-  return isReadyToPlay(m, isGauntlet);
+  return isReadyToPlay(m, m.weeks?.seasons?.veto_format ?? null);
 }
 
 // A demo can land in R2 (e.g. a manual browser upload) slightly ahead of its background_jobs row

@@ -37,7 +37,7 @@ function match(opts: Partial<MatchPickBanInput>): MatchPickBanInput {
     skins_pick: null,
     shirts_pick: null,
     skins_starting_side: null,
-    is_gauntlet: false,
+    veto_format: 'regular',
     shirts_stats: [],
     skins_stats: [],
     ...opts,
@@ -68,14 +68,14 @@ test('aggregateMapPickBanStats: shirts_pick wins over skins_pick when both are p
   assert.equal(out[0].map, 'Train Yard');
 });
 
-test('aggregateMapPickBanStats: per-map CT/T W-L follows the side chosen by the team that did not pick the map', () => {
+test('aggregateMapPickBanStats: per-map CT/T W-L follows the side picked by the format\'s side-step faction', () => {
   const win = [{ is_win: true }];
   const loss = [{ is_win: false }];
   const matches = [
-    // shirts picked Palais, skins chose CT and won -> CT win
+    // regular format: SKINS picks its side — CT, and won -> CT win
     match({ shirts_pick: 'Palais', skins_starting_side: 'CT', skins_stats: win, shirts_stats: loss }),
-    // skins picked Palais, shirts chose the side opposite skins' T start (CT) and lost -> CT loss
-    match({ skins_pick: 'Palais', skins_starting_side: 'T', skins_stats: win, shirts_stats: loss }),
+    // SKINS picked CT and lost -> CT loss
+    match({ shirts_pick: 'Palais', skins_starting_side: 'CT', skins_stats: loss, shirts_stats: win }),
     // no resolvable winner -> not counted
     match({ shirts_pick: 'Palais', skins_starting_side: 'T' }),
   ];
@@ -90,7 +90,7 @@ test('aggregateMapPickBanStats: a side no team picked (knife round, scrim lobby)
   const win = [{ is_win: true }];
   const loss = [{ is_win: false }];
   const matches = [
-    match({ shirts_pick: 'Palais', skins_starting_side: 'CT', skins_stats: win, shirts_stats: loss, is_gauntlet: true }),
+    match({ shirts_pick: 'Palais', skins_starting_side: 'CT', skins_stats: win, shirts_stats: loss, veto_format: 'gauntlet' }),
     match({ shirts_pick: 'Palais', skins_starting_side: 'CT', skins_stats: win, shirts_stats: loss, scrim_side_choice: 'skins_t' }),
   ];
   const [palais] = aggregateMapPickBanStats(matches);
@@ -207,7 +207,7 @@ function playerMatch(opts: Partial<PlayerMatchInput>): PlayerMatchInput {
     skins_starting_side: null,
     shirts_pick: null,
     skins_pick: null,
-    is_gauntlet: false,
+    veto_format: 'regular',
     is_win: false,
     rounds_won: 0,
     rounds_played: 0,
@@ -423,7 +423,7 @@ test('aggregatePlayerSideStats: a side counts as picked only when the player\'s 
     // Regular season: SHIRTS picked the map, SKINS picked CT.
     playerMatch({ faction: 'SKINS', shirts_pick: 'Palais', skins_starting_side: 'CT' }),
     // Gauntlet: a knife round put SKINS on CT, so no team picked it.
-    playerMatch({ faction: 'SKINS', shirts_pick: 'Palais', skins_starting_side: 'CT', is_gauntlet: true }),
+    playerMatch({ faction: 'SKINS', shirts_pick: 'Palais', skins_starting_side: 'CT', veto_format: 'gauntlet' }),
   ]);
   assert.equal(ct.played, 2);
   assert.equal(ct.numTimesPicked, 1);

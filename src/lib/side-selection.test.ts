@@ -1,5 +1,6 @@
 /**
- * Unit tests for how a match's starting sides are decided (`sideSelection()`), the side a picking
+ * Unit tests for how a match's starting sides are decided (`sideSelection()`, from a scrim lobby
+ * choice or a league season's veto format), the side a picking
  * team chose (`chosenSide()`), and the side a played match's round history shows
  * (`skinsSideFromRoundHistory()`).
  *
@@ -9,45 +10,43 @@
 import assert from 'node:assert/strict';
 import { chosenSide, playsKnifeRound, sideSelection, skinsSideFromRoundHistory } from './side-selection';
 import type { ScrimSideChoice } from './scrim-matches';
+import { VETO_FORMATS, vetoSideStep } from './veto';
 import { test, report } from './test-support/miniTest';
 
-const league = { scrim_side_choice: null, shirts_pick: 'Mapa', skins_pick: null };
+const regular = { veto_format: 'regular', scrim_side_choice: null };
+const gauntlet = { veto_format: 'gauntlet', scrim_side_choice: null };
 
-test('sideSelection: in a regular-season match the team that did not pick the map picks its side', () => {
-  assert.deepEqual(sideSelection({ ...league, is_gauntlet: false }), { method: 'pick', chooser: 'SKINS' });
-  assert.deepEqual(
-    sideSelection({ is_gauntlet: false, scrim_side_choice: null, shirts_pick: null, skins_pick: 'Mapa' }),
-    { method: 'pick', chooser: 'SHIRTS' },
-  );
+test('sideSelection: a regular-season match has SKINS pick its side, as the regular format\'s side step says', () => {
+  assert.deepEqual(sideSelection(regular), { method: 'pick', chooser: 'SKINS' });
 });
 
-test('sideSelection: a gauntlet match plays a knife round, whatever its picks', () => {
-  assert.deepEqual(sideSelection({ ...league, is_gauntlet: true }), { method: 'knife' });
-  assert.equal(playsKnifeRound({ ...league, is_gauntlet: true }), true);
+test('sideSelection: a league match follows its format\'s side step, or a knife round when it has none', () => {
+  for (const [name, format] of Object.entries(VETO_FORMATS)) {
+    const sideStep = vetoSideStep(format);
+    const expected = sideStep ? { method: 'pick', chooser: sideStep.faction } : { method: 'knife' };
+    assert.deepEqual(sideSelection({ veto_format: name, scrim_side_choice: null }), expected, name);
+  }
+});
+
+test('sideSelection: a gauntlet match plays a knife round', () => {
+  assert.deepEqual(sideSelection(gauntlet), { method: 'knife' });
+  assert.equal(playsKnifeRound(gauntlet), true);
 });
 
 test('sideSelection: a scrim match follows its lobby choice', () => {
-  const scrim = (choice: ScrimSideChoice) => ({ is_gauntlet: false, scrim_side_choice: choice, shirts_pick: 'Mapa', skins_pick: null });
+  const scrim = (choice: ScrimSideChoice) => ({ veto_format: null, scrim_side_choice: choice });
   assert.deepEqual(sideSelection(scrim('knife')), { method: 'knife' });
   for (const choice of ['skins_t', 'shirts_t', 'random'] as const) assert.deepEqual(sideSelection(scrim(choice)), { method: 'preset' });
 });
 
-test('sideSelection: an absent scrim choice reads as a league match', () => {
-  assert.deepEqual(sideSelection({ is_gauntlet: false, shirts_pick: 'Mapa', skins_pick: null }), { method: 'pick', chooser: 'SKINS' });
-});
-
 test('chosenSide: the picking team and the side it took', () => {
-  assert.deepEqual(chosenSide({ ...league, is_gauntlet: false, skins_starting_side: 'T' }), { side: 'T', chooser: 'SKINS' });
-  assert.deepEqual(
-    chosenSide({ is_gauntlet: false, scrim_side_choice: null, shirts_pick: null, skins_pick: 'Mapa', skins_starting_side: 'T' }),
-    { side: 'CT', chooser: 'SHIRTS' },
-  );
+  assert.deepEqual(chosenSide({ ...regular, skins_starting_side: 'T' }), { side: 'T', chooser: 'SKINS' });
 });
 
 test('chosenSide: null when no team picked the side, or it is not known', () => {
-  assert.equal(chosenSide({ ...league, is_gauntlet: true, skins_starting_side: 'CT' }), null);
-  assert.equal(chosenSide({ ...league, is_gauntlet: false, scrim_side_choice: 'skins_t', skins_starting_side: 'T' }), null);
-  assert.equal(chosenSide({ ...league, is_gauntlet: false, skins_starting_side: null }), null);
+  assert.equal(chosenSide({ ...gauntlet, skins_starting_side: 'CT' }), null);
+  assert.equal(chosenSide({ veto_format: null, scrim_side_choice: 'skins_t', skins_starting_side: 'T' }), null);
+  assert.equal(chosenSide({ ...regular, skins_starting_side: null }), null);
 });
 
 test('skinsSideFromRoundHistory: the first recorded round gives SKINS\' side', () => {

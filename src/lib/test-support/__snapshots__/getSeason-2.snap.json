@@ -5,6 +5,7 @@
   "target_win_rounds": 13,
   "buy_in_amount": null,
   "is_gauntlet": true,
+  "veto_format": "gauntlet",
   "start_date": "2026-03-01",
   "map_pool": null
 }

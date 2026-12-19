@@ -22,6 +22,8 @@ export interface Season {
   format_settings: unknown;
   /** The week count of each stage planned so far; null when the season has no stored settings. */
   format_stage_weeks: number[] | null;
+  /** The pick/ban format its matches use: a `VETO_FORMATS` name (`vetoFormat()`, `src/lib/veto.ts`). */
+  veto_format: string;
 }
 
 export interface Week {
