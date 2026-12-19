@@ -146,3 +146,43 @@ export function buildPlayoffsBracket(fieldSize: number, settings: PlayoffsSettin
   const drops = Array.from({ length: fieldSize - settings.qualifiers }, (_, i) => settings.qualifiers + 1 + i);
   return { pods, games: pods.length * 2, drops };
 }
+
+/** The playoffs phase as a gauntlet season stores it (`seasons.format_settings`): its settings and the
+ * regular-season field size its bracket was built for. Seeding refuses a field that has changed size
+ * since (`trySeedGauntlet()`), since the settings were chosen for the field they were built from. */
+export interface PlayoffsPhase {
+  kind: 'playoffs';
+  fieldSize: number;
+  settings: PlayoffsSettings;
+}
+
+const ADVANCE_RULES: readonly AdvanceRule[] = ['single', 'wildcard'];
+const SEATINGS: readonly PlayoffsSeating[] = ['tiered', 'snake', 'straight'];
+
+/** True when `value` has the shape of a `PlayoffsSettings` — a stored value is checked on read. */
+export function isPlayoffsSettings(value: unknown): value is PlayoffsSettings {
+  if (typeof value !== 'object' || value === null) return false;
+  const s = value as Record<string, unknown>;
+  return (
+    Number.isInteger(s.qualifiers) &&
+    Array.isArray(s.rounds) &&
+    s.rounds.every((r: unknown) => {
+      if (typeof r !== 'object' || r === null) return false;
+      const round = r as Record<string, unknown>;
+      return (
+        Array.isArray(round.pods) &&
+        round.pods.every((rule: unknown) => ADVANCE_RULES.includes(rule as AdvanceRule)) &&
+        SEATINGS.includes(round.seating as PlayoffsSeating)
+      );
+    })
+  );
+}
+
+/** The playoffs phase a gauntlet season stores, or null when it stores none (a hand-built bracket). */
+export function storedPlayoffsPhase(season: { format_settings: unknown }): PlayoffsPhase | null {
+  const v = season.format_settings;
+  if (typeof v !== 'object' || v === null) return null;
+  const phase = v as Record<string, unknown>;
+  if (phase.kind !== 'playoffs' || !Number.isInteger(phase.fieldSize) || !isPlayoffsSettings(phase.settings)) return null;
+  return v as PlayoffsPhase;
+}

@@ -10,7 +10,8 @@
 
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { allMatchesPlayed, extractSeasonNumber } from './util';
-import { buildGauntletBracket, type AdvanceRule, type BracketPlan } from './gauntlet-bracket';
+import { GAUNTLET_MAX_QUALIFIERS, GAUNTLET_MIN_QUALIFIERS, type AdvanceRule, type BracketPlan } from './gauntlet-bracket';
+import { buildPlayoffsBracket, defaultPlayoffsSettings, playoffsIssues, storedPlayoffsPhase, type PlayoffsPhase, type PlayoffsSettings } from './playoffs-format';
 import { chooseSides } from './season-schedule';
 import {
   getSeason,
@@ -633,7 +634,7 @@ type CreateSeasonRowResult =
 async function createGauntletSeasonRow(
   supabaseAdmin: SupabaseClient,
   regularSeason: { name: string; target_win_rounds: number; map_pool: string[] | null },
-  opts: { startDate?: string | null } = {},
+  opts: { startDate?: string | null; phase?: PlayoffsPhase } = {},
 ): Promise<CreateSeasonRowResult> {
   const seasonNumber = extractSeasonNumber(regularSeason.name);
   if (seasonNumber == null) {
@@ -652,6 +653,7 @@ async function createGauntletSeasonRow(
       start_date: opts.startDate ?? null,
       target_win_rounds: regularSeason.target_win_rounds,
       map_pool: regularSeason.map_pool,
+      format_settings: opts.phase ?? null,
     })
     .select('id')
     .single();
@@ -665,13 +667,15 @@ export type BuildShapeResult =
   | { status: 'already-exists' }
   | { status: 'not-eligible'; reason: string };
 
-/** Creates the paired "Season N Gauntlet" season row and persists an unseeded bracket shape sized
- * from the regular season's current roster. Shared by the admin creation route and
+/** Creates the paired "Season N Gauntlet" season row and persists an unseeded bracket shape for the
+ * regular season's current roster, planned from `opts.settings` or, by default, the standard
+ * gauntlet for that field (`defaultPlayoffsSettings()`). The settings and the field size are stored on
+ * the gauntlet row as its playoffs phase (`PlayoffsPhase`). Shared by the admin creation route and
  * `activateSeason()`'s auto-build — both just need to interpret the result differently. */
 export async function tryBuildGauntletShape(
   supabaseAdmin: SupabaseClient,
   regularSeasonId: number,
-  opts: { startDate?: string | null } = {},
+  opts: { startDate?: string | null; settings?: PlayoffsSettings } = {},
 ): Promise<BuildShapeResult> {
   const regularSeason = await getSeason(regularSeasonId);
   if (!regularSeason || regularSeason.is_gauntlet) {
@@ -684,14 +688,16 @@ export async function tryBuildGauntletShape(
   const leaderboard = await getSeasonLeaderboard(regularSeasonId);
   const N = leaderboard.length;
 
-  let plan: BracketPlan;
-  try {
-    plan = buildGauntletBracket(N);
-  } catch (err) {
-    return { status: 'not-eligible', reason: (err as Error).message };
+  const settings = opts.settings ?? defaultPlayoffsSettings(N);
+  if (!settings) {
+    return { status: 'not-eligible', reason: `No standard gauntlet for ${N} players (supported: ${GAUNTLET_MIN_QUALIFIERS}-${GAUNTLET_MAX_QUALIFIERS})` };
   }
+  const issues = playoffsIssues(N, settings);
+  if (issues.length > 0) return { status: 'not-eligible', reason: issues.join(' ') };
+  const plan = buildPlayoffsBracket(N, settings);
 
-  const created = await createGauntletSeasonRow(supabaseAdmin, regularSeason, opts);
+  const phase: PlayoffsPhase = { kind: 'playoffs', fieldSize: N, settings };
+  const created = await createGauntletSeasonRow(supabaseAdmin, regularSeason, { startDate: opts.startDate, phase });
   if (created.status !== 'created') return created;
   const { gauntletSeasonId } = created;
 
@@ -711,7 +717,7 @@ export async function tryBuildGauntletShape(
   return {
     status: 'built',
     gauntletSeasonId,
-    qualifiers: N,
+    qualifiers: settings.qualifiers,
     games: plan.games,
     rounds: Math.max(...plan.pods.map((p) => p.round_number)),
   };
@@ -989,12 +995,15 @@ export async function trySeedGauntlet(supabaseAdmin: SupabaseClient, regularSeas
   const leaderboard = await getSeasonLeaderboard(regularSeasonId);
   const N = leaderboard.length;
 
-  // round1.length + byes.length reflects the shape's *actual* persisted seed count regardless of
-  // what N we pass in here — it's the right value to diff against the current roster size.
+  // round1.length + byes.length is the shape's persisted seed count: the qualifiers it seats.
   const bands = await getSeedBands(supabaseAdmin, gauntletSeason.id, N);
   const shapeSeedCount = bands.round1.length + bands.byes.length;
   if (shapeSeedCount === 0) return { status: 'no-shape' };
-  if (shapeSeedCount !== N) return { status: 'drift', shapeSeedCount, currentCount: N };
+  // The shape was planned for the field its stored phase names; a bracket with no stored phase was
+  // built as the standard gauntlet, which seats that standard's qualifier count for the field.
+  const phase = storedPlayoffsPhase(gauntletSeason);
+  const drifted = phase ? phase.fieldSize !== N : defaultPlayoffsSettings(N)?.qualifiers !== shapeSeedCount;
+  if (drifted) return { status: 'drift', shapeSeedCount, currentCount: N };
 
   await seedBracket(supabaseAdmin, gauntletSeason.id, playerBySeedFromLeaderboard(leaderboard));
 

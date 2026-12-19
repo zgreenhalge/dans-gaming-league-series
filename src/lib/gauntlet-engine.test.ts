@@ -25,8 +25,9 @@ import { __setTestAdminClient } from './supabase-admin';
 import { createFakeSupabaseClient, type FakeDb, type Row, type RpcHandler } from './test-support/fakeSupabase';
 import { makeReconcileGauntletDraftRpc } from './test-support/reconcileGauntletDraftRpc';
 import { test, report } from './test-support/miniTest';
-import { materializePod, resolveAndPropagate, saveManualDraft, deleteGauntletSeason, trySeedGauntlet } from './gauntlet-engine';
+import { materializePod, resolveAndPropagate, saveManualDraft, deleteGauntletSeason, trySeedGauntlet, tryBuildGauntletShape } from './gauntlet-engine';
 import { emptyDraftPod, type DraftPod } from './gauntlet-draft';
+import { defaultPlayoffsSettings, type PlayoffsSettings } from './playoffs-format';
 
 // ─── shared fixture plumbing ─────────────────────────────────────────────────
 
@@ -558,6 +559,70 @@ function draftPod(overrides: Partial<DraftPod> & { key: string }): DraftPod {
     const result = await trySeedGauntlet(client as never, 10);
     assert.equal(result.status, 'seeded');
     assert.ok(db.gauntlet_pods.find((p) => p.id === 901)!.match1_id != null, 'round 1 should have materialized, not deadlocked behind ACTIVE status');
+  });
+
+  // ─── tryBuildGauntletShape / trySeedGauntlet: the stored playoffs phase ───────
+
+  /** A finished regular season (id 40, "Season 13") with `n` players, seeds 1..n = player ids 1..n. */
+  const fieldFixture = (n: number): FakeDb => ({
+    seasons: [{ id: 40, name: 'Season 13', status: 'ACTIVE', is_gauntlet: false, target_win_rounds: 13, map_pool: ['Foroglio'] }],
+    weeks: [{ id: 1, season_id: 40, week_number: 1 }],
+    matches: [{ id: 1, week_id: 1, match_number: 1, final_score: '13-9' }],
+    player_match_stats: [],
+    gauntlet_pods: [],
+    gauntlet_pod_slots: [],
+    ops_errors: [],
+    players: makePlayers(Array.from({ length: n }, (_, i) => i + 1)),
+    player_season_leaderboard: Array.from({ length: n }, (_, i) => ({
+      season_id: 40, player_id: i + 1, player_name: `Player ${i + 1}`, matches_played: 1, matches_won: 1, matches_lost: 0,
+      win_rate_percentage: 100 - i, total_kills: 0, total_deaths: 0, kd_ratio: 0, total_damage: 0, total_rounds_played: 0,
+    })),
+  });
+
+  await test('tryBuildGauntletShape: stores the standard gauntlet for the field as the gauntlet row\'s playoffs phase', async () => {
+    const db = fieldFixture(10);
+    const client = installFixture(db);
+    const result = await tryBuildGauntletShape(client as never, 40);
+    assert.equal(result.status, 'built');
+    const gauntlet = db.seasons.find((s) => s.is_gauntlet)!;
+    assert.deepEqual(gauntlet.format_settings, { kind: 'playoffs', fieldSize: 10, settings: defaultPlayoffsSettings(10) });
+    assert.equal(result.status === 'built' && result.qualifiers, 9);
+  });
+
+  await test('trySeedGauntlet: a field with dropped seeds seeds, and the dropped seed is relegated', async () => {
+    const db = fieldFixture(10);
+    const client = installFixture(db);
+    await tryBuildGauntletShape(client as never, 40);
+    const result = await trySeedGauntlet(client as never, 40);
+    assert.equal(result.status, 'seeded');
+    assert.deepEqual(result.status === 'seeded' && result.bands.relegated, ['Player 10']);
+  });
+
+  await test('tryBuildGauntletShape: builds from given settings, and refuses settings the field can\'t play', async () => {
+    const db = fieldFixture(10);
+    const client = installFixture(db);
+    const settings: PlayoffsSettings = {
+      qualifiers: 10,
+      rounds: [{ pods: ['wildcard', 'wildcard'], seating: 'snake' }, { pods: ['single', 'wildcard'], seating: 'tiered' }],
+    };
+    const refused = await tryBuildGauntletShape(client as never, 40, { settings: { qualifiers: 11, rounds: [] } });
+    assert.equal(refused.status, 'not-eligible');
+    const built = await tryBuildGauntletShape(client as never, 40, { settings });
+    assert.equal(built.status, 'built');
+    assert.equal(podsOf(db, db.seasons.find((s) => s.is_gauntlet)!.id as number).length, 5);
+  });
+
+  await test('trySeedGauntlet: a roster that changed size since the bracket was built is drift', async () => {
+    const db = fieldFixture(10);
+    const client = installFixture(db);
+    await tryBuildGauntletShape(client as never, 40);
+    db.player_season_leaderboard.push({
+      season_id: 40, player_id: 11, player_name: 'Player 11', matches_played: 1, matches_won: 0, matches_lost: 1,
+      win_rate_percentage: 0, total_kills: 0, total_deaths: 0, kd_ratio: 0, total_damage: 0, total_rounds_played: 0,
+    });
+    db.players.push(...makePlayers([11]));
+    const result = await trySeedGauntlet(client as never, 40);
+    assert.equal(result.status, 'drift');
   });
 }
 
