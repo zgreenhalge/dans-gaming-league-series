@@ -275,10 +275,26 @@ See [`glossary.md`](./glossary.md) for the full gauntlet semantics and [`calcula
 
 ### Gauntlet bracket scheduling
 
-`buildGauntletBracket(N)` in `src/lib/gauntlet-bracket.ts` is a pure, deterministic function of the
-qualifier field size — it has a literal worked shape for every `N` from 4 to 20 (unit-tested against
-the full reference table in `gauntlet-bracket.test.ts`) and throws for anything outside that range
-rather than guessing an unspecified shape. Its output is a plan of **pods** — 4 players playing 2
+The gauntlet is the playoffs phase of a season, planned from **playoffs settings**
+(`PlayoffsSettings`, `src/lib/playoffs-format.ts`) the way the regular phase is planned from
+`SeasonFormatSettings`. `buildPlayoffsBracket(fieldSize, settings)` is pure and deterministic:
+
+- **Qualifiers** — how many of the regular season's top seeds play; the seeds below are the plan's
+  `drops`.
+- **Rounds** — the rounds before the final. Each round seats every survivor of the round before it,
+  plus the lowest-ranked seeds still resting, until its pods are full, so the top seeds rest. The
+  seated players (resting seeds best first, then survivors in pod order) are dealt into pods of four
+  by the round's seating — `tiered`, `snake` or `straight`, the `draftDivisions()` orders
+  (`src/lib/draft-order.ts`) the regular phase drafts divisions by — and each pod has its own advance
+  rule.
+- **Final** — the four players left after the last round.
+
+`playoffsIssues()` refuses settings that can't make such a bracket (a round seating more players than
+are still in, or fewer than the survivors it must seat; a final without exactly four), with a reason.
+`defaultPlayoffsSettings(N)` is the standard gauntlet for every field size `N` from 4 to 20, and
+`buildGauntletBracket(N)` (`src/lib/gauntlet-bracket.ts`) builds it, throwing outside that range
+rather than guessing (unit-tested against the full reference table in `gauntlet-bracket.test.ts`).
+A plan is a set of **pods** — 4 players playing 2
 games with two distinct partner pairings, guaranteeing exactly one 2-0 and one 0-2 result — each
 tagged `single` (only the 2-0 survives) or `wildcard` (only the 0-2 is eliminated). Which of each
 game's two fixed pairs is labeled SHIRTS vs SKINS is a free choice with no bearing on that guarantee,

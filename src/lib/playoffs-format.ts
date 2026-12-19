@@ -1,0 +1,148 @@
+/**
+ * The playoffs phase of a season: the gauntlet, which crowns one champion from the top of the regular
+ * season's standings. Pure, like `season-format.ts` (the regular phase's planner): settings and a
+ * field size in, a bracket plan (`BracketPlan`, `gauntlet-bracket.ts`) or the reasons it can't be
+ * built out. Nothing here reads or writes the database.
+ *
+ * Settings (`PlayoffsSettings`):
+ * - `qualifiers` — how many of the regular season's top seeds play; the rest are the plan's `drops`.
+ * - `rounds` — the rounds before the final, in order. Each round seats every survivor of the round
+ *   before it, plus the lowest-ranked seeds still resting, until its pods are full; the top seeds
+ *   rest. The seated players are ranked (resting seeds best first, then the survivors in pod order —
+ *   a survivor's seed isn't known until the round before it is played) and dealt into pods of four
+ *   by the round's `seating`, the same `draftDivisions()` orders the regular phase drafts divisions
+ *   by: `tiered` (the best four together, then the next four), `snake` or `straight`. Each pod
+ *   plays two games over two different team splits, so exactly one player goes 2-0 and one 0-2; its
+ *   advance rule decides who survives: `single` (only the 2-0) or `wildcard` (all but the 0-2).
+ * - The final is the four players left after the last round: its 2-0 is the champion.
+ *
+ * `defaultPlayoffsSettings()` gives the standard gauntlet for a field size: the shapes listed in
+ * docs/architecture.md's gauntlet table, which `buildGauntletBracket()` builds.
+ */
+
+import { draftDivisions, type DealOrder } from './draft-order';
+import type { AdvanceRule, BracketPlan, PodPlan, PodSlotPlan } from './gauntlet-bracket';
+
+/** How a round's seated players are dealt into its pods — the `draftDivisions()` orders. */
+export type PlayoffsSeating = DealOrder;
+
+export interface PlayoffsRound {
+  /** One entry per pod, pod 1 first: who survives it. */
+  pods: AdvanceRule[];
+  seating: PlayoffsSeating;
+}
+
+export interface PlayoffsSettings {
+  qualifiers: number;
+  /** The rounds before the final, round 1 first. */
+  rounds: PlayoffsRound[];
+}
+
+/** The field sizes the standard gauntlet has a shape for. */
+export const PLAYOFFS_MIN_FIELD = 4;
+export const PLAYOFFS_MAX_FIELD = 20;
+/** Every pod, the final included, seats four. */
+export const POD_SIZE = 4;
+
+/** Players a pod sends on to the next round. */
+export function survivorsOf(rule: AdvanceRule): number {
+  return rule === 'single' ? 1 : 3;
+}
+
+function round(pods: AdvanceRule[], seating: PlayoffsSeating): PlayoffsRound {
+  return { pods, seating };
+}
+
+/** The standard gauntlet for a regular season of `fieldSize` players, or null outside
+ * `PLAYOFFS_MIN_FIELD`-`PLAYOFFS_MAX_FIELD`:
+ * - 4: the final alone.
+ * - 5-7: a rest ladder — one wildcard pod a round over the lowest-seeded live players, until four
+ *   remain.
+ * - 8: a wildcard pod (seeds 1-4) and a single pod (5-8) feed the final.
+ * - 9-11: nine qualify; a wildcard pod (2-5) and a single pod (6-9) while seed 1 rests, then a
+ *   wildcard pod over the four survivors.
+ * - 12: eleven qualify; two single pods snaked over seeds 4-11, then a wildcard pod over seeds 2-3
+ *   and the two survivors.
+ * - 13-19: thirteen qualify; three single pods snaked over seeds 2-13, and seed 1 rests to the final.
+ * - 20: sixteen qualify; four single pods snaked over seeds 1-16. */
+export function defaultPlayoffsSettings(fieldSize: number): PlayoffsSettings | null {
+  const settings = (qualifiers: number, rounds: PlayoffsRound[]): PlayoffsSettings => ({ qualifiers, rounds });
+  if (!Number.isInteger(fieldSize) || fieldSize < PLAYOFFS_MIN_FIELD || fieldSize > PLAYOFFS_MAX_FIELD) return null;
+  if (fieldSize <= 7) return settings(fieldSize, Array.from({ length: fieldSize - 4 }, () => round(['wildcard'], 'tiered')));
+  if (fieldSize === 8) return settings(8, [round(['wildcard', 'single'], 'tiered')]);
+  if (fieldSize <= 11) return settings(9, [round(['wildcard', 'single'], 'tiered'), round(['wildcard'], 'tiered')]);
+  if (fieldSize === 12) return settings(11, [round(['single', 'single'], 'snake'), round(['wildcard'], 'tiered')]);
+  if (fieldSize <= 19) return settings(13, [round(['single', 'single', 'single'], 'snake')]);
+  return settings(16, [round(['single', 'single', 'single', 'single'], 'snake')]);
+}
+
+/** Why `settings` can't make a bracket for `fieldSize` players; empty when it can. */
+export function playoffsIssues(fieldSize: number, settings: PlayoffsSettings): string[] {
+  const issues: string[] = [];
+  const { qualifiers, rounds } = settings;
+  if (!Number.isInteger(qualifiers) || qualifiers < POD_SIZE) issues.push(`At least ${POD_SIZE} players must qualify.`);
+  else if (qualifiers > fieldSize) issues.push(`${qualifiers} can't qualify from a field of ${fieldSize}.`);
+  if (issues.length > 0) return issues;
+
+  let resting = qualifiers;
+  let survivors = 0;
+  rounds.forEach((r, i) => {
+    const name = `Round ${i + 1}`;
+    const seats = r.pods.length * POD_SIZE;
+    if (r.pods.length === 0) issues.push(`${name} has no pods.`);
+    else if (seats < survivors) issues.push(`${name} seats ${seats}, but ${survivors} survive the round before it; every survivor plays the next round.`);
+    else if (seats > resting + survivors) issues.push(`${name} seats ${seats}, but only ${resting + survivors} players are still in.`);
+    resting -= Math.max(0, seats - survivors);
+    survivors = r.pods.reduce((sum, rule) => sum + survivorsOf(rule), 0);
+  });
+  const left = resting + survivors;
+  if (issues.length === 0 && left !== POD_SIZE) {
+    issues.push(`The final needs ${POD_SIZE} players, but ${left} are left after the last round.`);
+  }
+  return issues;
+}
+
+/** A player still in, as a plan sees them: a qualifier who hasn't played yet, or one of a pod's survivors. */
+type Entrant = { kind: 'seed'; seed: number } | { kind: 'pod'; round: number; podIndex: number };
+
+function toSlots(entrants: Entrant[]): PodSlotPlan[] {
+  return entrants.map((e, i) => {
+    const slot_index = i as PodSlotPlan['slot_index'];
+    return e.kind === 'seed'
+      ? { slot_index, source_kind: 'seed', source_seed: e.seed }
+      : { slot_index, source_kind: 'pod', source_round: e.round, source_pod_index: e.podIndex };
+  });
+}
+
+/** The bracket `settings` make for a regular season of `fieldSize` players. Throws with the
+ * reasons when `playoffsIssues()` refuses the settings. */
+export function buildPlayoffsBracket(fieldSize: number, settings: PlayoffsSettings): BracketPlan {
+  const issues = playoffsIssues(fieldSize, settings);
+  if (issues.length > 0) throw new Error(`buildPlayoffsBracket: ${issues.join(' ')}`);
+
+  const pods: PodPlan[] = [];
+  // Resting seeds, best first, and the survivors the next round must seat, in pod order.
+  let resting = Array.from({ length: settings.qualifiers }, (_, i) => i + 1);
+  let survivors: Entrant[] = [];
+  settings.rounds.forEach((r, i) => {
+    const roundNumber = i + 1;
+    const fromRest = r.pods.length * POD_SIZE - survivors.length;
+    const seated: Entrant[] = [...resting.slice(resting.length - fromRest).map((seed): Entrant => ({ kind: 'seed', seed })), ...survivors];
+    resting = resting.slice(0, resting.length - fromRest);
+
+    // draftDivisions() deals ids; deal positions in the seated ranking and map them back.
+    const dealt = draftDivisions(seated.map((_, k) => k), r.pods.map(() => POD_SIZE), r.seating);
+    survivors = [];
+    dealt.forEach((positions, podIndex) => {
+      const rule = r.pods[podIndex];
+      pods.push({ round_number: roundNumber, pod_index: podIndex, advance_rule: rule, is_final: false, slots: toSlots(positions.map((k) => seated[k])) });
+      for (let s = 0; s < survivorsOf(rule); s++) survivors.push({ kind: 'pod', round: roundNumber, podIndex });
+    });
+  });
+
+  const finalists: Entrant[] = [...resting.map((seed): Entrant => ({ kind: 'seed', seed })), ...survivors];
+  pods.push({ round_number: settings.rounds.length + 1, pod_index: 0, advance_rule: 'single', is_final: true, slots: toSlots(finalists) });
+
+  const drops = Array.from({ length: fieldSize - settings.qualifiers }, (_, i) => settings.qualifiers + 1 + i);
+  return { pods, games: pods.length * 2, drops };
+}

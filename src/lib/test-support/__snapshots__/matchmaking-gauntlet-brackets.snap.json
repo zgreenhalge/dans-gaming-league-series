@@ -39,7 +39,7 @@
     "pods": [
       "r1.0 wildcard: seed1,seed2,seed3,seed4",
       "r1.1 single: seed5,seed6,seed7,seed8",
-      "r2.0 final single: pod1.1,pod1.0,pod1.0,pod1.0"
+      "r2.0 final single: pod1.0,pod1.0,pod1.0,pod1.1"
     ]
   },
   "qualifiers-9": {
