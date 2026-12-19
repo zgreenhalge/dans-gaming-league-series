@@ -6,7 +6,7 @@ import { getAdminClient } from '@/lib/supabase-admin';
 import { teardownMatchServer, AUTO_TEARDOWN_DELAY_MS } from '@/lib/dathost-lifecycle';
 import { recordOpsError, clearOpsError } from '@/lib/ops-errors';
 import { writeMatchScore, toStatsByPlayerId } from '@/lib/matchScore';
-import { isReadyToPlay } from '@/lib/veto';
+import { isReadyToPlay, seasonVetoFormat } from '@/lib/veto';
 import type {
   DemoSabremetricStat, DemoWeaponStat, DemoMatchKill, DemoMatchRound,
   DemoMatchUtilityThrow, DemoMatchRoundEconomy, DemoMatchDamageEvent,
@@ -28,6 +28,7 @@ type MatchRow = {
     season_id: number;
     seasons: {
       is_gauntlet: boolean;
+      format_settings: unknown;
     };
   } | null;
 };
@@ -51,7 +52,7 @@ export async function PATCH(
     supabaseAdmin
       .from('matches')
       .select(
-        'id, final_score, shirts_ban, shirts_ban2, skins_ban1, skins_ban2, shirts_pick, skins_starting_side, scrim_night_id, weeks(season_id, seasons(is_gauntlet))',
+        'id, final_score, shirts_ban, shirts_ban2, skins_ban1, skins_ban2, shirts_pick, skins_starting_side, scrim_night_id, weeks(season_id, seasons(is_gauntlet, format_settings))',
       )
       .eq('id', matchId)
       .maybeSingle(),
@@ -77,7 +78,7 @@ export async function PATCH(
   }
 
   const isGauntlet = m.weeks?.seasons?.is_gauntlet ?? false;
-  if (!isReadyToPlay(m, isGauntlet)) {
+  if (!isReadyToPlay(m, m.weeks ? seasonVetoFormat(m.weeks.seasons) : 'pick-ban')) {
     return NextResponse.json({ error: 'Pick/ban phase not complete' }, { status: 403 });
   }
 

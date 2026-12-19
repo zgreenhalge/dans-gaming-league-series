@@ -4,7 +4,7 @@
 // route reports it, and every write throws `MatchNotFoundError` when no match has the id.
 
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { GAUNTLET_BAN_FIELDS, VETO_FIELDS, gauntletAutoPick, type VetoFields } from './veto';
+import { FOUR_BAN_FIELDS, VETO_FIELDS, fourBanPick, type VetoFields } from './veto';
 
 /** Thrown by every writer here when no match has the id. A route answers it with a 404. */
 export class MatchNotFoundError extends Error {
@@ -56,14 +56,14 @@ export async function setVetoFields(
   throw new VetoStepChangedError();
 }
 
-/** Sets a gauntlet match's `shirts_pick` to the map its four bans leave, when they leave one, and returns
+/** Sets a four-ban match's `shirts_pick` to the map its four bans leave, when they leave one, and returns
  *  the pick/ban fields as they then stand. `row` is the pick/ban row the bans are read from (the one
  *  `setVetoFields()` returned). The pick is written against those bans: if one changed meanwhile, that
  *  change's own request derives the pick, and this returns the row as it now stands. */
-export async function setGauntletPick(db: SupabaseClient, matchId: number, row: VetoFields, mapPool: string[]): Promise<VetoFields> {
-  const pick = gauntletAutoPick(row, mapPool);
+export async function setFourBanPick(db: SupabaseClient, matchId: number, row: VetoFields, mapPool: string[]): Promise<VetoFields> {
+  const pick = fourBanPick(row, mapPool);
   if (pick === null || pick === row.shirts_pick) return row;
-  const bans = Object.fromEntries(GAUNTLET_BAN_FIELDS.map((f) => [f, row[f]]));
+  const bans = Object.fromEntries(FOUR_BAN_FIELDS.map((f) => [f, row[f]]));
   try {
     return await setVetoFields(db, matchId, { shirts_pick: pick }, bans);
   } catch (err) {

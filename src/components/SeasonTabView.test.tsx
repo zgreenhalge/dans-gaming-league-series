@@ -46,6 +46,7 @@ describe('SeasonTabView — tab state', () => {
     renderWithUrlState(
       <SeasonTabView
         kind="regular"
+        vetoFormat="pick-ban"
         leaderboard={[leaderboardRow()]}
         schedule={[week(1, 1), week(2, 2)]}
         seasonStartDate={null}
@@ -61,6 +62,7 @@ describe('SeasonTabView — tab state', () => {
     renderWithUrlState(
       <SeasonTabView
         kind="regular"
+        vetoFormat="pick-ban"
         leaderboard={[leaderboardRow()]}
         schedule={[week(1, 1)]}
         seasonStartDate={null}
@@ -85,6 +87,7 @@ describe('SeasonTabView — expand/collapse writes to the URL', () => {
     renderWithUrlState(
       <SeasonTabView
         kind="regular"
+        vetoFormat="pick-ban"
         leaderboard={[leaderboardRow()]}
         schedule={[week(1, 1), week(2, 2)]}
         seasonStartDate={null}
@@ -105,6 +108,7 @@ describe('SeasonTabView — expand/collapse writes to the URL', () => {
     renderWithUrlState(
       <SeasonTabView
         kind="regular"
+        vetoFormat="pick-ban"
         leaderboard={[leaderboardRow()]}
         schedule={[week(1, 1), week(2, 2)]}
         seasonStartDate={null}
@@ -125,6 +129,7 @@ describe('SeasonTabView — expand/collapse writes to the URL', () => {
     renderWithUrlState(
       <SeasonTabView
         kind="regular"
+        vetoFormat="pick-ban"
         leaderboard={[leaderboardRow()]}
         schedule={[week(1, 1), week(2, 2), week(3, 3)]}
         seasonStartDate={null}
@@ -143,6 +148,7 @@ describe('SeasonTabView — expand/collapse writes to the URL', () => {
     renderWithUrlState(
       <SeasonTabView
         kind="regular"
+        vetoFormat="pick-ban"
         leaderboard={[leaderboardRow()]}
         schedule={[week(1, 1), week(2, 2), week(3, 3)]}
         seasonStartDate={null}
@@ -160,6 +166,7 @@ describe('SeasonTabView — expand/collapse writes to the URL', () => {
     renderWithUrlState(
       <SeasonTabView
         kind="regular"
+        vetoFormat="pick-ban"
         leaderboard={[leaderboardRow()]}
         schedule={[week(1, 1), week(2, 2), week(3, 3)]}
         seasonStartDate={null}
@@ -179,6 +186,7 @@ describe('SeasonTabView — expand/collapse writes to the URL', () => {
     renderWithUrlState(
       <SeasonTabView
         kind="regular"
+        vetoFormat="pick-ban"
         leaderboard={[leaderboardRow()]}
         schedule={[week(1, 1), week(2, 2)]}
         seasonStartDate={null}
@@ -203,6 +211,7 @@ describe('SeasonTabView — expand/collapse writes to the URL', () => {
     renderWithUrlState(
       <SeasonTabView
         kind="regular"
+        vetoFormat="pick-ban"
         leaderboard={[leaderboardRow()]}
         schedule={[week(1, 1)]}
         seasonStartDate={null}
@@ -225,6 +234,7 @@ describe('SeasonTabView — expand/collapse writes to the URL', () => {
     renderWithUrlState(
       <SeasonTabView
         kind="regular"
+        vetoFormat="pick-ban"
         leaderboard={[leaderboardRow()]}
         schedule={[week(1, 1)]}
         seasonStartDate={null}
@@ -244,6 +254,7 @@ describe('SeasonTabView — week/round deep link', () => {
     renderWithUrlState(
       <SeasonTabView
         kind="regular"
+        vetoFormat="pick-ban"
         leaderboard={[leaderboardRow()]}
         schedule={[week(1, 1), week(2, 2)]}
         seasonStartDate={null}
@@ -261,6 +272,7 @@ describe('SeasonTabView — week/round deep link', () => {
     renderWithUrlState(
       <SeasonTabView
         kind="gauntlet"
+        vetoFormat="four-ban"
         rounds={[round(1), round(2), round(3)]}
         bracketShape={[]}
         leaderboard={[leaderboardRow()]}
@@ -303,6 +315,7 @@ describe('SeasonTabView — week/round deep link', () => {
     renderWithUrlState(
       <SeasonTabView
         kind="gauntlet"
+        vetoFormat="four-ban"
         rounds={[round(1), { round_number: 2, matches: [otherPlayersMatch], is_final_round: false }]}
         bracketShape={[pendingPod]}
         leaderboard={[leaderboardRow()]}
@@ -325,6 +338,7 @@ describe('SeasonTabView — week/round deep link', () => {
     renderWithUrlState(
       <SeasonTabView
         kind="gauntlet"
+        vetoFormat="four-ban"
         rounds={[round(1), round(2)]}
         bracketShape={[finalPod]}
         leaderboard={[leaderboardRow()]}
@@ -368,6 +382,7 @@ describe('SeasonTabView — week/round deep link', () => {
     renderWithUrlState(
       <SeasonTabView
         kind="gauntlet"
+        vetoFormat="four-ban"
         rounds={[round(1), { round_number: 2, matches: [playedMatch], is_final_round: false }]}
         bracketShape={[finalPod]}
         leaderboard={[leaderboardRow({ player_id: 1 }), leaderboardRow({ player_id: 2, player_name: 'Bob' })]}
@@ -388,6 +403,7 @@ describe('SeasonTabView — H2H pair writes to the URL', () => {
     renderWithUrlState(
       <SeasonTabView
         kind="regular"
+        vetoFormat="pick-ban"
         leaderboard={[leaderboardRow()]}
         schedule={[week(1, 1)]}
         seasonStartDate={null}

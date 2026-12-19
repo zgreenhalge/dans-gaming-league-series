@@ -1,9 +1,14 @@
-// Pick/ban completion check and veto window, shared by the match page (rendering) and the veto route
-// (which uses the completion check to detect the incomplete→complete transition that fires server
-// provisioning, and the window to refuse a non-admin's step before it opens).
+// Pick/ban formats, completion check and veto window, shared by the match page (rendering) and the
+// veto route (which uses the completion check to detect the incomplete→complete transition that fires
+// server provisioning, and the window to refuse a non-admin's step before it opens).
 //
-// Gauntlet = playoffs, so the season's `is_gauntlet` is all this needs to pick the veto shape — see
-// docs/glossary.md's Gauntlet entry.
+// A season's phase decides its pick/ban format (`seasonVetoFormat()`), the same for every match in it;
+// every reader asks that one helper, so changing a phase's format, or adding one, happens here.
+
+import { storedPlayoffsPhase } from './playoffs-format';
+import type { VetoFormat } from './veto-format';
+
+export { VETO_FORMATS, type VetoFormat } from './veto-format';
 
 export interface VetoFields {
   shirts_ban: string | null;
@@ -14,29 +19,41 @@ export interface VetoFields {
   skins_starting_side: string | null;
 }
 
+/** The pick/ban format of every match in `season`: a gauntlet's is its playoffs settings' `veto`
+ *  (four-ban when it stores none), a regular season's is pick-ban. */
+export function seasonVetoFormat(season: { is_gauntlet: boolean; format_settings?: unknown }): VetoFormat {
+  if (!season.is_gauntlet) return 'pick-ban';
+  return storedPlayoffsPhase({ format_settings: season.format_settings })?.settings.veto ?? 'four-ban';
+}
+
 /** Every pick/ban field on a match, in the order `VetoFields` declares them. */
 export const VETO_FIELDS = ['shirts_ban', 'shirts_ban2', 'skins_ban1', 'skins_ban2', 'shirts_pick', 'skins_starting_side'] as const;
 
-/** The four ban fields of a gauntlet match (two per faction). */
-export const GAUNTLET_BAN_FIELDS = ['shirts_ban', 'shirts_ban2', 'skins_ban1', 'skins_ban2'] as const;
+type VetoField = (typeof VETO_FIELDS)[number];
 
-/** The map a gauntlet match plays: the one map left in `mapPool` once all four bans are set, or `null`
+/** Each format's steps in play order. A `pick-ban` step is filled in turn; `four-ban` bans are
+ *  filled in any order, and the map left is picked for the match (`fourBanPick()`). */
+export const VETO_STEPS: Record<VetoFormat, readonly VetoField[]> = {
+  'pick-ban': ['shirts_ban', 'skins_ban1', 'skins_ban2', 'shirts_pick', 'skins_starting_side'],
+  'four-ban': ['shirts_ban', 'skins_ban1', 'shirts_ban2', 'skins_ban2'],
+};
+
+/** The four ban fields of a four-ban match (two per faction). */
+export const FOUR_BAN_FIELDS = ['shirts_ban', 'shirts_ban2', 'skins_ban1', 'skins_ban2'] as const;
+
+/** The map a four-ban match plays: the one map left in `mapPool` once all four bans are set, or `null`
  *  while a ban is missing or the bans leave more or fewer than one map. */
-export function gauntletAutoPick(m: VetoFields, mapPool: string[]): string | null {
-  const bans = GAUNTLET_BAN_FIELDS.map((f) => m[f]).filter((v): v is string => v !== null);
-  if (bans.length !== GAUNTLET_BAN_FIELDS.length) return null;
+export function fourBanPick(m: VetoFields, mapPool: string[]): string | null {
+  const bans = FOUR_BAN_FIELDS.map((f) => m[f]).filter((v): v is string => v !== null);
+  if (bans.length !== FOUR_BAN_FIELDS.length) return null;
   const remaining = mapPool.filter((map) => !bans.includes(map));
   return remaining.length === 1 ? remaining[0] : null;
 }
 
-/**
- * Whether the pick/ban is fully resolved. Gauntlet matches need the 4 bans (the final map is
- * auto-picked); regular matches also need the pick and the starting side.
- */
-export function isVetoComplete(m: VetoFields, isGauntlet: boolean): boolean {
-  return isGauntlet
-    ? GAUNTLET_BAN_FIELDS.every((f) => !!m[f])
-    : !!(m.shirts_ban && m.skins_ban1 && m.skins_ban2 && m.shirts_pick && m.skins_starting_side);
+/** Whether the pick/ban is fully resolved: every step of `format` is filled (a four-ban match's map
+ *  is picked as its last ban is set). */
+export function isVetoComplete(m: VetoFields, format: VetoFormat): boolean {
+  return VETO_STEPS[format].every((f) => !!m[f]);
 }
 
 /** How long before a match's scheduled time its players can start the pick/ban. An admin can at any time. */
@@ -58,13 +75,13 @@ export function isVetoWindowOpen(scheduledAt: string | null, now: number): boole
  * (`isVetoComplete()`), a scrim match — which has no pick/ban — once its lobby has set the map
  * (`shirts_pick`).
  */
-export function isReadyToPlay(m: VetoFields & { scrim_night_id: number | null }, isGauntlet: boolean): boolean {
-  return m.scrim_night_id != null ? !!m.shirts_pick : isVetoComplete(m, isGauntlet);
+export function isReadyToPlay(m: VetoFields & { scrim_night_id: number | null }, format: VetoFormat): boolean {
+  return m.scrim_night_id != null ? !!m.shirts_pick : isVetoComplete(m, format);
 }
 
 /**
  * The map a match is played on. The two pick columns are mutually exclusive: `shirts_pick` holds the
- * map when SHIRTS picked (and the gauntlet auto-pick, always), `skins_pick` holds it only when SKINS
+ * map when SHIRTS picked (and a four-ban match's map, always), `skins_pick` holds it only when SKINS
  * picked in the regular veto flow — so neither alone is "the picked map". See docs/glossary.md's Veto
  * entry.
  */

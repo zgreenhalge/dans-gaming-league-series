@@ -116,7 +116,7 @@ mutation route writes through a lib function that throws on failure — see
 
 | Method | Path | Description |
 |---|---|---|
-| `PATCH` | `/api/matches/[id]/veto` | Submit a single pick/ban step (auto-provisions the server on completion). `setVetoFields()` writes a step only while its field still holds the value the request read (empty for a first fill), so a step another request filled or changed is a 409 (`VetoStepChangedError`), and returns the pick/ban fields as the write left them. The gauntlet's auto-picked map (`gauntletAutoPick()`) and the completion check that provisions the server read that returned row, so two teammates filling different ban slots at once still end with the map picked |
+| `PATCH` | `/api/matches/[id]/veto` | Submit a single pick/ban step (auto-provisions the server on completion). `setVetoFields()` writes a step only while its field still holds the value the request read (empty for a first fill), so a step another request filled or changed is a 409 (`VetoStepChangedError`), and returns the pick/ban fields as the write left them. A `four-ban` match's auto-picked map (`fourBanPick()`) and the completion check that provisions the server read that returned row, so two teammates filling different ban slots at once still end with the map picked |
 | `PATCH` | `/api/matches/[id]/score` | Submit final score + player stats (tears down the server; posts a `#announcements` Discord alert and closes the match's Discord thread, if any, the first time a match transitions into "played" — see [`hosting.md`](./hosting.md)) |
 | `PATCH` | `/api/matches/[id]/schedule` | Set a match's scheduled time (the write is `setMatchScheduledAt()` in `src/lib/match-day.ts`, beside the veto, feature and recording writes) — a gauntlet pod's Game 1 and Game 2 are each set independently here (see [Gauntlet bracket scheduling](#gauntlet-bracket-scheduling) for when they're instead paired 30 minutes apart automatically) |
 | `PATCH` | `/api/matches/[id]/feature` | Toggle a match's `is_feature_match` flag (admin only); 404 when no match has that id |
@@ -288,6 +288,9 @@ The gauntlet is the playoffs phase of a season, planned from **playoffs settings
   (`src/lib/draft-order.ts`) the regular phase drafts divisions by — and each pod has its own advance
   rule.
 - **Final** — the four players left after the last round.
+- **Pick/ban** (`veto`) — the `VetoFormat` every match in the phase plays (`four-ban` in the
+  standard gauntlet); `seasonVetoFormat()` (`src/lib/veto.ts`) reads it for every match reader, and
+  `sideSelection()` derives the side method from it (see [`glossary.md`](./glossary.md)'s Veto entry).
 
 `playoffsIssues()` refuses settings that can't make such a bracket (a round seating more players than
 are still in, or fewer than the survivors it must seat; a final without exactly four), with a reason.

@@ -8,6 +8,7 @@ import TopTabBar, { type FeedbackTab } from './TopTabBar';
 import { TabLoadingSkeleton, TabLoadError } from './Skeleton';
 import type { BracketPod, RegularSeasonLightView, GauntletSeasonLightView, SeasonStatsView } from '@/lib/queries';
 import type { LeaderboardRowWithId } from '@/lib/types';
+import type { VetoFormat } from '@/lib/veto';
 
 // The two tabs backed by lazily-fetched season data; the Survey/Superlatives tabs (`FeedbackTab`) are
 // server-rendered and need no fetching here.
@@ -31,6 +32,8 @@ export default function CombinedSeasonTabView({
   isAdmin,
   regularSeasonId,
   gauntletSeasonId,
+  regularVetoFormat,
+  gauntletVetoFormat,
   seasonNumber,
   initialView,
   initialLightData,
@@ -53,6 +56,9 @@ export default function CombinedSeasonTabView({
    *  the gauntlet's own id (`/admin/seasons/gauntlet/manual/[id]`). */
   regularSeasonId: number;
   gauntletSeasonId: number;
+  /** Each phase's pick/ban format (`seasonVetoFormat()`), passed to its own tab. */
+  regularVetoFormat: VetoFormat;
+  gauntletVetoFormat: VetoFormat;
   seasonNumber: number | null;
   /** Which tab the server eagerly fetched light data for — the other tab's light data is fetched
    *  client-side, once, the first time it's actually opened. */
@@ -208,6 +214,7 @@ export default function CombinedSeasonTabView({
         (regularData ? (
           <SeasonTabView
             kind="regular"
+            vetoFormat={regularVetoFormat}
             hubSeasonId={regularSeasonId}
             leaderboard={leaderboard}
             schedule={regularData.schedule}
@@ -247,6 +254,7 @@ export default function CombinedSeasonTabView({
         (gauntletData ? (
           <SeasonTabView
             kind="gauntlet"
+            vetoFormat={gauntletVetoFormat}
             hubSeasonId={regularSeasonId}
             leaderboard={gauntletData.leaderboard}
             rounds={gauntletData.rounds}

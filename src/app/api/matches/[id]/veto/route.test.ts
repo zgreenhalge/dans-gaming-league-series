@@ -1,9 +1,9 @@
 /**
  * Route-handler harness for PATCH /api/matches/[id]/veto (#379) — exercises the route's own inline
- * admin-or-in-match access gate, the already-played/scheduling-window checks, gauntlet (simultaneous,
- * shared-per-faction-slot) vs. regular (sequential, turn-based) pick/ban rules, map-pool/side
- * validation, the gauntlet auto-pick-remaining-map step, and the auto-provision-on-veto-complete side
- * effect.
+ * admin-or-in-match access gate, the already-played/scheduling-window checks, the four-ban
+ * (simultaneous, shared-per-faction-slot) vs. pick-ban (sequential, turn-based) formats a season's
+ * phase chooses, map-pool/side validation, the four-ban auto-pick-remaining-map step, and the
+ * auto-provision-on-veto-complete side effect.
  *
  * Run:  npx vitest run "src/app/api/matches/[id]/veto/route.test.ts"
  */
@@ -15,6 +15,7 @@ import { __setTestAfterMode, __flushTestAfter } from '@/lib/after';
 import { clientFailingOn, createFakeSupabaseClient, type FakeDb } from '@/lib/test-support/fakeSupabase';
 import { jsonRequest, sessionFor } from '@/lib/test-support/nextRequest';
 import { test, report } from '@/lib/test-support/miniTest';
+import { defaultPlayoffsSettings, type PlayoffsPhase } from '@/lib/playoffs-format';
 import { PATCH } from './route';
 
 const ADMIN_ID = 1;
@@ -175,11 +176,31 @@ async function main() {
     assert.equal(db.matches.find((m) => m.id === GAUNTLET_MATCH_ID)!.shirts_ban, null);
   });
 
-  await test('PATCH — gauntlet: shirts_pick/skins_starting_side are not valid fields (400)', async () => {
+  await test('PATCH — four-ban (the gauntlet default): shirts_pick/skins_starting_side are not steps (400)', async () => {
     installFixture();
-    const res = await call(GAUNTLET_MATCH_ID, ADMIN_ID, { field: 'shirts_pick', value: 'Foroglio' });
-    assert.equal(res.status, 400);
-    assert.equal((await res.json()).error, 'Not a valid gauntlet field');
+    for (const field of ['shirts_pick', 'skins_starting_side'] as const) {
+      const res = await call(GAUNTLET_MATCH_ID, ADMIN_ID, { field, value: field === 'shirts_pick' ? 'Foroglio' : 'CT' });
+      assert.equal(res.status, 400);
+      assert.equal((await res.json()).error, "Not a step of this match's pick/ban format");
+    }
+  });
+
+  await test('PATCH — a gauntlet whose playoffs settings choose pick-ban walks the pick-ban order', async () => {
+    const db = installFixture();
+    const phase: PlayoffsPhase = { kind: 'playoffs', fieldSize: 4, settings: { ...defaultPlayoffsSettings(4)!, veto: 'pick-ban' } };
+    db.seasons.find((s) => s.id === 1)!.format_settings = phase;
+
+    const ban2 = await call(GAUNTLET_MATCH_ID, G_SHIRTS1, { field: 'shirts_ban2', value: 'Foroglio' });
+    assert.equal(ban2.status, 400, 'shirts_ban2 is a four-ban slot');
+    assert.equal((await call(GAUNTLET_MATCH_ID, G_SHIRTS1, { field: 'shirts_ban', value: 'Foroglio' })).status, 200);
+    assert.equal((await call(GAUNTLET_MATCH_ID, G_SKINS1, { field: 'skins_ban1', value: 'Vertigo' })).status, 200);
+    assert.equal((await call(GAUNTLET_MATCH_ID, G_SKINS2, { field: 'skins_ban2', value: 'Cobblestone' })).status, 200);
+    assert.equal((await call(GAUNTLET_MATCH_ID, G_SHIRTS2, { field: 'shirts_pick', value: 'Nuke' })).status, 200);
+    assert.equal((await call(GAUNTLET_MATCH_ID, G_SKINS1, { field: 'skins_starting_side', value: 'T' })).status, 200);
+
+    const m = db.matches.find((mm) => mm.id === GAUNTLET_MATCH_ID)!;
+    assert.equal(m.shirts_pick, 'Nuke', 'no map is auto-picked under pick-ban');
+    assert.equal(m.skins_starting_side, 'T');
   });
 
   await test('PATCH — gauntlet: a player banning for the wrong faction is rejected (403)', async () => {
@@ -217,11 +238,11 @@ async function main() {
     assert.equal(m.shirts_pick, 'Inferno', 'the one map left out of the 4 bans should be auto-picked');
   });
 
-  await test('PATCH — regular: shirts_ban2 is not a valid field for this match type (400)', async () => {
+  await test('PATCH — pick-ban (a regular season): shirts_ban2 is not a step (400)', async () => {
     installFixture();
     const res = await call(REGULAR_MATCH_ID, ADMIN_ID, { field: 'shirts_ban2', value: 'Foroglio' });
     assert.equal(res.status, 400);
-    assert.equal((await res.json()).error, 'Invalid field for this match type');
+    assert.equal((await res.json()).error, "Not a step of this match's pick/ban format");
   });
 
   await test('PATCH — regular: filling out of sequence is rejected (400)', async () => {

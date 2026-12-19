@@ -5,7 +5,8 @@
 // a knife round leaves it to the demo, and `writeMatchScore()` fills it from the scored match's
 // `round_history`.
 //
-// *How* the sides were decided is not stored: `sideSelection()` works it out from the kind of match.
+// *How* the sides were decided is not stored: `sideSelection()` works it out from the match's pick/ban
+// format (`seasonVetoFormat()`, `veto.ts`) or, for a scrim, its lobby choice.
 // Every reader that needs that answer — the server config, replays, demo auto-commit, the "side
 // chosen" stats — asks `sideSelection()` rather than reading match kind or a `null` side itself, so
 // changing how any kind of match picks its sides is a change to `sideSelection()` alone.
@@ -14,6 +15,7 @@ import type { RoundHistoryEntry } from './types';
 import type { Side } from './replay/types';
 import type { ScrimSideChoice } from './scrim-matches';
 import { oppositeSide } from './parsers/roundSides';
+import type { VetoFormat } from './veto-format';
 
 export type SideSelection =
   /** A team picks its starting side as a step of the pick/ban. */
@@ -24,20 +26,21 @@ export type SideSelection =
   | { method: 'preset' };
 
 export interface SideSelectionMatch {
-  /** The match's season is a gauntlet. `false` for a scrim match, which has no season. */
-  is_gauntlet: boolean;
+  /** The pick/ban format of the match's season (`seasonVetoFormat()`); `null` for a scrim match,
+   *  which has no season. */
+  veto_format: VetoFormat | null;
   /** A scrim match's lobby choice; absent or `null` for every league match. */
   scrim_side_choice?: ScrimSideChoice | null;
   shirts_pick: string | null;
   skins_pick: string | null;
 }
 
-/** How `m`'s starting sides are decided. A scrim match follows its lobby choice, a gauntlet match
- *  plays a knife round, and in a regular-season match the team that didn't pick the map picks its
- *  side (SKINS, in the current veto order — see docs/glossary.md's Veto entry). */
+/** How `m`'s starting sides are decided. A scrim match follows its lobby choice, a four-ban match
+ *  plays a knife round, and in a pick-ban match the team that didn't pick the map picks its side
+ *  (SKINS, in the pick-ban order — see docs/glossary.md's Veto entry). */
 export function sideSelection(m: SideSelectionMatch): SideSelection {
   if (m.scrim_side_choice != null) return m.scrim_side_choice === 'knife' ? { method: 'knife' } : { method: 'preset' };
-  if (m.is_gauntlet) return { method: 'knife' };
+  if (m.veto_format === 'four-ban') return { method: 'knife' };
   return { method: 'pick', chooser: m.shirts_pick != null ? 'SKINS' : 'SHIRTS' };
 }
 

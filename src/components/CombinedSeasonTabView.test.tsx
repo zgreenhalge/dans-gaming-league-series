@@ -114,6 +114,8 @@ function baseProps() {
     isAdmin: false,
     regularSeasonId: 1,
     gauntletSeasonId: 2,
+    regularVetoFormat: 'pick-ban' as const,
+    gauntletVetoFormat: 'four-ban' as const,
     seasonNumber: 1,
     initialView: 'regular' as const,
     initialLightData: { kind: 'regular' as const, data: REGULAR_LIGHT },

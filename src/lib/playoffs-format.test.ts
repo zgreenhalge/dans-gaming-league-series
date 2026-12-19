@@ -14,7 +14,7 @@ import type { AdvanceRule, BracketPlan } from './gauntlet-bracket';
 import { test, report } from './test-support/miniTest';
 
 function settings(qualifiers: number, rounds: PlayoffsRound[]): PlayoffsSettings {
-  return { qualifiers, rounds };
+  return { qualifiers, rounds, veto: 'four-ban' };
 }
 
 /** Asserts `plan` is playable: four slots a pod, every qualifier seated once, each pod's survivors

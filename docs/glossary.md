@@ -46,11 +46,15 @@ see [`season-lifecycle.md`](./season-lifecycle.md).
   Rosters are reshuffled weekly, hence "rotating mixer."
 - **Veto** — the map pick/ban sequence before a match (`shirts_ban`, `shirts_ban2`, `skins_ban1`,
   `skins_ban2`, `shirts_pick`, `skins_pick`, `skins_starting_side` on `Match`). Rendered by
-  `VetoSequence.tsx`. Gauntlet seasons use a *different* veto flow — see below.
-  - **Regular-season order** — `PATCH /api/matches/[id]/veto` walks `REGULAR_STEPS`: SHIRTS bans
+  `VetoSequence.tsx`. A match follows its season phase's **pick/ban format** (`VetoFormat`), the
+  same for every match in the phase and read only through `seasonVetoFormat()` (`src/lib/veto.ts`):
+  a regular season plays `pick-ban`; a gauntlet plays its stored playoffs settings' `veto`
+  (`PlayoffsSettings`, `src/lib/playoffs-format.ts`), `four-ban` by default. `VETO_STEPS[format]`
+  lists each format's fields; `isVetoComplete()` and the veto route read it.
+  - **`pick-ban` order** — `PATCH /api/matches/[id]/veto` walks `VETO_STEPS['pick-ban']`: SHIRTS bans
     one map (`shirts_ban`), SKINS bans two (`skins_ban1`, `skins_ban2`), SHIRTS picks one of the two
     maps left (`shirts_pick`), and SKINS chooses its starting side (`skins_starting_side`, `CT` or
-    `T`). The route has no SKINS pick step and doesn't use `shirts_ban2`, a gauntlet slot. A new
+    `T`). The format has no SKINS pick step and doesn't use `shirts_ban2`, a `four-ban` slot. A new
     entry must fill the next empty step; either player on that step's faction fills it, and may later
     overwrite their faction's filled step. A map must be in the season's `map_pool` and not already
     used in this veto.
@@ -62,25 +66,26 @@ see [`season-lifecycle.md`](./season-lifecycle.md).
     made the pick, `shirts_pick` is set and `skins_pick` is `null`; when skins made the pick,
     `shirts_pick` is `null` and `skins_pick` is set. Always resolve with `effectivePickedMap()`
     (`src/lib/veto.ts`) rather than an inline `shirts_pick ?? skins_pick`. `skins_pick` is
-    written only when skins picked: it is never written for a gauntlet match (the auto-pick always
-    lands in `shirts_pick`), so `skins_pick IS NULL` is neither a "gauntlet" nor a "pick/bans
-    incomplete" signal — use `season.is_gauntlet` and `isVetoComplete()`.
+    written only when skins picked: it is never written for a `four-ban` match (the auto-pick always
+    lands in `shirts_pick`), so `skins_pick IS NULL` is neither a "four-ban" nor a "pick/bans
+    incomplete" signal — use `seasonVetoFormat()` and `isVetoComplete()`.
   - **Who picked** is determined by `shirts_pick != null` (shirts picked) vs `shirts_pick == null`
     (skins picked). Do **not** compare `shirts_pick === skins_pick` — they are never equal because
     only one is populated per match.
   - **`GauntletMatch`** (`src/lib/stage-types.ts`, the bracket-display read shape) surfaces only
     `skins_pick`/`shirts_pick`/`skins_starting_side` — never the four ban fields. It is not the same
     struct as the underlying `matches` row, which stores the full gauntlet ban history like any other
-    match (see below). Veto aggregations over ban data must be guarded with `is_gauntlet` checks or
-    operate on structures that carry all veto fields (`Match`, `MatchWithRoster`, `MapMatchRow`).
+    match (see below). Veto aggregations over ban data must be guarded by the match's
+    `seasonVetoFormat()` or operate on structures that carry all veto fields (`Match`, `MatchWithRoster`, `MapMatchRow`).
 - **Gauntlet** — a season format (`is_gauntlet = true`) that runs as a single-elimination bracket
   instead of round-robin weeks. **Gauntlet = playoffs**: there is no separate non-gauntlet "playoff"
-  format anywhere in the app. `is_gauntlet` (season) picks the veto shape and ranking rule. Every
+  format anywhere in the app. `is_gauntlet` (season) picks the ranking rule, and its playoffs
+  settings pick the pick/ban format (`seasonVetoFormat()`). Every
   match in a gauntlet season is written with `is_playoff_game = true` and a regular season holds
   none, so either flag scopes a read to the playoffs; `materializePod()` (`src/lib/gauntlet-engine.ts`)
   keeps that pairing, not a DB constraint.
   - `weeks` rows represent **bracket rounds**, not calendar weeks
-  - **Ban phase** — the 4 rostered players ban 4 maps total from the paired regular season's 5-map
+  - **`four-ban` format** (the gauntlet default) — the 4 rostered players ban 4 maps total from the paired regular season's 5-map
     `map_pool`, into two slots per faction (`shirts_ban`/`shirts_ban2` for SHIRTS,
     `skins_ban1`/`skins_ban2` for SKINS). Either player on a faction may fill or correct either of
     that faction's two slots — there's no turn order or per-player slot assignment, within or between
@@ -91,8 +96,8 @@ see [`season-lifecycle.md`](./season-lifecycle.md).
     same as `getMatch()` (`src/lib/queries/match.ts`), the veto route, and `getAdminMatches()` do. Once
     all 4 slots are filled, the one map neither side banned is auto-picked into `shirts_pick`
     (`/api/matches/[id]/veto`).
-  - **No side pick** — the gauntlet veto has no side step; the veto route rejects
-    `skins_starting_side` as an invalid gauntlet field. Instead the server plays a knife round
+  - **No side pick** — `four-ban` has no side step; the veto route rejects
+    `skins_starting_side` as a field outside the match's format. Instead the server plays a knife round
     (`matchzy_knife_enabled_default true` in the golden config) and its winner picks their starting
     side: `mapSides()` (`src/lib/matchzy.ts`) sends `["knife"]` for a match that `playsKnifeRound()`.
     Demo ingestion infers which side was actually played from the first live round — see
@@ -115,9 +120,10 @@ see [`season-lifecycle.md`](./season-lifecycle.md).
     gauntlet is in progress.
 - **Starting side** — `matches.skins_starting_side` (`CT`/`T`) is the side SKINS actually started on,
   for every kind of match; `null` only means it isn't known yet. How the sides were decided isn't
-  stored: `sideSelection()` (`src/lib/side-selection.ts`) works it out from the kind of match —
-  `pick` (a regular-season match: the team that didn't pick the map picks its side in the veto),
-  `knife` (a gauntlet match, or a scrim whose lobby chose a knife round) or `preset` (a scrim lobby's
+  stored: `sideSelection()` (`src/lib/side-selection.ts`) works it out from the match's pick/ban
+  format (`seasonVetoFormat()`) or a scrim's lobby choice — `pick` (a `pick-ban` match: the team
+  that didn't pick the map picks its side in the veto), `knife` (a `four-ban` match, or a scrim
+  whose lobby chose a knife round) or `preset` (a scrim lobby's
   set or random side). A picked side is stored by the veto route and a preset one by
   `applyScrimSideChoice()` as the match starts; `writeMatchScore()` stores the side the scored
   `round_history` shows (`skinsSideFromRoundHistory()`) with every score, which is how a knife round's

@@ -29,7 +29,7 @@ function toPickBanInput(m: ScrimMatch): MatchPickBanInput {
     shirts_pick: m.map,
     skins_pick: null,
     skins_starting_side: m.skins_starting_side,
-    is_gauntlet: false,
+    veto_format: null,
     scrim_side_choice: m.side_choice,
     shirts_stats: m.players.filter((p) => p.faction === 'SHIRTS'),
     skins_stats: m.players.filter((p) => p.faction === 'SKINS'),

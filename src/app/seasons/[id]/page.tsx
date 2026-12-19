@@ -43,6 +43,7 @@ import { SeasonFeedbackTabs } from '@/components/SeasonFeedbackTabs';
 import { buildSurveyTab, buildSuperlativesTab } from '@/components/feedbackTabs';
 import { authOptions } from '@/lib/authOptions';
 import { stageCount, storedFormat } from '@/lib/season-format';
+import { seasonVetoFormat } from '@/lib/veto';
 import { seasonTitle, weekWindow, matchTitle, extractSeasonNumber, parseRouteId } from '@/lib/util';
 import { buildSeasonJsonLd } from '@/lib/seo/structured-data';
 import { JsonLd } from '@/components/JsonLd';
@@ -196,6 +197,7 @@ export default async function SeasonPage({
             <UrlStateProvider>
               <SeasonTabView
                 kind="gauntlet"
+                vetoFormat={seasonVetoFormat(season)}
                 seasonId={seasonId}
                 rounds={rounds}
                 bracketShape={bracketShape}
@@ -366,6 +368,8 @@ export default async function SeasonPage({
                 isAdmin={isAdmin}
                 regularSeasonId={season.id}
                 gauntletSeasonId={linkedGauntlet.id}
+                regularVetoFormat={seasonVetoFormat(season)}
+                gauntletVetoFormat={seasonVetoFormat(linkedGauntlet)}
                 seasonNumber={seasonNumber}
                 initialView={initialView}
                 initialLightData={initialLightData}
@@ -376,6 +380,7 @@ export default async function SeasonPage({
               <SeasonFeedbackTabs feedbackTabs={feedbackTabs}>
                 <SeasonTabView
                   kind="regular"
+                  vetoFormat={seasonVetoFormat(season)}
                   seasonId={season.id}
                   leaderboard={leaderboard}
                   schedule={initialLightData.data.schedule}

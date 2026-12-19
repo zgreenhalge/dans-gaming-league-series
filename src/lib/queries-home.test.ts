@@ -83,6 +83,7 @@ function historyRow(overrides: Partial<PlayerHistoryRow> & { match_id: number })
     season_number: 1,
     season_name: 'Season 1',
     is_gauntlet: false,
+    veto_format: 'pick-ban',
     map: 'Foroglio',
     final_score: '13-9',
     pre_match_win_prob: null,

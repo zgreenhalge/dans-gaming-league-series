@@ -15,12 +15,14 @@
  *   plays two games over two different team splits, so exactly one player goes 2-0 and one 0-2; its
  *   advance rule decides who survives: `single` (only the 2-0) or `wildcard` (all but the 0-2).
  * - The final is the four players left after the last round: its 2-0 is the champion.
+ * - `veto` — the pick/ban format of every match in the gauntlet (`VetoFormat`, `veto-format.ts`).
  *
  * `defaultPlayoffsSettings()` gives the standard gauntlet for a field size: the shapes listed in
  * docs/architecture.md's gauntlet table, which `buildGauntletBracket()` builds.
  */
 
 import { draftDivisions, type DealOrder } from './draft-order';
+import { VETO_FORMATS, type VetoFormat } from './veto-format';
 import type { AdvanceRule, BracketPlan, PodPlan, PodSlotPlan } from './gauntlet-bracket';
 
 /** How a round's seated players are dealt into its pods — the `draftDivisions()` orders. */
@@ -36,6 +38,7 @@ export interface PlayoffsSettings {
   qualifiers: number;
   /** The rounds before the final, round 1 first. */
   rounds: PlayoffsRound[];
+  veto: VetoFormat;
 }
 
 /** The field sizes the standard gauntlet has a shape for. */
@@ -64,9 +67,10 @@ function round(pods: AdvanceRule[], seating: PlayoffsSeating): PlayoffsRound {
  * - 12: eleven qualify; two single pods snaked over seeds 4-11, then a wildcard pod over seeds 2-3
  *   and the two survivors.
  * - 13-19: thirteen qualify; three single pods snaked over seeds 2-13, and seed 1 rests to the final.
- * - 20: sixteen qualify; four single pods snaked over seeds 1-16. */
+ * - 20: sixteen qualify; four single pods snaked over seeds 1-16.
+ * Every standard gauntlet is four-ban. */
 export function defaultPlayoffsSettings(fieldSize: number): PlayoffsSettings | null {
-  const settings = (qualifiers: number, rounds: PlayoffsRound[]): PlayoffsSettings => ({ qualifiers, rounds });
+  const settings = (qualifiers: number, rounds: PlayoffsRound[]): PlayoffsSettings => ({ qualifiers, rounds, veto: 'four-ban' });
   if (!Number.isInteger(fieldSize) || fieldSize < PLAYOFFS_MIN_FIELD || fieldSize > PLAYOFFS_MAX_FIELD) return null;
   if (fieldSize <= 7) return settings(fieldSize, Array.from({ length: fieldSize - 4 }, () => round(['wildcard'], 'tiered')));
   if (fieldSize === 8) return settings(8, [round(['wildcard', 'single'], 'tiered')]);
@@ -165,6 +169,7 @@ export function isPlayoffsSettings(value: unknown): value is PlayoffsSettings {
   const s = value as Record<string, unknown>;
   return (
     Number.isInteger(s.qualifiers) &&
+    VETO_FORMATS.includes(s.veto as VetoFormat) &&
     Array.isArray(s.rounds) &&
     s.rounds.every((r: unknown) => {
       if (typeof r !== 'object' || r === null) return false;

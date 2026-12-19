@@ -9,25 +9,19 @@ import { useMapLookup } from './MapContext';
 import { SIDE_ICON } from './icons/SideIcons';
 import type { Match } from '@/lib/types';
 import ErrorText from '@/components/ErrorText';
-import { effectivePickedMap } from '@/lib/veto';
+import { effectivePickedMap, VETO_STEPS, type VetoFormat } from '@/lib/veto';
 import { routeError } from '@/lib/util';
 
-const REGULAR_STEPS = [
-  { field: 'shirts_ban', label: 'Shirts ban', type: 'ban' },
-  { field: 'skins_ban1', label: 'Skins ban', type: 'ban' },
-  { field: 'skins_ban2', label: 'Skins ban', type: 'ban' },
-  { field: 'shirts_pick', label: 'Shirts pick', type: 'pick' },
-  { field: 'skins_starting_side', label: 'Skins start', type: 'side' },
-] as const;
-
-// Gauntlet = playoffs — see docs/glossary.md's Gauntlet entry.
-// Simultaneous: either player fills either of their faction's two slots, in this display order
-const GAUNTLET_STEPS = [
-  { field: 'shirts_ban', label: 'Shirts ban', type: 'ban' },
-  { field: 'skins_ban1', label: 'Skins ban', type: 'ban' },
-  { field: 'shirts_ban2', label: 'Shirts ban', type: 'ban' },
-  { field: 'skins_ban2', label: 'Skins ban', type: 'ban' },
-] as const;
+// Each step's tile label and kind; `VETO_STEPS` (`veto.ts`) gives the steps of the match's format, in
+// play order.
+const STEP_META = {
+  shirts_ban: { label: 'Shirts ban', type: 'ban' },
+  shirts_ban2: { label: 'Shirts ban', type: 'ban' },
+  skins_ban1: { label: 'Skins ban', type: 'ban' },
+  skins_ban2: { label: 'Skins ban', type: 'ban' },
+  shirts_pick: { label: 'Shirts pick', type: 'pick' },
+  skins_starting_side: { label: 'Skins start', type: 'side' },
+} as const;
 
 type StepField =
   | 'shirts_ban'
@@ -65,12 +59,12 @@ interface Props {
   match: Match;
   mapPool: string[] | null;
   canVeto: boolean;
-  isGauntlet: boolean;
+  format: VetoFormat;
   playerFaction: 'SHIRTS' | 'SKINS' | null;
   isAdmin: boolean;
 }
 
-export default function VetoSequence({ match, mapPool, canVeto, isGauntlet, playerFaction, isAdmin }: Props) {
+export default function VetoSequence({ match, mapPool, canVeto, format, playerFaction, isAdmin }: Props) {
   const router = useRouter();
   const mapLookup = useMapLookup();
   const [isPending, startTransition] = useTransition();
@@ -88,7 +82,7 @@ export default function VetoSequence({ match, mapPool, canVeto, isGauntlet, play
     router.refresh(),
   );
 
-  const steps = isGauntlet ? GAUNTLET_STEPS : REGULAR_STEPS;
+  const steps = VETO_STEPS[format].map((field) => ({ field, ...STEP_META[field] }));
 
   const side = match.skins_starting_side;
   const sideCls =
@@ -110,7 +104,7 @@ export default function VetoSequence({ match, mapPool, canVeto, isGauntlet, play
     return optimisticFields.has(field) ? optimisticFields.get(field)! : getFieldValue(match, field);
   }
 
-  // For non-gauntlet: the first unfilled step in sequence order (excluding optimistically submitted fields)
+  // For pick-ban: the first unfilled step in sequence order (excluding optimistically submitted fields)
   const sequenceNextField = steps.find((s) => {
     const f = s.field as StepField;
     return displayValue(f) === null;
@@ -122,13 +116,13 @@ export default function VetoSequence({ match, mapPool, canVeto, isGauntlet, play
     return fieldFaction === playerFaction;
   }
 
-  // Whether the viewer could fill this still-empty field. Gauntlet bans are simultaneous and shared
+  // Whether the viewer could fill this still-empty field. Four-ban bans are simultaneous and shared
   // per faction — either player (or admin) may fill any of their faction's open slots, in any order,
-  // right up until the 4th ban locks in the auto-picked map; a regular-season pick/ban is strictly
-  // sequential, one team-wide slot at a time.
+  // right up until the 4th ban locks in the map left; a pick-ban is strictly sequential, one
+  // team-wide slot at a time.
   function isFillable(field: StepField): boolean {
     if (!canVeto || displayValue(field) !== null) return false;
-    if (!isGauntlet && field !== sequenceNextField) return false;
+    if (format === 'pick-ban' && field !== sequenceNextField) return false;
     return isAdmin || isMyFaction(field);
   }
 
@@ -156,8 +150,8 @@ export default function VetoSequence({ match, mapPool, canVeto, isGauntlet, play
     return pendingCls;
   }
 
-  // Gauntlet: show auto-picked map tile
-  const autoPickedMap = isGauntlet ? effectivePickedMap(match) : null;
+  // Four-ban: show the map the bans leave
+  const autoPickedMap = format === 'four-ban' ? effectivePickedMap(match) : null;
 
   async function submitVeto(field: StepField, value: string | null) {
     setError(null);
@@ -303,8 +297,8 @@ export default function VetoSequence({ match, mapPool, canVeto, isGauntlet, play
             );
           })}
 
-          {/* Auto-picked map tile for gauntlet */}
-          {isGauntlet && (
+          {/* The map a four-ban leaves */}
+          {format === 'four-ban' && (
             <span className="flex items-center gap-1 flex-1 min-w-[88px]">
               <span className="text-[var(--color-text-secondary)] text-sm shrink-0 font-mono">›</span>
               <div className={`flex-1 min-w-[88px] px-2.5 py-2 border ${autoPickedMap ? pickCls : pendingCls}`}>

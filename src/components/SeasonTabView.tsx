@@ -1,5 +1,6 @@
 'use client';
 
+import type { VetoFormat } from '@/lib/veto';
 import { useState, useMemo, useEffect } from 'react';
 import { rankChangesSinceLastWeek } from '@/lib/season-standings';
 import { useTabState, resolveTab } from './useTabState';
@@ -84,6 +85,9 @@ const EMPTY_ROUNDS: GauntletRound[] = [];
 const EMPTY_BRACKET_SHAPE: BracketPod[] = [];
 
 type SeasonTabViewProps = (RegularMode | GauntletMode) & {
+  /** The season's pick/ban format (`seasonVetoFormat()`), which decides how each match's sides were
+   *  chosen in the Maps & Sides tab. */
+  vetoFormat: VetoFormat;
   leaderboard: LeaderboardRowWithId[];
   seasonStatus: string;
   currentPlayerId: number | null;
@@ -337,7 +341,7 @@ export default function SeasonTabView(props: SeasonTabViewProps) {
         skins_pick: m.skins_pick,
         shirts_pick: m.shirts_pick,
         skins_starting_side: m.skins_starting_side,
-        is_gauntlet: true,
+        veto_format: props.vetoFormat,
         shirts_stats: m.shirts_stats,
         skins_stats: m.skins_stats,
       }));
@@ -347,7 +351,7 @@ export default function SeasonTabView(props: SeasonTabViewProps) {
       skins_pick: m.skins_pick,
       shirts_pick: m.shirts_pick,
       skins_starting_side: m.skins_starting_side,
-      is_gauntlet: false,
+      veto_format: props.vetoFormat,
       shirts_stats: m.shirts_stats,
       skins_stats: m.skins_stats,
       shirts_ban: m.shirts_ban,
@@ -356,7 +360,7 @@ export default function SeasonTabView(props: SeasonTabViewProps) {
       skins_ban2: m.skins_ban2,
       map_pool: mapPool,
     }));
-  }, [isGauntlet, rounds, schedule, mapPool]);
+  }, [isGauntlet, rounds, schedule, mapPool, props.vetoFormat]);
 
   const allOpen = isGauntlet
     ? displayRounds.length > 0 && displayRounds.every((r) => openItems.has(r.round_number))

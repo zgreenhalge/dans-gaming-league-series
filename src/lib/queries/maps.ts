@@ -10,7 +10,7 @@ import type { MapIndexEntry, LeaderboardRowWithId, Faction, PlayerMatchStat } fr
 import { getPlayersById } from './player';
 import { getSeasons } from './seasons';
 import { fetchAllPages, asPage, batchedIn, missingIds, getVersionedR2Json, getWeekLookup, weekRowsFromLookup, onlyLeagueMatches } from './_shared';
-import { effectivePickedMap } from '../veto';
+import { effectivePickedMap, seasonVetoFormat, type VetoFormat } from '../veto';
 import { persistentQuery } from './_persistentCache';
 
 
@@ -36,6 +36,8 @@ export interface MapMatchRow {
   season_number: number | null;
   season_name: string;
   is_gauntlet: boolean;
+  /** The season's pick/ban format (`seasonVetoFormat()`), which decides how sides were chosen. */
+  veto_format: VetoFormat;
   final_score: string | null;
   pre_match_win_prob: number | null;
   shirts_stats: MapPlayerStat[];
@@ -122,6 +124,7 @@ export const getAllMatchesWithPickBan = persistentQuery('getAllMatchesWithPickBa
         season_number: extractSeasonNumber(season.name),
         season_name: season.name,
         is_gauntlet: season.is_gauntlet,
+        veto_format: season.veto_format,
         final_score: m.final_score,
         pre_match_win_prob: m.pre_match_win_prob,
         shirts_stats: roster.shirts,
@@ -133,7 +136,7 @@ export const getAllMatchesWithPickBan = persistentQuery('getAllMatchesWithPickBa
         shirts_ban2: m.shirts_ban2,
         skins_ban1: m.skins_ban1,
         skins_ban2: m.skins_ban2,
-        map_pool: noPickPool(season),
+        map_pool: noPickPool(season?.veto_format, season?.map_pool),
       };
     })
     .filter((r): r is MapMatchRow => r !== null);
@@ -155,7 +158,7 @@ type RawMatch = {
 };
 
 type RawWeek = { id: number; season_id: number; week_number: number };
-type RawSeason = { id: number; name: string; is_gauntlet: boolean; map_pool: string[] | null };
+type RawSeason = { id: number; name: string; is_gauntlet: boolean; veto_format: VetoFormat; map_pool: string[] | null };
 
 /** `persistentQuery()`-wrapped so `getAllMatchesWithPickBan()`, `getMapIndex()`, and `getMapDetail()` share
  *  a single paginated read of `matches`/`seasons`, same reasoning as `getMapDetail`
@@ -176,7 +179,7 @@ const fetchMapRawData = persistentQuery('fetchMapRawData', async (): Promise<{
   return {
     matches,
     weeks: weekRowsFromLookup(weekLookup),
-    seasons: seasons.map(({ id, name, is_gauntlet, map_pool }): RawSeason => ({ id, name, is_gauntlet, map_pool })),
+    seasons: seasons.map((s): RawSeason => ({ id: s.id, name: s.name, is_gauntlet: s.is_gauntlet, veto_format: seasonVetoFormat(s), map_pool: s.map_pool })),
   };
 });
 
@@ -238,7 +241,7 @@ export const getMapIndex = persistentQuery('getMapIndex', async (): Promise<MapI
       shirts_ban2: m.shirts_ban2,
       skins_ban1: m.skins_ban1,
       skins_ban2: m.skins_ban2,
-      map_pool: noPickPool(season),
+      map_pool: noPickPool(season?.veto_format, season?.map_pool),
     });
 
     for (const name of picked) {
@@ -398,7 +401,7 @@ export const getMapDetail = persistentQuery('getMapDetail', async (slug: string)
       shirts_ban2: m.shirts_ban2,
       skins_ban1: m.skins_ban1,
       skins_ban2: m.skins_ban2,
-      map_pool: noPickPool(season),
+      map_pool: noPickPool(season?.veto_format, season?.map_pool),
     });
     if (banned.some((b) => b.toLowerCase() === nameLower)) bans++;
     if (noPicked.some((n) => n.toLowerCase() === nameLower)) noPickCount++;
@@ -474,6 +477,7 @@ export const getMapDetail = persistentQuery('getMapDetail', async (slug: string)
         season_number: extractSeasonNumber(season.name),
         season_name: season.name,
         is_gauntlet: season.is_gauntlet,
+        veto_format: season.veto_format,
         final_score: m.final_score,
         pre_match_win_prob: m.pre_match_win_prob,
         shirts_stats: roster.shirts,
@@ -485,7 +489,7 @@ export const getMapDetail = persistentQuery('getMapDetail', async (slug: string)
         shirts_ban2: m.shirts_ban2,
         skins_ban1: m.skins_ban1,
         skins_ban2: m.skins_ban2,
-        map_pool: noPickPool(season),
+        map_pool: noPickPool(season?.veto_format, season?.map_pool),
       };
     })
     .filter((r): r is MapMatchRow => r !== null)

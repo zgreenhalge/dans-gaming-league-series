@@ -603,9 +603,10 @@ function draftPod(overrides: Partial<DraftPod> & { key: string }): DraftPod {
     const client = installFixture(db);
     const settings: PlayoffsSettings = {
       qualifiers: 10,
+      veto: 'four-ban',
       rounds: [{ pods: ['wildcard', 'wildcard'], seating: 'snake' }, { pods: ['single', 'wildcard'], seating: 'tiered' }],
     };
-    const refused = await tryBuildGauntletShape(client as never, 40, { settings: { qualifiers: 11, rounds: [] } });
+    const refused = await tryBuildGauntletShape(client as never, 40, { settings: { qualifiers: 11, rounds: [], veto: 'four-ban' } });
     assert.equal(refused.status, 'not-eligible');
     const built = await tryBuildGauntletShape(client as never, 40, { settings });
     assert.equal(built.status, 'built');

@@ -7,7 +7,7 @@ import { getAllSeasonMedalists, type TrophyEntry } from './trophies';
 import { asPage, batchedIn, fetchAllPages, getWeekLookup, resolveMatchSeasons } from './_shared';
 import { getSeasons } from './seasons';
 import type { PlayerSeasonAdrTotal } from '../h2h';
-import { effectivePickedMap } from '../veto';
+import { effectivePickedMap, seasonVetoFormat, type VetoFormat } from '../veto';
 import { noPickPool } from '../mapSideStats';
 import { persistentQuery } from './_persistentCache';
 
@@ -19,6 +19,8 @@ export interface PlayerHistoryRow extends PlayerMatchStat {
   season_number: number | null;
   season_name: string;
   is_gauntlet: boolean;
+  /** The season's pick/ban format (`seasonVetoFormat()`), which decides how sides were chosen. */
+  veto_format: VetoFormat;
   map: string | null;
   final_score: string | null;
   pre_match_win_prob: number | null;
@@ -246,6 +248,7 @@ function toHistory(
     const placed = m && placeInLeague(m.week_id, weekLookup, seasonById);
     if (!m || !placed) continue;
     const se = placed.season;
+    const vetoFormat = seasonVetoFormat(se);
     rows.push({
       ...s,
       match_number: m.match_number,
@@ -254,6 +257,7 @@ function toHistory(
       season_number: extractSeasonNumber(se.name),
       season_name: se.name,
       is_gauntlet: se.is_gauntlet,
+      veto_format: vetoFormat,
       map: effectivePickedMap(m),
       final_score: m.final_score,
       pre_match_win_prob: m.pre_match_win_prob,
@@ -265,7 +269,7 @@ function toHistory(
       shirts_ban2: m.shirts_ban2,
       skins_ban1: m.skins_ban1,
       skins_ban2: m.skins_ban2,
-      map_pool: noPickPool(se),
+      map_pool: noPickPool(vetoFormat, se.map_pool),
       replay_status: m.replay_status ?? null,
     });
   }
