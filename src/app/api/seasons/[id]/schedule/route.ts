@@ -10,7 +10,7 @@ import {
   mapScheduleDraftError,
 } from '@/lib/season-schedule-draft-engine';
 import { MIN_SEED_COUNT, MAX_SEED_COUNT, type DoubleheaderPolicy } from '@/lib/season-schedule';
-import { isCompletenessRequirement, type CompletenessRequirement, type DraftScheduleWeek } from '@/lib/season-schedule-validation';
+import { isCompletenessRequirement, isDraftScheduleWeeks, type CompletenessRequirement } from '@/lib/season-schedule-validation';
 import { isFormatSettings } from '@/lib/season-format';
 import { parseRouteId } from '@/lib/util';
 import { accessDenied } from '@/lib/access-control';
@@ -31,14 +31,13 @@ function parseRequirement(body: unknown): { ok: true; requirement: CompletenessR
  * (`season_players`) — `buildRosterSchedule()`'s output persisted into
  * `season_schedule_draft_weeks`/`_matches`. Admin-only, and only while the season is `UPCOMING`,
  * matching the window `SeasonRosterPanel` keeps the roster editable in — the draft is meant to be
- * generated once the roster is settled, then hand-edited, then confirmed. A body with `weeks` (draft
- * weeks built by `planToDraftWeeks()`) stores those instead of generating the round robin, after
- * `createSeasonScheduleDraftFromWeeks()` validates them; the optional `settings` those weeks were
- * planned with (`SeasonFormatSettings`) are stored on the season, which later plans its next stage
- * from them (`POST /api/seasons/[id]/schedule/append`). An optional `requirement`
- * (`round-robin`, `every-pair-meets` or `none`) is stored with the draft. Always a full regenerate;
- * there's no partial/reset-remaining mode yet since that depends on confirm/materialize existing
- * first. Refuses with 409 once the season's schedule has already been confirmed
+ * generated once the roster is settled, then hand-edited, then confirmed. A body with `weeks` (a
+ * Schedule Lab plan's first stage, from `stageDraftWeeks()`) stores those instead of generating the
+ * round robin, after `createSeasonScheduleDraftFromWeeks()` validates them; the optional `settings`
+ * those weeks were planned with (`SeasonFormatSettings`) are stored on the season, which later plans
+ * its next stage from them (`POST /api/seasons/[id]/schedule/append`). An optional `requirement`
+ * (`round-robin`, `every-pair-meets` or `none`) is stored with the draft. Always a full regenerate.
+ * Refuses with 409 once the season's schedule has already been confirmed
  * (generateSeasonScheduleDraft()'s ScheduleAlreadyMaterializedError) — the UPCOMING check above
  * doesn't catch this, since confirming deliberately leaves season.status alone.
  */
@@ -80,7 +79,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   // A draft built elsewhere (a Schedule Lab plan) replaces the generated round robin.
   const suppliedWeeks = (body as { weeks?: unknown })?.weeks;
   if (suppliedWeeks !== undefined) {
-    if (!isPlausibleDraftWeeks(suppliedWeeks)) {
+    if (!isDraftScheduleWeeks(suppliedWeeks)) {
       return NextResponse.json({ error: 'weeks must be an array of draft weeks' }, { status: 400 });
     }
     const suppliedSettings = (body as { settings?: unknown })?.settings;
@@ -126,36 +125,6 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   return NextResponse.json({ draft }, { status: 201 });
 }
 
-/** Shallow structural check on a PATCH body's `weeks` — just enough to reject garbage with a clean
- * 400 instead of a raw crash inside validation/save; doesn't check for missing/extra weeks or
- * matches (saveSeasonScheduleDraft() itself throws on those, since they'd mean the editor sent a
- * structure generation never created). */
-function isPlausibleDraftWeeks(value: unknown): value is DraftScheduleWeek[] {
-  if (!Array.isArray(value)) return false;
-  return value.every(
-    (w) =>
-      typeof w === 'object' &&
-      w !== null &&
-      typeof (w as DraftScheduleWeek).week_number === 'number' &&
-      Array.isArray((w as DraftScheduleWeek).bye_player_ids) &&
-      (w as DraftScheduleWeek).bye_player_ids.every((id) => typeof id === 'number') &&
-      Array.isArray((w as DraftScheduleWeek).matches) &&
-      (w as DraftScheduleWeek).matches.every(
-        (m) =>
-          typeof m === 'object' &&
-          m !== null &&
-          typeof m.match_number === 'number' &&
-          (m.pod_number == null || typeof m.pod_number === 'number') &&
-          (m.division == null || typeof m.division === 'number') &&
-          Array.isArray(m.shirts) &&
-          m.shirts.length === 2 &&
-          m.shirts.every((id) => typeof id === 'number') &&
-          Array.isArray(m.skins) &&
-          m.skins.length === 2 &&
-          m.skins.every((id) => typeof id === 'number'),
-      ),
-  );
-}
 
 /**
  * Saves a hand-edit to a season's matchup draft — reassigns players within the existing generated
@@ -185,7 +154,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   }
 
   const weeks = (body as { weeks?: unknown } | null)?.weeks;
-  if (!isPlausibleDraftWeeks(weeks)) {
+  if (!isDraftScheduleWeeks(weeks)) {
     return NextResponse.json({ error: 'weeks must be an array of draft weeks' }, { status: 400 });
   }
 

@@ -94,10 +94,8 @@ export function toDraftWeeksPayload(weeks: DraftScheduleWeek[]) {
 
 /** Replaces a season's entire draft schedule with a freshly generated one, via the
  * `generate_season_schedule_draft()` DB function (delete the existing draft, insert the new plan
- * week by week, one transaction). Always a full regenerate — a season with locked-in results needs
- * the more careful "regenerate only the still-unplayed weeks" operation, which doesn't exist yet
- * (it depends on confirm/materialize existing first) and must not be reached for such a season in
- * the meantime. Refuses with `ScheduleAlreadyMaterializedError` once the season's schedule has been
+ * week by week, one transaction). Always a full regenerate of the draft. Refuses with
+ * `ScheduleAlreadyMaterializedError` once the season's schedule has been
  * confirmed — `season.status === 'UPCOMING'` alone doesn't rule this out, since confirming
  * deliberately doesn't change status (that's a separate admin action).
  *
@@ -156,14 +154,15 @@ async function writeDraft(
   await clearOpsError(supabaseAdmin, 'season', seasonId, 'schedule_generate');
 }
 
-/** Replaces a season's draft with weeks built elsewhere — a Schedule Lab plan through
- * `planToDraftWeeks()` — instead of the round robin `generateSeasonScheduleDraft()` builds. The weeks
- * must pass `validateDraftIntegrity()` against `rosterIds` (the season's roster) and play exactly that roster (a
- * plan for other players would leave someone out of the season), else nothing is written. `formatSettings`, when the weeks come from `buildFormatPlan()`, are stored
- * with them so the season's later stages are planned from them; the weeks are then the plan's first
- * stage. The stored
- * requirement is `requirement`, or the strictest one the weeks meet (`strongestMetRequirement()`).
- * Refuses with `ScheduleAlreadyMaterializedError` once the schedule has been confirmed. */
+/** Replaces a season's draft with weeks built elsewhere — a Schedule Lab plan's first stage
+ * (`stageDraftWeeks()`) — instead of the round robin `generateSeasonScheduleDraft()` builds. The
+ * weeks must pass `validateDraftIntegrity()` against `rosterIds` (the season's roster) and play
+ * every player on it (a plan for other players would leave someone out of the season), else nothing
+ * is written. `formatSettings`, when the weeks come from `buildFormatPlan()`, are stored with them so
+ * the season's later stages are planned from them, and the weeks must then be the plan's first stage.
+ * The stored requirement is `requirement`, or the strictest one the weeks meet
+ * (`strongestMetRequirement()`). Refuses with `ScheduleAlreadyMaterializedError` once the schedule
+ * has been confirmed. */
 export async function createSeasonScheduleDraftFromWeeks(
   supabaseAdmin: SupabaseClient,
   seasonId: number,

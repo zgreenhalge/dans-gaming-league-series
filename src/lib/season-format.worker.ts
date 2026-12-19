@@ -2,7 +2,7 @@
 // with the `buildFormatPlan()` result. The planner is pure and deterministic for a seed, so the
 // reply equals a main-thread call with the same input; only the thread differs.
 
-import type { MatchPlan } from './season-schedule';
+import type { MatchPlan } from './matchup-ledger';
 import { buildFormatPlan, type FormatPlayer, type FormatResult, type SeasonFormatSettings } from './season-format';
 
 export interface FormatWorkerRequest {

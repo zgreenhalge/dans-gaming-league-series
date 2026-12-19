@@ -7,8 +7,8 @@
  */
 
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { buildFormatPlan, stageLengths, totalWeeks, type SeasonFormatSettings } from './season-format';
-import { planToDraftWeeks } from './season-plan-draft';
+import { buildFormatPlan, nextStageLength, totalWeeks, type SeasonFormatSettings } from './season-format';
+import { stageDraftWeeks } from './season-plan-draft';
 import { PlayedStagesError, playedStagesFromSchedule } from './season-stages';
 import { toDraftWeeksPayload } from './season-schedule-draft-engine';
 import { validateDraftIntegrity, type DraftScheduleWeek, type ValidationIssue } from './season-schedule-validation';
@@ -34,8 +34,7 @@ export async function planNextStage(seasonId: number, settings: SeasonFormatSett
   if (schedule.length !== playedWeeks) {
     return { ok: false, issues: [`The season has ${schedule.length} weeks, but its ${playedStages} planned stage(s) hold ${playedWeeks}.`] };
   }
-  const lengths = stageLengths(settings, plannedWeeks);
-  if (playedStages >= lengths.length) {
+  if (nextStageLength(settings, plannedWeeks) === null) {
     return { ok: false, issues: ['Every stage of the season is already planned.'] };
   }
   const weekNumbers = schedule.map((w) => w.week_number);
@@ -48,9 +47,10 @@ export async function planNextStage(seasonId: number, settings: SeasonFormatSett
   }
 
   const rosterIds = roster.map((r) => r.player_id);
+  // Every match so far is scored, so the career side balance already counts this season's.
   const [players, sideBalance] = await Promise.all([
     getRatedPlayers(pickPlayers(allPlayers, rosterIds)),
-    getSideBalance(rosterIds, { includeUnplayedInSeasonId: seasonId }),
+    getSideBalance(rosterIds),
   ]);
 
   let played;
@@ -64,9 +64,7 @@ export async function planNextStage(seasonId: number, settings: SeasonFormatSett
   if (!result.ok) return result;
 
   // Only the next stage is stored: each later stage is drafted from the results of the one before.
-  const nextStageEnd = playedWeeks + lengths[playedStages];
-  const weeks = planToDraftWeeks(result.plan).filter((w) => w.week_number > playedWeeks && w.week_number <= nextStageEnd);
-  return { ok: true, weeks };
+  return { ok: true, weeks: stageDraftWeeks(result.plan, playedStages) };
 }
 
 export type AppendResult =

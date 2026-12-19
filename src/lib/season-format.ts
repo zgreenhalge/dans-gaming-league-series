@@ -50,8 +50,8 @@ import { predictWinProbability, type PlayerRating } from './ehog';
 import { snakeGroups } from './gauntlet-bracket';
 import { seededRandom, shuffled } from './rng';
 import { SPLITS } from './win-probability';
-import { balanceCost, countAppearances, optimizeSideBalance, sidedWinProb, zeroCounts, type MatchPlan } from './season-schedule';
-import { allPairs, buildLedger, pairCoverage, pairsWithin, type LedgerSeed, type Pair } from './matchup-ledger';
+import { balanceCost, optimizeSideBalance } from './season-schedule';
+import { allPairs, buildLedger, countAppearances, pairCoverage, pairsWithin, sidedWinProb, zeroCounts, type LedgerSeed, type MatchPlan, type Pair } from './matchup-ledger';
 
 export type WeekShape = 'match' | 'group';
 /** What players are ranked by before they're dealt into divisions. */
@@ -285,6 +285,12 @@ export function storedFormat(season: { format_settings: unknown; format_stage_we
 export function stageLengths(settings: SeasonFormatSettings, plannedWeeks: number[] = []): number[] {
   const left = settings.weeks - totalWeeks(plannedWeeks);
   return [...plannedWeeks, ...splitWeeks(left, stageCount(settings) - plannedWeeks.length)];
+}
+
+/** How many weeks the stage after the planned ones (`plannedWeeks`, week counts in order) takes under
+ * `settings`, or null when every stage is already planned. */
+export function nextStageLength(settings: SeasonFormatSettings, plannedWeeks: number[]): number | null {
+  return plannedWeeks.length < stageCount(settings) ? stageLengths(settings, plannedWeeks)[plannedWeeks.length] : null;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -861,10 +867,10 @@ export function buildFormatPlan(players: FormatPlayer[], settings: SeasonFormatS
   const issues = formatIssues(players.length, settings);
   const played = options.played;
   const playedStages = played?.stages ?? [];
-  const playedWeeks = playedStages.reduce((sum, stage) => sum + stage.weeks.length, 0);
+  const playedLengths = playedStages.map((stage) => stage.weeks.length);
   if (played && (playedStages.length < 1 || playedStages.length >= stageCount(settings))) {
     issues.push(`Played stages must be from 1 to ${stageCount(settings) - 1}.`);
-  } else if (played && settings.weeks - playedWeeks < stageCount(settings) - playedStages.length) {
+  } else if (played && settings.weeks - totalWeeks(playedLengths) < stageCount(settings) - playedStages.length) {
     issues.push('Every stage after the played ones needs at least one week.');
   }
   if (issues.length > 0) return { ok: false, issues };
@@ -884,8 +890,7 @@ export function buildFormatPlan(players: FormatPlayer[], settings: SeasonFormatS
   const stages: FormatStage[] = [];
   const weeks: FormatWeek[] = [];
   let firstWeek = 1;
-  const lengths = [...playedStages.map((stage) => stage.weeks.length), ...splitWeeks(settings.weeks - playedWeeks, stageCount(settings) - playedStages.length)];
-  for (const [h, stageWeeks] of lengths.entries()) {
+  for (const [h, stageWeeks] of stageLengths(settings, playedLengths).entries()) {
     let draftedBy: FormatStage['draftedBy'];
     let records: Map<number, FormatRecord> | null = null;
     let divisions: number[][];

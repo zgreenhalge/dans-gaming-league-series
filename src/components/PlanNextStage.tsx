@@ -10,7 +10,7 @@ import type { DraftScheduleWeek } from '@/lib/season-schedule-validation';
 
 /** Season-page action for admins of an `ACTIVE` season planned from stored format settings: plans the
  * stage after the ones played (`POST /api/seasons/[id]/schedule/append`) and shows its weeks, then
- * **Add to schedule** stores them. Nothing is written until then. */
+ * **Add to schedule** stores those same weeks (`POST … { weeks }`). Nothing is written until then. */
 export function PlanNextStage({ seasonId }: { seasonId: number }) {
   const router = useRouter();
   const { busy, error, run } = useAsyncAction();
@@ -45,7 +45,7 @@ export function PlanNextStage({ seasonId }: { seasonId: number }) {
           className={`${SMALL_GREEN_BUTTON_CLS} disabled:opacity-40`}
           onClick={() =>
             run(async () => {
-              await sendJsonRequest('POST', url, { commit: true });
+              await sendJsonRequest('POST', url, { weeks });
               setWeeks(null);
               router.refresh();
             })

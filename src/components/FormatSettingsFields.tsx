@@ -82,60 +82,60 @@ export function FormatSettingsFields({
   };
   return (
     <>
-    <div className="flex flex-wrap items-end gap-x-8 gap-y-5">
-      <Stepper label={weeksLabel} value={settings.weeks} min={FORMAT_MIN_WEEKS} max={FORMAT_MAX_WEEKS} onChange={(weeks) => update({ weeks })} />
-      <Choice label={`Each ${periodOne}`} options={WEEK_SHAPES} value={settings.weekShape} onChange={(weekShape) => update({ weekShape })} />
-      <Stepper label="Divisions" value={settings.divisions} min={1} max={maxDivisions} onChange={(divisions) => update({ divisions })} />
-    </div>
-    {settings.divisions > 1 && (
       <div className="flex flex-wrap items-end gap-x-8 gap-y-5">
-        <div className="flex flex-wrap items-end gap-3">
-          <Choice label="Draft divisions by" options={DRAFT_BASES} value={settings.draftBasis} onChange={(draftBasis) => update({ draftBasis })} />
-          {settings.draftBasis === 'win-rate' && draftSource}
-        </div>
-        <Choice label="Draft order" options={DRAFT_ORDERS} value={settings.draftOrder} onChange={(draftOrder) => update({ draftOrder })} />
-        {settings.draftOrder === 'tiered' && (
-          <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
-            {tierSizes.slice(0, -1).map((size, d) => (
-              <Stepper
-                key={d}
-                label={`Division ${d + 1}`}
-                value={size}
-                min={FORMAT_MIN_DIVISION_SIZE}
-                max={size + tierSizes[tierSizes.length - 1] - FORMAT_MIN_DIVISION_SIZE}
-                onChange={(v) => setTierSize(d, v)}
-              />
-            ))}
-            <div className="flex flex-col gap-1.5">
-              <span className="tracked text-[10px] text-[var(--color-text-secondary)]">Division {tierSizes.length}</span>
-              <span className="font-mono text-[14px] h-8 flex items-center">{tierSizes[tierSizes.length - 1]}</span>
-            </div>
+        <Stepper label={weeksLabel} value={settings.weeks} min={FORMAT_MIN_WEEKS} max={FORMAT_MAX_WEEKS} onChange={(weeks) => update({ weeks })} />
+        <Choice label={`Each ${periodOne}`} options={WEEK_SHAPES} value={settings.weekShape} onChange={(weekShape) => update({ weekShape })} />
+        <Stepper label="Divisions" value={settings.divisions} min={1} max={maxDivisions} onChange={(divisions) => update({ divisions })} />
+      </div>
+      {settings.divisions > 1 && (
+        <div className="flex flex-wrap items-end gap-x-8 gap-y-5">
+          <div className="flex flex-wrap items-end gap-3">
+            <Choice label="Draft divisions by" options={DRAFT_BASES} value={settings.draftBasis} onChange={(draftBasis) => update({ draftBasis })} />
+            {settings.draftBasis === 'win-rate' && draftSource}
           </div>
-        )}
+          <Choice label="Draft order" options={DRAFT_ORDERS} value={settings.draftOrder} onChange={(draftOrder) => update({ draftOrder })} />
+          {settings.draftOrder === 'tiered' && (
+            <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
+              {tierSizes.slice(0, -1).map((size, d) => (
+                <Stepper
+                  key={d}
+                  label={`Division ${d + 1}`}
+                  value={size}
+                  min={FORMAT_MIN_DIVISION_SIZE}
+                  max={size + tierSizes[tierSizes.length - 1] - FORMAT_MIN_DIVISION_SIZE}
+                  onChange={(v) => setTierSize(d, v)}
+                />
+              ))}
+              <div className="flex flex-col gap-1.5">
+                <span className="tracked text-[10px] text-[var(--color-text-secondary)]">Division {tierSizes.length}</span>
+                <span className="font-mono text-[14px] h-8 flex items-center">{tierSizes[tierSizes.length - 1]}</span>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+      <div className="flex flex-wrap items-end gap-x-8 gap-y-5">
+        <div className="flex flex-col gap-2 font-mono text-[12px]">
+          <label className="flex items-center gap-2">
+            <input
+              type="number"
+              min={1}
+              max={Math.max(1, settings.weeks)}
+              value={settings.stages}
+              onChange={(e) => update({ stages: Math.max(1, Math.floor(Number(e.target.value)) || 1) })}
+              className="w-14 bg-transparent border border-[var(--color-border-primary)] px-1 py-0.5"
+            />
+            Stages (divisions re-draft at each)
+          </label>
+          <label className="flex items-center gap-2">
+            <input type="checkbox" checked={settings.ehogBalance} onChange={(e) => update({ ehogBalance: e.target.checked })} />
+            Avoid lopsided teams (EHOG)
+          </label>
+        </div>
       </div>
-    )}
-    <div className="flex flex-wrap items-end gap-x-8 gap-y-5">
-      <div className="flex flex-col gap-2 font-mono text-[12px]">
-        <label className="flex items-center gap-2">
-          <input
-            type="number"
-            min={1}
-            max={Math.max(1, settings.weeks)}
-            value={settings.stages}
-            onChange={(e) => update({ stages: Math.max(1, Math.floor(Number(e.target.value)) || 1) })}
-            className="w-14 bg-transparent border border-[var(--color-border-primary)] px-1 py-0.5"
-          />
-          Stages (divisions re-draft at each)
-        </label>
-        <label className="flex items-center gap-2">
-          <input type="checkbox" checked={settings.ehogBalance} onChange={(e) => update({ ehogBalance: e.target.checked })} />
-          Avoid lopsided teams (EHOG)
-        </label>
-      </div>
-    </div>
-    {stageCount(settings) > 1 && (
-      <Choice label="Re-draft by" options={STAGE_REDRAFTS} value={settings.stageRedraft} onChange={(stageRedraft) => update({ stageRedraft })} />
-    )}
+      {stageCount(settings) > 1 && (
+        <Choice label="Re-draft by" options={STAGE_REDRAFTS} value={settings.stageRedraft} onChange={(stageRedraft) => update({ stageRedraft })} />
+      )}
     </>
   );
 }

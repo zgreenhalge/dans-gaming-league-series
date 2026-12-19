@@ -241,6 +241,24 @@ function makeRollback(): RpcHandler {
     db.week_byes = (db.week_byes ?? []).filter((b) => !deletableWeekIds.includes(b.week_id));
     db.weeks = (db.weeks ?? []).filter((w) => !deletableWeekIds.includes(w.id));
 
+    // A stage stays planned while all its weeks survive, from week 1 with no gap; with none whole,
+    // the first stage (the draft's) stays.
+    const season = (db.seasons ?? []).find((s) => s.id === seasonId);
+    const planned = season?.format_stage_weeks as number[] | null | undefined;
+    if (season && planned) {
+      const remaining = new Set(db.weeks.filter((w) => w.season_id === seasonId).map((w) => w.week_number as number));
+      let intact = 0;
+      while (remaining.has(intact + 1)) intact++;
+      const kept: number[] = [];
+      let throughWeek = 0;
+      for (const weeks of planned) {
+        throughWeek += weeks;
+        if (throughWeek > intact) break;
+        kept.push(weeks);
+      }
+      season.format_stage_weeks = kept.length > 0 ? kept : planned.slice(0, 1);
+    }
+
     return { status: 'rolled-back', weeks_deleted: deletableWeekIds.length, protected_week_numbers: protectedWeekNumbers };
   };
 }

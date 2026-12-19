@@ -15,7 +15,7 @@ import {
   isFormatSettings,
 } from '@/lib/season-format';
 import type { FormatWorkerRequest } from '@/lib/season-format.worker';
-import type { MatchPlan } from '@/lib/season-schedule';
+import type { MatchPlan } from '@/lib/matchup-ledger';
 import type { ScheduleLabPlayer, ScheduleLabRoster } from '@/lib/queries';
 import Th from './Th';
 import { StatTable, Td, Tr } from './StatTable';

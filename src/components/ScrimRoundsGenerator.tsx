@@ -5,7 +5,7 @@ import ErrorText from './ErrorText';
 import { SMALL_BUTTON_CLS, SMALL_GREEN_BUTTON_CLS } from './buttonStyles';
 import { useRefreshingAction } from './useRefreshingAction';
 import type { ScheduleLabPlayer, ScheduleLabRoster } from '@/lib/queries';
-import type { MatchPlan } from '@/lib/season-schedule';
+import type { MatchPlan } from '@/lib/matchup-ledger';
 import type { FormatPlan, FormatRecord } from '@/lib/season-format';
 import SectionLabel from './SectionLabel';
 

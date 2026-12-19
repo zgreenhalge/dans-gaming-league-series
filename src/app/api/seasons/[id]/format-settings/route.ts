@@ -12,8 +12,8 @@ import { parseRouteId } from '@/lib/util';
  * its next stage is planned from. `PATCH { settings }`. The stages already planned keep the weeks
  * they have (`seasons.format_stage_weeks`); the new settings split the weeks they leave over the
  * stages after them, and must leave each of those a week (`formatEditIssues()`). The DB refuses with
- * 409 when a stage was planned since the settings were checked. Admin-only,
- * for an `UPCOMING` or `ACTIVE` season that has stored settings.
+ * 409 when a stage was planned since the settings were checked. Admin-only, for an `UPCOMING` or
+ * `ACTIVE` season that has stored settings.
  */
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const access = await requireAdminAccess();

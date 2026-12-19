@@ -8,7 +8,7 @@
 import assert from 'node:assert/strict';
 import { test, report } from './test-support/miniTest';
 import { seededRandom } from './rng';
-import { pairKey } from './season-schedule';
+import { pairKey } from './matchup-ledger';
 import { MU_DEFAULT, SIGMA_DEFAULT, toEhog, type PlayerRating } from './ehog';
 import { pickNextFour, pickNextScrimMatch, type ScrimTeams } from './scrim-matchmaking';
 

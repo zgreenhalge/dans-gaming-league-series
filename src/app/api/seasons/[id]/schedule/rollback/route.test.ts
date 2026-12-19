@@ -102,6 +102,14 @@ async function main() {
     assert.equal(db.matches.length, 1);
   });
 
+  await test('POST — a staged season keeps only the stages whose weeks all survive', async () => {
+    const db = installFixture();
+    const season = db.seasons.find((s) => s.id === MATERIALIZED_SEASON_ID)!;
+    season.format_stage_weeks = [1, 1];
+    assert.equal((await call(MATERIALIZED_SEASON_ID, ADMIN_ID)).status, 200);
+    assert.deepEqual(season.format_stage_weeks, [1]);
+  });
+
   __setTestSession(undefined);
   __setTestAdminClient(undefined);
   report();

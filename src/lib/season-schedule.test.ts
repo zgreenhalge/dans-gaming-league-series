@@ -12,7 +12,8 @@
  */
 
 import assert from 'node:assert/strict';
-import { buildTeammateRounds, buildSeasonSchedule, countAppearances, gamesPerSeed, optimizeSideBalance, pairKey, type MatchPlan } from './season-schedule';
+import { buildTeammateRounds, buildSeasonSchedule, gamesPerSeed, optimizeSideBalance } from './season-schedule';
+import { countAppearances, pairKey, type MatchPlan } from './matchup-ledger';
 import { test, report } from './test-support/miniTest';
 
 function expectedRounds(n: number): number {
