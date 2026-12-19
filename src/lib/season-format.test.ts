@@ -12,7 +12,6 @@ import { fromEhog, SIGMA_DEFAULT } from './ehog';
 import {
   buildFormatPlan,
   formatIssues,
-  draftDivisions,
   formatEditIssues,
   stageLengths,
   WEEK_UNIT,
@@ -20,6 +19,7 @@ import {
   type FormatPlayer,
   type SeasonFormatSettings,
 } from './season-format';
+import { draftDivisions } from './draft-order';
 import { test, report } from './test-support/miniTest';
 
 /** `n` players spread evenly from EHOG 90 down to 15, ids 1..n in rating order. */
