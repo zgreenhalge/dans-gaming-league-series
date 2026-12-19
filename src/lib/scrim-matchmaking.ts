@@ -16,7 +16,7 @@
 import { SCRIM_MATCH_SIZE } from './scrim-schedule';
 import type { PlayerRating } from './ehog';
 import { chooseSides } from './season-schedule';
-import { buildLedger, pairKey, sidedWinProb } from './matchup-ledger';
+import { buildLedger, pairKey, sidedWinProb, type MatchupLedger } from './matchup-ledger';
 import { rankSplits, lopsidedness } from './win-probability';
 import { shuffled } from './rng';
 
@@ -32,9 +32,10 @@ export interface ScrimMatchPlan extends ScrimTeams {
 
 
 /** The four players who should play next: fewest matches tonight, then longest since their last
- *  one (never played counts as longest), with `rand` breaking remaining ties. */
-export function pickNextFour(playerIds: number[], history: ScrimTeams[], rand: () => number): number[] {
-  const { appearances: played, lastPlayed } = buildLedger(history);
+ *  one (never played counts as longest), with `rand` breaking remaining ties. `ledger` is
+ *  `history`'s, for a caller that already built it. */
+export function pickNextFour(playerIds: number[], history: ScrimTeams[], rand: () => number, ledger: MatchupLedger = buildLedger(history)): number[] {
+  const { appearances: played, lastPlayed } = ledger;
   return shuffled(playerIds, rand)
     .sort((a, b) => (played.get(a) ?? 0) - (played.get(b) ?? 0) || (lastPlayed.get(a) ?? -1) - (lastPlayed.get(b) ?? -1))
     .slice(0, SCRIM_MATCH_SIZE);
@@ -47,9 +48,10 @@ export function pickNextFour(playerIds: number[], history: ScrimTeams[], rand: (
 export function pickNextScrimMatch(players: PlayerRating[], history: ScrimTeams[], rand: () => number = Math.random): ScrimMatchPlan | null {
   if (players.length < SCRIM_MATCH_SIZE) return null;
   const byId = new Map(players.map((p) => [p.playerId, p]));
-  const four = pickNextFour([...byId.keys()], history, rand).map((id) => byId.get(id)!);
+  const ledger = buildLedger(history);
+  const four = pickNextFour([...byId.keys()], history, rand, ledger).map((id) => byId.get(id)!);
 
-  const { teammateCounts, opponentPairs: opponents, sideBalance: balance } = buildLedger(history);
+  const { teammateCounts, opponentPairs: opponents, sideBalance: balance } = ledger;
 
   const ids = (team: PlayerRating[]) => [team[0].playerId, team[1].playerId] as [number, number];
   const repeatedTeammates = (a: [number, number], b: [number, number]) =>
