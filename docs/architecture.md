@@ -140,7 +140,8 @@ mutation route writes through a lib function that throws on failure — see
 | `POST` | `/api/scrims/[id]/announce` | Post a scrim night's Discord message by hand — the announcement, or the night message once due — replacing any on record (admin only); the "Post announcement" menu item and the Retry on live `scrim_*` ops-errors rows |
 | `POST` | `/api/matches/[id]/schedule/retry-reminder` | Retry a live `discord_schedule_reminder`/`discord_notify_reminder` ops-errors row for one match (admin only) — the "Retry" action `OpsErrorList`/`AdminActivityFeed` show on those rows |
 | `POST` | `/api/seasons/[id]/gauntlet/preview` | Compute what building would produce — qualifier count, games, rounds, pod/slot shape — without writing anything (admin only) |
-| `POST` | `/api/seasons/[id]/gauntlet` | Create the paired gauntlet season for an active regular season and build its bracket *shape* — unseeded, nothing materialized (admin only) |
+| `POST` | `/api/seasons/[id]/gauntlet` | Create the paired gauntlet season for an active regular season and build its bracket *shape* from the body's `settings` (`PlayoffsSettings`) or the standard gauntlet — unseeded, nothing materialized (admin only) |
+| `PUT` | `/api/seasons/[id]/gauntlet` | Replace an unseeded gauntlet's bracket and stored playoffs settings with ones planned from the body's `settings` for the current roster (`tryReplaceGauntletSettings()`); 409 once the bracket is seeded (admin only) |
 | `POST` | `/api/seasons/[id]/gauntlet/seed` | Seed an existing shape from the season's current leaderboard order and materialize round 1 (admin only) |
 | `DELETE` | `/api/seasons/[id]/gauntlet` | Reset a gauntlet — deletes it and everything materialized under it; refuses if any match has a score unless `{ force: true }` is passed (admin only) |
 | `POST` | `/api/seasons/[id]/gauntlet/pods` | Save the manual pod editor's current draft — creates the paired gauntlet season if needed, then inserts/updates/deletes pods to match (admin only) |
@@ -343,8 +344,9 @@ qualifier *count*, not on who qualified:
    this first and shows the diagram behind a confirm/cancel choice before anything is persisted.
 2. **`POST /api/seasons/[id]/gauntlet`** takes a regular season's id, creates the paired
    `"Season N Gauntlet"` season row, and persists the bracket *shape* — every `gauntlet_pods` /
-   `gauntlet_pod_slots` row, but every slot's `player_id` left null (`persistBracketShape()` in
-   `src/lib/gauntlet-engine.ts`). `N` comes from the roster (`getSeasonLeaderboard()`'s row count,
+   `gauntlet_pod_slots` row, but every slot's `player_id` left null (`replaceGauntletShape()` in
+   `src/lib/gauntlet-engine.ts`, over the `replace_gauntlet_shape()` DB function, which writes the
+   phase, pods and slots in one transaction). `N` comes from the roster (`getSeasonLeaderboard()`'s row count,
    which includes zero-stat unplayed players), not from standings — so this can run as soon as the
    season's full match schedule exists, well before the regular season is complete. The bracket is
    planned from the standard gauntlet for `N` (`defaultPlayoffsSettings()`), or from settings
@@ -353,7 +355,11 @@ qualifier *count*, not on who qualified:
    and the `settings`; read with `storedPlayoffsPhase()`). Nothing is
    materialized; nothing is playable yet. Runs automatically when a season goes live (see below);
    this route is the manual/admin equivalent — and what `CreateGauntletForm` calls once the admin
-   confirms the preview.
+   confirms the preview. Until the bracket is seeded, **`PUT /api/seasons/[id]/gauntlet`** replaces
+   it with one planned from new settings for the current roster (`tryReplaceGauntletSettings()`):
+   `replace_gauntlet_shape()` takes the gauntlet season's row lock, refuses a bracket with any seated
+   player or materialized pod, and otherwise swaps the phase and the whole shape together. Once
+   seeded, the shape changes only through the pod editor.
 3. **`POST /api/seasons/[id]/gauntlet/seed`** takes the same regular season's id, reads its
    *current* `getSeasonLeaderboard()` order (seed 1 = leader), fills in every seed-sourced slot's
    `player_id`, and materializes every pod that becomes fully filled as a result — round 1, plus any
@@ -361,12 +367,13 @@ qualifier *count*, not on who qualified:
    `gauntlet_pod_slots` from matches already materialized under the prior seeding), or if the roster
    has drifted since the shape was built (the season's current player count isn't the stored phase's
    `fieldSize`; a bracket with no stored phase was built as the standard gauntlet, so it drifts when
-   its seed-slot count isn't the standard's qualifier count for the current roster) — reset and
-   rebuild instead. Runs automatically once the regular season is fully
+   its seed-slot count isn't the standard's qualifier count for the current roster) — replace the
+   bracket with settings for the current roster (`PUT`), or reset and rebuild, instead. Runs automatically once the regular season is fully
    played (see below); this route is the manual/admin equivalent, for seeding on demand.
 
-Both steps are also exposed as reusable functions — `tryBuildGauntletShape()` and
-`trySeedGauntlet()` — returning a discriminated result (`built`/`already-exists`/`not-eligible`,
+Each step is also exposed as a reusable function — `tryBuildGauntletShape()`,
+`tryReplaceGauntletSettings()` and `trySeedGauntlet()` — returning a discriminated result
+(`built`/`already-exists`/`not-eligible`, `replaced`/`no-gauntlet`/`seeded`/`not-eligible`,
 `seeded`/`no-shape`/`already-seeded`/`drift`) rather than throwing or coding an HTTP response, so
 both the admin routes and the automatic triggers below share one implementation.
 
@@ -560,7 +567,7 @@ or, for a qualifier count outside `buildGauntletBracket`'s range, a single empty
 pod.
 
 Dropped players (sitting out this gauntlet entirely) are never persisted — same as the generator's
-own `BracketPlan.drops`, which `persistBracketShape()` also never writes anywhere. The editor just
+own `BracketPlan.drops`, which `replaceGauntletShape()` also never writes anywhere. The editor just
 tracks a `droppedPlayerIds` set as ephemeral UI state, and a dropped player's seed is excluded from
 `availableSeeds()` so the slot pickers stop offering it.
 

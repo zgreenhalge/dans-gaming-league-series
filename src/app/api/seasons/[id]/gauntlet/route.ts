@@ -3,7 +3,8 @@ import { requireAdminAccess } from '@/lib/admin-access';
 import { getAdminClient } from '@/lib/supabase-admin';
 import { getSeason, getLinkedGauntlet, getGauntletRounds, getGauntletBracketShape } from '@/lib/queries';
 import { isDateOnly, isPlayedScore, parseRouteId } from '@/lib/util';
-import { tryBuildGauntletShape, deleteGauntletSeason } from '@/lib/gauntlet-engine';
+import { tryBuildGauntletShape, tryReplaceGauntletSettings, deleteGauntletSeason } from '@/lib/gauntlet-engine';
+import { isPlayoffsSettings } from '@/lib/playoffs-format';
 import { accessDenied } from '@/lib/access-control';
 
 /**
@@ -11,7 +12,9 @@ import { accessDenied } from '@/lib/access-control';
  * *shape* — pods and slots, with every slot unseeded (`player_id` null). The shape only depends on
  * the qualifier count, not on who qualified, so this can run as soon as the regular season's roster
  * is fixed (its full match schedule exists) — well before standings are final. Nothing is
- * materialized and nothing is playable until `POST .../gauntlet/seed` fills in seeds later.
+ * materialized and nothing is playable until `POST .../gauntlet/seed` fills in seeds later. The
+ * bracket is planned from the body's `settings` (`PlayoffsSettings`) or, without them, the standard
+ * gauntlet for the roster.
  *
  * This is also called automatically by `activateSeason()` when a season goes live — this route is
  * the manual/admin equivalent for building a shape by hand (e.g. for a season that was already
@@ -34,6 +37,11 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     return NextResponse.json({ error: 'Invalid date format (expected YYYY-MM-DD)' }, { status: 400 });
   }
 
+  const settings: unknown = (body as { settings?: unknown })?.settings;
+  if (settings !== undefined && !isPlayoffsSettings(settings)) {
+    return NextResponse.json({ error: 'Invalid playoffs settings' }, { status: 400 });
+  }
+
   const regularSeason = await getSeason(regularSeasonId);
   if (!regularSeason || regularSeason.is_gauntlet) {
     return NextResponse.json({ error: 'Regular season not found' }, { status: 404 });
@@ -44,7 +52,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
 
   let result;
   try {
-    result = await tryBuildGauntletShape(supabaseAdmin, regularSeasonId, { startDate: start_date });
+    result = await tryBuildGauntletShape(supabaseAdmin, regularSeasonId, { startDate: start_date, settings });
   } catch (err) {
     return NextResponse.json({ error: (err as Error).message }, { status: 500 });
   }
@@ -65,6 +73,54 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     },
     { status: 201 },
   );
+}
+
+/**
+ * Replaces an unseeded gauntlet bracket with one planned from the body's `settings`
+ * (`PlayoffsSettings`) for the regular season's current roster, storing the settings with it in one
+ * write (`tryReplaceGauntletSettings()`). Refused with 409 once the bracket is seeded: from then on
+ * its shape changes only through the pod editor.
+ */
+export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const access = await requireAdminAccess();
+  if (!access.ok) return accessDenied(access);
+
+  const { id } = await params;
+  const regularSeasonId = parseRouteId(id);
+  if (regularSeasonId === null) {
+    return NextResponse.json({ error: 'Invalid season ID' }, { status: 400 });
+  }
+
+  const body = await req.json().catch(() => null);
+  const settings: unknown = (body as { settings?: unknown } | null)?.settings;
+  if (!isPlayoffsSettings(settings)) {
+    return NextResponse.json({ error: 'Invalid playoffs settings' }, { status: 400 });
+  }
+
+  const regularSeason = await getSeason(regularSeasonId);
+  if (!regularSeason || regularSeason.is_gauntlet) {
+    return NextResponse.json({ error: 'Regular season not found' }, { status: 404 });
+  }
+
+  let result;
+  try {
+    result = await tryReplaceGauntletSettings(getAdminClient(), regularSeasonId, settings);
+  } catch (err) {
+    return NextResponse.json({ error: (err as Error).message }, { status: 500 });
+  }
+
+  if (result.status === 'no-gauntlet') {
+    return NextResponse.json({ error: 'This season has no gauntlet yet' }, { status: 404 });
+  }
+  if (result.status === 'seeded') {
+    return NextResponse.json({ error: 'The gauntlet is already seeded — change its bracket in the pod editor' }, { status: 409 });
+  }
+  if (result.status === 'not-eligible') {
+    return NextResponse.json({ error: result.reason }, { status: 400 });
+  }
+
+  const pods = await getGauntletBracketShape(result.gauntletSeasonId);
+  return NextResponse.json({ shape: { qualifiers: result.qualifiers, games: result.games, rounds: result.rounds }, pods });
 }
 
 /**

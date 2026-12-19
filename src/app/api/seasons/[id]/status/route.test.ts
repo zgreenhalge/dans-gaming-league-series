@@ -12,6 +12,7 @@ import assert from 'node:assert/strict';
 import { __setTestSession } from '@/lib/session';
 import { __setTestAdminClient } from '@/lib/supabase-admin';
 import { createFakeSupabaseClient, type FakeDb } from '@/lib/test-support/fakeSupabase';
+import { makeReplaceGauntletShapeRpc } from '@/lib/test-support/replaceGauntletShapeRpc';
 import { jsonRequest, MALFORMED_ROUTE_IDS, sessionFor } from '@/lib/test-support/nextRequest';
 import { test, report } from '@/lib/test-support/miniTest';
 import { PATCH } from './route';
@@ -51,7 +52,7 @@ function makeDb(): FakeDb {
 
 function installFixture(): FakeDb {
   const db = makeDb();
-  const client = createFakeSupabaseClient(db);
+  const client = createFakeSupabaseClient(db, { replace_gauntlet_shape: makeReplaceGauntletShapeRpc() });
   __setTestAdminClient(client);
   return db;
 }

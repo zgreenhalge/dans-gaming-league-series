@@ -15,7 +15,8 @@
  * shared with seasons/[id]/gauntlet/pods/route.test.ts) is a test-local fake implementation
  * registered via `createFakeSupabaseClient(db, { reconcile_gauntlet_draft: ... })`, covering exactly
  * the delete/insert/update/slot-rewrite/materialization-race-skip shape `saveManualDraft()` actually
- * calls it with.
+ * calls it with. `replace_gauntlet_shape`, which the bracket build and a settings change write
+ * through, is faked the same way (`makeReplaceGauntletShapeRpc()`, test-support/replaceGauntletShapeRpc.ts).
  *
  * Run:  npx vitest run src/lib/gauntlet-engine.test.ts
  */
@@ -24,8 +25,9 @@ import assert from 'node:assert/strict';
 import { __setTestAdminClient } from './supabase-admin';
 import { createFakeSupabaseClient, type FakeDb, type Row, type RpcHandler } from './test-support/fakeSupabase';
 import { makeReconcileGauntletDraftRpc } from './test-support/reconcileGauntletDraftRpc';
+import { makeReplaceGauntletShapeRpc } from './test-support/replaceGauntletShapeRpc';
 import { test, report } from './test-support/miniTest';
-import { materializePod, resolveAndPropagate, saveManualDraft, deleteGauntletSeason, trySeedGauntlet, tryBuildGauntletShape } from './gauntlet-engine';
+import { materializePod, resolveAndPropagate, saveManualDraft, deleteGauntletSeason, trySeedGauntlet, tryBuildGauntletShape, tryReplaceGauntletSettings } from './gauntlet-engine';
 import { emptyDraftPod, type DraftPod } from './gauntlet-draft';
 import { defaultPlayoffsSettings, type PlayoffsPhase, type PlayoffsSettings } from './playoffs-format';
 
@@ -40,7 +42,10 @@ function makePlayers(ids: number[]): Row[] {
  * a test's `supabaseAdmin` argument — one fake client per fixture, not two independent ones pointed
  * at the same `db`. */
 function installFixture(db: FakeDb): ReturnType<typeof createFakeSupabaseClient> {
-  const client = createFakeSupabaseClient(db, { reconcile_gauntlet_draft: makeReconcileGauntletDraftRpc() });
+  const client = createFakeSupabaseClient(db, {
+    reconcile_gauntlet_draft: makeReconcileGauntletDraftRpc(),
+    replace_gauntlet_shape: makeReplaceGauntletShapeRpc(),
+  });
   __setTestAdminClient(client);
   return client;
 }
@@ -659,6 +664,67 @@ function draftPod(overrides: Partial<DraftPod> & { key: string }): DraftPod {
     db.players.push(...makePlayers([11]));
     const result = await trySeedGauntlet(client as never, 40);
     assert.equal(result.status, 'drift');
+  });
+
+  const gauntletOf = (db: FakeDb) => db.seasons.find((s) => s.is_gauntlet)!;
+  const customTen: PlayoffsSettings = {
+    qualifiers: 10,
+    podPairing: 'balanced',
+    veto: 'pick-ban',
+    rounds: [{ pods: ['wildcard', 'wildcard'], seating: 'snake' }, { pods: ['single', 'wildcard'], seating: 'tiered' }],
+  };
+
+  await test('tryReplaceGauntletSettings: replaces an unseeded bracket and its stored phase, which then seeds', async () => {
+    const db = fieldFixture(10);
+    const client = installFixture(db);
+    await tryBuildGauntletShape(client as never, 40);
+    const gauntletId = gauntletOf(db).id as number;
+    const before = podsOf(db, gauntletId).length;
+
+    const result = await tryReplaceGauntletSettings(client as never, 40, customTen);
+    assert.equal(result.status, 'replaced');
+    assert.notEqual(before, 5);
+    assert.equal(podsOf(db, gauntletId).length, 5, 'four round pods and the final');
+    assert.deepEqual(gauntletOf(db).format_settings, { kind: 'playoffs', fieldSize: 10, settings: customTen });
+    assert.equal((await trySeedGauntlet(client as never, 40)).status, 'seeded');
+  });
+
+  await test('tryReplaceGauntletSettings: planning for the current roster clears a roster drift', async () => {
+    const db = fieldFixture(10);
+    const client = installFixture(db);
+    await tryBuildGauntletShape(client as never, 40);
+    db.player_season_leaderboard.push({
+      season_id: 40, player_id: 11, player_name: 'Player 11', matches_played: 1, matches_won: 0, matches_lost: 1,
+      win_rate_percentage: 0, total_kills: 0, total_deaths: 0, kd_ratio: 0, total_damage: 0, total_rounds_played: 0,
+    });
+    db.players.push(...makePlayers([11]));
+    assert.equal((await trySeedGauntlet(client as never, 40)).status, 'drift');
+
+    assert.equal((await tryReplaceGauntletSettings(client as never, 40, defaultPlayoffsSettings(11)!)).status, 'replaced');
+    assert.equal((await trySeedGauntlet(client as never, 40)).status, 'seeded');
+  });
+
+  await test('tryReplaceGauntletSettings: a seeded bracket is kept as it is', async () => {
+    const db = fieldFixture(10);
+    const client = installFixture(db);
+    await tryBuildGauntletShape(client as never, 40);
+    assert.equal((await trySeedGauntlet(client as never, 40)).status, 'seeded');
+    const gauntlet = gauntletOf(db);
+    const podIds = podsOf(db, gauntlet.id as number).map((p) => p.id);
+    const phase = gauntlet.format_settings;
+
+    assert.equal((await tryReplaceGauntletSettings(client as never, 40, customTen)).status, 'seeded');
+    assert.deepEqual(podsOf(db, gauntlet.id as number).map((p) => p.id), podIds);
+    assert.deepEqual(gauntletOf(db).format_settings, phase);
+  });
+
+  await test('tryReplaceGauntletSettings: refuses a season with no gauntlet, and settings the field can\'t play', async () => {
+    const db = fieldFixture(10);
+    const client = installFixture(db);
+    assert.equal((await tryReplaceGauntletSettings(client as never, 40, customTen)).status, 'no-gauntlet');
+    await tryBuildGauntletShape(client as never, 40);
+    const refused = await tryReplaceGauntletSettings(client as never, 40, { ...customTen, qualifiers: 11 });
+    assert.equal(refused.status, 'not-eligible');
   });
 }
 

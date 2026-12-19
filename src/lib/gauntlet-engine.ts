@@ -211,49 +211,41 @@ export async function materializePod(
   if (podUpdErr) throw podUpdErr;
 }
 
-/** Inserts all pods + slots for a freshly built bracket plan. Every slot's `player_id` is left
- * null, including 'seed' slots — the shape only encodes qualifier count, not who qualified, so it
- * can be built as soon as the regular season's roster is fixed (its full match schedule exists),
- * well before standings are final. Nothing is materialized; nothing is playable yet. Call
- * `seedBracket()` once seeds are known to fill it in. */
-async function persistBracketShape(
+/** Stores a gauntlet season's playoffs phase and its unseeded bracket shape together, replacing any
+ * shape it has, in one transaction (`replace_gauntlet_shape()`). Every slot's `player_id` is left
+ * null, including 'seed' slots — the shape only encodes the field, not who qualified, so it can be
+ * built as soon as the regular season's roster is fixed (its full match schedule exists), well
+ * before standings are final. Nothing is materialized; nothing is playable yet. Call
+ * `seedBracket()` once seeds are known to fill it in. Returns `'seeded'` and writes nothing once any
+ * slot holds a player or any pod has a match; throws on any other failure. */
+async function replaceGauntletShape(
   supabaseAdmin: SupabaseClient,
   seasonId: number,
+  phase: PlayoffsPhase,
   plan: BracketPlan,
-): Promise<void> {
-  const podIdByKey = new Map<string, number>();
+): Promise<'replaced' | 'seeded'> {
   const key = (round: number, index: number) => `${round}:${index}`;
-
-  for (const pod of plan.pods) {
-    const { data, error } = await supabaseAdmin
-      .from('gauntlet_pods')
-      .insert({
-        season_id: seasonId,
-        round_number: pod.round_number,
-        pod_index: pod.pod_index,
-        advance_rule: pod.advance_rule,
-        is_final: pod.is_final,
-      })
-      .select('id')
-      .single();
-    if (error) throw error;
-    podIdByKey.set(key(pod.round_number, pod.pod_index), (data as { id: number }).id);
-  }
-
-  for (const pod of plan.pods) {
-    const podId = podIdByKey.get(key(pod.round_number, pod.pod_index))!;
-    const rows = pod.slots.map((slot) => ({
-      pod_id: podId,
+  const pods = plan.pods.map((pod) => ({
+    key: key(pod.round_number, pod.pod_index),
+    round_number: pod.round_number,
+    pod_index: pod.pod_index,
+    advance_rule: pod.advance_rule,
+    is_final: pod.is_final,
+    slots: pod.slots.map((slot) => ({
       slot_index: slot.slot_index,
       source_kind: slot.source_kind,
       source_seed: slot.source_kind === 'seed' ? slot.source_seed : null,
-      source_pod_id:
-        slot.source_kind === 'pod' ? podIdByKey.get(key(slot.source_round!, slot.source_pod_index!)) : null,
-      player_id: null,
-    }));
-    const { error } = await supabaseAdmin.from('gauntlet_pod_slots').insert(rows);
-    if (error) throw error;
-  }
+      source_key: slot.source_kind === 'pod' ? key(slot.source_round!, slot.source_pod_index!) : null,
+    })),
+  }));
+  const { data, error } = await supabaseAdmin.rpc('replace_gauntlet_shape', {
+    p_season_id: seasonId,
+    p_phase: phase,
+    p_pods: pods,
+  });
+  if (error) throw new Error(error.message);
+  if (data === 'replaced' || data === 'seeded') return data;
+  throw new Error(`replace_gauntlet_shape(${seasonId}) returned ${JSON.stringify(data)}`);
 }
 
 /** All `gauntlet_pods.id` rows for a season — the two-step "get pod ids, then filter slots by
@@ -442,8 +434,14 @@ async function seedBracket(
   for (const slot of slots) {
     const playerId = playerBySeed.get(slot.source_seed);
     if (playerId == null) continue;
-    const { error } = await supabaseAdmin.from('gauntlet_pod_slots').update({ player_id: playerId }).eq('id', slot.id);
+    const { data: updated, error } = await supabaseAdmin
+      .from('gauntlet_pod_slots')
+      .update({ player_id: playerId })
+      .eq('id', slot.id)
+      .select('id');
     if (error) throw error;
+    // The shape was replaced (`replaceGauntletShape()`) between the read above and this write.
+    if (!updated || updated.length === 0) throw new Error(`Gauntlet slot ${slot.id} no longer exists — the bracket changed while it was being seeded`);
   }
 
   const affectedPodIds = [...new Set(slots.map((s) => s.pod_id))];
@@ -639,7 +637,7 @@ type CreateSeasonRowResult =
 async function createGauntletSeasonRow(
   supabaseAdmin: SupabaseClient,
   regularSeason: { name: string; target_win_rounds: number; map_pool: string[] | null },
-  opts: { startDate?: string | null; phase?: PlayoffsPhase } = {},
+  opts: { startDate?: string | null } = {},
 ): Promise<CreateSeasonRowResult> {
   const seasonNumber = extractSeasonNumber(regularSeason.name);
   if (seasonNumber == null) {
@@ -658,7 +656,6 @@ async function createGauntletSeasonRow(
       start_date: opts.startDate ?? null,
       target_win_rounds: regularSeason.target_win_rounds,
       map_pool: regularSeason.map_pool,
-      format_settings: opts.phase ?? null,
     })
     .select('id')
     .single();
@@ -702,12 +699,14 @@ export async function tryBuildGauntletShape(
   const plan = buildPlayoffsBracket(N, settings);
 
   const phase: PlayoffsPhase = { kind: 'playoffs', fieldSize: N, settings };
-  const created = await createGauntletSeasonRow(supabaseAdmin, regularSeason, { startDate: opts.startDate, phase });
+  const created = await createGauntletSeasonRow(supabaseAdmin, regularSeason, { startDate: opts.startDate });
   if (created.status !== 'created') return created;
   const { gauntletSeasonId } = created;
 
   try {
-    await persistBracketShape(supabaseAdmin, gauntletSeasonId, plan);
+    const written = await replaceGauntletShape(supabaseAdmin, gauntletSeasonId, phase, plan);
+    // A season row created a moment ago holds no pods, so it can't be seeded yet.
+    if (written !== 'replaced') throw new Error(`The new gauntlet season ${gauntletSeasonId} read as already seeded`);
   } catch (err) {
     // Best-effort cleanup so a retry isn't permanently blocked by the "already has a gauntlet"
     // check above.
@@ -722,6 +721,46 @@ export async function tryBuildGauntletShape(
   return {
     status: 'built',
     gauntletSeasonId,
+    qualifiers: settings.qualifiers,
+    games: plan.games,
+    rounds: Math.max(...plan.pods.map((p) => p.round_number)),
+  };
+}
+
+export type ReplaceSettingsResult =
+  | { status: 'replaced'; gauntletSeasonId: number; qualifiers: number; games: number; rounds: number }
+  | { status: 'no-gauntlet' }
+  | { status: 'seeded' }
+  | { status: 'not-eligible'; reason: string };
+
+/** Replaces the unseeded bracket of a regular season's gauntlet with one planned from `settings` for
+ * the season's current roster, storing the new playoffs phase with it (`replaceGauntletShape()`).
+ * Refused once the bracket is seeded — from then on the pod editor changes its shape — and for
+ * settings `playoffsIssues()` rejects. Planning for the current roster also clears a roster drift
+ * (`trySeedGauntlet()`'s `'drift'`). */
+export async function tryReplaceGauntletSettings(
+  supabaseAdmin: SupabaseClient,
+  regularSeasonId: number,
+  settings: PlayoffsSettings,
+): Promise<ReplaceSettingsResult> {
+  const regularSeason = await getSeason(regularSeasonId);
+  if (!regularSeason || regularSeason.is_gauntlet) {
+    return { status: 'not-eligible', reason: 'Regular season not found' };
+  }
+  const gauntlet = await getLinkedGauntlet(regularSeason.name);
+  if (!gauntlet) return { status: 'no-gauntlet' };
+
+  const N = (await getSeasonLeaderboard(regularSeasonId)).length;
+  const issues = playoffsIssues(N, settings);
+  if (issues.length > 0) return { status: 'not-eligible', reason: issues.join(' ') };
+  const plan = buildPlayoffsBracket(N, settings);
+
+  const written = await replaceGauntletShape(supabaseAdmin, gauntlet.id, { kind: 'playoffs', fieldSize: N, settings }, plan);
+  if (written === 'seeded') return { status: 'seeded' };
+
+  return {
+    status: 'replaced',
+    gauntletSeasonId: gauntlet.id,
     qualifiers: settings.qualifiers,
     games: plan.games,
     rounds: Math.max(...plan.pods.map((p) => p.round_number)),
