@@ -15,7 +15,7 @@ import { getMapLookup, getMatchServerState, getPlayersById, getScrimMatchDetail 
 import { loadMatchPageFacts, matchMvpPlayerId, shirtsFaction } from '@/lib/match-page-data';
 import { scrimNightHref } from '@/lib/crumbs';
 import { LocalDateInTitle } from '@/components/LocalDateInTitle';
-import { effectivePickedMap, effectiveSkinsStartingSide } from '@/lib/veto';
+import { effectivePickedMap } from '@/lib/veto';
 import { mapImageFor, mapSidesHref } from '@/lib/maps';
 import { formatLeagueDate, isPlayedScore, parseRouteId, parseScore } from '@/lib/util';
 import { DEFAULT_TARGET_WIN_ROUNDS } from '@/lib/replay/inputs';
@@ -58,7 +58,7 @@ export default async function ScrimMatchPage({ params }: { params: Promise<{ id:
   const mapImg = mapImageFor(map, mapLookup);
   // A scrim match is ready to play once its lobby has set the map (`isReadyToPlay()`).
   const ready = map != null;
-  const skinsStartingSide = effectiveSkinsStartingSide(match);
+  const skinsStartingSide = match.skins_starting_side;
   const shirtsF = shirtsFaction(skinsStartingSide);
 
   const nightLabel = formatLeagueDate(match.night_starts_at);

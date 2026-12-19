@@ -63,7 +63,7 @@ Raw numbers, direct from the game scoreboard
 A player's side (CT/T) each round is derived deterministically from the roster's faction
 (SHIRTS/SKINS), the starting side, and the round number. The per-round side logic never does
 per-tick `team_num` lookups. The starting-side **anchor** is `skins_starting_side` when stored, and
-is otherwise inferred from a **single** round-1 `team_num` read when it isn't set (gauntlet/knife) —
+is otherwise inferred from a **single** round-1 `team_num` read when it isn't set (an unscored knife-round match) —
 stored always wins; see [`demo-ingestion.md`](./demo-ingestion.md#starting-side-inference).
 
 - **Regulation:** Rounds 1–`regRoundsPerHalf` (= `target_win_rounds - 1`) use starting sides;

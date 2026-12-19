@@ -14,9 +14,9 @@
 // else fall back to the staged-result review: the match has no existing confirmed score, quarantine
 // passes, zero parser warnings (also covers full roster resolution: an unresolved player throws
 // before this point, and a stored-vs-demo side disagreement pushes a warning), the starting side is
-// trusted (this script resolves that: STORED for a regular-season match, or demo-inferred for a
-// gauntlet/knife match — #137's self-derived side is trusted on its own, since it never has a stored
-// side to check), and the demo-derived score matches MatchZy's own `map_result` remote-log event (the
+// trusted (this script resolves that: STORED before the match, or demo-inferred for a match whose
+// sides a knife round decides — `playsKnifeRound()`, `src/lib/side-selection.ts` — since its side is
+// known only from the demo until the score is written), and the demo-derived score matches MatchZy's own `map_result` remote-log event (the
 // independent cross-check; `buildMatchzyConfig` fixes team1 = SHIRTS, team2 = SKINS, so it's direct
 // equality).
 // The write itself is gated on `AUTO_COMMIT_ENABLED !== 'false'` — auto-commit is on by default;

@@ -40,6 +40,7 @@ import { DEMO_INGEST_JOB_TYPE } from './demo/ingestResult';
 import { notifyMatchScoreReported } from './discord-notify';
 import { notifyScrimMatchProgress } from './discord-scrim-notify';
 import { closeMatchThread, closeGauntletPodThreadIfDone } from './discord-threads';
+import { skinsSideFromRoundHistory } from './side-selection';
 import type {
   DemoSabremetricStat, DemoWeaponStat, DemoMatchKill, DemoMatchRound,
   DemoMatchUtilityThrow, DemoMatchRoundEconomy, DemoMatchDamageEvent, RoundHistoryEntry,
@@ -353,11 +354,17 @@ export async function writeMatchScore(
   const roundHistory = sanitizeRoundHistory(round_history);
 
   const finalScore = `${shirts}-${skins}`;
+  // The scored round history shows the side SKINS actually started on, so it is stored with the score:
+  // this is how a knife round's side is known, and a corrected score corrects it. A side set before
+  // the match is the one the parser anchored the round history on, so it is unchanged (see
+  // src/lib/side-selection.ts).
+  const demoSide = skinsSideFromRoundHistory(roundHistory);
   const { error: matchErr } = await supabaseAdmin
     .from('matches')
     .update({
       final_score: finalScore,
       round_history: roundHistory,
+      ...(demoSide ? { skins_starting_side: demoSide } : {}),
       ...(Number.isInteger(ot_rounds_per_half) && (ot_rounds_per_half as number) > 0
         ? { ot_rounds_per_half }
         : {}),

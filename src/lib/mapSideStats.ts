@@ -1,6 +1,7 @@
 import { extractSeasonNumber, isPlayedScore, parseScore } from './util';
 import type { MapIndexEntry, RoundCondition } from './types';
-import { resolveSide } from './parsers/roundSides';
+import { oppositeSide, resolveSide } from './parsers/roundSides';
+import { chosenSide, type SideSelectionMatch } from './side-selection';
 
 /**
  * The veto fields needed to classify a match's maps as picked/banned/no-picked — shared by every
@@ -57,7 +58,9 @@ export function classifyMatchVeto(m: VetoFields): MapVetoOutcome {
   return { picked, banned, noPicked };
 }
 
-export interface MatchPickBanInput extends VetoFields {
+/** A match for the pick/ban and side stats. Its `SideSelectionMatch` fields decide how its sides were
+ *  decided (`sideSelection()`): only a side picked in the pick/ban counts as a side chosen. */
+export interface MatchPickBanInput extends VetoFields, SideSelectionMatch {
   skins_starting_side: 'CT' | 'T' | null;
   shirts_stats: { is_win: boolean }[];
   skins_stats: { is_win: boolean }[];
@@ -106,10 +109,6 @@ export interface RoundOutcome {
 /** Round win/loss counts for CT and T, computed directly from round outcomes — symmetric per
  *  round (shirts win a round iff `winner_side === shirts_side`; skins get the complement), so no
  *  roster/pick resolution is needed the way match-level `wins`/`losses` above requires. */
-function oppositeSide(side: 'CT' | 'T'): 'CT' | 'T' {
-  return side === 'CT' ? 'T' : 'CT';
-}
-
 function tallyRoundsBySide(rounds: RoundOutcome[]): Record<'CT' | 'T', { won: number; played: number }> {
   const tally = { CT: { won: 0, played: 0 }, T: { won: 0, played: 0 } };
   for (const r of rounds) {
@@ -147,16 +146,15 @@ function getWinningFaction(m: MatchPickBanInput): 'SHIRTS' | 'SKINS' | null {
   return null;
 }
 
-/** The side chosen for a played match and whether the team that chose it won (`null` when the
- *  match has no resolvable winner). The side is chosen by the team that didn't pick the map:
- *  when shirts picked the map, skins chose `skins_starting_side`; otherwise shirts chose the
- *  opposite. `null` when the match is unplayed or has no `skins_starting_side`. */
+/** The side picked for a played match and whether the team that picked it won (`null` when the
+ *  match has no resolvable winner). `null` when the match is unplayed or no team picked its side
+ *  (`chosenSide()`: a knife round or a preset side). */
 function resolveSideChoice(m: MatchPickBanInput): { side: 'CT' | 'T'; won: boolean | null } | null {
-  if (!isPlayedScore(m.final_score) || !m.skins_starting_side) return null;
-  const skinsChose = m.shirts_pick != null;
-  const side = skinsChose ? m.skins_starting_side : oppositeSide(m.skins_starting_side);
+  if (!isPlayedScore(m.final_score)) return null;
+  const choice = chosenSide(m);
+  if (!choice) return null;
   const winner = getWinningFaction(m);
-  return { side, won: winner === null ? null : winner === (skinsChose ? 'SKINS' : 'SHIRTS') };
+  return { side: choice.side, won: winner === null ? null : winner === choice.chooser };
 }
 
 interface MapPickBanBucket {
@@ -336,7 +334,7 @@ export function aggregatePerSideStats(
 
 // ─── Player-perspective stat interfaces & aggregators ───────────────────────
 
-export interface PlayerMatchInput extends VetoFields {
+export interface PlayerMatchInput extends VetoFields, SideSelectionMatch {
   match_id: number;
   map: string | null;
   faction: 'SHIRTS' | 'SKINS';
@@ -412,7 +410,7 @@ export function aggregatePlayerMapStats(matches: PlayerMatchInput[]): PlayerMapS
       if (playerPicked) b.picked++;
 
       if (m.skins_starting_side) {
-        const playerSide = m.faction === 'SKINS' ? m.skins_starting_side : (m.skins_starting_side === 'CT' ? 'T' : 'CT');
+        const playerSide = m.faction === 'SKINS' ? m.skins_starting_side : oppositeSide(m.skins_starting_side);
         if (playerSide === 'CT') b.ctPlayed++;
         else b.tPlayed++;
       }
@@ -458,7 +456,7 @@ export function aggregatePlayerSideStats(
 
   for (const m of matches) {
     if (!isPlayedScore(m.final_score) || !m.skins_starting_side) continue;
-    const playerSide = m.faction === 'SKINS' ? m.skins_starting_side : (m.skins_starting_side === 'CT' ? 'T' : 'CT');
+    const playerSide = m.faction === 'SKINS' ? m.skins_starting_side : oppositeSide(m.skins_starting_side);
     const bucket = playerSide === 'CT' ? ct : t;
     bucket.played++;
     if (m.is_win) bucket.wins++;
@@ -476,8 +474,7 @@ export function aggregatePlayerSideStats(
       bucket.roundsPlayed += m.rounds_played;
     }
 
-    const playerTeamChoseSide = m.faction === 'SHIRTS' ? m.skins_pick != null : m.shirts_pick != null;
-    if (playerTeamChoseSide) bucket.numTimesPicked++;
+    if (chosenSide(m)?.chooser === m.faction) bucket.numTimesPicked++;
   }
 
   return [

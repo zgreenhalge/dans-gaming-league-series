@@ -91,15 +91,13 @@ see [`season-lifecycle.md`](./season-lifecycle.md).
     same as `getMatch()` (`src/lib/queries/match.ts`), the veto route, and `getAdminMatches()` do. Once
     all 4 slots are filled, the one map neither side banned is auto-picked into `shirts_pick`
     (`/api/matches/[id]/veto`).
-  - **No side pick** — gauntlet matches never set `skins_starting_side`; the veto route rejects it as
-    an invalid gauntlet field. Instead the server always plays a knife round
+  - **No side pick** — the gauntlet veto has no side step; the veto route rejects
+    `skins_starting_side` as an invalid gauntlet field. Instead the server plays a knife round
     (`matchzy_knife_enabled_default true` in the golden config) and its winner picks their starting
-    side — `mapSides()` (`src/lib/matchzy.ts`) falls back to `["knife"]` whenever
-    `skins_starting_side` is unset at config-build time, rather than forcing a side. Demo ingestion
-    then infers which side was actually played from the first live round instead of trusting a stored
-    value — see [`demo-ingestion.md`](./demo-ingestion.md#starting-side-inference). The match page
-    colors teams by `effectiveSkinsStartingSide()` (`src/lib/veto.ts`): the stored side, else the one
-    the first round in `round_history` implies.
+    side: `mapSides()` (`src/lib/matchzy.ts`) sends `["knife"]` for a match that `playsKnifeRound()`.
+    Demo ingestion infers which side was actually played from the first live round — see
+    [`demo-ingestion.md`](./demo-ingestion.md#starting-side-inference) — and scoring the match stores
+    it in `skins_starting_side`.
   - **All gauntlet matches are stored with `is_playoff_game = true`**, so the regular
     `player_season_leaderboard` view excludes them entirely — gauntlet stats must be computed
     directly from `player_match_stats` (`getGauntletStats`, `getGauntletSeasonLeaderboard`,
@@ -115,6 +113,19 @@ see [`season-lifecycle.md`](./season-lifecycle.md).
     full placement rules. Implemented by `canonicalGauntletRankMap()` in `src/lib/gauntlet-ranking.ts`
     — pass the result as `canonicalRanking` to `LeaderboardTable`. Returns an empty map while the
     gauntlet is in progress.
+- **Starting side** — `matches.skins_starting_side` (`CT`/`T`) is the side SKINS actually started on,
+  for every kind of match; `null` only means it isn't known yet. How the sides were decided isn't
+  stored: `sideSelection()` (`src/lib/side-selection.ts`) works it out from the kind of match —
+  `pick` (a regular-season match: the team that didn't pick the map picks its side in the veto),
+  `knife` (a gauntlet match, or a scrim whose lobby chose a knife round) or `preset` (a scrim lobby's
+  set or random side). A picked side is stored by the veto route and a preset one by
+  `applyScrimSideChoice()` as the match starts; `writeMatchScore()` stores the side the scored
+  `round_history` shows (`skinsSideFromRoundHistory()`) with every score, which is how a knife round's
+  side is known (a demo parse anchors on a picked or preset side, so that side is unchanged). Anything that depends on how the sides
+  were decided — the server's `map_sides`, whether a replay includes the knife round, demo
+  auto-commit's `sideTrusted`, and the "side chosen" stats (`chosenSide()`, which counts only a
+  `pick`) — goes through `sideSelection()`, so changing how a kind of match picks its sides is a
+  change there alone. Anything that only needs the side played reads the column.
 - **Regular ↔ gauntlet pairing** — each regular season has a companion gauntlet season (playoffs),
   matched **by name, not ID** (e.g. "Season 5" ↔ "Season 5 Gauntlet"). Always go through
   `findPairedSeason()` / `buildRegularToGauntletMap()` in `src/lib/util.ts` (on a duplicate season
@@ -262,6 +273,7 @@ see [`season-lifecycle.md`](./season-lifecycle.md).
 | Home page data (Upcoming Games / To Be Scheduled, standings season, My Stats) | `src/lib/queries/home.ts` — `getHomeGames()` (over `getUpcomingGames()` in `queries/schedule.ts` for a regular season, anchored on `findCurrentWeek()`; `getUpcomingGauntletGames()` in `queries/gauntlet.ts` for a gauntlet, which has no weekly structure so every unscheduled bracket match qualifies), `resolveHomeSeasons()` (`queries/seasons.ts`, the one rule for the current season), `getMyStats()` (`queries/myStats.ts`); Form from `getSeasonForm()` (`queries/leaderboard.ts`) and position change from `rankChangesSinceLastWeek()` (`season-standings.ts`, over `getSeasonSchedule()`); pair rankings from `rankDuos()`/`rankRivals()`/`bestFriendOf()`/`worstNightmareOf()` (`queries/h2h.ts`) |
 | Home page panels | `src/app/page.tsx` composing `src/components/UpcomingGamesPanel.tsx`, `HomeStandingsPanel.tsx`, `MyStatsPanel.tsx` (+ `MyStatsLockedPanel`), `TopPairsPanels.tsx` (rows from `H2HRows.tsx`, shared with `H2HSection`) and `NextMatchLink.tsx` (shared with the player page) |
 | Veto sequence rendering | `src/components/VetoSequence.tsx` |
+| How starting sides are decided; the side SKINS started on | `src/lib/side-selection.ts` |
 | H2H overview grid / drill-down | `src/components/H2HMatrix.tsx`, `src/components/MatchupDetail.tsx` |
 | Pre-match prep view | `src/components/ScoutingReport.tsx` |
 | Played match's own H2H tab | `src/components/MatchH2H.tsx` |

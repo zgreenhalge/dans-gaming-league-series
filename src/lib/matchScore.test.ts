@@ -4,7 +4,8 @@
  * since checking completion first can see an incomplete round as "everything played" and archive a
  * gauntlet season early (see docs/architecture.md) — and writeMatchScore(): a scrim match, which
  * writes the score but runs none of the league hooks (only the night's Discord message edit, on the
- * first score and on a correction), and a 0-0 result, which it refuses.
+ * first score and on a correction), a 0-0 result, which it refuses, and the starting side it stores
+ * from the round history.
  *
  * Run:  npx vitest run src/lib/matchScore.test.ts
  */
@@ -88,6 +89,31 @@ async function main() {
     } finally {
       stop();
     }
+  });
+
+  await test('writeMatchScore — stores the starting side the round history shows, and a corrected score corrects it', async () => {
+    const db = scoringDb();
+    const client = createFakeSupabaseClient(db);
+    __setTestAdminClient(client);
+    // Round 1 went to SHIRTS on CT, so SKINS started T.
+    const round_history = [
+      { n: 2, winner: 'SKINS', side: 'CT', condition: 'elim' },
+      { n: 1, winner: 'SHIRTS', side: 'CT', condition: 'elim' },
+    ];
+    assert.deepEqual(await writeMatchScore(client as never, 900, { ...scoreInput(), round_history }), { ok: true });
+    assert.equal(db.matches.find((m) => m.id === 900)!.skins_starting_side, 'T');
+    const flipped = round_history.map((r) => ({ ...r, side: r.side === 'CT' ? 'T' : 'CT' }));
+    assert.deepEqual(await writeMatchScore(client as never, 900, { ...scoreInput(), round_history: flipped }), { ok: true });
+    assert.equal(db.matches.find((m) => m.id === 900)!.skins_starting_side, 'CT');
+  });
+
+  await test('writeMatchScore — a score with no round history leaves the starting side alone', async () => {
+    const db = scoringDb();
+    db.matches.find((m) => m.id === 100)!.skins_starting_side = 'CT';
+    const client = createFakeSupabaseClient(db);
+    __setTestAdminClient(client);
+    assert.deepEqual(await writeMatchScore(client as never, 100, scoreInput()), { ok: true });
+    assert.equal(db.matches.find((m) => m.id === 100)!.skins_starting_side, 'CT');
   });
 
   await test('writeMatchScore — a 0-0 result is rejected and the match stays unplayed', async () => {

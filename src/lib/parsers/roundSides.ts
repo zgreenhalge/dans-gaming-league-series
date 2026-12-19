@@ -58,7 +58,7 @@ export function sideForRealRound(
   targetWinRounds: number,
   otRoundsPerHalf: number,
 ): 'CT' | 'T' {
-  const otherSide: 'CT' | 'T' = startingSide === 'CT' ? 'T' : 'CT';
+  const otherSide = oppositeSide(startingSide);
   const regRoundsPerHalf = targetWinRounds - 1;
 
   if (realRoundNumber <= regRoundsPerHalf) return startingSide;
@@ -116,7 +116,7 @@ export function buildRoundSides(
 ): RoundSideInfo[] {
   if (skinsStartingSide === null) return [];
 
-  const shirtsStartSide: 'CT' | 'T' = skinsStartingSide === 'CT' ? 'T' : 'CT';
+  const shirtsStartSide = oppositeSide(skinsStartingSide);
 
   const liveRounds = filterLiveRoundEnds(roundEndEvents, matchStartTick);
 
@@ -160,13 +160,17 @@ export function roundsPlayedBySide(
   return { ct, t };
 }
 
+/** The other side. */
+export function oppositeSide(side: 'CT' | 'T'): 'CT' | 'T' {
+  return side === 'CT' ? 'T' : 'CT';
+}
+
 /** A faction's side (CT/T) given the round's `shirtsSide` — the one place this rule is defined;
  *  `sideForFaction()` below and every other per-round side lookup in the codebase (query-time
  *  `deriveSideSplitCounts()`/`deriveClutchCounts()` in `queries/kills.ts`, `mapSideStats.ts`'s
  *  `tallyPlayerRoundsBySide()`) call this rather than re-deriving the SHIRTS/SKINS ternary. */
 export function resolveSide(shirtsSide: 'CT' | 'T', faction: 'SHIRTS' | 'SKINS'): 'CT' | 'T' {
-  if (faction === 'SHIRTS') return shirtsSide;
-  return shirtsSide === 'CT' ? 'T' : 'CT';
+  return faction === 'SHIRTS' ? shirtsSide : oppositeSide(shirtsSide);
 }
 
 export function sideForFaction(

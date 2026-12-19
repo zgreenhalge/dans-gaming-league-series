@@ -87,7 +87,11 @@ async function main() {
     const inputs = await getReplayInputs(supabase, 200);
     assert.equal(inputs.targetWinRounds, 16);
     assert.equal(inputs.knifeRound, true);
-    assert.equal(inputs.skinsSide, 'T');
+  });
+
+  await test('getReplayInputs: a knife-round match gives no stored side, so the demo decides it on every parse', async () => {
+    const inputs = await getReplayInputs(supabase, 200);
+    assert.equal(inputs.skinsSide, null);
   });
 
   await test('getReplayInputs: a scrim match whose lobby chose a knife round plays one, to the default 13 rounds', async () => {

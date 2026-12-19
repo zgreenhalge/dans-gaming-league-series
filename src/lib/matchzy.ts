@@ -4,7 +4,7 @@
 //
 // Contract: `matchid` = DGLS match_id (MatchZy stamps the demo with
 // it → self-labels for R2); teams keyed by steamid64; `players_per_team: 2` (Wingman); conditional
-// `map_sides` (stored side → forced, else knife); demo upload cvars.
+// `map_sides` (a knife round when the match plays one, else the stored side); demo upload cvars.
 //
 // MatchZy locks the server to the roster once a match JSON is loaded — anyone not listed in
 // team1/team2/spectators gets kicked on connect, including would-be spectators (confirmed live,
@@ -85,11 +85,14 @@ export function matchIdFromDemoBaseName(name: string): number | null {
   return m ? Number(m[1]) : null;
 }
 
-/** Which team is CT, given which side SKINS (team2) starts on. */
-function mapSides(skinsSide: 'CT' | 'T' | null): string[] {
+/** How the server sets sides: a knife round when the match's sides are decided by one
+ *  (`playsKnifeRound()`), else which team is CT given the side SKINS (team2) starts on — falling back
+ *  to a knife round when that side isn't set yet. */
+function mapSides(skinsSide: 'CT' | 'T' | null, knifeRound: boolean): string[] {
+  if (knifeRound) return ['knife'];
   if (skinsSide === 'CT') return ['team2_ct']; // skins start CT
   if (skinsSide === 'T') return ['team1_ct']; // skins start T ⇒ shirts CT
-  return ['knife']; // unknown at config time (gauntlet/playoff) — knife decides
+  return ['knife'];
 }
 
 function playersOf(roster: RosterEntry[], faction: 'SHIRTS' | 'SKINS'): Record<string, string> {
@@ -114,7 +117,7 @@ export async function buildMatchzyConfig(
   if (missing.length) {
     warnings.push(`${missing.length} player(s) without a steam_id, omitted from teams: ${missing.join(', ')}`);
   }
-  if (inputs.skinsSide === null) {
+  if (inputs.skinsSide === null && !inputs.knifeRound) {
     warnings.push('skins_starting_side not set — map_sides = ["knife"]; set the side before parsing.');
   }
   const maplistValue = opts.maplistOverride ?? inputs.map;
@@ -147,7 +150,7 @@ export async function buildMatchzyConfig(
     num_maps: 1,
     players_per_team: 2,
     maplist: maplistValue ? [maplistValue] : [],
-    map_sides: mapSides(inputs.skinsSide),
+    map_sides: mapSides(inputs.skinsSide, inputs.knifeRound),
     clinch_series: true,
     team1: { name: 'SHIRTS', players: team1Players },
     team2: { name: 'SKINS', players: team2Players },

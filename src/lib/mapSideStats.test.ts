@@ -18,6 +18,8 @@ import {
   noPickPool,
   aggregatePlayerMapStats,
   aggregateMapIndexStats,
+  aggregatePerSideStats,
+  aggregatePlayerSideStats,
   type MatchPickBanInput,
   type PlayerMatchInput,
   type RoundOutcome,
@@ -35,6 +37,7 @@ function match(opts: Partial<MatchPickBanInput>): MatchPickBanInput {
     skins_pick: null,
     shirts_pick: null,
     skins_starting_side: null,
+    is_gauntlet: false,
     shirts_stats: [],
     skins_stats: [],
     ...opts,
@@ -81,6 +84,22 @@ test('aggregateMapPickBanStats: per-map CT/T W-L follows the side chosen by the 
     { ctWins: palais.ctWins, ctLosses: palais.ctLosses, tWins: palais.tWins, tLosses: palais.tLosses },
     { ctWins: 1, ctLosses: 1, tWins: 0, tLosses: 0 },
   );
+});
+
+test('aggregateMapPickBanStats: a side no team picked (knife round, scrim lobby) is not a side chosen', () => {
+  const win = [{ is_win: true }];
+  const loss = [{ is_win: false }];
+  const matches = [
+    match({ shirts_pick: 'Palais', skins_starting_side: 'CT', skins_stats: win, shirts_stats: loss, is_gauntlet: true }),
+    match({ shirts_pick: 'Palais', skins_starting_side: 'CT', skins_stats: win, shirts_stats: loss, scrim_side_choice: 'skins_t' }),
+  ];
+  const [palais] = aggregateMapPickBanStats(matches);
+  assert.equal(palais.picked, 2);
+  assert.deepEqual(
+    { ctWins: palais.ctWins, ctLosses: palais.ctLosses, tWins: palais.tWins, tLosses: palais.tLosses },
+    { ctWins: 0, ctLosses: 0, tWins: 0, tLosses: 0 },
+  );
+  assert.ok(aggregatePerSideStats(matches).every((s) => s.numTimesPicked === 0));
 });
 
 test('aggregateMapPickBanStats: unplayed (unscored) matches are excluded', () => {
@@ -188,6 +207,7 @@ function playerMatch(opts: Partial<PlayerMatchInput>): PlayerMatchInput {
     skins_starting_side: null,
     shirts_pick: null,
     skins_pick: null,
+    is_gauntlet: false,
     is_win: false,
     rounds_won: 0,
     rounds_played: 0,
@@ -396,6 +416,17 @@ test('aggregateMapIndexStats: seasonsPlayed counts distinct regular-season numbe
   ];
   const out = aggregateMapIndexStats(maps, seasonSelectionPredicate('all', new Map(), false, false));
   assert.equal(out.get('palais')!.seasonsPlayed, 2); // Season 1 and Season 2 (gauntlet excluded, filter ignored)
+});
+
+test('aggregatePlayerSideStats: a side counts as picked only when the player\'s team picked it in the veto', () => {
+  const [ct] = aggregatePlayerSideStats([
+    // Regular season: SHIRTS picked the map, SKINS picked CT.
+    playerMatch({ faction: 'SKINS', shirts_pick: 'Palais', skins_starting_side: 'CT' }),
+    // Gauntlet: a knife round put SKINS on CT, so no team picked it.
+    playerMatch({ faction: 'SKINS', shirts_pick: 'Palais', skins_starting_side: 'CT', is_gauntlet: true }),
+  ]);
+  assert.equal(ct.played, 2);
+  assert.equal(ct.numTimesPicked, 1);
 });
 
 report();

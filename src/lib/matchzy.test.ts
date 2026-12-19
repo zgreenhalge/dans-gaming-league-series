@@ -89,6 +89,14 @@ async function main() {
     assert.ok(warnings.some((w) => /skins_starting_side not set/.test(w)), warnings.join('; '));
   });
 
+  await test('map_sides: a gauntlet match plays a knife round even once its side is stored, with no warning', async () => {
+    const db = buildDb({ match: { skins_starting_side: 'T' } });
+    db.seasons = [{ id: 1, target_win_rounds: 13, is_gauntlet: true }];
+    const { config, warnings } = await buildMatchzyConfig(createFakeSupabaseClient(db), 500);
+    assert.deepEqual(config.map_sides, ['knife']);
+    assert.ok(!warnings.some((w) => /skins_starting_side/.test(w)), warnings.join('; '));
+  });
+
   await test('maplist prefers shirts_pick over skins_pick, falling back when unset', async () => {
     const cases: Array<[string | null, string | null, string]> = [
       ['de_picked_by_shirts', 'de_such', 'de_picked_by_shirts'], // shirts_pick wins
