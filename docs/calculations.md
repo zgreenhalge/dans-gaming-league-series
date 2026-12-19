@@ -647,6 +647,28 @@ keep roster order. `getShortCountHistory()` (`src/lib/queries/leaderboard.ts`) s
 archived regular seasons where match counts were uneven and the player sat on the minimum; gauntlet
 and in-progress seasons don't count.
 
+### Gauntlet history in schedule generation
+
+A player's gauntlet play carries into regular-season schedule generation through **side balance
+only**. `getSideBalance()` (`src/lib/queries/leaderboard.ts`) sums Shirts minus Skins over every
+played match, regular season and gauntlet alike, and both engines label sides against it: the round
+robin through `getLedgerSeed()`'s `sideBalance`, the format planner through `LedgerSeed.sideBalance`
+(`getScheduleLabData()`, `planNextStage()`). A side is a side wherever it was played, and labelling
+never changes who plays whom, so the carry costs nothing else.
+
+Nothing else reads the gauntlet:
+
+| Input | Reads the gauntlet? | Why |
+|---|---|---|
+| Side balance (`getSideBalance()`) | Yes | Every match a player has played counts toward how far they lean to one side. |
+| Short-count rotation (`getShortCountHistory()`) | No | Gauntlet appearances depend on how far a player advances, not on the schedule, so they say nothing about who the generator shorted. |
+| Doubleheader donors (`pickDonorTeam()` / `pickDonorPlayer()`, `gamesPerSeed()`) | No | They balance match counts inside the season being built and read no history at all. |
+| The format planner's game counts and pair history (`LedgerSeed.matches`, played stages) | No | They come from the season's own played stages, or a scrim night's earlier matches; `getLedgerSeed()` passes no earlier matches. |
+| Teammate/opponent variety, byes, seed order | No | A gauntlet's pods are fixed by seeding and results, not chosen for variety, and they reach only the players who advance; steering the next season's pairings from them would favor or penalize players for their playoff run. |
+
+`queries-ledger-seed.test.ts` pins this: a balance skewed only by gauntlet play moves each engine's
+Shirts/Skins labels and leaves its matchups and the short-count rotation unchanged.
+
 ## Canonical Gauntlet Ranking
 
 The official finish order for a completed gauntlet season. Used by the leaderboard table on
