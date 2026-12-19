@@ -352,7 +352,7 @@ export async function seedGauntletWithPods(): Promise<TestGauntlet> {
   const { data: seasonRows, error: seasonErr } = await supabase
     .from('seasons')
     .insert([
-      { name: `E2E ${stamp} Season ${seasonNumber}`, status: 'ARCHIVED', is_gauntlet: false, map_pool: [map], target_win_rounds: 13 },
+      { name: `E2E ${stamp} Season ${seasonNumber}`, status: 'ARCHIVED', is_gauntlet: false, veto_format: 'regular', map_pool: [map], target_win_rounds: 13 },
       { name: `E2E ${stamp} Season ${seasonNumber} Gauntlet`, status: 'ACTIVE', is_gauntlet: true, veto_format: 'gauntlet', map_pool: [map], target_win_rounds: 13 },
     ])
     .select('id, is_gauntlet');
