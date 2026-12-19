@@ -7,7 +7,7 @@
  */
 
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { buildFormatPlan, stageCount, totalWeeks, type SeasonFormatSettings } from './season-format';
+import { buildFormatPlan, nextStageLength, totalWeeks, type SeasonFormatSettings } from './season-format';
 import { stageDraftWeeks } from './season-plan-draft';
 import { PlayedStagesError, playedStagesFromSchedule } from './season-stages';
 import { toDraftWeeksPayload } from './season-schedule-draft-engine';
@@ -34,7 +34,7 @@ export async function planNextStage(seasonId: number, settings: SeasonFormatSett
   if (schedule.length !== playedWeeks) {
     return { ok: false, issues: [`The season has ${schedule.length} weeks, but its ${playedStages} planned stage(s) hold ${playedWeeks}.`] };
   }
-  if (playedStages >= stageCount(settings)) {
+  if (nextStageLength(settings, plannedWeeks) === null) {
     return { ok: false, issues: ['Every stage of the season is already planned.'] };
   }
   const weekNumbers = schedule.map((w) => w.week_number);

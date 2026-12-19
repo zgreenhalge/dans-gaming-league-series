@@ -3,18 +3,21 @@ import { requireAdminAccess } from '@/lib/admin-access';
 import { accessDenied } from '@/lib/access-control';
 import { getAdminClient } from '@/lib/supabase-admin';
 import { getSeason } from '@/lib/queries';
-import { storedFormat } from '@/lib/season-format';
+import { nextStageLength, storedFormat } from '@/lib/season-format';
+import { isDraftScheduleWeeks } from '@/lib/season-schedule-validation';
 import { appendSeasonWeeks, planNextStage } from '@/lib/season-stage-engine';
 import { parseRouteId } from '@/lib/util';
 
 /**
- * Plans the next stage of a regular season that is under way from its real weeks and results
- * (`planNextStage()`), and — with `commit: true` — adds those weeks to the season
- * (`appendSeasonWeeks()`). `POST { commit? }`: the plan uses the format settings the season was
- * planned with (`seasons.format_settings`) and its planned stages (`seasons.format_stage_weeks`);
- * the stage it adds takes the weeks the settings leave. Without `commit` it returns the weeks and
- * writes nothing. Admin-only, and only for an `ACTIVE` regular season that has
- * stored settings.
+ * Plans and stores the next stage of a regular season that is under way. `POST {}` plans it from the
+ * season's real weeks and results (`planNextStage()`) and returns the weeks, writing nothing.
+ * `POST { weeks }` stores those weeks — the ones the plan returned and the admin reviewed — as the
+ * next stage (`appendSeasonWeeks()`), so what is stored is what was shown rather than a fresh plan.
+ * Both use the format settings the season was planned with (`seasons.format_settings`) and its
+ * planned stages (`seasons.format_stage_weeks`). Stored weeks must be as many as the settings give
+ * the next stage now: when the settings or the planned stages changed since the plan, the route
+ * refuses with 409 so the stage is planned again. Admin-only, and only for an `ACTIVE` regular season
+ * that has stored settings.
  */
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const access = await requireAdminAccess();
@@ -32,14 +35,26 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     return NextResponse.json({ error: 'This season has no stored format settings to plan its next stage from' }, { status: 400 });
   }
 
-  const body = (await req.json().catch(() => null)) as { commit?: unknown } | null;
+  const body = (await req.json().catch(() => null)) as { weeks?: unknown } | null;
 
   try {
-    const next = await planNextStage(seasonId, format.settings, format.plannedWeeks);
-    if (!next.ok) return NextResponse.json({ error: next.issues.join(' ') }, { status: 400 });
-    if (body?.commit !== true) return NextResponse.json({ ok: true, weeks: next.weeks });
+    if (body?.weeks === undefined) {
+      const next = await planNextStage(seasonId, format.settings, format.plannedWeeks);
+      if (!next.ok) return NextResponse.json({ error: next.issues.join(' ') }, { status: 400 });
+      return NextResponse.json({ ok: true, weeks: next.weeks });
+    }
 
-    const result = await appendSeasonWeeks(getAdminClient(), seasonId, next.weeks);
+    if (!isDraftScheduleWeeks(body.weeks)) return NextResponse.json({ error: 'weeks must be an array of draft weeks' }, { status: 400 });
+    const expectedWeeks = nextStageLength(format.settings, format.plannedWeeks);
+    if (expectedWeeks === null) return NextResponse.json({ error: 'Every stage of the season is already planned.' }, { status: 409 });
+    if (body.weeks.length !== expectedWeeks) {
+      return NextResponse.json(
+        { error: `The season's next stage is now ${expectedWeeks} weeks, not ${body.weeks.length}: its format changed since this stage was planned. Plan it again.` },
+        { status: 409 },
+      );
+    }
+
+    const result = await appendSeasonWeeks(getAdminClient(), seasonId, body.weeks);
     if (result.status === 'invalid') return NextResponse.json({ error: 'The planned weeks are not valid', issues: result.issues }, { status: 400 });
     if (result.status === 'not-materialized') return NextResponse.json({ error: 'This season has no real schedule to add to' }, { status: 409 });
     if (result.status === 'week-number-conflict') {

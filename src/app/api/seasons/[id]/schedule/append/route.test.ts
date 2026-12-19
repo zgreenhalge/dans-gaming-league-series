@@ -64,6 +64,47 @@ async function main() {
     assert.equal((await post({})).status, 400);
   });
 
+  const week = (n: number) => ({
+    week_number: n,
+    bye_player_ids: [],
+    matches: [{ match_number: 1, shirts: [1, 2], skins: [3, 4] }, { match_number: 2, shirts: [5, 6], skins: [7, 8] }],
+  });
+
+  await test('stores reviewed weeks without planning again (201)', async () => {
+    const db = installFixture({ format_settings: TWO_STAGES, format_stage_weeks: STAGE_ONE });
+    db.weeks.push({ id: 1, season_id: SEASON_ID, week_number: 1 }, { id: 2, season_id: SEASON_ID, week_number: 2 });
+    const rpcCalls: unknown[] = [];
+    __setTestAdminClient(
+      createFakeSupabaseClient(db, {
+        append_season_weeks: (args) => {
+          rpcCalls.push(args.p_weeks);
+          return { status: 'appended', weeks_created: 2, matches_created: 4 };
+        },
+      }),
+    );
+    const res = await post({ weeks: [week(3), week(4)] });
+    assert.equal(res.status, 201);
+    assert.equal(rpcCalls.length, 1);
+    assert.deepEqual(
+      (rpcCalls[0] as { week_number: number }[]).map((w) => w.week_number),
+      [3, 4],
+    );
+  });
+
+  await test('refuses reviewed weeks the next stage no longer has room for (409)', async () => {
+    // The settings now give the stage after the first 3 weeks, not 2.
+    installFixture({ format_settings: { ...TWO_STAGES, weeks: 5 }, format_stage_weeks: STAGE_ONE });
+    const res = await post({ weeks: [week(3), week(4)] });
+    assert.equal(res.status, 409);
+    assert.match((await res.json()).error, /next stage is now 3 weeks, not 2/);
+  });
+
+  await test('refuses weeks once every stage is planned (409), and weeks of the wrong shape (400)', async () => {
+    installFixture({ format_settings: TWO_STAGES, format_stage_weeks: [2, 2] });
+    assert.equal((await post({ weeks: [week(5)] })).status, 409);
+    assert.equal((await post({ weeks: [{ week_number: 5 }] })).status, 400);
+  });
+
   report();
 }
 

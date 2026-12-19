@@ -287,6 +287,12 @@ export function stageLengths(settings: SeasonFormatSettings, plannedWeeks: numbe
   return [...plannedWeeks, ...splitWeeks(left, stageCount(settings) - plannedWeeks.length)];
 }
 
+/** How many weeks the stage after the planned ones (`plannedWeeks`, week counts in order) takes under
+ * `settings`, or null when every stage is already planned. */
+export function nextStageLength(settings: SeasonFormatSettings, plannedWeeks: number[]): number | null {
+  return plannedWeeks.length < stageCount(settings) ? stageLengths(settings, plannedWeeks)[plannedWeeks.length] : null;
+}
+
 // ---------------------------------------------------------------------------------------------
 // Feasibility
 

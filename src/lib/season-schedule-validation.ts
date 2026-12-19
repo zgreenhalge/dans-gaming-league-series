@@ -41,6 +41,35 @@ export interface ValidationIssue {
   message: string;
 }
 
+/** Whether `value` has the shape of draft weeks — for weeks that arrive as JSON. It checks shape only;
+ * `validateDraftIntegrity()` judges whether they make a sound schedule. */
+export function isDraftScheduleWeeks(value: unknown): value is DraftScheduleWeek[] {
+  if (!Array.isArray(value)) return false;
+  return value.every(
+    (w) =>
+      typeof w === 'object' &&
+      w !== null &&
+      typeof (w as DraftScheduleWeek).week_number === 'number' &&
+      Array.isArray((w as DraftScheduleWeek).bye_player_ids) &&
+      (w as DraftScheduleWeek).bye_player_ids.every((id) => typeof id === 'number') &&
+      Array.isArray((w as DraftScheduleWeek).matches) &&
+      (w as DraftScheduleWeek).matches.every(
+        (m) =>
+          typeof m === 'object' &&
+          m !== null &&
+          typeof m.match_number === 'number' &&
+          (m.pod_number == null || typeof m.pod_number === 'number') &&
+          (m.division == null || typeof m.division === 'number') &&
+          Array.isArray(m.shirts) &&
+          m.shirts.length === 2 &&
+          m.shirts.every((id) => typeof id === 'number') &&
+          Array.isArray(m.skins) &&
+          m.skins.length === 2 &&
+          m.skins.every((id) => typeof id === 'number'),
+      ),
+  );
+}
+
 /** Matches of one week grouped by `pod_number` (stand-alone matches, whose number is null, are left out). */
 function groupByPod(matches: DraftScheduleMatch[]): Map<number, DraftScheduleMatch[]> {
   const pods = new Map<number, DraftScheduleMatch[]>();

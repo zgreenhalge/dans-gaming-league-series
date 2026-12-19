@@ -10,7 +10,7 @@ import {
   mapScheduleDraftError,
 } from '@/lib/season-schedule-draft-engine';
 import { MIN_SEED_COUNT, MAX_SEED_COUNT, type DoubleheaderPolicy } from '@/lib/season-schedule';
-import { isCompletenessRequirement, type CompletenessRequirement, type DraftScheduleWeek } from '@/lib/season-schedule-validation';
+import { isCompletenessRequirement, isDraftScheduleWeeks, type CompletenessRequirement } from '@/lib/season-schedule-validation';
 import { isFormatSettings } from '@/lib/season-format';
 import { parseRouteId } from '@/lib/util';
 import { accessDenied } from '@/lib/access-control';
@@ -79,7 +79,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   // A draft built elsewhere (a Schedule Lab plan) replaces the generated round robin.
   const suppliedWeeks = (body as { weeks?: unknown })?.weeks;
   if (suppliedWeeks !== undefined) {
-    if (!isPlausibleDraftWeeks(suppliedWeeks)) {
+    if (!isDraftScheduleWeeks(suppliedWeeks)) {
       return NextResponse.json({ error: 'weeks must be an array of draft weeks' }, { status: 400 });
     }
     const suppliedSettings = (body as { settings?: unknown })?.settings;
@@ -125,36 +125,6 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   return NextResponse.json({ draft }, { status: 201 });
 }
 
-/** Shallow structural check on a PATCH body's `weeks` — just enough to reject garbage with a clean
- * 400 instead of a raw crash inside validation/save; doesn't check for missing/extra weeks or
- * matches (saveSeasonScheduleDraft() itself throws on those, since they'd mean the editor sent a
- * structure generation never created). */
-function isPlausibleDraftWeeks(value: unknown): value is DraftScheduleWeek[] {
-  if (!Array.isArray(value)) return false;
-  return value.every(
-    (w) =>
-      typeof w === 'object' &&
-      w !== null &&
-      typeof (w as DraftScheduleWeek).week_number === 'number' &&
-      Array.isArray((w as DraftScheduleWeek).bye_player_ids) &&
-      (w as DraftScheduleWeek).bye_player_ids.every((id) => typeof id === 'number') &&
-      Array.isArray((w as DraftScheduleWeek).matches) &&
-      (w as DraftScheduleWeek).matches.every(
-        (m) =>
-          typeof m === 'object' &&
-          m !== null &&
-          typeof m.match_number === 'number' &&
-          (m.pod_number == null || typeof m.pod_number === 'number') &&
-          (m.division == null || typeof m.division === 'number') &&
-          Array.isArray(m.shirts) &&
-          m.shirts.length === 2 &&
-          m.shirts.every((id) => typeof id === 'number') &&
-          Array.isArray(m.skins) &&
-          m.skins.length === 2 &&
-          m.skins.every((id) => typeof id === 'number'),
-      ),
-  );
-}
 
 /**
  * Saves a hand-edit to a season's matchup draft — reassigns players within the existing generated
@@ -184,7 +154,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   }
 
   const weeks = (body as { weeks?: unknown } | null)?.weeks;
-  if (!isPlausibleDraftWeeks(weeks)) {
+  if (!isDraftScheduleWeeks(weeks)) {
     return NextResponse.json({ error: 'weeks must be an array of draft weeks' }, { status: 400 });
   }
 
