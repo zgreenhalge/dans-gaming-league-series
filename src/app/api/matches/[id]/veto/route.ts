@@ -140,13 +140,10 @@ export async function PATCH(
     return NextResponse.json({ error: 'Invalid field for this match type' }, { status: 400 });
   }
   if (format.order === 'sequential' && currentValues[field] === null) {
-    // Filling a new step: must be the next unfilled one in sequence
-    const nextStep = format.steps.find((s) => currentValues[s.field] === null);
-    if (!nextStep) {
-      return NextResponse.json({ error: 'Pick/ban phase already complete' }, { status: 400 });
-    }
-    if (field !== nextStep.field) {
-      return NextResponse.json({ error: `Expected next field: ${nextStep.field}` }, { status: 400 });
+    // Filling a new step: it must be the first unfilled one (there is one: `field` itself is unfilled)
+    const nextField = format.steps.find((s) => currentValues[s.field] === null)?.field;
+    if (field !== nextField) {
+      return NextResponse.json({ error: `Expected next field: ${nextField}` }, { status: 400 });
     }
   }
   if (!isAdmin && myFaction !== step.faction) {
