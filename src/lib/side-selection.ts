@@ -16,7 +16,7 @@ import type { RoundHistoryEntry } from './types';
 import type { Side } from './replay/types';
 import type { ScrimSideChoice } from './scrim-matches';
 import { oppositeSide } from './parsers/roundSides';
-import { vetoFormat } from './veto';
+import { vetoFormat, vetoSideStep } from './veto';
 
 export type SideSelection =
   /** A team picks its starting side as a step of the pick/ban. */
@@ -38,7 +38,7 @@ export interface SideSelectionMatch {
  *  a knife round. */
 export function sideSelection(m: SideSelectionMatch): SideSelection {
   if (m.scrim_side_choice != null) return m.scrim_side_choice === 'knife' ? { method: 'knife' } : { method: 'preset' };
-  const sideStep = m.veto_format ? vetoFormat(m.veto_format).steps.find((s) => s.kind === 'side') : undefined;
+  const sideStep = m.veto_format ? vetoSideStep(vetoFormat(m.veto_format)) : undefined;
   return sideStep ? { method: 'pick', chooser: sideStep.faction } : { method: 'knife' };
 }
 

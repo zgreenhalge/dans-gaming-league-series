@@ -10,7 +10,7 @@
 import assert from 'node:assert/strict';
 import { chosenSide, playsKnifeRound, sideSelection, skinsSideFromRoundHistory } from './side-selection';
 import type { ScrimSideChoice } from './scrim-matches';
-import { VETO_FORMATS } from './veto';
+import { VETO_FORMATS, vetoSideStep } from './veto';
 import { test, report } from './test-support/miniTest';
 
 const regular = { veto_format: 'regular', scrim_side_choice: null };
@@ -22,7 +22,7 @@ test('sideSelection: a regular-season match has SKINS pick its side, as the regu
 
 test('sideSelection: a league match follows its format\'s side step, or a knife round when it has none', () => {
   for (const [name, format] of Object.entries(VETO_FORMATS)) {
-    const sideStep = format.steps.find((s) => s.kind === 'side');
+    const sideStep = vetoSideStep(format);
     const expected = sideStep ? { method: 'pick', chooser: sideStep.faction } : { method: 'knife' };
     assert.deepEqual(sideSelection({ veto_format: name, scrim_side_choice: null }), expected, name);
   }

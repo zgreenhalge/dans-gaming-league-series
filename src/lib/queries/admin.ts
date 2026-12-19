@@ -2,6 +2,7 @@ import { getAdminClient } from '../supabase-admin';
 import type { Match, Player } from '../types';
 import { matchLabel, extractSeasonNumber, compareMatchRefDesc, weekWindow } from '../util';
 import { podGames } from '../gauntlet-pod';
+import { DEFAULT_VETO_FORMAT } from '../veto';
 import { getLinkedRegularSeason } from './seasons';
 import { asPage, fetchAllPages, onlyLeagueMatches } from './_shared';
 
@@ -102,7 +103,7 @@ export async function getAdminMatches(): Promise<AdminMatchRow[]> {
       seasonNumber: season?.name ? extractSeasonNumber(season.name) : null,
       weekNumber,
       isGauntlet: season?.is_gauntlet ?? false,
-      vetoFormat: season?.veto_format ?? 'regular',
+      vetoFormat: season?.veto_format ?? DEFAULT_VETO_FORMAT,
       mapPool,
       weekStart: win ? fmt(win.start) : null,
       weekEnd: win ? fmt(win.end) : null,

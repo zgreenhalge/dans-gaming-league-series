@@ -4,7 +4,7 @@ import { accessDenied } from '@/lib/access-control';
 import { matchWriteError } from '@/lib/route-errors';
 import { isPlayedScore, parseRouteId } from '@/lib/util';
 import { getAdminClient } from '@/lib/supabase-admin';
-import { VETO_FIELDS, isVetoComplete, isVetoWindowOpen, vetoFormat, vetoStep, type VetoField, type VetoFields } from '@/lib/veto';
+import { DEFAULT_VETO_FORMAT, VETO_FIELDS, isVetoComplete, isVetoWindowOpen, vetoFormat, vetoStep, type VetoField, type VetoFields } from '@/lib/veto';
 import {
   provisionMatchServer,
   matchzyConfigContext,
@@ -134,7 +134,7 @@ export async function PATCH(
 
   // The season's format (`VETO_FORMATS`) decides which fields are steps, who fills each, and in what
   // order. A player may always overwrite a filled step of their own faction.
-  const format = vetoFormat(season?.veto_format ?? 'regular');
+  const format = vetoFormat(season?.veto_format ?? DEFAULT_VETO_FORMAT);
   const step = vetoStep(format, field);
   if (!step) {
     return NextResponse.json({ error: 'Invalid field for this match type' }, { status: 400 });
@@ -163,13 +163,10 @@ export async function PATCH(
       return NextResponse.json({ error: 'Map not in pool' }, { status: 400 });
     }
     // Check value not already used by another field (exclude the field being overwritten)
-    const usedMaps = [
-      field !== 'shirts_ban'  ? m.shirts_ban  : null,
-      field !== 'shirts_ban2' ? m.shirts_ban2 : null,
-      field !== 'skins_ban1'  ? m.skins_ban1  : null,
-      field !== 'skins_ban2'  ? m.skins_ban2  : null,
-      field !== 'shirts_pick' ? m.shirts_pick : null,
-    ].filter((v): v is string => v !== null);
+    const usedMaps = VETO_FIELDS
+      .filter((f) => f !== field && f !== 'skins_starting_side')
+      .map((f) => currentValues[f])
+      .filter((v): v is string => v !== null);
     if (usedMaps.includes(value)) {
       return NextResponse.json({ error: 'Map already used' }, { status: 400 });
     }

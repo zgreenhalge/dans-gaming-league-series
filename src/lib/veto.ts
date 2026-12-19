@@ -22,13 +22,11 @@ export const VETO_FIELDS = ['shirts_ban', 'shirts_ban2', 'skins_ban1', 'skins_ba
 export type VetoField = (typeof VETO_FIELDS)[number];
 
 /** One step of a pick/ban: the field it fills, the faction that fills it, and what it is — a map
- *  ban, a map pick, or the faction's starting side (`CT`/`T`). */
-export interface VetoStep {
-  field: VetoField;
-  faction: 'SHIRTS' | 'SKINS';
-  kind: 'ban' | 'pick' | 'side';
-  label: string;
-}
+ *  ban, a map pick, or SKINS' starting side (`CT`/`T`). A side step is always SKINS filling
+ *  `skins_starting_side`, the one column that stores a side. */
+export type VetoStep =
+  | { field: Exclude<VetoField, 'skins_starting_side'>; faction: 'SHIRTS' | 'SKINS'; kind: 'ban' | 'pick'; label: string }
+  | { field: 'skins_starting_side'; faction: 'SKINS'; kind: 'side'; label: string };
 
 export interface VetoFormat {
   /** The steps, in the order they are shown and, for a `sequential` format, filled. */
@@ -70,7 +68,8 @@ export const VETO_FORMATS = {
   },
 } as const satisfies Record<string, VetoFormat>;
 
-export type VetoFormatName = keyof typeof VETO_FORMATS;
+/** The format of a season row created without naming one (the column's default). */
+export const DEFAULT_VETO_FORMAT: keyof typeof VETO_FORMATS = 'regular';
 
 /** The format a season names. Throws on a name `VETO_FORMATS` doesn't have. */
 export function vetoFormat(name: string): VetoFormat {
@@ -84,11 +83,21 @@ export function vetoStep(format: VetoFormat, field: string): VetoStep | undefine
   return format.steps.find((s) => s.field === field);
 }
 
+/** The fields `format` bans maps in. */
+export function vetoBanFields(format: VetoFormat): VetoField[] {
+  return format.steps.filter((s) => s.kind === 'ban').map((s) => s.field);
+}
+
+/** The step of `format` that picks the starting side, or `undefined` when a knife round decides it. */
+export function vetoSideStep(format: VetoFormat): VetoStep | undefined {
+  return format.steps.find((s) => s.kind === 'side');
+}
+
 /** The map an auto-pick format plays: the one map left in `mapPool` once every ban is set, or `null`
  *  while a ban is missing, the bans leave more or fewer than one map, or the format has no auto-pick. */
 export function vetoAutoPick(m: VetoFields, format: VetoFormat, mapPool: string[]): string | null {
   if (!format.autoPick) return null;
-  const banFields = format.steps.filter((s) => s.kind === 'ban').map((s) => s.field);
+  const banFields = vetoBanFields(format);
   const bans = banFields.map((f) => m[f]).filter((v): v is string => v !== null);
   if (bans.length !== banFields.length) return null;
   const remaining = mapPool.filter((map) => !bans.includes(map));

@@ -49,7 +49,7 @@ see [`season-lifecycle.md`](./season-lifecycle.md).
   `VetoSequence.tsx`.
   - **Veto format** — each season names its veto in `seasons.veto_format`, a key of `VETO_FORMATS`
     (`src/lib/veto.ts`). A format lists its steps (the match field, the faction that fills it, and
-    whether it is a `ban`, `pick` or `side`), whether the steps go in order (`sequential`) or in any
+    whether it is a `ban`, `pick` or `side` — a side step is always SKINS filling `skins_starting_side`), whether the steps go in order (`sequential`) or in any
     order (`open`), and whether the map left over is auto-picked. The veto route, `VetoSequence`,
     `isVetoComplete()`, `isReadyToPlay()` and `sideSelection()` all read the season's format, so a
     change to how matches pick and ban is a new format set on new seasons (plus its name in the
