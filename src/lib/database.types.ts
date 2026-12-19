@@ -1932,7 +1932,7 @@ export type Database = {
         Returns: undefined
       }
       generate_season_schedule_draft: {
-        Args: { p_requirement?: string; p_season_id: number; p_weeks: Json }
+        Args: { p_format_settings?: Json; p_requirement?: string; p_season_id: number; p_weeks: Json }
         Returns: Json
       }
       leave_scrim_night: {
@@ -2015,6 +2015,10 @@ export type Database = {
       }
       set_season_buy_in: {
         Args: { p_amount: number | null; p_season_id: number }
+        Returns: Json
+      }
+      set_season_format_settings: {
+        Args: { p_expected_planned: number[]; p_season_id: number; p_settings: Json }
         Returns: Json
       }
       start_scrim_night: {
