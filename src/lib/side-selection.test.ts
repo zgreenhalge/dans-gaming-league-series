@@ -8,6 +8,7 @@
 
 import assert from 'node:assert/strict';
 import { chosenSide, playsKnifeRound, sideSelection, skinsSideFromRoundHistory } from './side-selection';
+import type { ScrimSideChoice } from './scrim-matches';
 import { test, report } from './test-support/miniTest';
 
 const league = { scrim_side_choice: null, shirts_pick: 'Mapa', skins_pick: null };
@@ -26,9 +27,9 @@ test('sideSelection: a gauntlet match plays a knife round, whatever its picks', 
 });
 
 test('sideSelection: a scrim match follows its lobby choice', () => {
-  const scrim = (choice: string) => ({ is_gauntlet: false, scrim_side_choice: choice, shirts_pick: 'Mapa', skins_pick: null });
+  const scrim = (choice: ScrimSideChoice) => ({ is_gauntlet: false, scrim_side_choice: choice, shirts_pick: 'Mapa', skins_pick: null });
   assert.deepEqual(sideSelection(scrim('knife')), { method: 'knife' });
-  for (const choice of ['skins_t', 'shirts_t', 'random']) assert.deepEqual(sideSelection(scrim(choice)), { method: 'preset' });
+  for (const choice of ['skins_t', 'shirts_t', 'random'] as const) assert.deepEqual(sideSelection(scrim(choice)), { method: 'preset' });
 });
 
 test('sideSelection: an absent scrim choice reads as a league match', () => {

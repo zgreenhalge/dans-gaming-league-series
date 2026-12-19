@@ -9,6 +9,7 @@ import type { RosterEntry } from '../demoParser';
 import type { Side } from './types';
 import { effectivePickedMap } from '../veto';
 import { playsKnifeRound } from '../side-selection';
+import type { ScrimSideChoice } from '../scrim-matches';
 
 /** Rounds to win for a match with no season to set `target_win_rounds` — a scrim match. */
 export const DEFAULT_TARGET_WIN_ROUNDS = 13;
@@ -49,7 +50,7 @@ export async function getReplayInputs(
     skins_pick: string | null;
     skins_starting_side: Side | null;
     scheduled_at: string | null;
-    scrim_side_choice: string | null;
+    scrim_side_choice: ScrimSideChoice | null;
     weeks: unknown;
   };
 

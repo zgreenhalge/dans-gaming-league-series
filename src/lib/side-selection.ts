@@ -11,8 +11,9 @@
 // changing how any kind of match picks its sides is a change to `sideSelection()` alone.
 
 import type { RoundHistoryEntry } from './types';
-
-export type Side = 'CT' | 'T';
+import type { Side } from './replay/types';
+import type { ScrimSideChoice } from './scrim-matches';
+import { oppositeSide } from './parsers/roundSides';
 
 export type SideSelection =
   /** A team picks its starting side as a step of the pick/ban. */
@@ -26,7 +27,7 @@ export interface SideSelectionMatch {
   /** The match's season is a gauntlet. `false` for a scrim match, which has no season. */
   is_gauntlet: boolean;
   /** A scrim match's lobby choice; absent or `null` for every league match. */
-  scrim_side_choice?: string | null;
+  scrim_side_choice?: ScrimSideChoice | null;
   shirts_pick: string | null;
   skins_pick: string | null;
 }
@@ -44,10 +45,6 @@ export function sideSelection(m: SideSelectionMatch): SideSelection {
  *  known only once the match has been played. */
 export function playsKnifeRound(m: SideSelectionMatch): boolean {
   return sideSelection(m).method === 'knife';
-}
-
-export function oppositeSide(side: Side): Side {
-  return side === 'CT' ? 'T' : 'CT';
 }
 
 /** The side SKINS started on, as a played match's round history shows it: the first round's winner

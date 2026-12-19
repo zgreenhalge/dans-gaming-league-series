@@ -1,7 +1,7 @@
 import { extractSeasonNumber, isPlayedScore, parseScore } from './util';
 import type { MapIndexEntry, RoundCondition } from './types';
-import { resolveSide } from './parsers/roundSides';
-import { chosenSide, oppositeSide } from './side-selection';
+import { oppositeSide, resolveSide } from './parsers/roundSides';
+import { chosenSide, type SideSelectionMatch } from './side-selection';
 
 /**
  * The veto fields needed to classify a match's maps as picked/banned/no-picked — shared by every
@@ -58,13 +58,10 @@ export function classifyMatchVeto(m: VetoFields): MapVetoOutcome {
   return { picked, banned, noPicked };
 }
 
-export interface MatchPickBanInput extends VetoFields {
+/** A match for the pick/ban and side stats. Its `SideSelectionMatch` fields decide how its sides were
+ *  decided (`sideSelection()`): only a side picked in the pick/ban counts as a side chosen. */
+export interface MatchPickBanInput extends VetoFields, SideSelectionMatch {
   skins_starting_side: 'CT' | 'T' | null;
-  /** With `scrim_side_choice` and the picks, decides how the match's sides were decided
-   *  (`sideSelection()`): only a side picked in the pick/ban counts as a side chosen. */
-  is_gauntlet: boolean;
-  /** A scrim match's lobby side choice; absent or `null` for a league match. */
-  scrim_side_choice?: string | null;
   shirts_stats: { is_win: boolean }[];
   skins_stats: { is_win: boolean }[];
 }
