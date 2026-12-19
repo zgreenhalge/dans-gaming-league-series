@@ -46,14 +46,21 @@ see [`season-lifecycle.md`](./season-lifecycle.md).
   Rosters are reshuffled weekly, hence "rotating mixer."
 - **Veto** — the map pick/ban sequence before a match (`shirts_ban`, `shirts_ban2`, `skins_ban1`,
   `skins_ban2`, `shirts_pick`, `skins_pick`, `skins_starting_side` on `Match`). Rendered by
-  `VetoSequence.tsx`. Gauntlet seasons use a *different* veto flow — see below.
-  - **Regular-season order** — `PATCH /api/matches/[id]/veto` walks `REGULAR_STEPS`: SHIRTS bans
-    one map (`shirts_ban`), SKINS bans two (`skins_ban1`, `skins_ban2`), SHIRTS picks one of the two
-    maps left (`shirts_pick`), and SKINS chooses its starting side (`skins_starting_side`, `CT` or
-    `T`). The route has no SKINS pick step and doesn't use `shirts_ban2`, a gauntlet slot. A new
-    entry must fill the next empty step; either player on that step's faction fills it, and may later
-    overwrite their faction's filled step. A map must be in the season's `map_pool` and not already
-    used in this veto.
+  `VetoSequence.tsx`.
+  - **Veto format** — each season names its veto in `seasons.veto_format`, a key of `VETO_FORMATS`
+    (`src/lib/veto.ts`). A format lists its steps (the match field, the faction that fills it, and
+    whether it is a `ban`, `pick` or `side`), whether the steps go in order (`sequential`) or in any
+    order (`open`), and whether the map left over is auto-picked. The veto route, `VetoSequence`,
+    `isVetoComplete()`, `isReadyToPlay()` and `sideSelection()` all read the season's format, so a
+    change to how matches pick and ban is a new format set on new seasons (plus its name in the
+    `seasons_veto_format_check` constraint); seasons already played keep the format they used.
+  - **`regular` format** — SHIRTS bans one map (`shirts_ban`), SKINS bans two (`skins_ban1`,
+    `skins_ban2`), SHIRTS picks one of the two maps left (`shirts_pick`), and SKINS chooses its
+    starting side (`skins_starting_side`, `CT` or `T`). It has no SKINS pick step and doesn't use
+    `shirts_ban2`. A new entry must fill the next empty step; either player on that step's faction
+    fills it, and may later overwrite their faction's filled step. A map must be in the season's
+    `map_pool` and not already used in this veto.
+  - **`gauntlet` format** — every gauntlet season's format; see Gauntlet below.
   - **Veto window** — a player can veto only once the match has a `scheduled_at`, and only from 10
     minutes before it (`VETO_WINDOW_LEAD_MS`, `isVetoWindowOpen()` in `src/lib/veto.ts`); an admin can act at any time and is the only one who can clear a step. No
     step changes once the match has a played score. Completing the veto provisions the match server
@@ -75,7 +82,8 @@ see [`season-lifecycle.md`](./season-lifecycle.md).
     operate on structures that carry all veto fields (`Match`, `MatchWithRoster`, `MapMatchRow`).
 - **Gauntlet** — a season format (`is_gauntlet = true`) that runs as a single-elimination bracket
   instead of round-robin weeks. **Gauntlet = playoffs**: there is no separate non-gauntlet "playoff"
-  format anywhere in the app. `is_gauntlet` (season) picks the veto shape and ranking rule. Every
+  format anywhere in the app. `is_gauntlet` (season) picks the bracket and ranking rule, and a
+  gauntlet season is created with `veto_format = 'gauntlet'`. Every
   match in a gauntlet season is written with `is_playoff_game = true` and a regular season holds
   none, so either flag scopes a read to the playoffs; `materializePod()` (`src/lib/gauntlet-engine.ts`)
   keeps that pairing, not a DB constraint.
@@ -90,9 +98,9 @@ see [`season-lifecycle.md`](./season-lifecycle.md).
     resolves it via `getLinkedRegularSeason()` rather than trusting the gauntlet row's own column,
     same as `getMatch()` (`src/lib/queries/match.ts`), the veto route, and `getAdminMatches()` do. Once
     all 4 slots are filled, the one map neither side banned is auto-picked into `shirts_pick`
-    (`/api/matches/[id]/veto`).
-  - **No side pick** — the gauntlet veto has no side step; the veto route rejects
-    `skins_starting_side` as an invalid gauntlet field. Instead the server plays a knife round
+    (`vetoAutoPick()`, written by `setAutoPick()` in `src/lib/match-day.ts`).
+  - **No side pick** — the `gauntlet` format has no side step, so the veto route rejects
+    `skins_starting_side` as an invalid field for the match. Instead the server plays a knife round
     (`matchzy_knife_enabled_default true` in the golden config) and its winner picks their starting
     side: `mapSides()` (`src/lib/matchzy.ts`) sends `["knife"]` for a match that `playsKnifeRound()`.
     Demo ingestion infers which side was actually played from the first live round — see
@@ -115,10 +123,11 @@ see [`season-lifecycle.md`](./season-lifecycle.md).
     gauntlet is in progress.
 - **Starting side** — `matches.skins_starting_side` (`CT`/`T`) is the side SKINS actually started on,
   for every kind of match; `null` only means it isn't known yet. How the sides were decided isn't
-  stored: `sideSelection()` (`src/lib/side-selection.ts`) works it out from the kind of match —
-  `pick` (a regular-season match: the team that didn't pick the map picks its side in the veto),
-  `knife` (a gauntlet match, or a scrim whose lobby chose a knife round) or `preset` (a scrim lobby's
-  set or random side). A picked side is stored by the veto route and a preset one by
+  stored: `sideSelection()` (`src/lib/side-selection.ts`) works it out from the season's veto format
+  or the scrim lobby's choice — `pick` (the format has a `side` step, and that step's faction picks
+  the side in the veto: SKINS in the `regular` format), `knife` (a format with no side step, such as
+  `gauntlet`, or a scrim whose lobby chose a knife round) or `preset` (a scrim lobby's set or random
+  side). A picked side is stored by the veto route and a preset one by
   `applyScrimSideChoice()` as the match starts; `writeMatchScore()` stores the side the scored
   `round_history` shows (`skinsSideFromRoundHistory()`) with every score, which is how a knife round's
   side is known (a demo parse anchors on a picked or preset side, so that side is unchanged). Anything that depends on how the sides
