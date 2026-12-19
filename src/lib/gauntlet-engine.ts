@@ -11,8 +11,8 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { allMatchesPlayed, extractSeasonNumber } from './util';
 import { GAUNTLET_MAX_QUALIFIERS, GAUNTLET_MIN_QUALIFIERS, type AdvanceRule, type BracketPlan } from './gauntlet-bracket';
-import { buildPlayoffsBracket, defaultPlayoffsSettings, playoffsIssues, storedPlayoffsPhase, type PlayoffsPhase, type PlayoffsSettings } from './playoffs-format';
-import { chooseSides } from './season-schedule';
+import { buildPlayoffsBracket, defaultPlayoffsSettings, playoffsIssues, storedPlayoffsPhase, type PlayoffsPhase, type PlayoffsSettings, type PodPairing } from './playoffs-format';
+import { balancedGames, seedAdvantageGames, type PodGame } from './pod-games';
 import {
   getSeason,
   getSeasonLeaderboard,
@@ -21,6 +21,7 @@ import {
   getGauntletRounds,
   getGauntletBracketShape,
   getSideBalance,
+  getPlayerRatings,
   isSeasonFullyPlayed,
 } from './queries';
 import { clearOpsError, recordOpsError } from './ops-errors';
@@ -106,15 +107,21 @@ async function resolveWeekAndNextMatchNumber(
   return { weekId, nextMatchNumber };
 }
 
+/** The gauntlet season's stored `podPairing`, `seed-advantage` when it has no playoffs phase. */
+async function readPodPairing(supabaseAdmin: SupabaseClient, seasonId: number): Promise<PodPairing> {
+  const { data, error } = await supabaseAdmin.from('seasons').select('format_settings').eq('id', seasonId).single();
+  if (error) throw error;
+  return storedPlayoffsPhase(data as { format_settings: unknown })?.settings.podPairing ?? 'seed-advantage';
+}
+
 /** Creates the pod's two `matches` rows (+ 4 `player_match_stats` rows each) and links them back
- * onto `gauntlet_pods`. Pairing: rank 0-3 by seed (best first), game 1 = {0+1 vs 2+3}, game 2 =
- * {0+2 vs 1+3} — two distinct pairings so exactly one player goes 2-0 and one goes 0-2. Faction:
- * which of each game's two fixed pairs is SHIRTS vs SKINS has no bearing on that guarantee, so each
- * game in turn takes whichever orientation is cheaper against the 4 occupants' real running
- * SHIRTS/SKINS balance (`chooseSides()`, `season-schedule.ts` — the same cost math regular-season
- * generation's season-wide search builds on, applied directly here since only a game or two are ever
- * in play at once). The balance itself (`getSideBalance()`) is unified across regular season and
- * gauntlet play, including this same gauntlet's own already-materialized-but-unplayed pods. */
+ * onto `gauntlet_pods`. The two games' teams and sides come from the gauntlet's playoffs settings'
+ * `podPairing` (`pod-games.ts`): `seedAdvantageGames()` over the occupants ranked by seed, or
+ * `balancedGames()` over their EHOG ratings (`getPlayerRatings()`); a gauntlet with no stored
+ * playoffs phase pairs by seed advantage. Either way any two different splits give exactly one 2-0
+ * and one 0-2, and the SHIRTS/SKINS labels even out the occupants' real running side balance
+ * (`getSideBalance()`), which is unified across regular season and gauntlet play, including this
+ * same gauntlet's own already-materialized-but-unplayed pods. */
 export async function materializePod(
   supabaseAdmin: SupabaseClient,
   pod: Pick<GauntletPodRow, 'id' | 'season_id' | 'round_number'>,
@@ -124,21 +131,19 @@ export async function materializePod(
   const ranked = [...occupants].sort(
     (a, b) => (seedByPlayer.get(a.player_id) ?? Infinity) - (seedByPlayer.get(b.player_id) ?? Infinity),
   );
-  const [r0, r1, r2, r3] = ranked;
+  const rankedIds = ranked.map((o) => o.player_id);
 
   // Independent reads — run concurrently rather than one after another.
-  const [{ weekId, nextMatchNumber }, balance] = await Promise.all([
+  const [{ weekId, nextMatchNumber }, balance, pairing] = await Promise.all([
     resolveWeekAndNextMatchNumber(supabaseAdmin, pod),
-    getSideBalance(
-      ranked.map((o) => o.player_id),
-      { includeUnplayedInSeasonId: pod.season_id },
-    ),
+    getSideBalance(rankedIds, { includeUnplayedInSeasonId: pod.season_id }),
+    readPodPairing(supabaseAdmin, pod.season_id),
   ]);
 
-  const games: { shirts: [number, number]; skins: [number, number] }[] = [
-    chooseSides([r0.player_id, r1.player_id], [r2.player_id, r3.player_id], balance),
-    chooseSides([r0.player_id, r2.player_id], [r1.player_id, r3.player_id], balance),
-  ];
+  const games: PodGame[] =
+    pairing === 'balanced'
+      ? balancedGames(await getPlayerRatings(rankedIds), balance)
+      : seedAdvantageGames(rankedIds, balance);
 
   const insertMatch = async (matchNumber: number) => {
     const { data: matchRow, error: matchInsErr } = await supabaseAdmin

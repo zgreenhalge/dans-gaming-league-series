@@ -91,7 +91,7 @@ test('fourBanPick: null when the bans leave more than one map', () => {
 });
 
 test('seasonVetoFormat: a regular season is pick-ban, a gauntlet its playoffs settings\' format, four-ban without stored settings', () => {
-  const phase = (veto: string) => ({ kind: 'playoffs', fieldSize: 8, settings: { qualifiers: 8, rounds: [{ pods: ['wildcard', 'single'], seating: 'tiered' }], veto } });
+  const phase = (veto: string) => ({ kind: 'playoffs', fieldSize: 8, settings: { qualifiers: 8, rounds: [{ pods: ['wildcard', 'single'], seating: 'tiered' }], podPairing: 'seed-advantage', veto } });
   assert.equal(seasonVetoFormat({ is_gauntlet: false, format_settings: null }), 'pick-ban');
   assert.equal(seasonVetoFormat({ is_gauntlet: true, format_settings: null }), 'four-ban');
   assert.equal(seasonVetoFormat({ is_gauntlet: true, format_settings: phase('pick-ban') }), 'pick-ban');

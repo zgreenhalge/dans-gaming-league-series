@@ -278,8 +278,8 @@ function flipCostDelta(m: MatchPlan, balance: Map<number, number>): number {
  * `flipCostDelta()` says the other way round leaves the four players' squared balances smaller — a
  * tie keeps `teamA` as SHIRTS. The same cost math `optimizeSideBalance()`'s search uses, applied
  * once instead of hunting for a global optimum: the right choice when only a match or two are ever
- * in play at once and there's no larger season-wide freedom to exploit (gauntlet pod labeling,
- * `gauntlet-engine.ts`'s `materializePod()`). */
+ * in play at once and there's no larger season-wide freedom to exploit (a seed-advantage gauntlet
+ * pod, `pod-games.ts`'s `seedAdvantageGames()`). */
 export function chooseSides(
   teamA: [number, number],
   teamB: [number, number],

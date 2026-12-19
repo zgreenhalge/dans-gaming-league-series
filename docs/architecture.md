@@ -299,13 +299,22 @@ are still in, or fewer than the survivors it must seat; a final without exactly 
 rather than guessing (unit-tested against the full reference table in `gauntlet-bracket.test.ts`).
 A plan is a set of **pods** — 4 players playing 2
 games with two distinct partner pairings, guaranteeing exactly one 2-0 and one 0-2 result — each
-tagged `single` (only the 2-0 survives) or `wildcard` (only the 0-2 is eliminated). Which of each
-game's two fixed pairs is labeled SHIRTS vs SKINS is a free choice with no bearing on that guarantee,
-so `materializePod()` (`gauntlet-engine.ts`) picks it via the same cost math regular-season schedule
-generation's season-wide search builds on (`chooseSides()`, `season-schedule.ts`): whichever
-orientation leaves the 4 occupants' real running SHIRTS/SKINS balance closer to zero, reading that
-balance unified across regular season and gauntlet play, including this same gauntlet's own
-already-decided-but-unplayed pods.
+tagged `single` (only the 2-0 survives) or `wildcard` (only the 0-2 is eliminated). Any two
+different splits of the four keep that guarantee, so the settings' **pod pairing** (`podPairing`)
+chooses them when `materializePod()` (`gauntlet-engine.ts`) creates the pod's games
+(`src/lib/pod-games.ts`):
+
+- **Seed advantage** (`seed-advantage`, the standard gauntlet) — `seedAdvantageGames()`: with the
+  occupants ranked by seed, game 1 is {1+2 vs 3+4} and game 2 is {1+3 vs 2+4}. Each game in turn
+  takes whichever SHIRTS/SKINS orientation `chooseSides()` (`season-schedule.ts`) finds cheaper.
+- **Balanced** (`balanced`) — `balancedGames()`: the schedule engine plans the pod as one `'group'`
+  week of its four players (`buildFormatPlan()` with `ehogBalance`), so the two splits are the ones
+  whose games are closest to even by the occupants' EHOG ratings (`getPlayerRatings()`), and the
+  engine labels them.
+
+Either way the SHIRTS/SKINS labels start from the occupants' real running balance
+(`getSideBalance()`), unified across regular season and gauntlet play, including this same
+gauntlet's own already-decided-but-unplayed pods.
 
 The shape for each qualifier count (seed 1 = the regular season's canonical-sort leader). Seeds past
 the field are in the plan's `drops` and don't qualify. The Gauntlet Preview tool
