@@ -66,9 +66,12 @@ writes the steam id/nickname onto the player (`applyEliminationSteamIds`), so fu
 them by exact id. Guards: admin-gated (the warnings are client-supplied), single-elimination only,
 and it skips if that steam id already belongs to another player. Best-effort — never blocks the score.
 
-`skins_starting_side` is **optional**. When it's `null` (gauntlet/knife matches, which have no
-stored side), the parser infers it from the demo — see "Starting-side inference" below — so those
-matches still self-derive a score and stats with no manual entry.
+`skins_starting_side` is **optional**. When it's `null` (a match whose sides a knife round decides,
+`playsKnifeRound()` in `src/lib/side-selection.ts`, which has no side until its score is written),
+the parser infers it from the demo — see "Starting-side inference" below — so those matches still
+self-derive a score and stats with no manual entry. `writeMatchScore()` then stores the side the
+scored `round_history` shows (`skinsSideFromRoundHistory()`) on any match that has none, so a scored
+match's side is read from the column like any other.
 
 ## Ingesting via the demo-ingest Action
 
@@ -310,7 +313,7 @@ merged result keeps whichever segment inferred it.
 
 ### Starting-side inference
 
-The anchor is `skins_starting_side` when stored. When it's absent (gauntlet/knife), `parsers/
+The anchor is `skins_starting_side` when stored. When it's absent (an unscored knife-round match), `parsers/
 sideInference.ts` reads `team_num` **once**, at the first live round's tick, and maps each resolved
 player's side to their faction to decide which side SKINS started on (majority vote; falls back to the
 inverse of SHIRTS if no SKINS player resolved). This is a single anchor read — not the fragile

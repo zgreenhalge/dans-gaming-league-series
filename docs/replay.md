@@ -110,7 +110,7 @@ demo manifest the same way the parse route does and calls `buildReplaySegments()
 map-ban/pick draft, so any knife round the server still plays is vestigial and stays excluded from the
 replay, same as it's excluded from the score (see `docs/demo-ingestion.md#match-start-skipping-warmup-and-stray-knife-rounds`).
 Gauntlet/knife matches have no pre-decided side — the knife round is what decides it, and
-`matches.skins_starting_side` is never stored for them — so `buildReplay()` falls back to inferring
+`matches.skins_starting_side` is stored only once the match is scored — so `buildReplay()` falls back to inferring
 the starting side from the demo itself (`inferSkinsStartingSide()`, `parsers/sideInference.ts`), the
 same fallback `parseDemoFile()`/`parseDemoSabremetrics()` already use for the score/sabremetrics path;
 a stored value still wins when both exist, with a disagreement surfaced as a warning. Without this

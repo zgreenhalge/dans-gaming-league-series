@@ -219,9 +219,9 @@ to manual review, no matter how clean the new parse is), the demo-derived score 
 (`writeMatchScore()` refuses one), quarantine passes, zero parser warnings
 (which also covers full roster resolution and a clean stored-vs-demo side agreement), the starting
 side is **trusted** (`sideTrusted`, resolved by `scripts/demo-ingest.ts` rather than the predicate
-itself — `skins_starting_side` was actually stored for a regular-season match, or the match is a
-gauntlet/knife match, whose self-derived side, #137, is trusted on its own since it never has a
-stored side to check), and the demo-derived score matches MatchZy's own `map_result` event read from
+itself — `skins_starting_side` was actually stored before the match, or the match's sides are
+decided by a knife round (`playsKnifeRound()`), whose self-derived side is trusted on its own since
+nothing is stored before its score), and the demo-derived score matches MatchZy's own `map_result` event read from
 `mapResultKey` (`buildMatchzyConfig` fixes team1 = SHIRTS / team2 = SKINS, so it's a direct equality,
 no side remapping). `scripts/demo-ingest.ts` gathers the inputs, calls it after quarantine, and logs
 the verdict either way.
