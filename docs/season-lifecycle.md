@@ -112,9 +112,10 @@ sequenceDiagram
 
 | Stage | Who | Gate | Code |
 |---|---|---|---|
+| Change the playoffs settings | Admin | The bracket is not yet seeded | Settings in the admin gauntlet list (`PlayoffsSettingsEditor`); `PUT /api/seasons/[id]/gauntlet` → `tryReplaceGauntletSettings()` |
 | Close the regular season | System | Every match in the season played (`isSeasonFullyPlayed()`) | `checkSeasonCompletion()` |
 | Seed the gauntlet | System; admin as fallback | An unseeded bracket shape that matches the roster | `trySeedGauntlet()`; the admin fallback is `POST /api/seasons/[id]/gauntlet/seed` |
-| Play pods | Players, as regular matches; an admin publishes pod threads | All 4 of a pod's slots filled | `resolveAndPropagate()`, `materializeIfReady()` → `materializePod()`; `publishPodThreads()` (one thread per pod) |
+| Play pods | Players, as regular matches; an admin publishes pod threads | All 4 of a pod's slots filled | `resolveAndPropagate()`, `materializeIfReady()` → `materializePod()` (teams by the settings' pod pairing, `pod-games.ts`); `publishPodThreads()` (one thread per pod) |
 | Final placements | System | The final pod and every gauntlet match played | `checkGauntletCompletion()`; `canonicalGauntletRankMap()` orders the podium |
 
 Bracket shapes are in [`architecture.md`](./architecture.md#gauntlet-bracket-scheduling); placement

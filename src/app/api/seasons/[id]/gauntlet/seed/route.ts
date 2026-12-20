@@ -40,7 +40,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     case 'drift':
       return NextResponse.json(
         {
-          error: `Roster has drifted since the bracket was built (it seats ${result.shapeSeedCount} qualifiers, planned for a different roster than the season's current ${result.currentCount} players). Reset and rebuild the bracket instead of seeding.`,
+          error: `Roster has drifted since the bracket was built (it seats ${result.shapeSeedCount} qualifiers, planned for a different roster than the season's current ${result.currentCount} players). Save its settings for the current roster (Settings in the admin gauntlet list), or reset and rebuild it, instead of seeding.`,
         },
         { status: 409 },
       );

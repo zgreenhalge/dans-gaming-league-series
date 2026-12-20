@@ -6,8 +6,11 @@ import Link from 'next/link';
 import { ArmedConfirmButton } from './ArmedConfirmButton';
 import { useAsyncAction } from './useAsyncAction';
 import { DiscordThreadPublisher } from './DiscordThreadPublisher';
+import { PlayoffsSettingsEditor } from './PlayoffsSettingsEditor';
+import { ADMIN_PRIMARY_BUTTON_CLS } from './buttonStyles';
 import ErrorText from '@/components/ErrorText';
 import { routeError } from '@/lib/util';
+import { defaultPlayoffsSettings, playoffsIssues, type PlayoffsPhase, type PlayoffsSettings } from '@/lib/playoffs-format';
 
 export interface GauntletRow {
   regularSeasonId: number;
@@ -16,9 +19,77 @@ export interface GauntletRow {
   gauntletName: string;
   seeded: boolean;
   started: boolean;
+  /** The regular season's current roster: the field a replaced bracket is planned for. */
+  rosterSize: number;
+  /** The gauntlet's stored playoffs phase (`storedPlayoffsPhase()`), null when it stores none. */
+  phase: PlayoffsPhase | null;
 }
 
 type SeedBands = { byes: string[]; playing: string[]; relegated: string[] };
+
+/** The settings an unseeded gauntlet's editor starts from: its stored ones while they were planned
+ *  for the current roster, else the standard gauntlet for that roster. */
+function startingSettings(season: GauntletRow): PlayoffsSettings | null {
+  if (season.phase && season.phase.fieldSize === season.rosterSize) return season.phase.settings;
+  return defaultPlayoffsSettings(season.rosterSize);
+}
+
+/** Edits an unseeded gauntlet's playoffs settings and replaces its bracket with the one they make
+ *  (`PUT /api/seasons/[id]/gauntlet`). */
+function GauntletSettingsPanel({ season, onClose }: { season: GauntletRow; onClose: () => void }) {
+  const router = useRouter();
+  const initial = startingSettings(season);
+  const [settings, setSettings] = useState<PlayoffsSettings | null>(initial);
+  const { busy, error, run } = useAsyncAction();
+  if (!settings) {
+    return <ErrorText error={`No gauntlet can be planned for ${season.rosterSize} players.`} className="mt-3" />;
+  }
+  const drifted = season.phase != null && season.phase.fieldSize !== season.rosterSize;
+
+  function save() {
+    return run(async () => {
+      const res = await fetch(`/api/seasons/${season.regularSeasonId}/gauntlet`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ settings }),
+      });
+      if (!res.ok) throw new Error(await routeError(res, 'Failed to save the playoffs settings.'));
+      onClose();
+      router.refresh();
+    });
+  }
+
+  return (
+    <div className="mt-3 pt-3 border-t border-[var(--color-border-tertiary)] flex flex-col gap-4">
+      {drifted && (
+        <div className="font-mono text-[11px] text-[var(--color-accent-amber-fg)]">
+          The bracket was planned for {season.phase!.fieldSize} players and the season now has {season.rosterSize}; these are the
+          standard settings for {season.rosterSize}. Saving replans the bracket for the current roster.
+        </div>
+      )}
+      <PlayoffsSettingsEditor fieldSize={season.rosterSize} settings={settings} onChange={setSettings} />
+      <ErrorText error={error} size={12} />
+      <div className="flex gap-3">
+        <button
+          type="button"
+          onClick={save}
+          disabled={busy || playoffsIssues(season.rosterSize, settings).length > 0}
+          className={`${ADMIN_PRIMARY_BUTTON_CLS} disabled:opacity-40`}
+        >
+          {busy ? 'Saving…' : 'Save & Replace Bracket'}
+        </button>
+        <button
+          type="button"
+          onClick={onClose}
+          disabled={busy}
+          className="font-mono text-[11px] text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] transition-colors"
+        >
+          Cancel
+        </button>
+      </div>
+    </div>
+  );
+}
 
 function GauntletLifecycleRow({ season }: { season: GauntletRow }) {
   const router = useRouter();
@@ -26,6 +97,7 @@ function GauntletLifecycleRow({ season }: { season: GauntletRow }) {
   const [forceConfirmText, setForceConfirmText] = useState('');
   const { busy, error, run } = useAsyncAction();
   const [seededResult, setSeededResult] = useState<SeedBands | null>(null);
+  const [editingSettings, setEditingSettings] = useState(false);
 
   function seed() {
     return run(async () => {
@@ -75,6 +147,15 @@ function GauntletLifecycleRow({ season }: { season: GauntletRow }) {
           >
             Manage Bracket
           </Link>
+          {!season.seeded && !season.started && !editingSettings && (
+            <button
+              type="button"
+              onClick={() => setEditingSettings(true)}
+              className="tracked text-[10px] font-semibold px-2 py-1 border border-[var(--color-border-primary)] text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] hover:border-[var(--color-border-secondary)] transition-colors"
+            >
+              Settings
+            </button>
+          )}
           {!season.seeded && !season.started && (
             <button
               type="button"
@@ -109,6 +190,8 @@ function GauntletLifecycleRow({ season }: { season: GauntletRow }) {
           )}
         </div>
       </div>
+
+      {editingSettings && <GauntletSettingsPanel season={season} onClose={() => setEditingSettings(false)} />}
 
       {forceArmed && (
         <div className="mt-3 pt-3 border-t border-[var(--color-accent-red-border)] flex flex-col gap-2">

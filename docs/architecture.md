@@ -139,7 +139,7 @@ mutation route writes through a lib function that throws on failure — see
 | `DELETE` | `/api/ops-errors/[id]` | Dismiss an `ops_errors` row, any entity type (admin only) |
 | `POST` | `/api/scrims/[id]/announce` | Post a scrim night's Discord message by hand — the announcement, or the night message once due — replacing any on record (admin only); the "Post announcement" menu item and the Retry on live `scrim_*` ops-errors rows |
 | `POST` | `/api/matches/[id]/schedule/retry-reminder` | Retry a live `discord_schedule_reminder`/`discord_notify_reminder` ops-errors row for one match (admin only) — the "Retry" action `OpsErrorList`/`AdminActivityFeed` show on those rows |
-| `POST` | `/api/seasons/[id]/gauntlet/preview` | Compute what building would produce — qualifier count, games, rounds, pod/slot shape — without writing anything (admin only) |
+| `POST` | `/api/seasons/[id]/gauntlet/preview` | The field size and the standard gauntlet's settings a build would start from, without writing anything (admin only) |
 | `POST` | `/api/seasons/[id]/gauntlet` | Create the paired gauntlet season for an active regular season and build its bracket *shape* from the body's `settings` (`PlayoffsSettings`) or the standard gauntlet — unseeded, nothing materialized (admin only) |
 | `PUT` | `/api/seasons/[id]/gauntlet` | Replace an unseeded gauntlet's bracket and stored playoffs settings with ones planned from the body's `settings` for the current roster (`tryReplaceGauntletSettings()`); 409 once the bracket is seeded (admin only) |
 | `POST` | `/api/seasons/[id]/gauntlet/seed` | Seed an existing shape from the season's current leaderboard order and materialize round 1 (admin only) |
@@ -334,14 +334,15 @@ the field are in the plan's `drops` and don't qualify. The Gauntlet Preview tool
 Building and seeding a bracket are two separate steps, because the shape only depends on the
 qualifier *count*, not on who qualified:
 
-1. **`POST /api/seasons/[id]/gauntlet/preview`** takes a regular season's id and returns what
-   building would produce — qualifier count, games, rounds, and the full pod/slot shape
-   (`buildGauntletBracket()` plus `planToPreviewPods()` in `src/lib/gauntlet-bracket.ts`) — without
-   writing anything. `buildGauntletBracket()` is pure, so this is just that plan plus a read of the
-   current roster size; `planToPreviewPods()` renders it into the same shape
-   `getGauntletBracketShape()` reads back from the database (synthesizing sequential pod ids, since
-   none exist yet) so `GauntletBracketDiagram` can render it identically. `CreateGauntletForm` calls
-   this first and shows the diagram behind a confirm/cancel choice before anything is persisted.
+1. **`POST /api/seasons/[id]/gauntlet/preview`** takes a regular season's id and returns the field
+   size (the current roster) and the standard gauntlet's settings for it (`defaultPlayoffsSettings()`),
+   without writing anything. `CreateGauntletForm` calls this first and opens the settings editor
+   (`PlayoffsSettingsEditor`) on those settings: every change redraws the bracket in the browser —
+   `buildPlayoffsBracket()` is pure, and `planToPreviewPods()` (`src/lib/gauntlet-bracket.ts`)
+   renders its plan into the same shape `getGauntletBracketShape()` reads back from the database
+   (synthesizing sequential pod ids, since none exist yet) so `GauntletBracketDiagram` draws it
+   identically — or lists `playoffsIssues()`' reasons, and nothing is persisted until the admin
+   confirms, which sends the settings to step 2.
 2. **`POST /api/seasons/[id]/gauntlet`** takes a regular season's id, creates the paired
    `"Season N Gauntlet"` season row, and persists the bracket *shape* — every `gauntlet_pods` /
    `gauntlet_pod_slots` row, but every slot's `player_id` left null (`replaceGauntletShape()` in
@@ -355,7 +356,10 @@ qualifier *count*, not on who qualified:
    and the `settings`; read with `storedPlayoffsPhase()`). Nothing is
    materialized; nothing is playable yet. Runs automatically when a season goes live (see below);
    this route is the manual/admin equivalent — and what `CreateGauntletForm` calls once the admin
-   confirms the preview. Until the bracket is seeded, **`PUT /api/seasons/[id]/gauntlet`** replaces
+   confirms the preview. Until the bracket is seeded, the admin console's gauntlet list
+   (`GauntletLifecycleList`) offers **Settings** on the gauntlet's row: the same editor, starting
+   from the stored settings (or the standard ones for the current roster when it has changed size),
+   saved through **`PUT /api/seasons/[id]/gauntlet`**, which replaces
    it with one planned from new settings for the current roster (`tryReplaceGauntletSettings()`):
    `replace_gauntlet_shape()` takes the gauntlet season's row lock, refuses a bracket with any seated
    player or materialized pod, and otherwise swaps the phase and the whole shape together. Once
@@ -409,9 +413,9 @@ nothing until a pod's matches materialize — it also covers the persisted-but-u
 `GauntletBracketDiagram` (`src/components/GauntletBracketDiagram.tsx`) renders it: one box per pod,
 columns by round, with a connector line from a pod to every downstream pod a survivor's
 `source_pod_id` traces back to it — solid once resolved, dashed while still pending. It appears
-everywhere a bracket shape exists to look at: inline in `CreateGauntletForm` after
-`POST /api/seasons/[id]/gauntlet/preview` computes an unsaved plan (rendered from
-`planToPreviewPods()`'s output, structurally the same shape as a persisted one), again once
+everywhere a bracket shape exists to look at: inline in `PlayoffsSettingsEditor` (the build form
+and an unseeded gauntlet's settings) for an unsaved plan (rendered from `planToPreviewPods()`'s
+output, structurally the same shape as a persisted one), again once
 `POST /api/seasons/[id]/gauntlet` actually commits it (that route's response includes the
 freshly-built `pods`), and in a season's "Gauntlet" tab (`SeasonTabView`) once the paired gauntlet has
 one — the tab itself is hidden (`src/app/seasons/[id]/page.tsx`) until `gauntletBracketShape` or

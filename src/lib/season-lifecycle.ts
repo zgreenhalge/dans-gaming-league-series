@@ -132,7 +132,7 @@ async function seedGauntletBestEffort(supabaseAdmin: SupabaseClient, seasonId: n
         'season',
         seasonId,
         'gauntlet_seed',
-        `Auto-seed skipped: roster drifted since the bracket was built (it seats ${result.shapeSeedCount} qualifiers, planned for a different roster than the season's current ${result.currentCount} players). Reset and rebuild the bracket.`,
+        `Auto-seed skipped: roster drifted since the bracket was built (it seats ${result.shapeSeedCount} qualifiers, planned for a different roster than the season's current ${result.currentCount} players). Save its settings for the current roster (Settings in the admin gauntlet list), or reset and rebuild it.`,
       );
     }
   } catch (err) {
