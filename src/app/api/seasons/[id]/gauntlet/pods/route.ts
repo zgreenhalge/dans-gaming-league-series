@@ -116,7 +116,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
         { status: 409 },
       );
     case 'locked':
-      return NextResponse.json({ gauntletSeasonId: result.gauntletSeasonId });
+      return NextResponse.json({ gauntletSeasonId: result.gauntletSeasonId, warnings: result.warnings });
     case 'saved':
       return NextResponse.json({ gauntletSeasonId: result.gauntletSeasonId, warnings: result.warnings });
   }

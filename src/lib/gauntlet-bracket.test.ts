@@ -7,7 +7,7 @@
  */
 
 import assert from 'node:assert/strict';
-import { buildGauntletBracket, projectGauntletSeeding, type PodPlan } from './gauntlet-bracket';
+import { buildGauntletBracket, projectGauntletSeeding, seedPlacementsBySeed, type PodPlan } from './gauntlet-bracket';
 import { test, report } from './test-support/miniTest';
 
 /** Sum of (round_number - 1) over every seed-sourced slot — a seed slot in round R implies the
@@ -204,6 +204,21 @@ test('projectGauntletSeeding: N=7 rest ladder only marks the seed that rests all
     assert.equal((p as { isFinal: boolean }).isFinal, false);
     assert.equal((p as { isBye: boolean }).isBye, false, `seed ${seed} still has to play its entry round`);
   }
+});
+
+test('seedPlacementsBySeed: reads any shape — seeds 1-2 straight into the final are byes, unplaced seeds don\'t qualify', () => {
+  const seedSlot = (source_seed: number) => ({ source_kind: 'seed' as const, source_seed });
+  const podSlot = { source_kind: 'pod' as const, source_seed: null };
+  const placements = seedPlacementsBySeed(
+    [
+      { round_number: 1, pod_index: 0, is_final: false, slots: [3, 4, 5, 6].map(seedSlot) },
+      { round_number: 2, pod_index: 0, is_final: true, slots: [seedSlot(1), seedSlot(2), podSlot, podSlot] },
+    ],
+    8,
+  );
+  assert.deepEqual(placements.get(1), { qualifies: true, round: 2, podIndex: 0, isFinal: true, isBye: true });
+  assert.deepEqual(placements.get(3), { qualifies: true, round: 1, podIndex: 0, isFinal: false, isBye: false });
+  assert.deepEqual([7, 8].map((seed) => placements.get(seed)), [{ qualifies: false }, { qualifies: false }]);
 });
 
 report();

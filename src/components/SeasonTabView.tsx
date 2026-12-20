@@ -22,7 +22,7 @@ import type { LeaderboardRowWithId } from '@/lib/types';
 import type { MatchPickBanInput } from '@/lib/mapSideStats';
 import { isPlayedScore, anyMatchPlayed, tabCls, weekAnchorId, roundAnchorId, finalRoundNumberOf } from '@/lib/util';
 import { canonicalGauntletRankMap } from '@/lib/gauntlet-ranking';
-import { projectGauntletSeeding, seedPlacementsByPlayer, type SeedPlacement } from '@/lib/gauntlet-bracket';
+import { projectGauntletSeeding, seedPlacementsByPlayer, seedPlacementsBySeed, type SeedPlacement } from '@/lib/gauntlet-bracket';
 import { podMightBeMine } from '@/lib/gauntlet-draft';
 
 type Tab = 'leaderboard' | 'groups' | 'schedule' | 'h2h' | 'stats' | 'advanced';
@@ -173,18 +173,17 @@ export default function SeasonTabView(props: SeasonTabViewProps) {
   // a podium once the gauntlet completes (`GauntletStandings`) and has nothing worth tinting rows
   // for before then.
   //
-  // Two sources, in preference order:
-  //   1. A real, materialized bracket for the paired gauntlet, once one exists
-  //      (`gauntletBracketShape`) — read directly off `gauntlet_pod_slots` rather than computed, so
-  //      it reflects reality even if the bracket was hand-edited away from the shape
-  //      `buildGauntletBracket()` would have produced. A seed-sourced slot in the final pod itself is
-  //      a real bye — a seed placed directly into an intermediate round still has to play it, so
-  //      that's not a bye. Preferred unconditionally whenever it has real data, regardless of season
-  //      status — a real bracket is never wrong to prefer over a guess.
+  // Sources, in preference order:
+  //   1. A seeded bracket for the paired gauntlet (`gauntletBracketShape` slots holding players) —
+  //      read directly off `gauntlet_pod_slots`, so it reflects reality whatever shape the bracket
+  //      has. A seed-sourced slot in the final pod itself is a real bye — a seed placed directly into
+  //      an intermediate round still has to play it, so that's not a bye. Preferred regardless of
+  //      season status — a real bracket is never wrong to prefer over a guess.
   //   2. Otherwise, while this season is ACTIVE, a live "if the season ended today" projection from
-  //      the *current standings*, since no gauntlet exists yet (`projectGauntletSeeding`).
-  //      `leaderboard` is already in canonical-sort order (`getSeasonLeaderboard` sorts it), which
-  //      is the seeding order itself: index 0 = seed 1.
+  //      the *current standings*: over the gauntlet's stored, unseeded bracket when it has one
+  //      (planned from its settings or locked in from the pod editor), else over the standard
+  //      gauntlet (`projectGauntletSeeding`). `leaderboard` is already in canonical-sort order
+  //      (`getSeasonLeaderboard` sorts it), which is the seeding order itself: index 0 = seed 1.
   const gauntletSeeding = useMemo<Map<number, SeedPlacement> | undefined>(() => {
     if (isGauntlet) return undefined;
 
@@ -194,7 +193,10 @@ export default function SeasonTabView(props: SeasonTabViewProps) {
     }
 
     if (seasonStatus !== 'ACTIVE') return undefined;
-    const placementBySeed = projectGauntletSeeding(leaderboard.length);
+    const placementBySeed =
+      gauntletBracketShape.length > 0
+        ? seedPlacementsBySeed(gauntletBracketShape, leaderboard.length)
+        : projectGauntletSeeding(leaderboard.length);
     if (!placementBySeed) return undefined;
     const byPlayer = new Map<number, SeedPlacement>();
     leaderboard.forEach((row, i) => {

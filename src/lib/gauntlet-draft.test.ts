@@ -598,6 +598,22 @@ test('lockInIssues: seeds can enter in any round, straight into the Final includ
   assert.deepEqual(lockInIssues(pods, 8), []);
 });
 
+test('lockInIssues: survivors handed out other than best seed first, by round, are refused', () => {
+  // Round 1's best seed routed past round 2 straight to the Final, while its 2nd and 3rd play round 2.
+  const pods: DraftPod[] = [
+    draftPod({ key: 'r1', round_number: 1, advance_rule: 'wildcard', slots: seeds(3, 4, 5, 6) }),
+    draftPod({ key: 'r2', round_number: 2, advance_rule: 'single', slots: [...seeds(2, 7), ...from('r1', 1, 2)] }),
+    draftPod({ key: 'f', round_number: 3, is_final: true, advance_rule: 'single', slots: [...seeds(1, 8), ...from('r1', 0), ...from('r2', 0)] }),
+  ];
+  assert.deepEqual(lockInIssues(pods, 8), [
+    "Round 1 Group 1's survivors go out best seed first: its best seed must take its earliest slot (by round, then group), its 2nd-best the next.",
+  ]);
+
+  pods[1].slots = [...seeds(2, 7), ...from('r1', 0, 1)];
+  pods[2].slots = [...seeds(1, 8), ...from('r1', 2), ...from('r2', 0)];
+  assert.deepEqual(lockInIssues(pods, 8), [], 'the same routing in seed order is accepted');
+});
+
 test('lockInIssues: skipping a seed is refused, naming the missing ones', () => {
   const pods = fivePlayerBracket();
   pods[0] = { ...pods[0], slots: seeds(2, 3, 4, 7) };

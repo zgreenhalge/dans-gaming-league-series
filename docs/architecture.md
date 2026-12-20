@@ -522,7 +522,12 @@ locks the whole bracket in; it has two modes, chosen by whether the persisted br
   shape (`customPlayoffsPhase()`: `shape: 'custom'`, `qualifiers` Q, no `rounds`, and the gauntlet's
   pod pairing and pick/ban format kept). The bracket is then seeded from the final standings exactly
   like a planned one — by `trySeedGauntlet()` when the regular season completes, or at once when it
-  already has.
+  already has. That immediate seeding is best-effort: if it fails, the lock-in still stands, the
+  response carries a `warnings` message, and the failure is recorded as a `gauntlet_seed` ops error
+  so the admin can seed from the gauntlet list. A pod that sends more than one survivor onward hands
+  them out best seed first, in slot order (by round, then group), so the draft's routing must follow
+  that order — `draftIssues()` refuses a draft that sends a pod's 2nd-best survivor to an earlier slot
+  than its best.
 - **Repair** (seeded). The editor shows a warning, and the save sits behind an armed confirmation
   (`ArmedConfirmButton`); only then does it send `repair: true`, which reconciles the draft
   (`saveManualDraft()`). A lock-in of a seeded bracket is a 409. A repair also takes only a complete
@@ -761,7 +766,7 @@ Wired into thirty-three operations today:
 | `season_activate` | `season` (regular) | `activateSeasonBestEffort()` — the schedule-confirm auto-trigger's own status-update failure; `useActivateSeason()` (the season page's **Mark active…**) is the manual retry |
 | `gauntlet_build` | `season` (regular) | `activateSeason()` |
 | `season_complete` | `season` (regular) | `checkSeasonCompletion()`, if the `ARCHIVED` status update itself fails |
-| `gauntlet_seed` | `season` (regular) | `checkSeasonCompletion()` (including a `trySeedGauntlet()` roster-`drift` result, which needs the same admin attention as a thrown error even though it isn't one) |
+| `gauntlet_seed` | `season` (regular) | `lockInCustomBracket()`'s seeding of an already-complete season, and `checkSeasonCompletion()` (including a `trySeedGauntlet()` roster-`drift` result, which needs the same admin attention as a thrown error even though it isn't one) |
 | `gauntlet_archive` | `season` (gauntlet) | `checkGauntletCompletion()` |
 | `gauntlet_delete` | `season` (gauntlet) | `deleteGauntletSeason()`'s mid-sequence failure — safe to retry since every delete step is a no-op against an already-empty target |
 | `gauntlet_manual_save` | `season` (regular) | `saveManualDraft()` (`gauntlet-engine.ts`)'s materialize-step failure, and `POST /api/seasons/[id]/gauntlet/pods`'s own catch for any earlier failure in the same call |

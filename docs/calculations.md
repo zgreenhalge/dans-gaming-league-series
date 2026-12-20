@@ -739,9 +739,13 @@ feeding the same `gauntletSeeding` prop on `LeaderboardTable`:
   bracket only ever contains players who already qualified into it. `SeasonTabView.tsx` reads this
   directly off `gauntletBracketShape`.
 
-- **Live projection, otherwise.** While the regular season is still *ACTIVE* and no real bracket
-  exists yet, a live preview of what the gauntlet bracket would look like if built from the current
-  standings today. Seed 1 is the canonical-sort leader, seed N the canonical-sort last place, same
+- **Live projection, otherwise.** While the regular season is still *ACTIVE* and the bracket isn't
+  seeded yet, a live preview of where each player would land if it were seeded from the current
+  standings today. When the gauntlet already has its unseeded bracket shape (built at go-live, or
+  locked in by hand in the pod editor), the projection reads that shape through
+  `seedPlacementsBySeed(pods, N)`: a seed with a seed slot in the final pod is a bye, a seed with no
+  seed slot won't qualify, and everyone else plays the round its slot is in. Without a stored shape it
+  falls back to the standard bracket for the current standings, below. Seed 1 is the canonical-sort leader, seed N the canonical-sort last place, same
   convention `buildGauntletBracket(N)` itself uses. For a qualifier count `N` = the current
   leaderboard's length (matching exactly what `tryBuildGauntletShape()` uses when it later builds the
   real bracket):
@@ -755,7 +759,7 @@ feeding the same `gauntletSeeding` prop on `LeaderboardTable`:
   Every seed's projected round and pod are fully determined by `N` alone (no player-vs-player
   uncertainty). Returns no projection for a qualifier count `buildGauntletBracket` doesn't support
   (outside 4-20). Implemented by `projectGauntletSeeding(qualifierCount)` in
-  `src/lib/gauntlet-bracket.ts`, which maps seeds to placements; `SeasonTabView.tsx` zips that
+  `src/lib/gauntlet-bracket.ts`, which runs `seedPlacementsBySeed()` over the planned pods; `SeasonTabView.tsx` zips that
   against the current standings (already in canonical-sort order) to key it by `player_id`.
   The Gauntlet Preview tool (`/tools/gauntlet-preview`) shows the same projection for any qualifier
   count, one row per seed: bye, plays in (with the round and group it enters), or won't qualify

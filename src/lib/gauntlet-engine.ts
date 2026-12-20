@@ -821,7 +821,7 @@ export async function tryReplacePairingAndVeto(
 }
 
 export type LockInResult =
-  | { status: 'locked'; gauntletSeasonId: number }
+  | { status: 'locked'; gauntletSeasonId: number; warnings?: string[] }
   | { status: 'invalid'; errors: string[] }
   | { status: 'seeded' }
   | { status: 'not-eligible'; reason: string };
@@ -878,7 +878,17 @@ export async function lockInCustomBracket(
 
   await clearOpsError(supabaseAdmin, 'season', regularSeasonId, 'gauntlet_manual_save');
 
-  if (await isSeasonFullyPlayed(regularSeasonId, supabaseAdmin)) await trySeedGauntlet(supabaseAdmin, regularSeasonId);
+  // The bracket is locked in from here on, so seeding it is best-effort: a failure is recorded for the
+  // admin console's seed fallback and reported as a warning, not as a failed lock-in.
+  if (await isSeasonFullyPlayed(regularSeasonId, supabaseAdmin)) {
+    try {
+      await trySeedGauntlet(supabaseAdmin, regularSeasonId);
+    } catch (err) {
+      const message = `The bracket is locked in, but seeding it failed: ${(err as Error).message}. Seed it from the admin gauntlet list.`;
+      await recordOpsError(supabaseAdmin, 'season', regularSeasonId, 'gauntlet_seed', message);
+      return { status: 'locked', gauntletSeasonId, warnings: [message] };
+    }
+  }
 
   return { status: 'locked', gauntletSeasonId };
 }

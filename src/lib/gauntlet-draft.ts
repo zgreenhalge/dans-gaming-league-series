@@ -469,13 +469,42 @@ export function validateComplete(pods: DraftPod[]): CompleteResult {
   return issues.length === 0 ? { complete: true } : { complete: false, issues };
 }
 
-/** Why a draft isn't a whole, consistent bracket: `validateIntegrity()`'s errors and
- * `validateComplete()`'s issues; empty when it is. What a repair (`saveManualDraft()`) requires, and the
- * start of `lockInIssues()`. */
+/** Advancements a stored bracket can't keep as drafted. A stored slot records only which pod feeds
+ * it, and a finished pod's survivors fill its slots best seed first, in (round, group, slot) order
+ * (`assignSurvivorsToSlots()`), so the draft must give each pod's survivors out in that order too. */
+function advanceOrderIssues(pods: DraftPod[]): string[] {
+  const byKey = new Map(pods.map((p) => [p.key, p]));
+  const ordered = pods
+    .map((pod, i) => ({ pod, i }))
+    .sort((a, b) => a.pod.round_number - b.pod.round_number || a.pod.pod_index - b.pod.pod_index || a.i - b.i);
+  const ordinalsBySource = new Map<string, number[]>();
+  for (const { pod } of ordered) {
+    for (const slot of pod.slots) {
+      if (slot.kind !== 'advance') continue;
+      ordinalsBySource.set(slot.sourcePodKey, [...(ordinalsBySource.get(slot.sourcePodKey) ?? []), slot.ordinal]);
+    }
+  }
+  const issues: string[] = [];
+  for (const [key, ordinals] of ordinalsBySource) {
+    const source = byKey.get(key);
+    if (source && ordinals.some((ordinal, i) => ordinal !== i)) {
+      issues.push(`${groupLabel(source)}'s survivors go out best seed first: its best seed must take its earliest slot (by round, then group), its 2nd-best the next.`);
+    }
+  }
+  return issues;
+}
+
+/** Why a draft isn't a whole, consistent bracket that stores as drafted: `validateIntegrity()`'s
+ * errors, `validateComplete()`'s issues and `advanceOrderIssues()`; empty when it is. What a repair
+ * (`saveManualDraft()`) requires, and the start of `lockInIssues()`. */
 export function draftIssues(pods: DraftPod[]): string[] {
   const integrity = validateIntegrity(pods);
   const complete = validateComplete(pods);
-  return [...(integrity.valid ? [] : integrity.errors), ...(complete.complete ? [] : complete.issues)];
+  return [
+    ...(integrity.valid ? [] : integrity.errors),
+    ...(complete.complete ? [] : complete.issues),
+    ...advanceOrderIssues(pods),
+  ];
 }
 
 /** Why a draft can't be locked in as a gauntlet's whole bracket, for a regular season of `rosterSize`

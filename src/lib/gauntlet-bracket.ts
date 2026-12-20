@@ -53,30 +53,26 @@ export type SeedPlacement =
   | { qualifies: false }
   | { qualifies: true; round: number; podIndex: number; isFinal: boolean; isBye: boolean };
 
-/**
- * Projects every seed's fate in a gauntlet built from `qualifierCount` players *today* — without
- * anyone actually qualifying yet or a gauntlet season existing. Pure function of `qualifierCount`
- * alone; the caller maps seeds to player_ids from the regular season's current standings (seed 1 =
- * canonical-sort leader, same convention as `buildGauntletBracket` itself).
- *
- * A seed either doesn't fit the bracket shape at this qualifier count (`plan.drops`) or owns exactly
- * one 'seed'-sourced slot somewhere in the plan; `isBye` is true only when that slot is in the final
- * pod itself (a live player who rests all the way to the final without playing an earlier round).
- * A seed-sourced slot in an intermediate round (later than round 1 but not the final) still plays
- * that round, so it isn't a bye. Returns `null` when `qualifierCount` falls outside
- * `buildGauntletBracket`'s supported range (4-20) — there's no shape to project.
- */
-export function projectGauntletSeeding(qualifierCount: number): Map<number, SeedPlacement> | null {
-  let plan: BracketPlan;
-  try {
-    plan = buildGauntletBracket(qualifierCount);
-  } catch {
-    return null;
-  }
+/** A pod as seed placement reads it — a planned pod (`PodPlan`) or a stored one (`BracketPod`). */
+type PlacementPod = {
+  round_number: number;
+  pod_index: number;
+  is_final: boolean;
+  slots: { source_kind: 'seed' | 'pod'; source_seed?: number | null }[];
+};
 
+/**
+ * Every seed's fate in a bracket shape, keyed by seed number, for a field of `fieldSize` players: a
+ * seed either owns one 'seed'-sourced slot somewhere in the shape, or doesn't qualify. Works for any
+ * shape — a planned one or a stored, still-unseeded one — and the caller maps seeds to players from
+ * the regular season's current standings (seed 1 = canonical-sort leader). `isBye` is true only when
+ * the seed's slot is in the final pod itself (a live player who rests all the way to the final); a
+ * seed placed in an intermediate round still plays that round, so it isn't a bye.
+ */
+export function seedPlacementsBySeed(pods: PlacementPod[], fieldSize: number): Map<number, SeedPlacement> {
   const placements = new Map<number, SeedPlacement>();
-  for (const seed of plan.drops) placements.set(seed, { qualifies: false });
-  for (const pod of plan.pods) {
+  for (let seed = 1; seed <= fieldSize; seed++) placements.set(seed, { qualifies: false });
+  for (const pod of pods) {
     for (const slot of pod.slots) {
       if (slot.source_kind !== 'seed' || slot.source_seed == null) continue;
       placements.set(slot.source_seed, {
@@ -89,6 +85,19 @@ export function projectGauntletSeeding(qualifierCount: number): Map<number, Seed
     }
   }
   return placements;
+}
+
+/** Projects every seed's fate in the standard gauntlet for `qualifierCount` players
+ * (`seedPlacementsBySeed()` over `buildGauntletBracket()`), or `null` outside its supported range
+ * (4-20) — there's no shape to project. */
+export function projectGauntletSeeding(qualifierCount: number): Map<number, SeedPlacement> | null {
+  let plan: BracketPlan;
+  try {
+    plan = buildGauntletBracket(qualifierCount);
+  } catch {
+    return null;
+  }
+  return seedPlacementsBySeed(plan.pods, qualifierCount);
 }
 
 /**

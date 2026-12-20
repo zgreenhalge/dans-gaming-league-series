@@ -802,6 +802,27 @@ function finalOnly(seeds: number[], overrides: Partial<DraftPod> = {}): DraftPod
     assert.deepEqual(slotsOf(db, r1.id as number).map((s) => s.player_id), [2, 3, 4, 5]);
   });
 
+  await test('lockInCustomBracket: a seeding failure after the write still reports the lock-in, with a warning and an ops error', async () => {
+    const db = fieldFixture(6);
+    const client = installFixture(db);
+    // Every slot write refused, so seedBracket() throws after the bracket is already stored.
+    const failing = new Proxy(client, {
+      get(target, prop) {
+        if (prop !== 'from') return Reflect.get(target, prop);
+        return (table: string) => {
+          const builder = target.from(table);
+          if (table === 'gauntlet_pod_slots') (builder as { update: unknown }).update = () => { throw new Error('slot write refused'); };
+          return builder;
+        };
+      },
+    });
+    const result = await lockInCustomBracket(failing as never, 40, topFive());
+    assert.equal(result.status, 'locked');
+    assert.ok(result.status === 'locked' && result.warnings?.[0].includes('slot write refused'));
+    assert.equal(podsOf(db, gauntletOf(db).id as number).length, 2, 'the bracket stays locked in');
+    assert.ok(db.ops_errors.some((e) => e.operation === 'gauntlet_seed' && String(e.message).includes('slot write refused')));
+  });
+
   await test('lockInCustomBracket: refuses a draft that skips a seed, and a seeded bracket', async () => {
     const db = fieldFixture(10);
     const client = installFixture(db);
