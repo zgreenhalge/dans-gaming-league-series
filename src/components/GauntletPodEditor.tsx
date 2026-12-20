@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { GauntletBracketDiagram } from './GauntletBracketDiagram';
 import EmptyState from './EmptyState';
 import { ADMIN_PRIMARY_BUTTON_CLS } from './buttonStyles';
+import { ArmedConfirmButton } from './ArmedConfirmButton';
 import {
   type DraftPod,
   type DraftSlot,
@@ -15,8 +16,10 @@ import {
   availableSeeds,
   availableAdvancements,
   pruneInvalidReferences,
+  placedSeeds,
   validateIntegrity,
   validateComplete,
+  lockInIssues,
   draftToPreviewPods,
 } from '@/lib/gauntlet-draft';
 import ErrorText from '@/components/ErrorText';
@@ -30,8 +33,11 @@ interface Player {
 
 interface Props {
   regularSeasonId: number;
+  /** The regular season's current standings, best first: seed N is `players[N - 1]`. */
   players: Player[];
   initialPods: DraftPod[];
+  /** `lock-in` writes an unseeded bracket whole; `repair` changes a seeded one, behind a confirmation. */
+  mode: 'lock-in' | 'repair';
 }
 
 function newPodKey(): string {
@@ -50,9 +56,8 @@ function optionsExcludingSlot(pods: DraftPod[], podKey: string, slotIndex: numbe
 }
 
 /** "Seed 3 — PlayerName" — the shared label format everywhere a seed number and player name are
- * shown together, whether starting from a player (the roster panel, where "who's sitting out" is
- * the driving fact) or from a seed (the slot pickers, where *today's* holder of that seed — from
- * `players`, passed in canonical-sort order — is only a reference). Falls back to "?" for a missing
+ * shown together: the standings panel and the slot pickers, where *today's* holder of that seed (from
+ * `players`, passed in canonical-sort order) is only a reference. Falls back to "?" for a missing
  * seed or name rather than hiding the option entirely. */
 function formatSeedLabel(seed: number | undefined, name: string | undefined): string {
   return `Seed ${seed ?? '?'} — ${name ?? '?'}`;
@@ -71,21 +76,26 @@ function WarningsBanner({ warnings }: { warnings: string[] }) {
   );
 }
 
-export function GauntletPodEditor({ regularSeasonId, players, initialPods }: Props) {
+export function GauntletPodEditor({ regularSeasonId, players, initialPods, mode }: Props) {
   const router = useRouter();
   const [pods, setPods] = useState<DraftPod[]>(initialPods);
-  const [droppedIds, setDroppedIds] = useState<Set<number>>(new Set());
   const [stage, setStage] = useState<'edit' | 'preview'>('edit');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  /** Non-fatal notices from the last successful save — e.g. a pod that started playing while this
-   *  draft was open, whose changes got skipped rather than clobbering the live match. */
+  /** Non-fatal notices from the last successful save — e.g. a repaired pod that started playing while
+   *  this draft was open, whose changes got skipped rather than clobbering the live match. */
   const [warnings, setWarnings] = useState<string[]>([]);
 
-  const seedByPlayerId = useMemo(() => new Map(players.map((p, i) => [p.id, i + 1])), [players]);
   const playerBySeed = useMemo(() => new Map(players.map((p, i) => [i + 1, p])), [players]);
   const integrity = useMemo(() => validateIntegrity(pods), [pods]);
   const complete = useMemo(() => validateComplete(pods), [pods]);
+  /** What still stops a save: the lock-in rules (`lockInIssues()`), or, for a repair, a complete and
+   *  consistent bracket. */
+  const saveIssues = useMemo(() => {
+    if (mode === 'lock-in') return lockInIssues(pods, players.length);
+    return [...(integrity.valid ? [] : integrity.errors), ...(complete.complete ? [] : complete.issues)];
+  }, [mode, pods, players.length, integrity, complete]);
+  const qualifiers = useMemo(() => placedSeeds(pods).length, [pods]);
   const previewPods = useMemo(() => draftToPreviewPods(pods, playerBySeed), [pods, playerBySeed]);
 
   const maxRound = pods.length > 0 ? Math.max(...pods.map((p) => p.round_number)) : 0;
@@ -128,29 +138,6 @@ export function GauntletPodEditor({ regularSeasonId, players, initialPods }: Pro
     );
   }
 
-  function toggleDropped(playerId: number) {
-    const dropping = !droppedIds.has(playerId);
-    setDroppedIds((prev) => {
-      const next = new Set(prev);
-      if (next.has(playerId)) next.delete(playerId);
-      else next.add(playerId);
-      return next;
-    });
-    // Dropping someone who's already placed in a slot (by their current seed) must clear that
-    // placement too — otherwise the slot keeps showing them with no indication the pick is now
-    // invalid, and Save would place them anyway despite the roster marking them as sitting out.
-    const seed = dropping ? seedByPlayerId.get(playerId) : undefined;
-    if (seed != null) {
-      apply(
-        pods.map((p) =>
-          p.materialized
-            ? p
-            : { ...p, slots: p.slots.map((s): DraftSlot => (s.kind === 'seed' && s.seed === seed ? { kind: 'empty' } : s)) },
-        ),
-      );
-    }
-  }
-
   function reviewBracket() {
     if (!integrity.valid || pods.length === 0) return;
     setError(null);
@@ -170,7 +157,7 @@ export function GauntletPodEditor({ regularSeasonId, players, initialPods }: Pro
       const res = await fetch(`/api/seasons/${regularSeasonId}/gauntlet/pods`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ pods }),
+        body: JSON.stringify(mode === 'repair' ? { pods, repair: true } : { pods }),
       });
       if (!res.ok) {
         setError(await routeError(res, 'Failed to save the bracket.'));
@@ -184,50 +171,69 @@ export function GauntletPodEditor({ regularSeasonId, players, initialPods }: Pro
     }
   }
 
+  const issuesBanner = (
+    <div
+      className="font-mono text-[12px] px-3 py-2 border"
+      style={
+        saveIssues.length === 0
+          ? {
+              borderColor: 'var(--color-accent-green-border)',
+              background: 'var(--color-accent-green-bg)',
+              color: 'var(--color-accent-green-fg)',
+            }
+          : {
+              borderColor: 'var(--color-border-primary)',
+              background: 'var(--color-bg-secondary)',
+              color: 'var(--color-text-secondary)',
+            }
+      }
+    >
+      {saveIssues.length === 0 ? (
+        mode === 'lock-in' ? (
+          `✓ Ready to lock in — the top ${qualifiers} seeds qualify, and every round reduces to one Final.`
+        ) : (
+          '✓ Bracket complete — reduces to one Final.'
+        )
+      ) : (
+        <ul className="list-disc list-inside">
+          {saveIssues.map((issue) => (
+            <li key={issue}>{issue}</li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+
   if (stage === 'preview') {
     return (
       <div className="flex flex-col gap-6">
         <GauntletBracketDiagram pods={previewPods} currentPlayerId={null} />
 
-        <div
-          className="font-mono text-[12px] px-3 py-2 border"
-          style={
-            complete.complete
-              ? {
-                  borderColor: 'var(--color-accent-green-border)',
-                  background: 'var(--color-accent-green-bg)',
-                  color: 'var(--color-accent-green-fg)',
-                }
-              : {
-                  borderColor: 'var(--color-border-primary)',
-                  background: 'var(--color-bg-secondary)',
-                  color: 'var(--color-text-secondary)',
-                }
-          }
-        >
-          {complete.complete ? (
-            '✓ Bracket complete — reduces to one Final.'
-          ) : (
-            <ul className="list-disc list-inside">
-              {complete.issues.map((issue) => (
-                <li key={issue}>{issue}</li>
-              ))}
-            </ul>
-          )}
-        </div>
+        {issuesBanner}
 
         <WarningsBanner warnings={warnings} />
         <ErrorText error={error} size={12} />
 
-        <div className="flex gap-3">
-          <button
-            type="button"
-            onClick={confirmSave}
-            disabled={saving}
-            className={`${ADMIN_PRIMARY_BUTTON_CLS} disabled:opacity-40`}
-          >
-            {saving ? 'Saving…' : 'Confirm & Save'}
-          </button>
+        <div className="flex items-center gap-3 flex-wrap">
+          {mode === 'lock-in' ? (
+            <button
+              type="button"
+              onClick={confirmSave}
+              disabled={saving || saveIssues.length > 0}
+              className={`${ADMIN_PRIMARY_BUTTON_CLS} disabled:opacity-40`}
+            >
+              {saving ? 'Locking in…' : 'Lock In Bracket'}
+            </button>
+          ) : saveIssues.length === 0 ? (
+            <ArmedConfirmButton
+              onConfirm={confirmSave}
+              busy={saving}
+              triggerLabel="Repair Bracket"
+              confirmLabel="Confirm repair of a bracket in play"
+              busyLabel="Saving…"
+              variant="danger"
+            />
+          ) : null}
           <button
             type="button"
             onClick={() => setStage('edit')}
@@ -251,35 +257,34 @@ export function GauntletPodEditor({ regularSeasonId, players, initialPods }: Pro
 
   return (
     <div className="flex flex-col gap-8">
+      {mode === 'repair' && (
+        <div className="font-mono text-[12px] px-3 py-2 border border-[var(--color-accent-amber-border)] bg-[var(--color-accent-amber-bg)] text-[var(--color-accent-amber-fg)]">
+          This bracket is already seeded. Saving repairs it in place: pods with matches stay as they
+          are, and every other seed slot takes the player who holds that seed now. Use it only to fix
+          a bracket in play.
+        </div>
+      )}
+
       <div>
         <SectionLabel className="mb-2">
-          Roster — mark anyone sitting out this gauntlet
+          Standings — the top {qualifiers} seeds placed qualify; the rest sit out
         </SectionLabel>
         <div className="flex flex-wrap gap-2">
-          {players.map((p) => {
-            const dropped = droppedIds.has(p.id);
+          {players.map((p, i) => {
+            const seed = i + 1;
+            const sittingOut = seed > qualifiers;
             return (
-              <button
+              <span
                 key={p.id}
-                type="button"
-                onClick={() => toggleDropped(p.id)}
-                className="tracked text-[10px] font-semibold px-2 py-1 border transition-colors"
+                className="tracked text-[10px] font-semibold px-2 py-1 border"
                 style={
-                  dropped
-                    ? {
-                        borderColor: 'var(--color-accent-red-border)',
-                        background: 'var(--color-accent-red-bg)',
-                        color: 'var(--color-accent-red-fg)',
-                        textDecoration: 'line-through',
-                      }
-                    : {
-                        borderColor: 'var(--color-border-primary)',
-                        color: 'var(--color-text-secondary)',
-                      }
+                  sittingOut
+                    ? { borderColor: 'var(--color-border-primary)', color: 'var(--color-text-secondary)', opacity: 0.6 }
+                    : { borderColor: 'var(--color-site-accent)', color: 'var(--color-text-primary)' }
                 }
               >
-                {formatSeedLabel(seedByPlayerId.get(p.id), p.name)}
-              </button>
+                {formatSeedLabel(seed, p.name)}
+              </span>
             );
           })}
         </div>
@@ -294,7 +299,6 @@ export function GauntletPodEditor({ regularSeasonId, players, initialPods }: Pro
             pod={pod}
             pods={pods}
             players={players}
-            droppedIds={droppedIds}
             playerBySeed={playerBySeed}
             onDelete={() => deletePod(pod.key)}
             onSetAdvanceRule={(rule) => setAdvanceRule(pod.key, rule)}
@@ -350,7 +354,6 @@ function PodCard({
   pod,
   pods,
   players,
-  droppedIds,
   playerBySeed,
   onDelete,
   onSetAdvanceRule,
@@ -360,7 +363,6 @@ function PodCard({
   pod: DraftPod;
   pods: DraftPod[];
   players: Player[];
-  droppedIds: Set<number>;
   playerBySeed: Map<number, Player>;
   onDelete: () => void;
   onSetAdvanceRule: (rule: AdvanceRule) => void;
@@ -436,7 +438,6 @@ function PodCard({
             slotIndex={i}
             slot={slot}
             players={players}
-            droppedIds={droppedIds}
             playerBySeed={playerBySeed}
             onChange={(s) => onUpdateSlot(i, s)}
           />
@@ -463,7 +464,6 @@ function SlotPicker({
   slotIndex,
   slot,
   players,
-  droppedIds,
   playerBySeed,
   onChange,
 }: {
@@ -472,12 +472,11 @@ function SlotPicker({
   slotIndex: number;
   slot: DraftSlot;
   players: Player[];
-  droppedIds: Set<number>;
   playerBySeed: Map<number, Player>;
   onChange: (slot: DraftSlot) => void;
 }) {
   const stripped = optionsExcludingSlot(pods, podKey, slotIndex);
-  const seedOptions = availableSeeds(stripped, players, droppedIds);
+  const seedOptions = availableSeeds(stripped, players.length);
   const advanceOptions = availableAdvancements(stripped);
 
   return (
