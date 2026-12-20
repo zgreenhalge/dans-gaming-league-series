@@ -2,7 +2,8 @@
  * A test-local fake for the `replace_gauntlet_shape` Postgres RPC
  * (supabase/migrations/20261223120000_replace_gauntlet_shape.sql) — see fakeSupabase.ts's header
  * on why `.rpc()` needs a per-name fake. Shared by every test that builds or replaces a gauntlet's
- * bracket shape (`tryBuildGauntletShape()`, `tryReplaceGauntletSettings()` in `gauntlet-engine.ts`).
+ * bracket shape (`tryBuildGauntletShape()`, `tryReplaceGauntletSettings()`, `lockInCustomBracket()` in
+ * `gauntlet-engine.ts`).
  * The SQL itself is covered by supabase/tests/database/replace_gauntlet_shape.test.sql.
  */
 
@@ -18,7 +19,8 @@ type RpcPod = {
 };
 
 /** Mirrors the real function: refuses a non-gauntlet season (`'not-gauntlet'`) or a seeded bracket
- *  (`'seeded'`), otherwise replaces the season's pods and slots and its `format_settings`. */
+ *  (`'seeded'`), otherwise replaces the season's pods and slots and its `format_settings` — or, for
+ *  null pods, its `format_settings` alone. */
 export function makeReplaceGauntletShapeRpc(): RpcHandler {
   return (args, db: FakeDb) => {
     const seasonId = args.p_season_id as number;
@@ -32,6 +34,10 @@ export function makeReplaceGauntletShapeRpc(): RpcHandler {
       pods.some((p) => p.season_id === seasonId && (p.match1_id != null || p.week_id != null)) ||
       slots.some((s) => seasonPodIds.has(s.pod_id as number) && s.player_id != null);
     if (seeded) return 'seeded';
+    if (args.p_pods == null) {
+      season.format_settings = args.p_phase;
+      return 'replaced';
+    }
 
     db.gauntlet_pod_slots = slots.filter((s) => !seasonPodIds.has(s.pod_id as number));
     db.gauntlet_pods = pods.filter((p) => p.season_id !== seasonId);

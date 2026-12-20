@@ -9,6 +9,8 @@
 --     source_seed, source_key }] }`, where a `pod` slot's `source_key` names the feeding pod's `key`.
 --     Every slot is written unseeded (`player_id` null); a `pod` slot whose `source_key` names no pod
 --     raises, so a malformed shape writes nothing.
+--     A null `pods` keeps the season's pods and slots and stores only `phase` — a hand-built bracket
+--     whose pick/ban format or pod pairing changes.
 --     Returns 'replaced', 'seeded' (nothing written) or 'not-gauntlet' (no gauntlet season with
 --     that id; nothing written).
 
@@ -39,6 +41,11 @@ begin
      )
   then
     return 'seeded';
+  end if;
+
+  if p_pods is null then
+    update seasons set format_settings = p_phase where id = p_season_id;
+    return 'replaced';
   end if;
 
   delete from gauntlet_pod_slots

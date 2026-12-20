@@ -1,18 +1,16 @@
 /**
- * Pure, DB-free model for the manual gauntlet pod editor. A `DraftPod[]` is the client-side working
- * copy the admin edits — round/pod/slot structure mirrors `gauntlet_pods`/`gauntlet_pod_slots`
- * exactly (see `getGauntletBracketShape()` in `queries.ts`), but every pod carries a stable `key`
- * (not yet a real id for a brand-new pod) and every slot is either still empty, a directly-picked
- * *seed number*, or an as-yet-unresolved reference to an earlier pod's Nth survivor. Nothing here
- * talks to the database — `saveManualDraft()` in `gauntlet-engine.ts` is the only place a
- * `DraftPod[]` gets reconciled into real rows.
+ * Pure, DB-free model for the gauntlet pod editor. A `DraftPod[]` is the client-side working copy the
+ * admin edits — round/pod/slot structure mirrors `gauntlet_pods`/`gauntlet_pod_slots` exactly (see
+ * `getGauntletBracketShape()` in `queries.ts`), but every pod carries a stable `key` (not yet a real
+ * id for a brand-new pod) and every slot is either still empty, a directly-picked *seed number*, or
+ * an as-yet-unresolved reference to an earlier pod's Nth survivor. Nothing here talks to the
+ * database: `lockInCustomBracket()` in `gauntlet-engine.ts` writes an unseeded bracket's whole draft
+ * at once, and `saveManualDraft()` reconciles a repair to a seeded one.
  *
  * A seed slot's driving data is the seed *number*, not a player id — the admin picks "Seed 3", not
- * a specific person, and the current name shown next to it is a reference guide only. Which real
- * player that resolves to is recomputed from the regular season's *current* standings every time the
- * draft is saved (`saveManualDraft()`), the same way the generator's own `seedBracket()` resolves
- * seeds to players — so an unmaterialized slot always tracks whoever the standings currently say
- * holds that seed, without the admin having to notice a standings shuffle and manually re-pick.
+ * a specific person, and the current name shown next to it is a reference guide only. An admin locks
+ * in every round at once, placing the top seeds (`lockInIssues()`), and the bracket is seeded from the
+ * final standings like a generated one (`trySeedGauntlet()`).
  */
 
 import type { BracketPlan, AdvanceRule } from './gauntlet-bracket';
@@ -193,6 +191,13 @@ export function podMightBeMine(pod: BracketPod, playerId: number): boolean {
   return !anyResolved || mineResolved;
 }
 
+/** Whether a persisted bracket shape is seeded: a slot holds a player or a pod has matches. From then
+ * on the pod editor only repairs it (`saveManualDraft()`); before, it locks in the whole bracket
+ * (`lockInCustomBracket()`). */
+export function isBracketSeeded(pods: BracketPod[]): boolean {
+  return pods.some((pod) => pod.materialized || pod.slots.some((slot) => slot.player_id != null));
+}
+
 /** Describes a slot whose occupant isn't decided yet, without ever surfacing a bare "TBD" — a seed
  * slot names the seed, and a pod-sourced slot names the pod it comes from plus, for a pod that sends
  * more than one survivor onward, which of those survivors ("First"/"Second"/...) this slot expects.
@@ -219,13 +224,11 @@ export function pendingSlotLabel(
   return 'TBD';
 }
 
-/** Loads an already-persisted bracket shape (a manual gauntlet already in progress, or one built by
- * the generator that the admin now wants to keep hand-editing) into the editor's draft form. A
- * slot's driving data is always its seed number (`source_seed`) once it has an occupant — the CHECK
- * constraint on `gauntlet_pod_slots` guarantees any `player_id`-carrying seed slot has one. For a
- * materialized pod specifically, the real occupant is *also* captured into `materializedOccupants`
- * so the (read-only) editor shows who's actually in the real match, not whoever the seed number
- * currently resolves to. */
+/** Loads an already-persisted bracket shape (unseeded or seeded, generated or locked in from the
+ * editor) into the editor's draft form. A seed slot's driving data is its seed number
+ * (`source_seed`), whether or not a player holds it yet. For a materialized pod specifically, the
+ * real occupant is *also* captured into `materializedOccupants` so the (read-only) editor shows
+ * who's actually in the real match, not whoever the seed number currently resolves to. */
 export function fromPersistedShape(pods: BracketPod[]): DraftPod[] {
   const ordinals = computeAdvanceOrdinals(pods);
   return pods.map((pod) => {
@@ -249,7 +252,7 @@ export function fromPersistedShape(pods: BracketPod[]): DraftPod[] {
           const ordinal = ordinals.get(`${pod.id}:${slot.slot_index}`) ?? 0;
           return { kind: 'advance', sourcePodKey: String(slot.source_pod_id), ordinal };
         }
-        if (slot.player_id != null && slot.source_seed != null) {
+        if (slot.source_kind === 'seed' && slot.source_seed != null) {
           return { kind: 'seed', seed: slot.source_seed };
         }
         return { kind: 'empty' };
@@ -263,10 +266,9 @@ export function fromPersistedShape(pods: BracketPod[]): DraftPod[] {
   });
 }
 
-/** Loads a fresh (not yet persisted) generated plan into the editor's draft form. Its abstract seed
- * numbers carry straight over as-is — this is the "switching from generated to manual loads it as-is"
- * path; the manual page calls this with the same `buildGauntletBracket(N)` the generator's preview
- * stage already computed, so the two are identical by construction. */
+/** Loads a fresh (not yet persisted) planned bracket (`buildPlayoffsBracket()`) into the editor's
+ * draft form, its abstract seed numbers carried straight over. The manual page starts from the
+ * standard gauntlet for the field this way when the season has no gauntlet yet. */
 export function fromGeneratedPlan(plan: BracketPlan): DraftPod[] {
   const keyFor = (round: number, index: number) => `${round}:${index}`;
 
@@ -340,23 +342,22 @@ export function pruneInvalidReferences(pods: DraftPod[]): DraftPod[] {
   }));
 }
 
-/** Seed numbers (1-based position in `roster`, the season's current canonical-sort standings) not
- * already placed in some `seed` slot and whose current holder isn't marked dropped. `roster` must be
- * the *full*, unfiltered standings order — a seed's number is its position in the real standings,
- * which dropping a player must not renumber. */
-export function availableSeeds<P extends { id: number }>(pods: DraftPod[], roster: P[], droppedIds: Set<number>): number[] {
-  const used = new Set<number>();
+/** Every seed number a draft places, ascending. */
+export function placedSeeds(pods: DraftPod[]): number[] {
+  const seeds = new Set<number>();
   for (const pod of pods) {
     for (const slot of pod.slots) {
-      if (slot.kind === 'seed') used.add(slot.seed);
+      if (slot.kind === 'seed') seeds.add(slot.seed);
     }
   }
-  const seeds: number[] = [];
-  roster.forEach((p, i) => {
-    const seed = i + 1;
-    if (!used.has(seed) && !droppedIds.has(p.id)) seeds.push(seed);
-  });
-  return seeds;
+  return [...seeds].sort((a, b) => a - b);
+}
+
+/** Seed numbers 1-`rosterSize` (the regular season's current standings) not already placed in some
+ * `seed` slot. */
+export function availableSeeds(pods: DraftPod[], rosterSize: number): number[] {
+  const used = new Set(placedSeeds(pods));
+  return Array.from({ length: rosterSize }, (_, i) => i + 1).filter((seed) => !used.has(seed));
 }
 
 export interface AdvancementOption {
@@ -440,9 +441,9 @@ export function validateIntegrity(pods: DraftPod[]): IntegrityResult {
 
 export type CompleteResult = { complete: true } | { complete: false; issues: string[] };
 
-/** Status-only — never blocks Save, since building a bracket round-by-round (round 2 undefined
- * until round 1 finishes) is the normal, expected way to use this editor. Drives a banner telling
- * the admin whether the bracket, as currently drafted, reduces every candidate to one Final. */
+/** Whether the bracket, as currently drafted, reduces every player it places to one Final: every slot
+ * filled, every advancement routed, and the Final alone in the last round. One part of
+ * `lockInIssues()`; the editor also shows it as a status banner while the admin builds. */
 export function validateComplete(pods: DraftPod[]): CompleteResult {
   if (pods.length === 0) return { complete: false, issues: ['No pods yet.'] };
   const issues: string[] = [];
@@ -469,6 +470,40 @@ export function validateComplete(pods: DraftPod[]): CompleteResult {
   }
 
   return issues.length === 0 ? { complete: true } : { complete: false, issues };
+}
+
+/** Why a draft can't be locked in as a gauntlet's whole bracket, for a regular season of `rosterSize`
+ * players; empty when it can. Beyond `validateIntegrity()` and `validateComplete()`:
+ * - rounds run 1, 2, 3… with none skipped, and every advancement comes from an earlier round;
+ * - the seeds placed are the top Q of the standings (1-Q, none skipped), the "top N qualify" rule
+ *   seeding relies on (`trySeedGauntlet()`), and Q is no more than the roster. */
+export function lockInIssues(pods: DraftPod[], rosterSize: number): string[] {
+  const integrity = validateIntegrity(pods);
+  const complete = validateComplete(pods);
+  const issues = [...(integrity.valid ? [] : integrity.errors), ...(complete.complete ? [] : complete.issues)];
+
+  const rounds = [...new Set(pods.map((p) => p.round_number))].sort((a, b) => a - b);
+  if (rounds.some((r, i) => r !== i + 1)) issues.push('Rounds must run 1, 2, 3… with none skipped.');
+
+  const byKey = new Map(pods.map((p) => [p.key, p]));
+  const backwards = pods.some((pod) =>
+    pod.slots.some((slot) => {
+      if (slot.kind !== 'advance') return false;
+      const source = byKey.get(slot.sourcePodKey);
+      return source != null && source.round_number >= pod.round_number;
+    }),
+  );
+  if (backwards) issues.push('A pod can only take players advancing from an earlier round.');
+
+  const seeds = placedSeeds(pods);
+  const qualifiers = seeds.length;
+  const missing = Array.from({ length: seeds.at(-1) ?? 0 }, (_, i) => i + 1).filter((seed) => !seeds.includes(seed));
+  if (missing.length > 0) {
+    issues.push(`The top seeds qualify: place seeds 1-${seeds.at(-1)} with none skipped (missing ${missing.join(', ')}).`);
+  } else if (qualifiers > rosterSize) {
+    issues.push(`The bracket places ${qualifiers} seeds, but the season has ${rosterSize} players.`);
+  }
+  return issues;
 }
 
 /** Renders the current draft into the same shape `GauntletBracketDiagram` already knows how to

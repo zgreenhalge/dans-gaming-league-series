@@ -27,7 +27,7 @@ import { createFakeSupabaseClient, type FakeDb, type Row, type RpcHandler } from
 import { makeReconcileGauntletDraftRpc } from './test-support/reconcileGauntletDraftRpc';
 import { makeReplaceGauntletShapeRpc } from './test-support/replaceGauntletShapeRpc';
 import { test, report } from './test-support/miniTest';
-import { materializePod, resolveAndPropagate, saveManualDraft, deleteGauntletSeason, trySeedGauntlet, tryBuildGauntletShape, tryReplaceGauntletSettings } from './gauntlet-engine';
+import { materializePod, resolveAndPropagate, saveManualDraft, deleteGauntletSeason, trySeedGauntlet, tryBuildGauntletShape, tryReplaceGauntletSettings, tryReplacePairingAndVeto, lockInCustomBracket } from './gauntlet-engine';
 import { emptyDraftPod, type DraftPod } from './gauntlet-draft';
 import { defaultPlayoffsSettings, type PlayoffsPhase, type PlayoffsSettings } from './playoffs-format';
 
@@ -406,9 +406,9 @@ function draftFixtureDb(): FakeDb {
     player_match_stats: [],
     gauntlet_pods: [],
     gauntlet_pod_slots: [],
-    players: makePlayers([1, 2, 3, 4]),
-    // Seeds 1-4 map straight to player_id 1-4 via descending win_rate_percentage.
-    player_season_leaderboard: [1, 2, 3, 4].map((id, i) => ({
+    players: makePlayers([1, 2, 3, 4, 5, 6, 7]),
+    // Seeds 1-7 map straight to player_id 1-7 via descending win_rate_percentage.
+    player_season_leaderboard: [1, 2, 3, 4, 5, 6, 7].map((id, i) => ({
       season_id: 30, player_id: id, player_name: `Player ${id}`, matches_played: 1, matches_won: 1, matches_lost: 0,
       win_rate_percentage: 100 - i * 10, total_kills: 0, total_deaths: 0, kd_ratio: 0, total_damage: 0, total_rounds_played: 0,
     })),
@@ -417,6 +417,11 @@ function draftFixtureDb(): FakeDb {
 
 function draftPod(overrides: Partial<DraftPod> & { key: string }): DraftPod {
   return { ...emptyDraftPod(overrides.key, overrides.round_number ?? 1, overrides.pod_index ?? 0), ...overrides };
+}
+
+/** A complete one-pod bracket: the Final, seating the given seeds. */
+function finalOnly(seeds: number[], overrides: Partial<DraftPod> = {}): DraftPod[] {
+  return [draftPod({ key: 'final', is_final: true, advance_rule: 'single', slots: seeds.map((seed) => ({ kind: 'seed', seed })), ...overrides })];
 }
 
   await test('saveManualDraft: an integrity violation is rejected before touching the database', async () => {
@@ -434,7 +439,7 @@ function draftPod(overrides: Partial<DraftPod> & { key: string }): DraftPod {
   const db = draftFixtureDb();
   const client = installFixture(db);
 
-  const result = await saveManualDraft(client as never, 99999, [draftPod({ key: 'a' })]);
+  const result = await saveManualDraft(client as never, 99999, finalOnly([1, 2, 3, 4]));
   assert.deepEqual(result, { status: 'not-eligible', reason: 'Regular season not found' });
 });
 
@@ -442,12 +447,20 @@ function draftPod(overrides: Partial<DraftPod> & { key: string }): DraftPod {
   const db = draftFixtureDb();
   const client = installFixture(db);
 
-  const pods: DraftPod[] = [
-    draftPod({ key: 'a', is_final: true, slots: [{ kind: 'seed', seed: 99 }, { kind: 'empty' }, { kind: 'empty' }, { kind: 'empty' }] }),
-  ];
-  const result = await saveManualDraft(client as never, 30, pods);
+  const result = await saveManualDraft(client as never, 30, finalOnly([99, 1, 2, 3]));
   assert.equal(result.status, 'invalid');
   assert.ok(result.status === 'invalid' && result.errors[0].includes('Seed 99'));
+});
+
+  await test('saveManualDraft: an incomplete bracket is refused before touching the database', async () => {
+  const db = draftFixtureDb();
+  const client = installFixture(db);
+
+  const pods = finalOnly([1, 2, 3, 4]);
+  pods[0].slots[3] = { kind: 'empty' };
+  const result = await saveManualDraft(client as never, 30, pods);
+  assert.deepEqual(result, { status: 'invalid', errors: ['1 slot still unassigned.'] });
+  assert.equal(db.seasons.length, 1, 'no gauntlet season should have been created');
 });
 
   await test('saveManualDraft: first save creates the paired gauntlet season, persists pods/slots, and materializes a fully-seeded pod', async () => {
@@ -467,7 +480,7 @@ function draftPod(overrides: Partial<DraftPod> & { key: string }): DraftPod {
       round_number: 2,
       pod_index: 0,
       is_final: true,
-      slots: [{ kind: 'advance', sourcePodKey: 'r1', ordinal: 0 }, { kind: 'empty' }, { kind: 'empty' }, { kind: 'empty' }],
+      slots: [{ kind: 'advance', sourcePodKey: 'r1', ordinal: 0 }, { kind: 'seed', seed: 5 }, { kind: 'seed', seed: 6 }, { kind: 'seed', seed: 7 }],
     }),
   ];
 
@@ -497,7 +510,7 @@ function draftPod(overrides: Partial<DraftPod> & { key: string }): DraftPod {
 
   // r1 was fully seeded and the regular season is ARCHIVED -> it should have materialized.
   assert.ok(r1.match1_id != null, 'r1 should have materialized');
-  assert.equal(final.match1_id, null, 'final is still missing 3 slots, so it should not materialize');
+  assert.equal(final.match1_id, null, 'the final waits on r1\'s winner, so it should not materialize');
 });
 
   await test('saveManualDraft: a pod that materializes between the initial read and the reconcile RPC is skipped, reported as a warning, and left untouched', async () => {
@@ -505,7 +518,7 @@ function draftPod(overrides: Partial<DraftPod> & { key: string }): DraftPod {
     // Persisted but NOT YET materialized when saveManualDraft does its initial getGauntletBracketShape()
     // read — this is what makes the pod eligible for update/slot-rewrite in the first place.
     db.seasons.push({ id: 40, name: 'Season 11 Gauntlet', status: 'ACTIVE', is_gauntlet: true, target_win_rounds: 13 });
-    db.gauntlet_pods.push({ id: 500, season_id: 40, round_number: 1, pod_index: 0, advance_rule: 'single', is_final: false, week_id: null, match1_id: null, match2_id: null });
+    db.gauntlet_pods.push({ id: 500, season_id: 40, round_number: 1, pod_index: 0, advance_rule: 'single', is_final: true, week_id: null, match1_id: null, match2_id: null });
     db.gauntlet_pod_slots.push(
       { id: 1, pod_id: 500, slot_index: 0, source_kind: 'seed', source_seed: 1, source_pod_id: null, player_id: 1 },
       { id: 2, pod_id: 500, slot_index: 1, source_kind: 'seed', source_seed: 2, source_pod_id: null, player_id: 2 },
@@ -530,25 +543,20 @@ function draftPod(overrides: Partial<DraftPod> & { key: string }): DraftPod {
     const client = createFakeSupabaseClient(db, { reconcile_gauntlet_draft: raceRpc });
     __setTestAdminClient(client);
 
-    // The submitted draft still carries this pod (persistedId 500) and tries to change its
-    // advance_rule to 'wildcard' — since it materialized behind the scenes, the RPC should skip it.
-    const pods: DraftPod[] = [
-      draftPod({
-        key: '500',
-        persistedId: 500,
-        round_number: 1,
-        pod_index: 0,
-        advance_rule: 'wildcard',
-        slots: [{ kind: 'seed', seed: 1 }, { kind: 'seed', seed: 2 }, { kind: 'seed', seed: 3 }, { kind: 'seed', seed: 4 }],
-      }),
-    ];
+    // The submitted draft still carries this pod (persistedId 500) and tries to swap seed 4 for
+    // seed 5 — since it materialized behind the scenes, the RPC should skip it.
+    const pods = finalOnly([1, 2, 3, 5], { key: '500', persistedId: 500 });
 
     const result = await saveManualDraft(client as never, 30, pods);
     assert.equal(result.status, 'saved');
     assert.ok(result.status === 'saved' && result.warnings?.some((w) => w.includes('started playing while you were editing')));
 
     const pod = db.gauntlet_pods.find((p) => p.id === 500)!;
-    assert.equal(pod.advance_rule, 'single', 'a pod that raced to materialized must not have its advance_rule changed underneath the live match');
+    assert.equal(
+      db.gauntlet_pod_slots.find((s) => s.pod_id === 500 && s.slot_index === 3)!.player_id,
+      4,
+      'a pod that raced to materialized must not have its slots rewritten underneath the live match',
+    );
     assert.equal(pod.match1_id, 700, 'the race-injected materialization itself must survive untouched');
   });
 
@@ -725,6 +733,117 @@ function draftPod(overrides: Partial<DraftPod> & { key: string }): DraftPod {
     await tryBuildGauntletShape(client as never, 40);
     const refused = await tryReplaceGauntletSettings(client as never, 40, { ...customTen, qualifiers: 11 });
     assert.equal(refused.status, 'not-eligible');
+  });
+
+  // ─── lockInCustomBracket / tryReplacePairingAndVeto ──────────────────────────
+
+  /** Seeds 2-5 play a wildcard pod; seed 1 meets its three survivors in the Final: the top 5 qualify. */
+  const topFive = (): DraftPod[] => [
+    draftPod({ key: 'r1', round_number: 1, advance_rule: 'wildcard', slots: [2, 3, 4, 5].map((seed) => ({ kind: 'seed' as const, seed })) }),
+    draftPod({
+      key: 'f',
+      round_number: 2,
+      is_final: true,
+      advance_rule: 'single',
+      slots: [{ kind: 'seed', seed: 1 }, ...[0, 1, 2].map((ordinal) => ({ kind: 'advance' as const, sourcePodKey: 'r1', ordinal }))],
+    }),
+  ];
+  /** `fieldFixture()` with a regular-season match still to play. */
+  const unfinishedField = (n: number): FakeDb => {
+    const db = fieldFixture(n);
+    db.matches.push({ id: 2, week_id: 1, match_number: 2, final_score: null });
+    return db;
+  };
+
+  await test('lockInCustomBracket: writes every round unseeded with a custom phase keeping the stored pairing and pick/ban, then seeds the top 5 at season end', async () => {
+    const db = unfinishedField(10);
+    const client = installFixture(db);
+    await tryBuildGauntletShape(client as never, 40, { settings: customTen });
+    const gauntletId = gauntletOf(db).id as number;
+
+    const result = await lockInCustomBracket(client as never, 40, topFive());
+    assert.deepEqual(result, { status: 'locked', gauntletSeasonId: gauntletId, qualifiers: 5, games: 4, rounds: 2, seeded: false });
+    assert.deepEqual(gauntletOf(db).format_settings, {
+      kind: 'playoffs',
+      fieldSize: 10,
+      shape: 'custom',
+      settings: { qualifiers: 5, rounds: [], podPairing: 'balanced', veto: 'pick-ban' },
+    });
+    const pods = podsOf(db, gauntletId);
+    assert.equal(pods.length, 2);
+    const slots = pods.flatMap((p) => slotsOf(db, p.id as number));
+    assert.ok(slots.every((s) => s.player_id == null), 'every slot is unseeded');
+    assert.deepEqual(slots.filter((s) => s.source_kind === 'seed').map((s) => s.source_seed).sort(), [1, 2, 3, 4, 5]);
+
+    db.matches.find((m) => m.id === 2)!.final_score = '13-5';
+    const seeded = await trySeedGauntlet(client as never, 40);
+    assert.equal(seeded.status, 'seeded');
+    assert.deepEqual(seeded.status === 'seeded' && seeded.bands.relegated, ['Player 6', 'Player 7', 'Player 8', 'Player 9', 'Player 10']);
+  });
+
+  await test('lockInCustomBracket: with no gauntlet yet and the regular season finished, creates it and seeds at once', async () => {
+    const db = fieldFixture(6);
+    const client = installFixture(db);
+    const result = await lockInCustomBracket(client as never, 40, topFive());
+    assert.equal(result.status === 'locked' && result.seeded, true);
+    const gauntlet = gauntletOf(db);
+    assert.equal(gauntlet.name, 'Season 13 Gauntlet');
+    assert.deepEqual((gauntlet.format_settings as { settings: unknown }).settings, { qualifiers: 5, rounds: [], podPairing: 'seed-advantage', veto: 'four-ban' });
+    const r1 = podsOf(db, gauntlet.id as number).find((p) => p.round_number === 1)!;
+    assert.deepEqual(slotsOf(db, r1.id as number).map((s) => s.player_id), [2, 3, 4, 5]);
+  });
+
+  await test('lockInCustomBracket: refuses a draft that skips a seed, and a seeded bracket', async () => {
+    const db = fieldFixture(10);
+    const client = installFixture(db);
+    const skipping = topFive();
+    skipping[0].slots[3] = { kind: 'seed', seed: 7 };
+    const invalid = await lockInCustomBracket(client as never, 40, skipping);
+    assert.equal(invalid.status, 'invalid');
+    assert.equal(db.seasons.length, 1, 'no gauntlet season should have been created');
+
+    await tryBuildGauntletShape(client as never, 40);
+    assert.equal((await trySeedGauntlet(client as never, 40)).status, 'seeded');
+    const podIds = podsOf(db, gauntletOf(db).id as number).map((p) => p.id);
+    assert.deepEqual(await lockInCustomBracket(client as never, 40, topFive()), { status: 'seeded' });
+    assert.deepEqual(podsOf(db, gauntletOf(db).id as number).map((p) => p.id), podIds);
+  });
+
+  await test('trySeedGauntlet: a locked-in bracket seeds a grown field, and is drift once the field holds fewer players than it places', async () => {
+    const grown = unfinishedField(5);
+    const client = installFixture(grown);
+    await lockInCustomBracket(client as never, 40, topFive());
+    grown.player_season_leaderboard.push({
+      season_id: 40, player_id: 6, player_name: 'Player 6', matches_played: 1, matches_won: 0, matches_lost: 1,
+      win_rate_percentage: 0, total_kills: 0, total_deaths: 0, kd_ratio: 0, total_damage: 0, total_rounds_played: 0,
+    });
+    grown.players.push(...makePlayers([6]));
+    assert.equal((await trySeedGauntlet(client as never, 40)).status, 'seeded');
+
+    const shrunk = unfinishedField(5);
+    const shrunkClient = installFixture(shrunk);
+    await lockInCustomBracket(shrunkClient as never, 40, topFive());
+    shrunk.player_season_leaderboard.pop();
+    assert.deepEqual(await trySeedGauntlet(shrunkClient as never, 40), { status: 'drift', shapeSeedCount: 5, currentCount: 4 });
+  });
+
+  await test('tryReplacePairingAndVeto: keeps a locked-in bracket and stores the new pairing and pick/ban', async () => {
+    const db = unfinishedField(10);
+    const client = installFixture(db);
+    assert.equal((await tryReplacePairingAndVeto(client as never, 40, { podPairing: 'balanced', veto: 'pick-ban' })).status, 'no-gauntlet');
+    await lockInCustomBracket(client as never, 40, topFive());
+    const gauntletId = gauntletOf(db).id as number;
+    const podIds = podsOf(db, gauntletId).map((p) => p.id);
+
+    const result = await tryReplacePairingAndVeto(client as never, 40, { podPairing: 'balanced', veto: 'pick-ban' });
+    assert.deepEqual(result, { status: 'replaced', gauntletSeasonId: gauntletId, qualifiers: 5, games: 4, rounds: 2 });
+    assert.deepEqual(podsOf(db, gauntletId).map((p) => p.id), podIds);
+    const phase = gauntletOf(db).format_settings as { shape: string; settings: { podPairing: string; veto: string; qualifiers: number } };
+    assert.deepEqual([phase.shape, phase.settings.podPairing, phase.settings.veto, phase.settings.qualifiers], ['custom', 'balanced', 'pick-ban', 5]);
+
+    db.matches.find((m) => m.id === 2)!.final_score = '13-5';
+    assert.equal((await trySeedGauntlet(client as never, 40)).status, 'seeded');
+    assert.deepEqual(await tryReplacePairingAndVeto(client as never, 40, { podPairing: 'seed-advantage', veto: 'four-ban' }), { status: 'seeded' });
   });
 }
 

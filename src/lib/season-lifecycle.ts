@@ -14,8 +14,8 @@
  *     below) unless there's no gauntlet to defer to.
  *   - A gauntlet season goes -> ARCHIVED once every match in it has been played *and* its Final pod
  *     is specifically decided (`checkGauntletCompletion`), which also archives its paired regular
- *     season if that hasn't happened yet (a manually-built gauntlet can still be going after its
- *     regular season already archived), then best-effort revokes `@Participants` from the paired
+ *     season if that hasn't happened yet (a gauntlet repaired in the pod editor can still be going
+ *     after its regular season already archived), then best-effort revokes `@Participants` from the paired
  *     regular season's roster.
  * All side effects are best-effort: a failure here never blocks the status transition that
  * triggered it. Every failure (or roster-drift outcome that needs admin attention) is recorded via
@@ -132,7 +132,7 @@ async function seedGauntletBestEffort(supabaseAdmin: SupabaseClient, seasonId: n
         'season',
         seasonId,
         'gauntlet_seed',
-        `Auto-seed skipped: roster drifted since the bracket was built (it seats ${result.shapeSeedCount} qualifiers, planned for a different roster than the season's current ${result.currentCount} players). Save its settings for the current roster (Settings in the admin gauntlet list), or reset and rebuild it.`,
+        `Auto-seed skipped: roster drifted since the bracket was built (it seats ${result.shapeSeedCount} qualifiers, planned for a different roster than the season's current ${result.currentCount} players). Replan it for the current roster (Settings in the admin gauntlet list), lock in a new bracket in the pod editor, or reset and rebuild it.`,
       );
     }
   } catch (err) {
@@ -183,11 +183,10 @@ export async function checkSeasonCompletion(supabaseAdmin: SupabaseClient, seaso
  * season and, if a paired regular season exists, archives it too, regardless of its current status.
  * Both conditions matter, not just one: `isSeasonFullyPlayed()` alone (shared with
  * `checkSeasonCompletion()`) is correct for an automated (pod-based) bracket, whose Final
- * structurally can't materialize until every earlier pod has resolved — but a manually-built
- * gauntlet (see gauntlet-engine.ts's `saveManualDraft`) can have later rounds not designed yet at
- * all, so "every match that currently exists is played" can be true well before the bracket is
- * actually decided; `isGauntletBracketDecided()` (gauntlet-engine.ts) closes that gap by requiring
- * the Final pod specifically to exist and be played. Conversely the Final being decided doesn't
+ * structurally can't materialize until every earlier pod has resolved — but a bracket without its
+ * Final pod would make "every match that currently exists is played" true well before the bracket
+ * is actually decided; `isGauntletBracketDecided()` (gauntlet-engine.ts) closes that gap by
+ * requiring the Final pod specifically to exist and be played. Conversely the Final being decided doesn't
  * alone imply nothing else is outstanding (an earlier-round game unrelated to the Final's path could
  * still be unplayed), hence still checking both. Idempotent: no-ops once the gauntlet is already
  * ARCHIVED, or if either condition isn't met yet.

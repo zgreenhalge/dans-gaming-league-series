@@ -1,12 +1,13 @@
 /**
  * Route-handler harness for POST /api/seasons/[id]/gauntlet/pods (#379) — exercises
- * requireAdminAccess()'s 401/403 branches, the route's own pod/slot body validation, and
- * saveManualDraft()'s not-eligible/invalid/saved outcomes through the exported handler directly.
+ * requireAdminAccess()'s 401/403 branches, the route's own pod/slot body validation, the default
+ * lock-in (`lockInCustomBracket()`: locked, invalid, and 409 for a seeded bracket) and the confirmed
+ * repair (`saveManualDraft()` with `repair: true`), through the exported handler directly.
  *
- * saveManualDraft() calls the `reconcile_gauntlet_draft` RPC, which has no generic fake
- * implementation (see fakeSupabase.ts's header comment) — this reuses the same shared fake
- * implementation (test-support/reconcileGauntletDraftRpc.ts) gauntlet-engine.test.ts uses,
- * registered via createFakeSupabaseClient()'s rpcHandlers argument.
+ * Both write through RPCs with no generic fake implementation (see fakeSupabase.ts's header
+ * comment) — this reuses the shared fakes gauntlet-engine.test.ts uses
+ * (test-support/reconcileGauntletDraftRpc.ts, test-support/replaceGauntletShapeRpc.ts), registered
+ * via createFakeSupabaseClient()'s rpcHandlers argument.
  *
  * Run:  npx vitest run "src/app/api/seasons/[id]/gauntlet/pods/route.test.ts"
  */
@@ -16,6 +17,7 @@ import { __setTestSession } from '@/lib/session';
 import { __setTestAdminClient } from '@/lib/supabase-admin';
 import { createFakeSupabaseClient, type FakeDb } from '@/lib/test-support/fakeSupabase';
 import { makeReconcileGauntletDraftRpc } from '@/lib/test-support/reconcileGauntletDraftRpc';
+import { makeReplaceGauntletShapeRpc } from '@/lib/test-support/replaceGauntletShapeRpc';
 import { jsonRequest, MALFORMED_ROUTE_IDS, sessionFor } from '@/lib/test-support/nextRequest';
 import { test, report } from '@/lib/test-support/miniTest';
 import { POST } from './route';
@@ -46,7 +48,10 @@ function makeDb(): FakeDb {
 
 function installFixture(): FakeDb {
   const db = makeDb();
-  const client = createFakeSupabaseClient(db, { reconcile_gauntlet_draft: makeReconcileGauntletDraftRpc() });
+  const client = createFakeSupabaseClient(db, {
+    reconcile_gauntlet_draft: makeReconcileGauntletDraftRpc(),
+    replace_gauntlet_shape: makeReplaceGauntletShapeRpc(),
+  });
   __setTestAdminClient(client);
   return db;
 }
@@ -58,11 +63,12 @@ function call(seasonId: number | string, sessionPlayerId: number | null, body: u
   return POST(jsonRequest(url(seasonId), 'POST', body), { params: Promise.resolve({ id: String(seasonId) }) });
 }
 
+/** By default the Final of a one-pod bracket seating seeds 1-4: complete, the top 4 qualify. */
 const validPod = (overrides: Record<string, unknown> = {}) => ({
-  key: 'r1',
+  key: 'final',
   persistedId: null,
   advance_rule: 'single',
-  is_final: false,
+  is_final: true,
   round_number: 1,
   pod_index: 0,
   slots: [{ kind: 'seed', seed: 1 }, { kind: 'seed', seed: 2 }, { kind: 'seed', seed: 3 }, { kind: 'seed', seed: 4 }],
@@ -123,28 +129,50 @@ async function main() {
     assert.equal(res.status, 400);
   });
 
-  await test('POST — admin saves a new manual draft, creating the gauntlet season and materializing a fully-seeded pod (200)', async () => {
+  await test('POST — admin locks in a whole bracket, creating the gauntlet season and seeding it once the regular season is done (200)', async () => {
     const db = installFixture();
-    const pods = [
-      validPod({ key: 'r1' }),
-      validPod({
-        key: 'final',
-        round_number: 2,
-        is_final: true,
-        slots: [{ kind: 'advance', sourcePodKey: 'r1', ordinal: 0 }, { kind: 'empty' }, { kind: 'empty' }, { kind: 'empty' }],
-      }),
-    ];
-    const res = await call(SEASON_ID, ADMIN_ID, { pods, start_date: '2026-05-01' });
+    const res = await call(SEASON_ID, ADMIN_ID, { pods: [validPod()], start_date: '2026-05-01' });
     assert.equal(res.status, 200);
     const body = await res.json();
-    assert.ok(typeof body.gauntletSeasonId === 'number');
+    assert.deepEqual({ ...body, gauntletSeasonId: undefined }, { gauntletSeasonId: undefined, qualifiers: 4, games: 2, rounds: 1, seeded: true });
 
     const gauntletSeason = db.seasons.find((s) => s.id === body.gauntletSeasonId)!;
     assert.equal(gauntletSeason.name, 'Season 40 Gauntlet');
     assert.equal(gauntletSeason.start_date, '2026-05-01');
+    assert.equal((gauntletSeason.format_settings as { shape?: string }).shape, 'custom');
 
-    const r1 = db.gauntlet_pods.find((p) => p.round_number === 1)!;
-    assert.ok(r1.match1_id != null, 'r1 should have materialized once fully seeded');
+    const final = db.gauntlet_pods.find((p) => p.is_final)!;
+    assert.ok(final.match1_id != null, 'the final should have materialized once seeded');
+  });
+
+  await test('POST — a lock-in that skips a seed is rejected (400)', async () => {
+    installFixture();
+    const pod = validPod({ slots: [{ kind: 'seed', seed: 1 }, { kind: 'seed', seed: 2 }, { kind: 'seed', seed: 3 }, { kind: 'seed', seed: 5 }] });
+    const res = await call(SEASON_ID, ADMIN_ID, { pods: [pod] });
+    assert.equal(res.status, 400);
+    assert.match((await res.json()).error, /missing 4/);
+  });
+
+  await test('POST — a lock-in of a seeded bracket is refused (409), and writes nothing', async () => {
+    const db = installFixture();
+    assert.equal((await call(SEASON_ID, ADMIN_ID, { pods: [validPod()] })).status, 200);
+    const podIds = db.gauntlet_pods.map((p) => p.id);
+    const res = await call(SEASON_ID, ADMIN_ID, { pods: [validPod()] });
+    assert.equal(res.status, 409);
+    assert.match((await res.json()).error, /Confirm the repair/);
+    assert.deepEqual(db.gauntlet_pods.map((p) => p.id), podIds);
+  });
+
+  await test('POST — a confirmed repair reconciles the draft, resolving seeds to players at save (200)', async () => {
+    const db = installFixture();
+    const res = await call(SEASON_ID, ADMIN_ID, { pods: [validPod()], repair: true });
+    assert.equal(res.status, 200);
+    const final = db.gauntlet_pods.find((p) => p.is_final)!;
+    assert.deepEqual(
+      db.gauntlet_pod_slots.filter((s) => s.pod_id === final.id).map((s) => s.player_id),
+      [1, 2, 3, 4],
+    );
+    assert.equal(db.seasons.find((s) => s.is_gauntlet)!.format_settings ?? null, null, 'a repair stores no playoffs phase');
   });
 
   await test('POST — a season not found is rejected (404)', async () => {

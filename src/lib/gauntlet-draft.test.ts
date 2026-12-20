@@ -1,7 +1,7 @@
 /**
  * Coverage for the pure, DB-free manual-pod-editor model — `fromPersistedShape()`/
  * `fromGeneratedPlan()` (loading into the editor), `pruneInvalidReferences()`/`validateIntegrity()`/
- * `validateComplete()` (the editor's local-edit and gate logic), `availableSeeds()`/
+ * `validateComplete()`/`lockInIssues()` (the editor's local-edit and gate logic), `availableSeeds()`/
  * `availableAdvancements()` (slot-picker options), and `draftToPreviewPods()` (live diagram
  * preview). No DB fixture needed — everything here is a pure function of its arguments.
  *
@@ -25,6 +25,9 @@ import {
   availableAdvancements,
   validateIntegrity,
   validateComplete,
+  lockInIssues,
+  placedSeeds,
+  isBracketSeeded,
   draftToPreviewPods,
   seedByPlayerId,
   slotRank,
@@ -186,7 +189,7 @@ test('fromPersistedShape: a seed slot with a player_id maps to kind seed', () =>
   assert.deepEqual(draft[0].slots[0], { kind: 'seed', seed: 3 });
 });
 
-test('fromPersistedShape: an unfilled seed slot (no player_id yet) maps to kind empty', () => {
+test('fromPersistedShape: an unseeded seed slot (no player_id yet) keeps its seed number', () => {
   const pods: BracketPod[] = [
     bracketPod({
       id: 1,
@@ -194,7 +197,28 @@ test('fromPersistedShape: an unfilled seed slot (no player_id yet) maps to kind 
     }),
   ];
   const draft = fromPersistedShape(pods);
+  assert.deepEqual(draft[0].slots[0], { kind: 'seed', seed: 3 });
+});
+
+test('fromPersistedShape: a seed slot with no seed number maps to kind empty', () => {
+  const pods: BracketPod[] = [
+    bracketPod({
+      id: 1,
+      slots: [{ slot_index: 0, source_kind: 'seed', source_seed: null, source_pod_id: null, player_id: null, player_name: null }],
+    }),
+  ];
+  const draft = fromPersistedShape(pods);
   assert.deepEqual(draft[0].slots[0], { kind: 'empty' });
+});
+
+test('isBracketSeeded: a slot holding a player or a materialized pod makes it seeded; numbered seed slots alone do not', () => {
+  const unseeded = bracketPod({
+    id: 1,
+    slots: [{ slot_index: 0, source_kind: 'seed', source_seed: 3, source_pod_id: null, player_id: null, player_name: null }],
+  });
+  assert.equal(isBracketSeeded([unseeded]), false);
+  assert.equal(isBracketSeeded([{ ...unseeded, slots: [{ ...unseeded.slots[0], player_id: 7, player_name: 'G' }] }]), true);
+  assert.equal(isBracketSeeded([{ ...unseeded, materialized: true }]), true);
 });
 
 test('fromPersistedShape: a pod-sourced slot is read as advance even when player_id is already filled (resolveAndPropagate ran ahead of this pod materializing)', () => {
@@ -331,16 +355,21 @@ test('pruneInvalidReferences: a duplicate (source, ordinal) claim keeps the firs
 
 // ─── availableSeeds ──────────────────────────────────────────────────────────
 
-test('availableSeeds: excludes seeds already placed in a slot and seeds whose holder is dropped', () => {
-  const roster = [{ id: 10 }, { id: 20 }, { id: 30 }, { id: 40 }]; // seeds 1-4
+test('availableSeeds: excludes seeds already placed in a slot', () => {
   const pods: DraftPod[] = [draftPod({ key: 'a', slots: [{ kind: 'seed', seed: 2 }, { kind: 'empty' }, { kind: 'empty' }, { kind: 'empty' }] })];
-  const seeds = availableSeeds(pods, roster, new Set([30])); // seed 3 (player 30) dropped
-  assert.deepEqual(seeds, [1, 4]);
+  assert.deepEqual(availableSeeds(pods, 4), [1, 3, 4]);
 });
 
-test('availableSeeds: with nothing placed and nobody dropped, every seed 1..roster.length is available', () => {
-  const roster = [{ id: 1 }, { id: 2 }, { id: 3 }];
-  assert.deepEqual(availableSeeds([], roster, new Set()), [1, 2, 3]);
+test('availableSeeds: with nothing placed, every seed 1..rosterSize is available', () => {
+  assert.deepEqual(availableSeeds([], 3), [1, 2, 3]);
+});
+
+test('placedSeeds: every seed a draft places, ascending', () => {
+  const pods: DraftPod[] = [
+    draftPod({ key: 'a', slots: [{ kind: 'seed', seed: 4 }, { kind: 'seed', seed: 1 }, { kind: 'empty' }, { kind: 'advance', sourcePodKey: 'x', ordinal: 0 }] }),
+    draftPod({ key: 'b', slots: [{ kind: 'seed', seed: 2 }, { kind: 'empty' }, { kind: 'empty' }, { kind: 'empty' }] }),
+  ];
+  assert.deepEqual(placedSeeds(pods), [1, 2, 4]);
 });
 
 // ─── assignSurvivorsToSlots / computeAdvanceOrdinals ─────────────────────────
@@ -546,6 +575,53 @@ test('validateComplete: a fully assigned, single-Final-in-last-round bracket wit
 });
 
 // ─── draftToPreviewPods ──────────────────────────────────────────────────────
+
+// ─── lockInIssues ────────────────────────────────────────────────────────────
+
+const seeds = (...n: number[]) => n.map((seed) => ({ kind: 'seed' as const, seed }));
+const from = (key: string, ...ordinals: number[]) => ordinals.map((ordinal) => ({ kind: 'advance' as const, sourcePodKey: key, ordinal }));
+
+/** Seeds 2-5 play a wildcard pod; seed 1 meets its three survivors in the Final. */
+function fivePlayerBracket(): DraftPod[] {
+  return [
+    draftPod({ key: 'r1', round_number: 1, advance_rule: 'wildcard', slots: seeds(2, 3, 4, 5) }),
+    draftPod({ key: 'f', round_number: 2, is_final: true, advance_rule: 'single', slots: [...seeds(1), ...from('r1', 0, 1, 2)] }),
+  ];
+}
+
+test('lockInIssues: a complete bracket placing the top seeds is accepted', () => {
+  assert.deepEqual(lockInIssues(fivePlayerBracket(), 5), []);
+  assert.deepEqual(lockInIssues(fivePlayerBracket(), 9), [], 'the top 5 of a larger field qualify');
+});
+
+test('lockInIssues: skipping a seed is refused, naming the missing ones', () => {
+  const pods = fivePlayerBracket();
+  pods[0] = { ...pods[0], slots: seeds(2, 3, 4, 7) };
+  assert.deepEqual(lockInIssues(pods, 9), ['The top seeds qualify: place seeds 1-7 with none skipped (missing 5, 6).']);
+});
+
+test('lockInIssues: more seeds than the roster holds is refused', () => {
+  assert.deepEqual(lockInIssues(fivePlayerBracket(), 4), ['The bracket places 5 seeds, but the season has 4 players.']);
+});
+
+test('lockInIssues: an incomplete bracket carries validateComplete\'s issues', () => {
+  const pods = fivePlayerBracket();
+  pods[1] = { ...pods[1], slots: [...seeds(1), ...from('r1', 0, 1), { kind: 'empty' }] };
+  const issues = lockInIssues(pods, 5);
+  assert.ok(issues.includes('1 slot still unassigned.'), issues.join(' | '));
+});
+
+test('lockInIssues: a skipped round and an advancement from a later round are both refused', () => {
+  const skipped = fivePlayerBracket();
+  skipped[1] = { ...skipped[1], round_number: 3 };
+  assert.ok(lockInIssues(skipped, 5).includes('Rounds must run 1, 2, 3… with none skipped.'));
+
+  const backwards: DraftPod[] = [
+    draftPod({ key: 'r1', round_number: 1, advance_rule: 'single', slots: [...seeds(1, 2, 3), ...from('r1b', 0)] }),
+    draftPod({ key: 'r1b', round_number: 1, pod_index: 1, advance_rule: 'single', slots: [...seeds(4, 5, 6), ...from('r1', 0)] }),
+  ];
+  assert.ok(lockInIssues(backwards, 6).includes('A pod can only take players advancing from an earlier round.'));
+});
 
 test('draftToPreviewPods: an unsaved pod gets a negative synthetic id; a persisted pod keeps its real id', () => {
   const pods: DraftPod[] = [

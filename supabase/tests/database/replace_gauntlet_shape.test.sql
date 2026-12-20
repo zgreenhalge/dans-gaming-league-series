@@ -3,7 +3,7 @@
 -- bracket is seeded. Run with `npm run db:test` against the local stack (docs/e2e.md). Everything
 -- happens inside one transaction that rolls back, so the stack's data is untouched.
 begin;
-select plan(13);
+select plan(15);
 
 insert into seasons (id, name, status, is_gauntlet) values
   (9511, 'pgtap gauntlet', 'UPCOMING', true),
@@ -46,6 +46,12 @@ select is(replace_gauntlet_shape(9511, '{"kind": "playoffs", "fieldSize": 4}'::j
 ]$json$::jsonb), 'replaced', 'an unseeded shape is replaced');
 select is((select count(*)::int from gauntlet_pods where season_id = 9511), 1, 'the old pods are gone');
 select is((select format_settings->>'fieldSize' from seasons where id = 9511), '4', 'the new phase replaces the old');
+
+-- Null pods keep the shape and store only the phase.
+select is(replace_gauntlet_shape(9511, '{"kind": "playoffs", "fieldSize": 4, "shape": "custom"}'::jsonb, null), 'replaced', 'null pods store the phase alone');
+select is(
+  (select count(*)::int from gauntlet_pods where season_id = 9511)::text || ':' || (select format_settings->>'shape' from seasons where id = 9511),
+  '1:custom', 'null pods keep the pods and store the new phase');
 
 -- A malformed shape writes nothing.
 select throws_ok(

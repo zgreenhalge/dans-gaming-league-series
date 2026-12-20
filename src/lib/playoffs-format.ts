@@ -41,6 +41,9 @@ export interface PlayoffsRound {
 export type PodPairing = 'seed-advantage' | 'balanced';
 export const POD_PAIRINGS: readonly PodPairing[] = ['seed-advantage', 'balanced'];
 
+/** The standard gauntlet's pod pairing and pick/ban format. */
+const STANDARD_PAIRING_AND_VETO: Pick<PlayoffsSettings, 'podPairing' | 'veto'> = { podPairing: 'seed-advantage', veto: 'four-ban' };
+
 export interface PlayoffsSettings {
   qualifiers: number;
   /** The rounds before the final, round 1 first. */
@@ -78,7 +81,7 @@ function round(pods: AdvanceRule[], seating: PlayoffsSeating): PlayoffsRound {
  * - 20: sixteen qualify; four single pods snaked over seeds 1-16.
  * Every standard gauntlet is four-ban. */
 export function defaultPlayoffsSettings(fieldSize: number): PlayoffsSettings | null {
-  const settings = (qualifiers: number, rounds: PlayoffsRound[]): PlayoffsSettings => ({ qualifiers, rounds, podPairing: 'seed-advantage', veto: 'four-ban' });
+  const settings = (qualifiers: number, rounds: PlayoffsRound[]): PlayoffsSettings => ({ qualifiers, rounds, ...STANDARD_PAIRING_AND_VETO });
   if (!Number.isInteger(fieldSize) || fieldSize < PLAYOFFS_MIN_FIELD || fieldSize > PLAYOFFS_MAX_FIELD) return null;
   if (fieldSize <= 7) return settings(fieldSize, Array.from({ length: fieldSize - 4 }, () => round(['wildcard'], 'tiered')));
   if (fieldSize === 8) return settings(8, [round(['wildcard', 'single'], 'tiered')]);
@@ -160,12 +163,39 @@ export function buildPlayoffsBracket(fieldSize: number, settings: PlayoffsSettin
 }
 
 /** The playoffs phase as a gauntlet season stores it (`seasons.format_settings`): its settings and the
- * regular-season field size its bracket was built for. Seeding refuses a field that has changed size
- * since (`trySeedGauntlet()`), since the settings were chosen for the field they were built from. */
+ * regular-season field size its bracket was built for. A bracket planned from its settings is refused
+ * seeding once the field has changed size (`trySeedGauntlet()`), since the settings were chosen for the
+ * field they were built from.
+ *
+ * `shape: 'custom'` marks a bracket the admin locked in from the pod editor (`lockInCustomBracket()`,
+ * `gauntlet-engine.ts`): its pods are the editor's, so `settings.rounds` is empty and only
+ * `settings.qualifiers` (the top seeds its pods place), `podPairing` and `veto` describe it. It seeds
+ * for any field that still holds its qualifiers. */
 export interface PlayoffsPhase {
   kind: 'playoffs';
   fieldSize: number;
   settings: PlayoffsSettings;
+  shape?: 'custom';
+}
+
+/** The phase a pod-editor bracket placing seeds 1-`qualifiers` is stored with. Its pick/ban format and
+ * pod pairing come from `previous` (the gauntlet's stored settings), else the standard gauntlet's. */
+export function customPlayoffsPhase(
+  fieldSize: number,
+  qualifiers: number,
+  previous: Pick<PlayoffsSettings, 'podPairing' | 'veto'> | null,
+): PlayoffsPhase {
+  return {
+    kind: 'playoffs',
+    fieldSize,
+    shape: 'custom',
+    settings: {
+      qualifiers,
+      rounds: [],
+      podPairing: (previous ?? STANDARD_PAIRING_AND_VETO).podPairing,
+      veto: (previous ?? STANDARD_PAIRING_AND_VETO).veto,
+    },
+  };
 }
 
 const ADVANCE_RULES: readonly AdvanceRule[] = ['single', 'wildcard'];
@@ -198,5 +228,6 @@ export function storedPlayoffsPhase(season: { format_settings: unknown }): Playo
   if (typeof v !== 'object' || v === null) return null;
   const phase = v as Record<string, unknown>;
   if (phase.kind !== 'playoffs' || !Number.isInteger(phase.fieldSize) || !isPlayoffsSettings(phase.settings)) return null;
+  if (phase.shape !== undefined && phase.shape !== 'custom') return null;
   return v as PlayoffsPhase;
 }

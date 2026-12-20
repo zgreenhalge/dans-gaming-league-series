@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireAdminAccess } from '@/lib/admin-access';
 import { getAdminClient } from '@/lib/supabase-admin';
-import { saveManualDraft } from '@/lib/gauntlet-engine';
+import { lockInCustomBracket, saveManualDraft } from '@/lib/gauntlet-engine';
 import type { DraftPod, DraftSlot } from '@/lib/gauntlet-draft';
 import { recordOpsError } from '@/lib/ops-errors';
 import { isDateOnly, parseRouteId } from '@/lib/util';
@@ -51,11 +51,11 @@ function parsePod(value: unknown): DraftPod | null {
 }
 
 /**
- * Saves the manual pod editor's (`GauntletPodEditor`) current draft — reconciles it against
- * whatever's already persisted for this season's gauntlet via `saveManualDraft()`, creating the
- * paired gauntlet season on the first save. The client submits the *entire* current draft (not a
- * diff); `saveManualDraft()` figures out what's new, changed, or removed by comparing against the
- * currently-persisted shape.
+ * Saves the pod editor's (`GauntletPodEditor`) whole draft. By default it locks the draft in as the
+ * gauntlet's unseeded bracket, every round at once (`lockInCustomBracket()`), and answers 409 once the
+ * bracket is seeded. With `repair: true` — sent only after the admin confirms a repair in the editor —
+ * it reconciles the draft into a seeded bracket instead (`saveManualDraft()`). Either way the client
+ * submits the *entire* current draft, not a diff.
  */
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const supabaseAdmin = getAdminClient();
@@ -83,14 +83,18 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     return NextResponse.json({ error: 'One or more pods are malformed' }, { status: 400 });
   }
 
+  const repair = (body as { repair?: unknown })?.repair === true;
+
   let result;
   try {
-    result = await saveManualDraft(supabaseAdmin, regularSeasonId, pods as DraftPod[], { startDate: start_date });
+    result = repair
+      ? await saveManualDraft(supabaseAdmin, regularSeasonId, pods as DraftPod[], { startDate: start_date })
+      : await lockInCustomBracket(supabaseAdmin, regularSeasonId, pods as DraftPod[], { startDate: start_date });
   } catch (err) {
     // saveManualDraft() already records `gauntlet_manual_save` itself for a materialize-step
-    // failure partway through the save — this catches everything upstream of that (e.g. `getSeason()`
-    // or the season leaderboard/bracket-shape reads throwing) so no failure path reaches the browser
-    // as a bare 500 with nothing durable behind it.
+    // failure partway through the save — this catches everything else (e.g. `getSeason()`, the
+    // season leaderboard/bracket-shape reads, or the lock-in write throwing) so no failure path
+    // reaches the browser as a bare 500 with nothing durable behind it.
     await recordOpsError(
       supabaseAdmin,
       'season',
@@ -106,6 +110,19 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       return NextResponse.json({ error: result.reason }, { status: 404 });
     case 'invalid':
       return NextResponse.json({ error: result.errors.join(' ') }, { status: 400 });
+    case 'seeded':
+      return NextResponse.json(
+        { error: 'This bracket is already seeded, so it can only be repaired. Confirm the repair to save it.' },
+        { status: 409 },
+      );
+    case 'locked':
+      return NextResponse.json({
+        gauntletSeasonId: result.gauntletSeasonId,
+        qualifiers: result.qualifiers,
+        games: result.games,
+        rounds: result.rounds,
+        seeded: result.seeded,
+      });
     case 'saved':
       return NextResponse.json({ gauntletSeasonId: result.gauntletSeasonId, warnings: result.warnings });
   }
