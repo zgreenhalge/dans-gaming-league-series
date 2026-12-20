@@ -4,7 +4,7 @@
 // route reports it, and every write throws `MatchNotFoundError` when no match has the id.
 
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { FOUR_BAN_FIELDS, VETO_FIELDS, fourBanPick, type VetoFields } from './veto';
+import { VETO_FIELDS, VETO_STEPS, fourBanPick, type VetoFields } from './veto';
 
 /** Thrown by every writer here when no match has the id. A route answers it with a 404. */
 export class MatchNotFoundError extends Error {
@@ -63,7 +63,7 @@ export async function setVetoFields(
 export async function setFourBanPick(db: SupabaseClient, matchId: number, row: VetoFields, mapPool: string[]): Promise<VetoFields> {
   const pick = fourBanPick(row, mapPool);
   if (pick === null || pick === row.shirts_pick) return row;
-  const bans = Object.fromEntries(FOUR_BAN_FIELDS.map((f) => [f, row[f]]));
+  const bans = Object.fromEntries(VETO_STEPS['four-ban'].map((f) => [f, row[f]]));
   try {
     return await setVetoFields(db, matchId, { shirts_pick: pick }, bans);
   } catch (err) {

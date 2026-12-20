@@ -78,7 +78,7 @@ export async function PATCH(
   }
 
   const isGauntlet = m.weeks?.seasons?.is_gauntlet ?? false;
-  if (!isReadyToPlay(m, m.weeks ? seasonVetoFormat(m.weeks.seasons) : 'pick-ban')) {
+  if (!isReadyToPlay(m, seasonVetoFormat(m.weeks?.seasons))) {
     return NextResponse.json({ error: 'Pick/ban phase not complete' }, { status: 403 });
   }
 

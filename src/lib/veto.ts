@@ -5,7 +5,7 @@
 // A season's phase decides its pick/ban format (`seasonVetoFormat()`), the same for every match in it;
 // every reader asks that one helper, so changing a phase's format, or adding one, happens here.
 
-import { storedPlayoffsPhase } from './playoffs-format';
+import { STANDARD_PAIRING_AND_VETO, storedPlayoffsPhase } from './playoffs-format';
 import type { VetoFormat } from './veto-format';
 
 export { VETO_FORMATS, type VetoFormat } from './veto-format';
@@ -19,11 +19,12 @@ export interface VetoFields {
   skins_starting_side: string | null;
 }
 
-/** The pick/ban format of every match in `season`: a gauntlet's is its playoffs settings' `veto`
- *  (four-ban when it stores none), a regular season's is pick-ban. */
-export function seasonVetoFormat(season: { is_gauntlet: boolean; format_settings?: unknown }): VetoFormat {
-  if (!season.is_gauntlet) return 'pick-ban';
-  return storedPlayoffsPhase({ format_settings: season.format_settings })?.settings.veto ?? 'four-ban';
+/** The pick/ban format of every match in `season`: a gauntlet's is its playoffs settings' `veto` (the
+ *  standard gauntlet's when it stores none), a regular season's is pick-ban, and so is a match with no
+ *  season. */
+export function seasonVetoFormat(season: { is_gauntlet: boolean; format_settings?: unknown } | null | undefined): VetoFormat {
+  if (!season?.is_gauntlet) return 'pick-ban';
+  return storedPlayoffsPhase({ format_settings: season.format_settings })?.settings.veto ?? STANDARD_PAIRING_AND_VETO.veto;
 }
 
 /** Every pick/ban field on a match, in the order `VetoFields` declares them. */
@@ -38,14 +39,12 @@ export const VETO_STEPS: Record<VetoFormat, readonly VetoField[]> = {
   'four-ban': ['shirts_ban', 'skins_ban1', 'shirts_ban2', 'skins_ban2'],
 };
 
-/** The four ban fields of a four-ban match (two per faction). */
-export const FOUR_BAN_FIELDS = ['shirts_ban', 'shirts_ban2', 'skins_ban1', 'skins_ban2'] as const;
-
 /** The map a four-ban match plays: the one map left in `mapPool` once all four bans are set, or `null`
  *  while a ban is missing or the bans leave more or fewer than one map. */
 export function fourBanPick(m: VetoFields, mapPool: string[]): string | null {
-  const bans = FOUR_BAN_FIELDS.map((f) => m[f]).filter((v): v is string => v !== null);
-  if (bans.length !== FOUR_BAN_FIELDS.length) return null;
+  const fields = VETO_STEPS['four-ban'];
+  const bans = fields.map((f) => m[f]).filter((v): v is string => v !== null);
+  if (bans.length !== fields.length) return null;
   const remaining = mapPool.filter((map) => !bans.includes(map));
   return remaining.length === 1 ? remaining[0] : null;
 }

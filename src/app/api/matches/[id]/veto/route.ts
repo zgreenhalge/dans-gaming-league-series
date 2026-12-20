@@ -118,7 +118,7 @@ export async function PATCH(
   }
 
   const isGauntlet = season?.is_gauntlet ?? false;
-  const format = season ? seasonVetoFormat(season) : 'pick-ban';
+  const format = seasonVetoFormat(season);
   const steps = VETO_STEPS[format];
   // A gauntlet season's own map_pool can be null for a pre-existing row created before its bans
   // started being carried over at creation — the pool it bans from is always the paired regular

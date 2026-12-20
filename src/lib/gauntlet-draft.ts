@@ -14,6 +14,7 @@
  */
 
 import type { BracketPlan, AdvanceRule } from './gauntlet-bracket';
+import { survivorsOf } from './playoffs-format';
 import type { BracketPod, BracketSlot } from './stage-types';
 
 export type { AdvanceRule };
@@ -46,10 +47,6 @@ export interface DraftPod {
   materializedOccupants?: ({ playerId: number; playerName: string } | null)[];
 }
 
-/** How many survivors a pod sends downstream — the "elimination scale" the editor exposes per pod. */
-export function capacityFor(rule: AdvanceRule): number {
-  return rule === 'single' ? 1 : 3;
-}
 
 export function emptyDraftPod(key: string, round_number: number, pod_index: number): DraftPod {
   return {
@@ -218,7 +215,7 @@ export function pendingSlotLabel(
     return name ? `Seed ${slot.source_seed} (${name})` : `Seed ${slot.source_seed}`;
   }
   if (slot.source_kind === 'pod' && sourcePod) {
-    if (capacityFor(sourcePod.advance_rule) <= 1) return winnerLabel(sourcePod);
+    if (survivorsOf(sourcePod.advance_rule) <= 1) return winnerLabel(sourcePod);
     return advanceLabel(sourcePod, ordinal);
   }
   return 'TBD';
@@ -331,7 +328,7 @@ export function pruneInvalidReferences(pods: DraftPod[]): DraftPod[] {
       if (slot.kind !== 'advance') return slot;
       const source = byKey.get(slot.sourcePodKey);
       if (!source) return { kind: 'empty' };
-      const capacity = capacityFor(source.advance_rule);
+      const capacity = survivorsOf(source.advance_rule);
       if (slot.ordinal >= capacity) return { kind: 'empty' };
       const seen = claimedOrdinals.get(slot.sourcePodKey) ?? new Set<number>();
       if (seen.has(slot.ordinal)) return { kind: 'empty' };
@@ -379,7 +376,7 @@ export function availableAdvancements(pods: DraftPod[]): AdvancementOption[] {
   const options: AdvancementOption[] = [];
   for (const pod of pods) {
     if (pod.is_final) continue;
-    const capacity = capacityFor(pod.advance_rule);
+    const capacity = survivorsOf(pod.advance_rule);
     for (let ordinal = 0; ordinal < capacity; ordinal++) {
       if (claimed.has(`${pod.key}:${ordinal}`)) continue;
       options.push({
@@ -423,7 +420,7 @@ export function validateIntegrity(pods: DraftPod[]): IntegrityResult {
         errors.add('A slot references a pod that no longer exists.');
         continue;
       }
-      if (slot.ordinal >= capacityFor(source.advance_rule)) {
+      if (slot.ordinal >= survivorsOf(source.advance_rule)) {
         errors.add(`A slot references an advancement beyond ${groupLabel(source)}'s capacity.`);
         continue;
       }
@@ -472,16 +469,23 @@ export function validateComplete(pods: DraftPod[]): CompleteResult {
   return issues.length === 0 ? { complete: true } : { complete: false, issues };
 }
 
+/** Why a draft isn't a whole, consistent bracket: `validateIntegrity()`'s errors and
+ * `validateComplete()`'s issues; empty when it is. What a repair (`saveManualDraft()`) requires, and the
+ * start of `lockInIssues()`. */
+export function draftIssues(pods: DraftPod[]): string[] {
+  const integrity = validateIntegrity(pods);
+  const complete = validateComplete(pods);
+  return [...(integrity.valid ? [] : integrity.errors), ...(complete.complete ? [] : complete.issues)];
+}
+
 /** Why a draft can't be locked in as a gauntlet's whole bracket, for a regular season of `rosterSize`
- * players; empty when it can. Beyond `validateIntegrity()` and `validateComplete()`:
+ * players; empty when it can. Beyond `draftIssues()`:
  * - rounds run 1, 2, 3… with none skipped, and every advancement comes from an earlier round — a
  *   seed itself can enter in any round, the Final included, so top seeds can bye past early rounds;
  * - the seeds placed are the top Q of the standings (1-Q, none skipped), the "top N qualify" rule
  *   seeding relies on (`trySeedGauntlet()`), and Q is no more than the roster. */
 export function lockInIssues(pods: DraftPod[], rosterSize: number): string[] {
-  const integrity = validateIntegrity(pods);
-  const complete = validateComplete(pods);
-  const issues = [...(integrity.valid ? [] : integrity.errors), ...(complete.complete ? [] : complete.issues)];
+  const issues = draftIssues(pods);
 
   const rounds = [...new Set(pods.map((p) => p.round_number))].sort((a, b) => a - b);
   if (rounds.some((r, i) => r !== i + 1)) issues.push('Rounds must run 1, 2, 3… with none skipped.');
@@ -498,7 +502,7 @@ export function lockInIssues(pods: DraftPod[], rosterSize: number): string[] {
 
   const seeds = placedSeeds(pods);
   const qualifiers = seeds.length;
-  const missing = Array.from({ length: seeds.at(-1) ?? 0 }, (_, i) => i + 1).filter((seed) => !seeds.includes(seed));
+  const missing = availableSeeds(pods, seeds.at(-1) ?? 0);
   if (missing.length > 0) {
     issues.push(`The top seeds qualify: place seeds 1-${seeds.at(-1)} with none skipped (missing ${missing.join(', ')}).`);
   } else if (qualifiers > rosterSize) {

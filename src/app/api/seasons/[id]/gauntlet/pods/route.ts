@@ -88,7 +88,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   let result;
   try {
     result = repair
-      ? await saveManualDraft(supabaseAdmin, regularSeasonId, pods as DraftPod[], { startDate: start_date })
+      ? await saveManualDraft(supabaseAdmin, regularSeasonId, pods as DraftPod[])
       : await lockInCustomBracket(supabaseAdmin, regularSeasonId, pods as DraftPod[], { startDate: start_date });
   } catch (err) {
     // saveManualDraft() already records `gauntlet_manual_save` itself for a materialize-step
@@ -116,13 +116,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
         { status: 409 },
       );
     case 'locked':
-      return NextResponse.json({
-        gauntletSeasonId: result.gauntletSeasonId,
-        qualifiers: result.qualifiers,
-        games: result.games,
-        rounds: result.rounds,
-        seeded: result.seeded,
-      });
+      return NextResponse.json({ gauntletSeasonId: result.gauntletSeasonId });
     case 'saved':
       return NextResponse.json({ gauntletSeasonId: result.gauntletSeasonId, warnings: result.warnings });
   }

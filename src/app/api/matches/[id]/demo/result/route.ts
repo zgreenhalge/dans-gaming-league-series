@@ -60,8 +60,7 @@ async function isAwaitingScoreAfterVeto(matchId: number): Promise<boolean> {
   if (!data) return false;
   const m = data as unknown as OrphanGateRow;
   if (isPlayedScore(m.final_score)) return false;
-  const season = m.weeks?.seasons;
-  return isReadyToPlay(m, season ? seasonVetoFormat(season) : 'pick-ban');
+  return isReadyToPlay(m, seasonVetoFormat(m.weeks?.seasons));
 }
 
 // A demo can land in R2 (e.g. a manual browser upload) slightly ahead of its background_jobs row

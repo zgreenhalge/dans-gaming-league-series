@@ -28,7 +28,7 @@
  */
 
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { tryBuildGauntletShape, trySeedGauntlet, isGauntletBracketDecided } from './gauntlet-engine';
+import { tryBuildGauntletShape, trySeedGauntlet, seedDriftMessage, isGauntletBracketDecided } from './gauntlet-engine';
 import { getLinkedGauntlet, getLinkedRegularSeason, getSeasonParticipants, isSeasonFullyPlayed } from './queries';
 import { recordOpsError, clearOpsError } from './ops-errors';
 import { grantParticipantRoleToRoster, revokeParticipantRoleFromRoster, type RosterRoleEntry } from './discord-roles';
@@ -132,7 +132,7 @@ async function seedGauntletBestEffort(supabaseAdmin: SupabaseClient, seasonId: n
         'season',
         seasonId,
         'gauntlet_seed',
-        `Auto-seed skipped: roster drifted since the bracket was built (it seats ${result.shapeSeedCount} qualifiers, planned for a different roster than the season's current ${result.currentCount} players). Replan it for the current roster (Settings in the admin gauntlet list), lock in a new bracket in the pod editor, or reset and rebuild it.`,
+        `Auto-seed skipped. ${seedDriftMessage(result)}`,
       );
     }
   } catch (err) {

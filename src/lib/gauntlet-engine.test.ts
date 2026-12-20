@@ -445,6 +445,7 @@ function finalOnly(seeds: number[], overrides: Partial<DraftPod> = {}): DraftPod
 
   await test('saveManualDraft: a seed number the current roster can\'t resolve is rejected', async () => {
   const db = draftFixtureDb();
+  db.seasons.push({ id: 40, name: 'Season 11 Gauntlet', status: 'ACTIVE', is_gauntlet: true, target_win_rounds: 13 });
   const client = installFixture(db);
 
   const result = await saveManualDraft(client as never, 30, finalOnly([99, 1, 2, 3]));
@@ -463,8 +464,18 @@ function finalOnly(seeds: number[], overrides: Partial<DraftPod> = {}): DraftPod
   assert.equal(db.seasons.length, 1, 'no gauntlet season should have been created');
 });
 
-  await test('saveManualDraft: first save creates the paired gauntlet season, persists pods/slots, and materializes a fully-seeded pod', async () => {
+  await test('saveManualDraft: a season with no gauntlet has nothing to repair', async () => {
   const db = draftFixtureDb();
+  const client = installFixture(db);
+
+  const result = await saveManualDraft(client as never, 30, finalOnly([1, 2, 3, 4]));
+  assert.deepEqual(result, { status: 'not-eligible', reason: 'This season has no gauntlet to repair' });
+  assert.equal(db.seasons.length, 1, 'no gauntlet season should have been created');
+});
+
+  await test('saveManualDraft: persists new pods/slots, resolving seeds to players, and materializes a fully-seeded pod', async () => {
+  const db = draftFixtureDb();
+  db.seasons.push({ id: 40, name: 'Season 11 Gauntlet', status: 'ACTIVE', is_gauntlet: true, target_win_rounds: 13 });
   const client = installFixture(db);
 
   const pods: DraftPod[] = [
@@ -489,12 +500,7 @@ function finalOnly(seeds: number[], overrides: Partial<DraftPod> = {}): DraftPod
   assert.ok(result.status === 'saved');
 
   const gauntletSeason = db.seasons.find((s) => s.is_gauntlet);
-  assert.ok(gauntletSeason);
-  assert.equal(gauntletSeason!.name, 'Season 11 Gauntlet');
   assert.equal(result.status === 'saved' ? result.gauntletSeasonId : null, gauntletSeason!.id);
-  // The gauntlet season's own map_pool is carried over from the paired regular season at creation,
-  // rather than left null for callers to resolve later (docs/glossary.md's Gauntlet entry).
-  assert.deepEqual(gauntletSeason!.map_pool, ['Foroglio', 'Vertigo', 'Cobblestone', 'Nuke', 'Inferno']);
 
   assert.equal(podsOf(db, gauntletSeason!.id as number).length, 2);
   const r1 = db.gauntlet_pods.find((p) => p.round_number === 1)!;
@@ -762,7 +768,7 @@ function finalOnly(seeds: number[], overrides: Partial<DraftPod> = {}): DraftPod
     const gauntletId = gauntletOf(db).id as number;
 
     const result = await lockInCustomBracket(client as never, 40, topFive());
-    assert.deepEqual(result, { status: 'locked', gauntletSeasonId: gauntletId, qualifiers: 5, games: 4, rounds: 2, seeded: false });
+    assert.deepEqual(result, { status: 'locked', gauntletSeasonId: gauntletId });
     assert.deepEqual(gauntletOf(db).format_settings, {
       kind: 'playoffs',
       fieldSize: 10,
@@ -785,9 +791,12 @@ function finalOnly(seeds: number[], overrides: Partial<DraftPod> = {}): DraftPod
     const db = fieldFixture(6);
     const client = installFixture(db);
     const result = await lockInCustomBracket(client as never, 40, topFive());
-    assert.equal(result.status === 'locked' && result.seeded, true);
     const gauntlet = gauntletOf(db);
+    assert.deepEqual(result, { status: 'locked', gauntletSeasonId: gauntlet.id });
     assert.equal(gauntlet.name, 'Season 13 Gauntlet');
+    // The gauntlet season's own map_pool is carried over from the paired regular season at creation,
+    // rather than left null for callers to resolve later (docs/glossary.md's Gauntlet entry).
+    assert.deepEqual(gauntlet.map_pool, ['Foroglio']);
     assert.deepEqual((gauntlet.format_settings as { settings: unknown }).settings, { qualifiers: 5, rounds: [], podPairing: 'seed-advantage', veto: 'four-ban' });
     const r1 = podsOf(db, gauntlet.id as number).find((p) => p.round_number === 1)!;
     assert.deepEqual(slotsOf(db, r1.id as number).map((s) => s.player_id), [2, 3, 4, 5]);
@@ -836,7 +845,7 @@ function finalOnly(seeds: number[], overrides: Partial<DraftPod> = {}): DraftPod
     const podIds = podsOf(db, gauntletId).map((p) => p.id);
 
     const result = await tryReplacePairingAndVeto(client as never, 40, { podPairing: 'balanced', veto: 'pick-ban' });
-    assert.deepEqual(result, { status: 'replaced', gauntletSeasonId: gauntletId, qualifiers: 5, games: 4, rounds: 2 });
+    assert.deepEqual(result, { status: 'replaced', gauntletSeasonId: gauntletId });
     assert.deepEqual(podsOf(db, gauntletId).map((p) => p.id), podIds);
     const phase = gauntletOf(db).format_settings as { shape: string; settings: { podPairing: string; veto: string; qualifiers: number } };
     assert.deepEqual([phase.shape, phase.settings.podPairing, phase.settings.veto, phase.settings.qualifiers], ['custom', 'balanced', 'pick-ban', 5]);

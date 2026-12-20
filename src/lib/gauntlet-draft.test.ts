@@ -11,7 +11,6 @@
 import assert from 'node:assert/strict';
 import { test, report } from './test-support/miniTest';
 import {
-  capacityFor,
   emptyDraftPod,
   groupLabel,
   seedRankPhrase,
@@ -37,12 +36,7 @@ import type { BracketPod, BracketSlot } from './queries';
 import type { BracketPlan } from './gauntlet-bracket';
 import { bracketPod } from './test-support/gauntletFixtures';
 
-// ─── capacityFor / groupLabel / ordinalWord ─────────────────────────────────
-
-test('capacityFor: single advances 1, wildcard advances 3', () => {
-  assert.equal(capacityFor('single'), 1);
-  assert.equal(capacityFor('wildcard'), 3);
-});
+// ─── groupLabel / seedRankPhrase ──────────────────────────────────────────────
 
 test('groupLabel: the Final vs Round N Group M (1-indexed display)', () => {
   assert.equal(groupLabel({ round_number: 1, pod_index: 0, is_final: true }), 'the Final');

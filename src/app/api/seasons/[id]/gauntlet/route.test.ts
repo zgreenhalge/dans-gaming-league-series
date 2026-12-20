@@ -91,7 +91,7 @@ async function main() {
 
     const res = await put(ADMIN_ID, { settings: CUSTOM });
     assert.equal(res.status, 200);
-    assert.deepEqual((await res.json()).shape, { qualifiers: 8, games: 6, rounds: 2 });
+    assert.equal(podCount(db), 3, 'two round-1 pods and the final');
     const round1 = db.gauntlet_pods.filter((p) => p.season_id === gauntletOf(db)!.id && p.round_number === 1);
     assert.deepEqual(round1.sort((a, b) => (a.pod_index as number) - (b.pod_index as number)).map((p) => p.advance_rule), ['single', 'wildcard']);
     assert.deepEqual(gauntletOf(db)!.format_settings, { kind: 'playoffs', fieldSize: 8, settings: CUSTOM });

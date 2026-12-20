@@ -134,7 +134,7 @@ async function main() {
     const res = await call(SEASON_ID, ADMIN_ID, { pods: [validPod()], start_date: '2026-05-01' });
     assert.equal(res.status, 200);
     const body = await res.json();
-    assert.deepEqual({ ...body, gauntletSeasonId: undefined }, { gauntletSeasonId: undefined, qualifiers: 4, games: 2, rounds: 1, seeded: true });
+    assert.deepEqual(Object.keys(body), ['gauntletSeasonId']);
 
     const gauntletSeason = db.seasons.find((s) => s.id === body.gauntletSeasonId)!;
     assert.equal(gauntletSeason.name, 'Season 40 Gauntlet');
@@ -165,6 +165,7 @@ async function main() {
 
   await test('POST — a confirmed repair reconciles the draft, resolving seeds to players at save (200)', async () => {
     const db = installFixture();
+    db.seasons.push({ id: 11, name: 'Season 40 Gauntlet', status: 'ACTIVE', is_gauntlet: true, target_win_rounds: 13 });
     const res = await call(SEASON_ID, ADMIN_ID, { pods: [validPod()], repair: true });
     assert.equal(res.status, 200);
     const final = db.gauntlet_pods.find((p) => p.is_final)!;

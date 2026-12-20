@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireAdminAccess } from '@/lib/admin-access';
 import { getAdminClient } from '@/lib/supabase-admin';
-import { trySeedGauntlet } from '@/lib/gauntlet-engine';
+import { trySeedGauntlet, seedDriftMessage } from '@/lib/gauntlet-engine';
 import { parseRouteId } from '@/lib/util';
 import { accessDenied } from '@/lib/access-control';
 
@@ -38,12 +38,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     case 'already-seeded':
       return NextResponse.json({ error: 'This gauntlet is already seeded' }, { status: 409 });
     case 'drift':
-      return NextResponse.json(
-        {
-          error: `Roster has drifted since the bracket was built (it seats ${result.shapeSeedCount} qualifiers, planned for a different roster than the season's current ${result.currentCount} players). Replan it for the current roster (Settings in the admin gauntlet list), lock in a new bracket in the pod editor, or reset and rebuild it, instead of seeding.`,
-        },
-        { status: 409 },
-      );
+      return NextResponse.json({ error: seedDriftMessage(result) }, { status: 409 });
     case 'seeded':
       return NextResponse.json({ seed_bands: result.bands });
   }

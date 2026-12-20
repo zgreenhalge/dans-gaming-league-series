@@ -10,7 +10,7 @@ import { PlayoffsSettingsEditor } from './PlayoffsSettingsEditor';
 import { ADMIN_PRIMARY_BUTTON_CLS } from './buttonStyles';
 import ErrorText from '@/components/ErrorText';
 import { routeError } from '@/lib/util';
-import { defaultPlayoffsSettings, playoffsIssues, type PlayoffsPhase, type PlayoffsSettings } from '@/lib/playoffs-format';
+import { defaultPlayoffsSettings, pairingAndVeto, playoffsIssues, type PlayoffsPhase, type PlayoffsSettings } from '@/lib/playoffs-format';
 
 export interface GauntletRow {
   regularSeasonId: number;
@@ -31,11 +31,11 @@ type SeedBands = { byes: string[]; playing: string[]; relegated: string[] };
  *  for the current roster, else the standard gauntlet for that roster — keeping the pod pairing and
  *  pick/ban format of a bracket locked in from the pod editor. */
 function startingSettings(season: GauntletRow): PlayoffsSettings | null {
-  const { phase } = season;
-  if (phase?.shape !== 'custom' && phase && phase.fieldSize === season.rosterSize) return phase.settings;
-  const standard = defaultPlayoffsSettings(season.rosterSize);
-  if (!standard || phase?.shape !== 'custom') return standard;
-  return { ...standard, podPairing: phase.settings.podPairing, veto: phase.settings.veto };
+  const { phase, rosterSize } = season;
+  const standard = defaultPlayoffsSettings(rosterSize);
+  if (phase?.shape === 'custom') return standard && { ...standard, ...pairingAndVeto(phase.settings) };
+  if (phase?.fieldSize === rosterSize) return phase.settings;
+  return standard;
 }
 
 /** Edits an unseeded gauntlet's playoffs settings and replaces its bracket with the one they make

@@ -41,8 +41,9 @@ export interface PlayoffsRound {
 export type PodPairing = 'seed-advantage' | 'balanced';
 export const POD_PAIRINGS: readonly PodPairing[] = ['seed-advantage', 'balanced'];
 
-/** The standard gauntlet's pod pairing and pick/ban format. */
-const STANDARD_PAIRING_AND_VETO: Pick<PlayoffsSettings, 'podPairing' | 'veto'> = { podPairing: 'seed-advantage', veto: 'four-ban' };
+/** The standard gauntlet's pod pairing and pick/ban format — also what a gauntlet that stores no
+ *  playoffs phase plays. */
+export const STANDARD_PAIRING_AND_VETO: Pick<PlayoffsSettings, 'podPairing' | 'veto'> = { podPairing: 'seed-advantage', veto: 'four-ban' };
 
 export interface PlayoffsSettings {
   qualifiers: number;
@@ -178,6 +179,25 @@ export interface PlayoffsPhase {
   shape?: 'custom';
 }
 
+/** Whether a stored bracket no longer fits the regular season's field of `fieldSize` players, so it
+ * can't be seeded (`trySeedGauntlet()`). `seedCount` is how many seeds the bracket places.
+ * - Locked in from the pod editor: it seats the top seeds it places, so it fits any field that still
+ *   holds them.
+ * - Planned from settings: it fits only the field its phase was planned for.
+ * - No stored phase: it was built as the standard gauntlet, so it fits a field whose standard seats
+ *   as many seeds. */
+export function bracketDrifted(phase: PlayoffsPhase | null, fieldSize: number, seedCount: number): boolean {
+  if (phase?.shape === 'custom') return seedCount > fieldSize;
+  if (phase) return phase.fieldSize !== fieldSize;
+  return defaultPlayoffsSettings(fieldSize)?.qualifiers !== seedCount;
+}
+
+/** The settings every gauntlet's matches play by, whatever its bracket: its pod pairing and pick/ban
+ *  format, picked out of `from` — the part a bracket's replacement keeps or takes on. */
+export function pairingAndVeto(from: Pick<PlayoffsSettings, 'podPairing' | 'veto'>): Pick<PlayoffsSettings, 'podPairing' | 'veto'> {
+  return { podPairing: from.podPairing, veto: from.veto };
+}
+
 /** The phase a pod-editor bracket placing seeds 1-`qualifiers` is stored with. Its pick/ban format and
  * pod pairing come from `previous` (the gauntlet's stored settings), else the standard gauntlet's. */
 export function customPlayoffsPhase(
@@ -192,8 +212,7 @@ export function customPlayoffsPhase(
     settings: {
       qualifiers,
       rounds: [],
-      podPairing: (previous ?? STANDARD_PAIRING_AND_VETO).podPairing,
-      veto: (previous ?? STANDARD_PAIRING_AND_VETO).veto,
+      ...pairingAndVeto(previous ?? STANDARD_PAIRING_AND_VETO),
     },
   };
 }

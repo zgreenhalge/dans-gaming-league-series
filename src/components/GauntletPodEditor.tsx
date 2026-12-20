@@ -10,7 +10,6 @@ import {
   type DraftPod,
   type DraftSlot,
   type AdvanceRule,
-  capacityFor,
   emptyDraftPod,
   groupLabel,
   availableSeeds,
@@ -18,10 +17,11 @@ import {
   pruneInvalidReferences,
   placedSeeds,
   validateIntegrity,
-  validateComplete,
+  draftIssues,
   lockInIssues,
   draftToPreviewPods,
 } from '@/lib/gauntlet-draft';
+import { survivorsOf } from '@/lib/playoffs-format';
 import ErrorText from '@/components/ErrorText';
 import SectionLabel from './SectionLabel';
 import { routeError } from '@/lib/util';
@@ -88,13 +88,12 @@ export function GauntletPodEditor({ regularSeasonId, players, initialPods, mode 
 
   const playerBySeed = useMemo(() => new Map(players.map((p, i) => [i + 1, p])), [players]);
   const integrity = useMemo(() => validateIntegrity(pods), [pods]);
-  const complete = useMemo(() => validateComplete(pods), [pods]);
-  /** What still stops a save: the lock-in rules (`lockInIssues()`), or, for a repair, a complete and
-   *  consistent bracket. */
-  const saveIssues = useMemo(() => {
-    if (mode === 'lock-in') return lockInIssues(pods, players.length);
-    return [...(integrity.valid ? [] : integrity.errors), ...(complete.complete ? [] : complete.issues)];
-  }, [mode, pods, players.length, integrity, complete]);
+  /** What still stops a save: the lock-in rules (`lockInIssues()`), or, for a repair, a whole and
+   *  consistent bracket (`draftIssues()`). */
+  const saveIssues = useMemo(
+    () => (mode === 'lock-in' ? lockInIssues(pods, players.length) : draftIssues(pods)),
+    [mode, pods, players.length],
+  );
   const qualifiers = useMemo(() => placedSeeds(pods).length, [pods]);
   const previewPods = useMemo(() => draftToPreviewPods(pods, playerBySeed), [pods, playerBySeed]);
 
@@ -369,7 +368,7 @@ function PodCard({
   onSetFinal: (v: boolean) => void;
   onUpdateSlot: (slotIndex: number, slot: DraftSlot) => void;
 }) {
-  const capacity = capacityFor(pod.advance_rule);
+  const capacity = survivorsOf(pod.advance_rule);
 
   if (pod.materialized) {
     return (

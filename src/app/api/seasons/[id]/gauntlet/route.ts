@@ -125,8 +125,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
     return NextResponse.json({ error: result.reason }, { status: 400 });
   }
 
-  const pods = await getGauntletBracketShape(result.gauntletSeasonId);
-  return NextResponse.json({ shape: { qualifiers: result.qualifiers, games: result.games, rounds: result.rounds }, pods });
+  return NextResponse.json({ gauntletSeasonId: result.gauntletSeasonId });
 }
 
 /**
