@@ -515,7 +515,8 @@ locks the whole bracket in; it has two modes, chosen by whether the persisted br
   planned bracket uses, creating the paired gauntlet season when there is none. The draft must pass
   `lockInIssues()` (`gauntlet-draft.ts`) for the current roster: `validateIntegrity()` and
   `validateComplete()` (every slot filled, every advancement routed, the Final alone in the last
-  round), rounds numbered 1, 2, 3… with every advancement from an earlier round, and **the top Q seeds
+  round), rounds numbered 1, 2, 3… with every advancement from an earlier round (a seed itself can
+  enter in any round, straight into the Final included), and **the top Q seeds
   qualify** — the seeds it places are exactly 1–Q, Q no more than the roster; everyone below sits out.
   Seed slots are written as seed numbers only (`player_id` null), and the phase is stored as a custom
   shape (`customPlayoffsPhase()`: `shape: 'custom'`, `qualifiers` Q, no `rounds`, and the gauntlet's

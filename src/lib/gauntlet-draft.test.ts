@@ -594,6 +594,16 @@ test('lockInIssues: a complete bracket placing the top seeds is accepted', () =>
   assert.deepEqual(lockInIssues(fivePlayerBracket(), 9), [], 'the top 5 of a larger field qualify');
 });
 
+test('lockInIssues: seeds can enter in any round, straight into the Final included', () => {
+  // Seeds 4-7 play round 1; seed 3 joins its single survivor in round 2; seeds 1, 2 and 8 wait in the Final.
+  const pods: DraftPod[] = [
+    draftPod({ key: 'r1', round_number: 1, advance_rule: 'wildcard', slots: seeds(4, 5, 6, 7) }),
+    draftPod({ key: 'r2', round_number: 2, advance_rule: 'single', slots: [...seeds(3), ...from('r1', 0, 1, 2)] }),
+    draftPod({ key: 'f', round_number: 3, is_final: true, advance_rule: 'single', slots: [...seeds(1, 2, 8), ...from('r2', 0)] }),
+  ];
+  assert.deepEqual(lockInIssues(pods, 8), []);
+});
+
 test('lockInIssues: skipping a seed is refused, naming the missing ones', () => {
   const pods = fivePlayerBracket();
   pods[0] = { ...pods[0], slots: seeds(2, 3, 4, 7) };
@@ -620,7 +630,7 @@ test('lockInIssues: a skipped round and an advancement from a later round are bo
     draftPod({ key: 'r1', round_number: 1, advance_rule: 'single', slots: [...seeds(1, 2, 3), ...from('r1b', 0)] }),
     draftPod({ key: 'r1b', round_number: 1, pod_index: 1, advance_rule: 'single', slots: [...seeds(4, 5, 6), ...from('r1', 0)] }),
   ];
-  assert.ok(lockInIssues(backwards, 6).includes('A pod can only take players advancing from an earlier round.'));
+  assert.ok(lockInIssues(backwards, 6).includes('A slot can only take a survivor of a pod in an earlier round.'));
 });
 
 test('draftToPreviewPods: an unsaved pod gets a negative synthetic id; a persisted pod keeps its real id', () => {

@@ -474,7 +474,8 @@ export function validateComplete(pods: DraftPod[]): CompleteResult {
 
 /** Why a draft can't be locked in as a gauntlet's whole bracket, for a regular season of `rosterSize`
  * players; empty when it can. Beyond `validateIntegrity()` and `validateComplete()`:
- * - rounds run 1, 2, 3… with none skipped, and every advancement comes from an earlier round;
+ * - rounds run 1, 2, 3… with none skipped, and every advancement comes from an earlier round — a
+ *   seed itself can enter in any round, the Final included, so top seeds can bye past early rounds;
  * - the seeds placed are the top Q of the standings (1-Q, none skipped), the "top N qualify" rule
  *   seeding relies on (`trySeedGauntlet()`), and Q is no more than the roster. */
 export function lockInIssues(pods: DraftPod[], rosterSize: number): string[] {
@@ -493,7 +494,7 @@ export function lockInIssues(pods: DraftPod[], rosterSize: number): string[] {
       return source != null && source.round_number >= pod.round_number;
     }),
   );
-  if (backwards) issues.push('A pod can only take players advancing from an earlier round.');
+  if (backwards) issues.push("A slot can only take a survivor of a pod in an earlier round.");
 
   const seeds = placedSeeds(pods);
   const qualifiers = seeds.length;
