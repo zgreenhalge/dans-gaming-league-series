@@ -3,7 +3,7 @@ import { requireAdminAccess } from '@/lib/admin-access';
 import { getAdminClient } from '@/lib/supabase-admin';
 import { getSeason, getLinkedGauntlet, getGauntletRounds, getGauntletBracketShape } from '@/lib/queries';
 import { isDateOnly, isPlayedScore, parseRouteId } from '@/lib/util';
-import { tryBuildGauntletShape, tryReplaceGauntletSettings, deleteGauntletSeason } from '@/lib/gauntlet-engine';
+import { tryBuildGauntletShape, tryReplaceGauntletSettings, tryReplacePairingAndVeto, deleteGauntletSeason } from '@/lib/gauntlet-engine';
 import { isPlayoffsSettings } from '@/lib/playoffs-format';
 import { accessDenied } from '@/lib/access-control';
 
@@ -78,8 +78,10 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
 /**
  * Replaces an unseeded gauntlet bracket with one planned from the body's `settings`
  * (`PlayoffsSettings`) for the regular season's current roster, storing the settings with it in one
- * write (`tryReplaceGauntletSettings()`). Refused with 409 once the bracket is seeded: from then on
- * its shape changes only through the pod editor.
+ * write (`tryReplaceGauntletSettings()`). With `keepShape: true` it keeps the bracket and stores only
+ * the settings' pod pairing and pick/ban format (`tryReplacePairingAndVeto()`) — the change a bracket
+ * locked in from the pod editor takes. Refused with 409 once the bracket is seeded: from then on its
+ * shape changes only through the pod editor's repair.
  */
 export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const access = await requireAdminAccess();
@@ -102,9 +104,13 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
     return NextResponse.json({ error: 'Regular season not found' }, { status: 404 });
   }
 
+  const keepShape = (body as { keepShape?: unknown }).keepShape === true;
+
   let result;
   try {
-    result = await tryReplaceGauntletSettings(getAdminClient(), regularSeasonId, settings);
+    result = keepShape
+      ? await tryReplacePairingAndVeto(getAdminClient(), regularSeasonId, settings)
+      : await tryReplaceGauntletSettings(getAdminClient(), regularSeasonId, settings);
   } catch (err) {
     return NextResponse.json({ error: (err as Error).message }, { status: 500 });
   }
@@ -113,7 +119,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
     return NextResponse.json({ error: 'This season has no gauntlet yet' }, { status: 404 });
   }
   if (result.status === 'seeded') {
-    return NextResponse.json({ error: 'The gauntlet is already seeded — change its bracket in the pod editor' }, { status: 409 });
+    return NextResponse.json({ error: 'The gauntlet is already seeded — repair its bracket in the pod editor' }, { status: 409 });
   }
   if (result.status === 'not-eligible') {
     return NextResponse.json({ error: result.reason }, { status: 400 });

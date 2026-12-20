@@ -97,6 +97,22 @@ async function main() {
     assert.deepEqual(gauntletOf(db)!.format_settings, { kind: 'playoffs', fieldSize: 8, settings: CUSTOM });
   });
 
+  await test('PUT — keepShape keeps the bracket and stores only the pairing and pick/ban (200)', async () => {
+    const db = installFixture();
+    await post({});
+    const podIds = db.gauntlet_pods.map((p) => p.id);
+    const before = gauntletOf(db)!.format_settings as { settings: PlayoffsSettings };
+
+    const res = await put(ADMIN_ID, { settings: CUSTOM, keepShape: true });
+    assert.equal(res.status, 200);
+    assert.deepEqual(db.gauntlet_pods.map((p) => p.id), podIds);
+    assert.deepEqual(gauntletOf(db)!.format_settings, {
+      kind: 'playoffs',
+      fieldSize: 8,
+      settings: { ...before.settings, podPairing: CUSTOM.podPairing, veto: CUSTOM.veto },
+    });
+  });
+
   await test('PUT — settings the field can\'t play are rejected (400)', async () => {
     const db = installFixture();
     await post({});

@@ -28,14 +28,20 @@ export interface GauntletRow {
 type SeedBands = { byes: string[]; playing: string[]; relegated: string[] };
 
 /** The settings an unseeded gauntlet's editor starts from: its stored ones while they were planned
- *  for the current roster, else the standard gauntlet for that roster. */
+ *  for the current roster, else the standard gauntlet for that roster — keeping the pod pairing and
+ *  pick/ban format of a bracket locked in from the pod editor. */
 function startingSettings(season: GauntletRow): PlayoffsSettings | null {
-  if (season.phase && season.phase.fieldSize === season.rosterSize) return season.phase.settings;
-  return defaultPlayoffsSettings(season.rosterSize);
+  const { phase } = season;
+  if (phase?.shape !== 'custom' && phase && phase.fieldSize === season.rosterSize) return phase.settings;
+  const standard = defaultPlayoffsSettings(season.rosterSize);
+  if (!standard || phase?.shape !== 'custom') return standard;
+  return { ...standard, podPairing: phase.settings.podPairing, veto: phase.settings.veto };
 }
 
 /** Edits an unseeded gauntlet's playoffs settings and replaces its bracket with the one they make
- *  (`PUT /api/seasons/[id]/gauntlet`). */
+ *  (`PUT /api/seasons/[id]/gauntlet`). A bracket locked in from the pod editor can instead keep its
+ *  pods and take only the new pod pairing and pick/ban format (`keepShape`); replacing it needs a
+ *  confirmation, since it discards the hand-built bracket. */
 function GauntletSettingsPanel({ season, onClose }: { season: GauntletRow; onClose: () => void }) {
   const router = useRouter();
   const initial = startingSettings(season);
@@ -44,14 +50,16 @@ function GauntletSettingsPanel({ season, onClose }: { season: GauntletRow; onClo
   if (!settings) {
     return <ErrorText error={`No gauntlet can be planned for ${season.rosterSize} players.`} className="mt-3" />;
   }
-  const drifted = season.phase != null && season.phase.fieldSize !== season.rosterSize;
+  const custom = season.phase?.shape === 'custom';
+  const drifted = !custom && season.phase != null && season.phase.fieldSize !== season.rosterSize;
+  const replaceBlocked = playoffsIssues(season.rosterSize, settings).length > 0;
 
-  function save() {
+  function save(keepShape: boolean) {
     return run(async () => {
       const res = await fetch(`/api/seasons/${season.regularSeasonId}/gauntlet`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ settings }),
+        body: JSON.stringify(keepShape ? { settings, keepShape } : { settings }),
       });
       if (!res.ok) throw new Error(await routeError(res, 'Failed to save the playoffs settings.'));
       onClose();
@@ -67,17 +75,46 @@ function GauntletSettingsPanel({ season, onClose }: { season: GauntletRow; onClo
           standard settings for {season.rosterSize}. Saving replans the bracket for the current roster.
         </div>
       )}
+      {custom && (
+        <div className="font-mono text-[11px] text-[var(--color-accent-amber-fg)]">
+          This bracket was locked in from the pod editor (top {season.phase!.settings.qualifiers} qualify). Saving pick/ban
+          and pairing keeps it; replacing it plans a new bracket from these settings and discards the hand-built one.
+        </div>
+      )}
       <PlayoffsSettingsEditor fieldSize={season.rosterSize} settings={settings} onChange={setSettings} />
       <ErrorText error={error} size={12} />
-      <div className="flex gap-3">
-        <button
-          type="button"
-          onClick={save}
-          disabled={busy || playoffsIssues(season.rosterSize, settings).length > 0}
-          className={`${ADMIN_PRIMARY_BUTTON_CLS} disabled:opacity-40`}
-        >
-          {busy ? 'Saving…' : 'Save & Replace Bracket'}
-        </button>
+      <div className="flex items-center gap-3 flex-wrap">
+        {custom ? (
+          <>
+            <button
+              type="button"
+              onClick={() => save(true)}
+              disabled={busy}
+              className={`${ADMIN_PRIMARY_BUTTON_CLS} disabled:opacity-40`}
+            >
+              {busy ? 'Saving…' : 'Save Pick/Ban & Pairing'}
+            </button>
+            {!replaceBlocked && (
+              <ArmedConfirmButton
+                onConfirm={() => save(false)}
+                busy={busy}
+                triggerLabel="Replace Bracket from Settings"
+                confirmLabel="Discard the hand-built bracket"
+                busyLabel="Replacing…"
+                variant="danger"
+              />
+            )}
+          </>
+        ) : (
+          <button
+            type="button"
+            onClick={() => save(false)}
+            disabled={busy || replaceBlocked}
+            className={`${ADMIN_PRIMARY_BUTTON_CLS} disabled:opacity-40`}
+          >
+            {busy ? 'Saving…' : 'Save & Replace Bracket'}
+          </button>
+        )}
         <button
           type="button"
           onClick={onClose}
@@ -261,10 +298,10 @@ function GauntletLifecycleRow({ season }: { season: GauntletRow }) {
   );
 }
 
-/** Lists active seasons that already have a gauntlet (automated or manual), with per-row actions
- * for wherever it is in its lifecycle: unseeded automated shapes can be seeded (from the regular
- * season's current leaderboard) or reset; manual gauntlets link back to the manual builder instead
- * of seeding; once any match has been scored, only a force reset is available. */
+/** Lists active seasons that already have a gauntlet, with per-row actions for wherever it is in its
+ * lifecycle: an unseeded bracket (planned from settings or locked in from the pod editor) can have
+ * its settings changed, be seeded (from the regular season's current leaderboard) or be reset; every
+ * row links to the pod editor; once any match has been scored, only a force reset is available. */
 export function GauntletLifecycleList({ seasons }: { seasons: GauntletRow[] }) {
   return (
     <div className="border border-[var(--color-border-primary)] bg-[var(--color-bg-primary)]">
