@@ -35,30 +35,30 @@ export async function loadMapImageAsDataUri(path: string): Promise<string | null
   }
 }
 
-let fontCache: { geist: ArrayBuffer; jetbrains: ArrayBuffer; geistBold: ArrayBuffer } | null = null;
+let fontCache: { sans: ArrayBuffer; mono: ArrayBuffer; sansBold: ArrayBuffer } | null = null;
 
 export async function loadFonts() {
   if (fontCache) return fontCache;
 
-  const [geist, geistBold, jetbrains] = await Promise.all([
+  const [sans, sansBold, mono] = await Promise.all([
     readFile(join(process.cwd(), 'src/assets/Geist-Regular.ttf')),
     readFile(join(process.cwd(), 'src/assets/Geist-SemiBold.ttf')),
     readFile(join(process.cwd(), 'src/assets/JetBrainsMono-Medium.ttf')),
   ]);
 
   fontCache = {
-    geist: geist.buffer.slice(geist.byteOffset, geist.byteOffset + geist.byteLength),
-    geistBold: geistBold.buffer.slice(geistBold.byteOffset, geistBold.byteOffset + geistBold.byteLength),
-    jetbrains: jetbrains.buffer.slice(jetbrains.byteOffset, jetbrains.byteOffset + jetbrains.byteLength),
+    sans: sans.buffer.slice(sans.byteOffset, sans.byteOffset + sans.byteLength),
+    sansBold: sansBold.buffer.slice(sansBold.byteOffset, sansBold.byteOffset + sansBold.byteLength),
+    mono: mono.buffer.slice(mono.byteOffset, mono.byteOffset + mono.byteLength),
   };
   return fontCache;
 }
 
 export function fontConfig(fonts: Awaited<ReturnType<typeof loadFonts>>) {
   return [
-    { name: 'Geist', data: fonts.geist, style: 'normal' as const, weight: 400 as const },
-    { name: 'Geist', data: fonts.geistBold, style: 'normal' as const, weight: 600 as const },
-    { name: 'JetBrains Mono', data: fonts.jetbrains, style: 'normal' as const, weight: 500 as const },
+    { name: 'Geist', data: fonts.sans, style: 'normal' as const, weight: 400 as const },
+    { name: 'Geist', data: fonts.sansBold, style: 'normal' as const, weight: 600 as const },
+    { name: 'JetBrains Mono', data: fonts.mono, style: 'normal' as const, weight: 500 as const },
   ];
 }
 
