@@ -43,7 +43,6 @@ import { SeasonFeedbackTabs } from '@/components/SeasonFeedbackTabs';
 import { buildSurveyTab, buildSuperlativesTab } from '@/components/feedbackTabs';
 import { authOptions } from '@/lib/authOptions';
 import { stageCount, storedFormat } from '@/lib/season-format';
-import { seasonVetoFormat } from '@/lib/veto';
 import { seasonTitle, weekWindow, matchTitle, extractSeasonNumber, parseRouteId } from '@/lib/util';
 import { buildSeasonJsonLd } from '@/lib/seo/structured-data';
 import { JsonLd } from '@/components/JsonLd';
@@ -197,12 +196,12 @@ export default async function SeasonPage({
             <UrlStateProvider>
               <SeasonTabView
                 kind="gauntlet"
-                vetoFormat={seasonVetoFormat(season)}
                 seasonId={seasonId}
                 rounds={rounds}
                 bracketShape={bracketShape}
                 leaderboard={leaderboard}
                 seasonStatus={season.status}
+                vetoFormat={season.veto_format}
                 currentPlayerId={currentPlayerId}
                 h2hData={h2hData}
                 ehogRatings={ehogRatings}
@@ -363,13 +362,13 @@ export default async function SeasonPage({
                 mapPool={season.map_pool}
                 gauntletBracketShape={gauntletBracketShape}
                 gauntletStatus={linkedGauntlet.status}
+                vetoFormat={season.veto_format}
+                gauntletVetoFormat={linkedGauntlet.veto_format}
                 gauntletStarted={gauntletSeasonProgress.started}
                 currentPlayerId={currentPlayerId}
                 isAdmin={isAdmin}
                 regularSeasonId={season.id}
                 gauntletSeasonId={linkedGauntlet.id}
-                regularVetoFormat={seasonVetoFormat(season)}
-                gauntletVetoFormat={seasonVetoFormat(linkedGauntlet)}
                 seasonNumber={seasonNumber}
                 initialView={initialView}
                 initialLightData={initialLightData}
@@ -380,12 +379,12 @@ export default async function SeasonPage({
               <SeasonFeedbackTabs feedbackTabs={feedbackTabs}>
                 <SeasonTabView
                   kind="regular"
-                  vetoFormat={seasonVetoFormat(season)}
                   seasonId={season.id}
                   leaderboard={leaderboard}
                   schedule={initialLightData.data.schedule}
                   seasonStartDate={season.start_date}
                   seasonStatus={season.status}
+                  vetoFormat={season.veto_format}
                   mapPool={season.map_pool}
                   currentPlayerId={currentPlayerId}
                   h2hData={initialLightData.data.h2hData}

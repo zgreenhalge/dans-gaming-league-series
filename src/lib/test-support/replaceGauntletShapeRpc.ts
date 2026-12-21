@@ -1,6 +1,6 @@
 /**
  * A test-local fake for the `replace_gauntlet_shape` Postgres RPC
- * (supabase/migrations/20261223120000_replace_gauntlet_shape.sql) — see fakeSupabase.ts's header
+ * (supabase/migrations/20261224120000_replace_gauntlet_shape.sql) — see fakeSupabase.ts's header
  * on why `.rpc()` needs a per-name fake. Shared by every test that builds or replaces a gauntlet's
  * bracket shape (`tryBuildGauntletShape()`, `tryReplaceGauntletSettings()`, `lockInCustomBracket()` in
  * `gauntlet-engine.ts`).
@@ -19,8 +19,8 @@ type RpcPod = {
 };
 
 /** Mirrors the real function: refuses a non-gauntlet season (`'not-gauntlet'`) or a seeded bracket
- *  (`'seeded'`), otherwise replaces the season's pods and slots and its `format_settings` — or, for
- *  null pods, its `format_settings` alone. */
+ *  (`'seeded'`), otherwise replaces the season's pods and slots and its phase — or, for null pods, its
+ *  phase alone. Storing the phase sets `format_settings`, and `veto_format` to the phase's `veto`. */
 export function makeReplaceGauntletShapeRpc(): RpcHandler {
   return (args, db: FakeDb) => {
     const seasonId = args.p_season_id as number;
@@ -34,14 +34,19 @@ export function makeReplaceGauntletShapeRpc(): RpcHandler {
       pods.some((p) => p.season_id === seasonId && (p.match1_id != null || p.week_id != null)) ||
       slots.some((s) => seasonPodIds.has(s.pod_id as number) && s.player_id != null);
     if (seeded) return 'seeded';
-    if (args.p_pods == null) {
+    const veto = (args.p_phase as { settings?: { veto?: string } } | null)?.settings?.veto;
+    const storePhase = () => {
       season.format_settings = args.p_phase;
+      if (veto != null) season.veto_format = veto;
+    };
+    if (args.p_pods == null) {
+      storePhase();
       return 'replaced';
     }
 
     db.gauntlet_pod_slots = slots.filter((s) => !seasonPodIds.has(s.pod_id as number));
     db.gauntlet_pods = pods.filter((p) => p.season_id !== seasonId);
-    season.format_settings = args.p_phase;
+    storePhase();
 
     const nextId = (rows: Row[]) => 1 + Math.max(0, ...rows.map((r) => r.id as number));
     const idByKey = new Map<string, number>();

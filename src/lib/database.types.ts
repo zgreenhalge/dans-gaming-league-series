@@ -1598,6 +1598,7 @@ export type Database = {
           start_date: string | null
           status: Database["public"]["Enums"]["season_status_type"]
           target_win_rounds: number
+          veto_format: string
         }
         Insert: {
           buy_in_amount?: number | null
@@ -1611,6 +1612,7 @@ export type Database = {
           start_date?: string | null
           status?: Database["public"]["Enums"]["season_status_type"]
           target_win_rounds?: number
+          veto_format?: string
         }
         Update: {
           buy_in_amount?: number | null
@@ -1624,6 +1626,7 @@ export type Database = {
           start_date?: string | null
           status?: Database["public"]["Enums"]["season_status_type"]
           target_win_rounds?: number
+          veto_format?: string
         }
         Relationships: []
       }

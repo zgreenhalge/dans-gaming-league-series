@@ -59,7 +59,7 @@ function post(body: unknown) {
 const CUSTOM: PlayoffsSettings = {
   qualifiers: 8,
   podPairing: 'balanced',
-  veto: 'pick-ban',
+  veto: 'regular',
   rounds: [{ pods: ['single', 'wildcard'], seating: 'snake' }],
 };
 

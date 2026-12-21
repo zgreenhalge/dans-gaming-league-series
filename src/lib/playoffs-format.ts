@@ -18,14 +18,15 @@
  * - `podPairing` — how a pod's four players split into its two games' teams (`PodPairing`):
  *   `seed-advantage` (the best seed partners the second seed, then the third) or `balanced` (the
  *   schedule engine picks the two splits with the most even games, `pod-games.ts`).
- * - `veto` — the pick/ban format of every match in the gauntlet (`VetoFormat`, `veto-format.ts`).
+ * - `veto` — the pick/ban format of every match in the gauntlet: a `VETO_FORMATS` name (`veto.ts`),
+ *   which `replace_gauntlet_shape()` also stores in the gauntlet's `seasons.veto_format`.
  *
  * `defaultPlayoffsSettings()` gives the standard gauntlet for a field size: the shapes listed in
  * docs/architecture.md's gauntlet table, which `buildGauntletBracket()` builds.
  */
 
 import { draftDivisions, type DealOrder } from './draft-order';
-import { VETO_FORMATS, type VetoFormat } from './veto-format';
+import { isVetoFormatName, type VetoFormatName } from './veto';
 import type { AdvanceRule, BracketPlan, PodPlan, PodSlotPlan } from './gauntlet-bracket';
 
 /** How a round's seated players are dealt into its pods — the `draftDivisions()` orders. */
@@ -43,14 +44,14 @@ export const POD_PAIRINGS: readonly PodPairing[] = ['seed-advantage', 'balanced'
 
 /** The standard gauntlet's pod pairing and pick/ban format — also what a gauntlet that stores no
  *  playoffs phase plays. */
-export const STANDARD_PAIRING_AND_VETO: Pick<PlayoffsSettings, 'podPairing' | 'veto'> = { podPairing: 'seed-advantage', veto: 'four-ban' };
+export const STANDARD_PAIRING_AND_VETO: Pick<PlayoffsSettings, 'podPairing' | 'veto'> = { podPairing: 'seed-advantage', veto: 'gauntlet' };
 
 export interface PlayoffsSettings {
   qualifiers: number;
   /** The rounds before the final, round 1 first. */
   rounds: PlayoffsRound[];
   podPairing: PodPairing;
-  veto: VetoFormat;
+  veto: VetoFormatName;
 }
 
 /** The field sizes the standard gauntlet has a shape for. */
@@ -80,7 +81,7 @@ function round(pods: AdvanceRule[], seating: PlayoffsSeating): PlayoffsRound {
  *   and the two survivors.
  * - 13-19: thirteen qualify; three single pods snaked over seeds 2-13, and seed 1 rests to the final.
  * - 20: sixteen qualify; four single pods snaked over seeds 1-16.
- * Every standard gauntlet is four-ban. */
+ * Every standard gauntlet plays the `gauntlet` pick/ban format. */
 export function defaultPlayoffsSettings(fieldSize: number): PlayoffsSettings | null {
   const settings = (qualifiers: number, rounds: PlayoffsRound[]): PlayoffsSettings => ({ qualifiers, rounds, ...STANDARD_PAIRING_AND_VETO });
   if (!Number.isInteger(fieldSize) || fieldSize < PLAYOFFS_MIN_FIELD || fieldSize > PLAYOFFS_MAX_FIELD) return null;
@@ -227,7 +228,7 @@ export function isPlayoffsSettings(value: unknown): value is PlayoffsSettings {
   return (
     Number.isInteger(s.qualifiers) &&
     POD_PAIRINGS.includes(s.podPairing as PodPairing) &&
-    VETO_FORMATS.includes(s.veto as VetoFormat) &&
+    isVetoFormatName(s.veto) &&
     Array.isArray(s.rounds) &&
     s.rounds.every((r: unknown) => {
       if (typeof r !== 'object' || r === null) return false;

@@ -4,7 +4,7 @@
 // route reports it, and every write throws `MatchNotFoundError` when no match has the id.
 
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { VETO_FIELDS, VETO_STEPS, fourBanPick, type VetoFields } from './veto';
+import { VETO_FIELDS, vetoAutoPick, vetoBanFields, type VetoFields, type VetoFormat } from './veto';
 
 /** Thrown by every writer here when no match has the id. A route answers it with a 404. */
 export class MatchNotFoundError extends Error {
@@ -56,14 +56,21 @@ export async function setVetoFields(
   throw new VetoStepChangedError();
 }
 
-/** Sets a four-ban match's `shirts_pick` to the map its four bans leave, when they leave one, and returns
- *  the pick/ban fields as they then stand. `row` is the pick/ban row the bans are read from (the one
- *  `setVetoFields()` returned). The pick is written against those bans: if one changed meanwhile, that
- *  change's own request derives the pick, and this returns the row as it now stands. */
-export async function setFourBanPick(db: SupabaseClient, matchId: number, row: VetoFields, mapPool: string[]): Promise<VetoFields> {
-  const pick = fourBanPick(row, mapPool);
+/** For an auto-pick format, sets the match's `shirts_pick` to the map its bans leave, when they leave
+ *  one (`vetoAutoPick()`), and returns the pick/ban fields as they then stand. `row` is the pick/ban row
+ *  the bans are read from (the one `setVetoFields()` returned). The pick is written against those bans:
+ *  if one changed meanwhile, that change's own request derives the pick, and this returns the row as it
+ *  now stands. A format without auto-pick returns `row` unchanged. */
+export async function setAutoPick(
+  db: SupabaseClient,
+  matchId: number,
+  row: VetoFields,
+  format: VetoFormat,
+  mapPool: string[],
+): Promise<VetoFields> {
+  const pick = vetoAutoPick(row, format, mapPool);
   if (pick === null || pick === row.shirts_pick) return row;
-  const bans = Object.fromEntries(VETO_STEPS['four-ban'].map((f) => [f, row[f]]));
+  const bans = Object.fromEntries(vetoBanFields(format).map((f) => [f, row[f]]));
   try {
     return await setVetoFields(db, matchId, { shirts_pick: pick }, bans);
   } catch (err) {

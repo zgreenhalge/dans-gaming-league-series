@@ -9,40 +9,11 @@ import { useMapLookup } from './MapContext';
 import { SIDE_ICON } from './icons/SideIcons';
 import type { Match } from '@/lib/types';
 import ErrorText from '@/components/ErrorText';
-import { effectivePickedMap, VETO_STEPS, type VetoFormat } from '@/lib/veto';
+import { VETO_FIELDS, effectivePickedMap, vetoFormat, vetoStep, type VetoField, type VetoStep } from '@/lib/veto';
 import { routeError } from '@/lib/util';
 
-// Each step's tile label and kind; `VETO_STEPS` (`veto.ts`) gives the steps of the match's format, in
-// play order.
-const STEP_META = {
-  shirts_ban: { label: 'Shirts ban', type: 'ban' },
-  shirts_ban2: { label: 'Shirts ban', type: 'ban' },
-  skins_ban1: { label: 'Skins ban', type: 'ban' },
-  skins_ban2: { label: 'Skins ban', type: 'ban' },
-  shirts_pick: { label: 'Shirts pick', type: 'pick' },
-  skins_starting_side: { label: 'Skins start', type: 'side' },
-} as const;
-
-type StepField =
-  | 'shirts_ban'
-  | 'shirts_ban2'
-  | 'skins_ban1'
-  | 'skins_ban2'
-  | 'shirts_pick'
-  | 'skins_starting_side';
-
-// Every veto slot — used by the admin "Clear all" to wipe the pick-ban regardless of format.
-const ALL_VETO_FIELDS: StepField[] = [
-  'shirts_ban',
-  'shirts_ban2',
-  'skins_ban1',
-  'skins_ban2',
-  'shirts_pick',
-  'skins_starting_side',
-];
-
-function getFieldValue(match: Match, field: StepField): string | null {
-  return match[field as keyof Match] as string | null;
+function getFieldValue(match: Match, field: VetoField): string | null {
+  return match[field];
 }
 
 function usedMaps(match: Match): string[] {
@@ -59,19 +30,20 @@ interface Props {
   match: Match;
   mapPool: string[] | null;
   canVeto: boolean;
-  format: VetoFormat;
+  /** The season's pick/ban format (`seasons.veto_format`, a `VETO_FORMATS` name). */
+  vetoFormatName: string;
   playerFaction: 'SHIRTS' | 'SKINS' | null;
   isAdmin: boolean;
 }
 
-export default function VetoSequence({ match, mapPool, canVeto, format, playerFaction, isAdmin }: Props) {
+export default function VetoSequence({ match, mapPool, canVeto, vetoFormatName, playerFaction, isAdmin }: Props) {
   const router = useRouter();
   const mapLookup = useMapLookup();
   const [isPending, startTransition] = useTransition();
-  const [activeField, setActiveField] = useState<StepField | null>(null);
+  const [activeField, setActiveField] = useState<VetoField | null>(null);
   const [error, setError] = useState<string | null>(null);
   // Optimistic values: applied immediately on submit, cleared when server confirms via match prop update
-  const [optimisticFields, setOptimisticFields] = useState<Map<StepField, string | null>>(new Map());
+  const [optimisticFields, setOptimisticFields] = useState<Map<VetoField, string | null>>(new Map());
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -82,7 +54,8 @@ export default function VetoSequence({ match, mapPool, canVeto, format, playerFa
     router.refresh(),
   );
 
-  const steps = VETO_STEPS[format].map((field) => ({ field, ...STEP_META[field] }));
+  const format = vetoFormat(vetoFormatName);
+  const { steps } = format;
 
   const side = match.skins_starting_side;
   const sideCls =
@@ -100,60 +73,55 @@ export default function VetoSequence({ match, mapPool, canVeto, format, playerFa
   const nextCls =
     'bg-[var(--color-bg-secondary)] border border-[var(--color-accent-amber-pickborder)] [&_.lbl]:text-[var(--color-accent-amber-fg)] [&_.val]:text-[var(--color-text-secondary)]';
 
-  function displayValue(field: StepField): string | null {
+  function displayValue(field: VetoField): string | null {
     return optimisticFields.has(field) ? optimisticFields.get(field)! : getFieldValue(match, field);
   }
 
-  // For pick-ban: the first unfilled step in sequence order (excluding optimistically submitted fields)
-  const sequenceNextField = steps.find((s) => {
-    const f = s.field as StepField;
-    return displayValue(f) === null;
-  })?.field as StepField | undefined;
+  // For a sequential format: the first unfilled step in order (excluding optimistically submitted fields)
+  const sequenceNextField = steps.find((s) => displayValue(s.field) === null)?.field;
 
-  function isMyFaction(field: StepField): boolean {
+  function isMyFaction(field: VetoField): boolean {
     if (!playerFaction) return false;
-    const fieldFaction = field.startsWith('shirts_') ? 'SHIRTS' : 'SKINS';
-    return fieldFaction === playerFaction;
+    return vetoStep(format, field)?.faction === playerFaction;
   }
 
-  // Whether the viewer could fill this still-empty field. Four-ban bans are simultaneous and shared
-  // per faction — either player (or admin) may fill any of their faction's open slots, in any order,
-  // right up until the 4th ban locks in the map left; a pick-ban is strictly sequential, one
-  // team-wide slot at a time.
-  function isFillable(field: StepField): boolean {
+  // Whether the viewer could fill this still-empty field. In an `open` format either player on a faction
+  // (or an admin) may fill any of their faction's open steps, in any order; a `sequential` one is filled
+  // one team-wide step at a time.
+  function isFillable(field: VetoField): boolean {
     if (!canVeto || displayValue(field) !== null) return false;
-    if (format === 'pick-ban' && field !== sequenceNextField) return false;
+    if (format.order === 'sequential' && field !== sequenceNextField) return false;
     return isAdmin || isMyFaction(field);
   }
 
   // Whether this still-empty field is "yours" specifically, independent of admin status — drives the
   // "YOUR BAN/PICK/SIDE" hint, so an admin who is *also* in the match still sees it on their own slot.
-  function isYourTurn(field: StepField): boolean {
+  function isYourTurn(field: VetoField): boolean {
     return isFillable(field) && isMyFaction(field);
   }
 
   // Whether a filled tile can be corrected by the current user
-  function isOverwritable(field: StepField): boolean {
+  function isOverwritable(field: VetoField): boolean {
     if (!canVeto) return false;
     if (optimisticFields.has(field)) return false;
     return isAdmin || isMyFaction(field);
   }
 
-  function tileCls(step: { field: string; type: string }, val: string | null, isNext: boolean) {
-    const clickable = isNext || (val !== null && isOverwritable(step.field as StepField));
+  function tileCls(step: VetoStep, val: string | null, isNext: boolean) {
+    const clickable = isNext || (val !== null && isOverwritable(step.field));
     if (val !== null) {
-      if (step.type === 'side') return `${sideCls}${clickable ? ' cursor-pointer' : ''}`;
-      if (step.type === 'pick') return `${pickCls}${clickable ? ' cursor-pointer' : ''}`;
+      if (step.kind === 'side') return `${sideCls}${clickable ? ' cursor-pointer' : ''}`;
+      if (step.kind === 'pick') return `${pickCls}${clickable ? ' cursor-pointer' : ''}`;
       return `${lockedBanCls}${clickable ? ' cursor-pointer' : ''}`;
     }
     if (isNext) return `${nextCls} cursor-pointer`;
     return pendingCls;
   }
 
-  // Four-ban: show the map the bans leave
-  const autoPickedMap = format === 'four-ban' ? effectivePickedMap(match) : null;
+  // An auto-pick format shows the map its bans leave as a tile of its own
+  const autoPickedMap = format.autoPick ? effectivePickedMap(match) : null;
 
-  async function submitVeto(field: StepField, value: string | null) {
+  async function submitVeto(field: VetoField, value: string | null) {
     setError(null);
     setActiveField(null);
     // Apply optimistically so the tile updates immediately before the server round-trip
@@ -173,14 +141,14 @@ export default function VetoSequence({ match, mapPool, canVeto, format, playerFa
     });
   }
 
-  function clearVeto(e: React.MouseEvent, field: StepField) {
+  function clearVeto(e: React.MouseEvent, field: VetoField) {
     e.stopPropagation();
     submitVeto(field, null);
   }
 
   // Admin-only: clear every set veto slot in one go. Clearing is order-independent (the route just
   // nulls each field), so we fire them together and optimistically blank them all first.
-  const setFields = ALL_VETO_FIELDS.filter((f) => displayValue(f) !== null);
+  const setFields = VETO_FIELDS.filter((f) => displayValue(f) !== null);
   function clearAll() {
     if (setFields.length === 0) return;
     setError(null);
@@ -207,7 +175,7 @@ export default function VetoSequence({ match, mapPool, canVeto, format, playerFa
     });
   }
 
-  function handleTileClick(field: StepField) {
+  function handleTileClick(field: VetoField) {
     const val = displayValue(field);
     const canClick = isFillable(field) || (val !== null && isOverwritable(field));
     if (!canClick) return;
@@ -226,10 +194,10 @@ export default function VetoSequence({ match, mapPool, canVeto, format, playerFa
       <div className="border border-[var(--color-border-primary)] bg-[var(--color-bg-primary)]">
         <div className="flex items-stretch gap-1 flex-wrap p-3">
           {steps.map((s, i) => {
-            const val = displayValue(s.field as StepField);
-            const isNext = isFillable(s.field as StepField);
+            const val = displayValue(s.field);
+            const isNext = isFillable(s.field);
             const isActive = activeField === s.field;
-            const banImg = s.type === 'ban' && val ? (mapLookup[mapSlug(val)]?.image_url ?? null) : null;
+            const banImg = s.kind === 'ban' && val ? (mapLookup[mapSlug(val)]?.image_url ?? null) : null;
             return (
               <span key={s.field} className="flex items-center gap-1 flex-1 min-w-[88px]">
                 {i > 0 && (
@@ -239,8 +207,8 @@ export default function VetoSequence({ match, mapPool, canVeto, format, playerFa
                 )}
                 <div
                   className={`relative flex-1 min-w-[88px] px-2.5 py-2 border transition-colors ${tileCls(s, val, isNext)} ${isActive ? 'ring-1 ring-[var(--color-accent-amber-pickborder)]' : ''}`}
-                  onClick={() => handleTileClick(s.field as StepField)}
-                  role={isNext || (val !== null && isOverwritable(s.field as StepField)) ? 'button' : undefined}
+                  onClick={() => handleTileClick(s.field)}
+                  role={isNext || (val !== null && isOverwritable(s.field)) ? 'button' : undefined}
                   aria-expanded={isActive ? true : undefined}
                 >
                   {banImg && (
@@ -253,7 +221,7 @@ export default function VetoSequence({ match, mapPool, canVeto, format, playerFa
                     <button
                       type="button"
                       disabled={isPending}
-                      onClick={(e) => clearVeto(e, s.field as StepField)}
+                      onClick={(e) => clearVeto(e, s.field)}
                       className="absolute top-1 right-1 z-20 w-4 h-4 flex items-center justify-center text-[var(--color-accent-red-fg)] hover:opacity-70 transition-opacity disabled:opacity-30"
                       title="Clear"
                       aria-label="Clear"
@@ -264,14 +232,14 @@ export default function VetoSequence({ match, mapPool, canVeto, format, playerFa
                   <div className={banImg ? 'relative z-10' : undefined}>
                     <div className="lbl tracked text-[9px] font-semibold mb-0.5 flex items-center gap-1">
                       {s.label}
-                      {isYourTurn(s.field as StepField) && (
+                      {isYourTurn(s.field) && (
                         <span className="ml-auto text-[var(--color-accent-amber-strong)] text-[8px] font-bold tracking-wide">
-                          {s.type === 'pick' ? 'YOUR PICK' : s.type === 'side' ? 'YOUR SIDE' : 'YOUR BAN'}
+                          {s.kind === 'pick' ? 'YOUR PICK' : s.kind === 'side' ? 'YOUR SIDE' : 'YOUR BAN'}
                         </span>
                       )}
                     </div>
                     <div className="val font-display text-[14px] font-semibold leading-tight flex items-center gap-1">
-                      {val && !canVeto && s.type !== 'side' ? (
+                      {val && !canVeto && s.kind !== 'side' ? (
                         <Link
                           href={`/maps/${mapSlug(val)}`}
                           onClick={(e) => e.stopPropagation()}
@@ -279,7 +247,7 @@ export default function VetoSequence({ match, mapPool, canVeto, format, playerFa
                         >
                           {toSentenceCase(val)}
                         </Link>
-                      ) : val && s.type === 'side' && (val === 'CT' || val === 'T') ? (
+                      ) : val && s.kind === 'side' && (val === 'CT' || val === 'T') ? (
                         (() => {
                           const SideIcon = SIDE_ICON[val];
                           return (
@@ -297,8 +265,8 @@ export default function VetoSequence({ match, mapPool, canVeto, format, playerFa
             );
           })}
 
-          {/* The map a four-ban leaves */}
-          {format === 'four-ban' && (
+          {/* Auto-picked map tile */}
+          {format.autoPick && (
             <span className="flex items-center gap-1 flex-1 min-w-[88px]">
               <span className="text-[var(--color-text-secondary)] text-sm shrink-0 font-mono">›</span>
               <div className={`flex-1 min-w-[88px] px-2.5 py-2 border ${autoPickedMap ? pickCls : pendingCls}`}>

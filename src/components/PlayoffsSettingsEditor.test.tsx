@@ -44,7 +44,7 @@ describe('PlayoffsSettingsEditor', () => {
     await userEvent.click(screen.getByRole('tab', { name: 'Balanced' }));
     await userEvent.click(screen.getByRole('tab', { name: 'Pick/ban, side pick' }));
     await userEvent.click(screen.getByRole('group', { name: 'Pod 1 advances' }).querySelector('[role=tab]')!);
-    expect(current()).toMatchObject({ podPairing: 'balanced', veto: 'pick-ban', rounds: [{ pods: ['single', 'single'] }] });
+    expect(current()).toMatchObject({ podPairing: 'balanced', veto: 'regular', rounds: [{ pods: ['single', 'single'] }] });
     expect(screen.getByText('The final needs 4 players, but 2 are left after the last round.')).toBeInTheDocument();
   });
 

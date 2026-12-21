@@ -8,13 +8,38 @@ import { isDevFallbackClient } from '../dev-fallback-supabase';
 // supabase/migrations/20261021120000_add_data_version.sql): every content write bumps that counter,
 // so a write — from any writer — leaves the old entries unreachable and the next read recomputes.
 // The TTL below only lets unreferenced entries expire. Each entry is capped by the data cache's item
-// size limit; a result over it is not stored and the read is recomputed on every call. Next runs a persistent read called from inside
-// another one's computation uncached, so only the outermost read of a computation is stored; the
+// size limit; a result over it is not stored and the read is recomputed on every call, and a result
+// near it is logged when computed (`cacheItemSizeWarning()`). Next runs a persistent read called from
+// inside another one's computation uncached, so only the outermost read of a computation is stored; the
 // inner ones are shared within the render by `cache()` as usual. A wrapped read depends only on
 // tables that bump `data_version` and on no clock (`queries-persistent-cache.test.ts` checks the
 // tables); anything time-dependent or live stays unwrapped.
 
 const CACHE_TTL_SECONDS = 24 * 60 * 60;
+
+/** The data cache's item size limit, in the units Next measures it (see `cacheItemSize()`). */
+export const CACHE_ITEM_LIMIT = 2 * 1024 * 1024;
+
+/** The share of `CACHE_ITEM_LIMIT` past which a stored read is reported, so it can be split or
+ *  trimmed before it outgrows the cache. */
+const CACHE_ITEM_WARN_SHARE = 0.75;
+
+/** The size Next's data cache counts for an entry holding `encoded`: the length of the stored
+ *  record's JSON, whose body is `JSON.stringify(encoded)`, so `encoded` is escaped twice. The few
+ *  bytes of the record's other fields are left out. */
+export function cacheItemSize(encoded: string): number {
+  return JSON.stringify(JSON.stringify(encoded)).length;
+}
+
+/** The warning for a persistent read whose entry is near or over `CACHE_ITEM_LIMIT`, or `null`. */
+export function cacheItemSizeWarning(name: string, encoded: string): string | null {
+  const size = cacheItemSize(encoded);
+  if (size < CACHE_ITEM_LIMIT * CACHE_ITEM_WARN_SHARE) return null;
+  const share = Math.round((size / CACHE_ITEM_LIMIT) * 100);
+  return size > CACHE_ITEM_LIMIT
+    ? `persistent read "${name}" is ${size} bytes, over the data cache's ${CACHE_ITEM_LIMIT}-byte item limit: it is not stored and recomputes on every call`
+    : `persistent read "${name}" is ${size} bytes, ${share}% of the data cache's ${CACHE_ITEM_LIMIT}-byte item limit`;
+}
 
 let lastVersionError: string | undefined;
 
@@ -99,9 +124,16 @@ export function persistentQuery<A extends unknown[], R>(
 
     const version = await getDataVersion();
     if (version === null) return fn(...args);
-    const read = unstable_cache(async (...a: A) => encodeCacheValue(await fn(...a)), [name, String(version)], {
-      revalidate: CACHE_TTL_SECONDS,
-    });
+    const read = unstable_cache(
+      async (...a: A) => {
+        const encoded = encodeCacheValue(await fn(...a));
+        const warning = cacheItemSizeWarning(name, encoded);
+        if (warning) console.error(warning);
+        return encoded;
+      },
+      [name, String(version)],
+      { revalidate: CACHE_TTL_SECONDS },
+    );
     const encoded: unknown = await read(...args);
     // The data cache can resolve no entry at all instead of a value. That is a cache miss: read
     // straight from the database.

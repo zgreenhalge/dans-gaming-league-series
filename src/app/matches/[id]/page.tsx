@@ -31,7 +31,7 @@ import { getPlayersById } from '@/lib/queries';
 import { FeatureMatchBanner } from '@/components/FeatureMatch';
 import { SchedulingOverlapBanner } from '@/components/SchedulingOverlapBanner';
 import { findScheduleCollision } from '@/lib/server-schedule-collision';
-import { isVetoComplete, isVetoWindowOpen, vetoWindowOpensAt, effectivePickedMap, seasonVetoFormat } from '@/lib/veto';
+import { isVetoComplete, isVetoWindowOpen, vetoWindowOpensAt, effectivePickedMap, vetoFormat } from '@/lib/veto';
 import { RefreshAt } from '@/components/RefreshAt';
 import SectionLabel from '@/components/SectionLabel';
 
@@ -86,8 +86,7 @@ export default async function MatchPage({
   const { match, week, season, stats } = detail;
   const played = isPlayedScore(match.final_score);
 
-  const vetoFormat = seasonVetoFormat(season);
-  const vetoComplete = isVetoComplete(match, vetoFormat);
+  const vetoComplete = isVetoComplete(match, vetoFormat(season.veto_format));
   const score = played ? parseScore(match.final_score) : null;
   const map = effectivePickedMap(match);
   const mapImg = mapImageFor(map, mapLookup);
@@ -331,7 +330,7 @@ export default async function MatchPage({
                   match={match}
                   mapPool={season.map_pool}
                   canVeto={canVeto}
-                  format={vetoFormat}
+                  vetoFormatName={season.veto_format}
                   playerFaction={playerFaction}
                   isAdmin={vetoIsAdmin}
                 />

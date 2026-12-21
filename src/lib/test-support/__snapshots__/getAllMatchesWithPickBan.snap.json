@@ -7,7 +7,7 @@
     "season_number": 5,
     "season_name": "Season 5",
     "is_gauntlet": false,
-    "veto_format": "pick-ban",
+    "veto_format": "regular",
     "final_score": "13-9",
     "pre_match_win_prob": 0.55,
     "shirts_stats": [
@@ -87,7 +87,7 @@
     "season_number": 5,
     "season_name": "Season 5 Gauntlet",
     "is_gauntlet": true,
-    "veto_format": "four-ban",
+    "veto_format": "gauntlet",
     "final_score": "13-11",
     "pre_match_win_prob": null,
     "shirts_stats": [
@@ -163,7 +163,7 @@
     "season_number": 4,
     "season_name": "Season 4 Gauntlet",
     "is_gauntlet": true,
-    "veto_format": "four-ban",
+    "veto_format": "gauntlet",
     "final_score": "13-5",
     "pre_match_win_prob": null,
     "shirts_stats": [

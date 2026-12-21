@@ -13,7 +13,7 @@ import {
   type PodPairing,
 } from '@/lib/playoffs-format';
 import { planToPreviewPods, type AdvanceRule } from '@/lib/gauntlet-bracket';
-import type { VetoFormat } from '@/lib/veto-format';
+import type { VetoFormatName } from '@/lib/veto';
 import { Choice } from './FormatSettingsFields';
 import { Stepper } from './Stepper';
 import { GauntletBracketDiagram } from './GauntletBracketDiagram';
@@ -23,9 +23,9 @@ const POD_PAIRINGS: { value: PodPairing; label: string }[] = [
   { value: 'seed-advantage', label: 'Seed advantage' },
   { value: 'balanced', label: 'Balanced' },
 ];
-const VETO_FORMATS: { value: VetoFormat; label: string }[] = [
-  { value: 'four-ban', label: 'Four bans, knife for sides' },
-  { value: 'pick-ban', label: 'Pick/ban, side pick' },
+const VETO_FORMATS: { value: VetoFormatName; label: string }[] = [
+  { value: 'gauntlet', label: 'Four bans, knife for sides' },
+  { value: 'regular', label: 'Pick/ban, side pick' },
 ];
 const ADVANCE_RULES: { value: AdvanceRule; label: string }[] = [
   { value: 'single', label: 'Single' },

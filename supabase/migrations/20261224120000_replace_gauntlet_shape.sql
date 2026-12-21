@@ -4,7 +4,9 @@
 --   replace_gauntlet_shape(season, phase, pods)
 --     Under the gauntlet season's row lock, refuses a bracket that is already seeded (a slot holds a
 --     player, or a pod has a week or a match) and otherwise deletes the season's pods and slots,
---     stores `phase` as its `format_settings`, and inserts `pods`. Each pod is
+--     stores `phase` as its `format_settings` (and the phase's `settings.veto`, when it has one, as
+--     its `veto_format`, so every match reads the pick/ban format the phase names), and inserts
+--     `pods`. Each pod is
 --     `{ key, round_number, pod_index, advance_rule, is_final, slots: [{ slot_index, source_kind,
 --     source_seed, source_key }] }`, where a `pod` slot's `source_key` names the feeding pod's `key`.
 --     Every slot is written unseeded (`player_id` null); a `pod` slot whose `source_key` names no pod
@@ -44,7 +46,9 @@ begin
   end if;
 
   if p_pods is null then
-    update seasons set format_settings = p_phase where id = p_season_id;
+    update seasons
+    set format_settings = p_phase, veto_format = coalesce(p_phase #>> '{settings,veto}', veto_format)
+    where id = p_season_id;
     return 'replaced';
   end if;
 
@@ -52,7 +56,9 @@ begin
   where pod_id in (select id from gauntlet_pods where season_id = p_season_id);
   delete from gauntlet_pods where season_id = p_season_id;
 
-  update seasons set format_settings = p_phase where id = p_season_id;
+  update seasons
+  set format_settings = p_phase, veto_format = coalesce(p_phase #>> '{settings,veto}', veto_format)
+  where id = p_season_id;
 
   for pod in select * from jsonb_array_elements(p_pods)
   loop

@@ -1,8 +1,8 @@
-import { seasonVetoFormat, type VetoFormat } from '../veto';
 import { getAdminClient } from '../supabase-admin';
 import type { Match, Player } from '../types';
 import { matchLabel, extractSeasonNumber, compareMatchRefDesc, weekWindow } from '../util';
 import { podGames } from '../gauntlet-pod';
+import { DEFAULT_VETO_FORMAT } from '../veto';
 import { getLinkedRegularSeason } from './seasons';
 import { asPage, fetchAllPages, onlyLeagueMatches } from './_shared';
 
@@ -15,8 +15,8 @@ export interface AdminMatchRow {
   seasonNumber: number | null;
   weekNumber: number | null;
   isGauntlet: boolean;
-  /** The pick/ban format of the match's season (`seasonVetoFormat()`). */
-  vetoFormat: VetoFormat;
+  /** The season's pick/ban format (`seasons.veto_format`). */
+  vetoFormat: string;
   mapPool: string[] | null;
   /** Week window (yyyy-mm-dd) for the schedule editor's out-of-window warning; null if undated. */
   weekStart: string | null;
@@ -47,7 +47,7 @@ export async function getAdminMatches(): Promise<AdminMatchRow[]> {
       seasons: {
         name: string | null;
         is_gauntlet: boolean | null;
-        format_settings: unknown;
+        veto_format: string;
         map_pool: string[] | null;
         start_date: string | null;
       } | null;
@@ -59,7 +59,7 @@ export async function getAdminMatches(): Promise<AdminMatchRow[]> {
   const [rows, podRows] = await Promise.all([
     fetchAllPages<Row>((from, to) =>
       asPage(
-        onlyLeagueMatches(getAdminClient().from('matches').select('*, weeks(week_number, seasons(name, is_gauntlet, format_settings, map_pool, start_date))'))
+        onlyLeagueMatches(getAdminClient().from('matches').select('*, weeks(week_number, seasons(name, is_gauntlet, veto_format, map_pool, start_date))'))
           .order('id')
           .range(from, to),
       ),
@@ -103,7 +103,7 @@ export async function getAdminMatches(): Promise<AdminMatchRow[]> {
       seasonNumber: season?.name ? extractSeasonNumber(season.name) : null,
       weekNumber,
       isGauntlet: season?.is_gauntlet ?? false,
-      vetoFormat: seasonVetoFormat({ is_gauntlet: season?.is_gauntlet ?? false, format_settings: season?.format_settings }),
+      vetoFormat: season?.veto_format ?? DEFAULT_VETO_FORMAT,
       mapPool,
       weekStart: win ? fmt(win.start) : null,
       weekEnd: win ? fmt(win.end) : null,

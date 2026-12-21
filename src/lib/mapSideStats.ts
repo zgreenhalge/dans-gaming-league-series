@@ -2,7 +2,6 @@ import { extractSeasonNumber, isPlayedScore, parseScore } from './util';
 import type { MapIndexEntry, RoundCondition } from './types';
 import { oppositeSide, resolveSide } from './parsers/roundSides';
 import { chosenSide, type SideSelectionMatch } from './side-selection';
-import type { VetoFormat } from './veto-format';
 
 /**
  * The veto fields needed to classify a match's maps as picked/banned/no-picked — shared by every
@@ -32,11 +31,10 @@ export interface MapVetoOutcome {
   noPicked: string[];
 }
 
-/** The `map_pool` to pass `classifyMatchVeto()` for a match played under `format` (its season's
- *  `seasonVetoFormat()`): the season's pool under pick-ban, `null` under four-ban (no no-pick
- *  there) or for an unknown season. */
-export function noPickPool(format: VetoFormat | undefined, mapPool: string[] | null | undefined): string[] | null {
-  return format === 'pick-ban' ? mapPool ?? null : null;
+/** The `map_pool` to pass `classifyMatchVeto()` for a match in `season`: the pool for a regular
+ *  season, `null` for a gauntlet season (no no-pick there) or an unknown one. */
+export function noPickPool(season: { is_gauntlet: boolean; map_pool: string[] | null } | undefined): string[] | null {
+  return season && !season.is_gauntlet ? season.map_pool : null;
 }
 
 /** Classifies a single match's maps into picked/banned/no-picked. Unplayed matches classify as

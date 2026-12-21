@@ -1,6 +1,5 @@
 'use client';
 
-import type { VetoFormat } from '@/lib/veto';
 import { useState, useMemo, useEffect } from 'react';
 import { rankChangesSinceLastWeek } from '@/lib/season-standings';
 import { useTabState, resolveTab } from './useTabState';
@@ -85,11 +84,10 @@ const EMPTY_ROUNDS: GauntletRound[] = [];
 const EMPTY_BRACKET_SHAPE: BracketPod[] = [];
 
 type SeasonTabViewProps = (RegularMode | GauntletMode) & {
-  /** The season's pick/ban format (`seasonVetoFormat()`), which decides how each match's sides were
-   *  chosen in the Maps & Sides tab. */
-  vetoFormat: VetoFormat;
   leaderboard: LeaderboardRowWithId[];
   seasonStatus: string;
+  /** The season's pick/ban format (`seasons.veto_format`) — decides which matches' sides count as picked. */
+  vetoFormat: string;
   currentPlayerId: number | null;
   subStyle?: boolean;
   h2hData: H2HData;

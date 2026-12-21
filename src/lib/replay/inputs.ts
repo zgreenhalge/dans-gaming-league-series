@@ -7,7 +7,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { RosterEntry } from '../demoParser';
 import type { Side } from './types';
-import { effectivePickedMap, seasonVetoFormat } from '../veto';
+import { effectivePickedMap } from '../veto';
 import { playsKnifeRound } from '../side-selection';
 import type { ScrimSideChoice } from '../scrim-matches';
 
@@ -34,7 +34,7 @@ export async function getReplayInputs(
   const [{ data: matchRow, error: matchErr }, { data: matchStats }] = await Promise.all([
     supabaseAdmin
       .from('matches')
-      .select('id, shirts_pick, skins_pick, skins_starting_side, scheduled_at, scrim_side_choice, weeks(seasons(target_win_rounds, is_gauntlet, format_settings))')
+      .select('id, shirts_pick, skins_pick, skins_starting_side, scheduled_at, scrim_side_choice, weeks(seasons(target_win_rounds, veto_format))')
       .eq('id', matchId)
       .maybeSingle(),
     supabaseAdmin
@@ -58,12 +58,9 @@ export async function getReplayInputs(
   const weeksArr = Array.isArray(match.weeks) ? match.weeks : [match.weeks];
   const firstWeek = weeksArr[0] as { seasons: unknown } | undefined;
   const seasonsArr = Array.isArray(firstWeek?.seasons) ? firstWeek!.seasons : [firstWeek?.seasons];
-  const firstSeason = seasonsArr[0] as { target_win_rounds?: number; is_gauntlet?: boolean; format_settings?: unknown } | undefined;
+  const firstSeason = seasonsArr[0] as { target_win_rounds?: number; veto_format?: string } | undefined;
   const targetWinRounds = firstSeason?.target_win_rounds ?? DEFAULT_TARGET_WIN_ROUNDS;
-  const vetoFormat = firstSeason
-    ? seasonVetoFormat({ is_gauntlet: firstSeason.is_gauntlet ?? false, format_settings: firstSeason.format_settings })
-    : null;
-  const knifeRound = playsKnifeRound({ ...match, veto_format: vetoFormat });
+  const knifeRound = playsKnifeRound({ scrim_side_choice: match.scrim_side_choice, veto_format: firstSeason?.veto_format ?? null });
 
   const allStats = (matchStats ?? []) as { player_id: number; faction: string }[];
   const playerIds = allStats.map((s) => s.player_id);

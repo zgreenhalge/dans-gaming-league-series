@@ -657,10 +657,10 @@ function finalOnly(seeds: number[], overrides: Partial<DraftPod> = {}): DraftPod
     const settings: PlayoffsSettings = {
       qualifiers: 10,
       podPairing: 'seed-advantage',
-      veto: 'four-ban',
+      veto: 'gauntlet',
       rounds: [{ pods: ['wildcard', 'wildcard'], seating: 'snake' }, { pods: ['single', 'wildcard'], seating: 'tiered' }],
     };
-    const refused = await tryBuildGauntletShape(client as never, 40, { settings: { qualifiers: 11, rounds: [], podPairing: 'seed-advantage', veto: 'four-ban' } });
+    const refused = await tryBuildGauntletShape(client as never, 40, { settings: { qualifiers: 11, rounds: [], podPairing: 'seed-advantage', veto: 'gauntlet' } });
     assert.equal(refused.status, 'not-eligible');
     const built = await tryBuildGauntletShape(client as never, 40, { settings });
     assert.equal(built.status, 'built');
@@ -684,7 +684,7 @@ function finalOnly(seeds: number[], overrides: Partial<DraftPod> = {}): DraftPod
   const customTen: PlayoffsSettings = {
     qualifiers: 10,
     podPairing: 'balanced',
-    veto: 'pick-ban',
+    veto: 'regular',
     rounds: [{ pods: ['wildcard', 'wildcard'], seating: 'snake' }, { pods: ['single', 'wildcard'], seating: 'tiered' }],
   };
 
@@ -773,7 +773,7 @@ function finalOnly(seeds: number[], overrides: Partial<DraftPod> = {}): DraftPod
       kind: 'playoffs',
       fieldSize: 10,
       shape: 'custom',
-      settings: { qualifiers: 5, rounds: [], podPairing: 'balanced', veto: 'pick-ban' },
+      settings: { qualifiers: 5, rounds: [], podPairing: 'balanced', veto: 'regular' },
     });
     const pods = podsOf(db, gauntletId);
     assert.equal(pods.length, 2);
@@ -797,7 +797,7 @@ function finalOnly(seeds: number[], overrides: Partial<DraftPod> = {}): DraftPod
     // The gauntlet season's own map_pool is carried over from the paired regular season at creation,
     // rather than left null for callers to resolve later (docs/glossary.md's Gauntlet entry).
     assert.deepEqual(gauntlet.map_pool, ['Foroglio']);
-    assert.deepEqual((gauntlet.format_settings as { settings: unknown }).settings, { qualifiers: 5, rounds: [], podPairing: 'seed-advantage', veto: 'four-ban' });
+    assert.deepEqual((gauntlet.format_settings as { settings: unknown }).settings, { qualifiers: 5, rounds: [], podPairing: 'seed-advantage', veto: 'gauntlet' });
     const r1 = podsOf(db, gauntlet.id as number).find((p) => p.round_number === 1)!;
     assert.deepEqual(slotsOf(db, r1.id as number).map((s) => s.player_id), [2, 3, 4, 5]);
   });
@@ -857,23 +857,24 @@ function finalOnly(seeds: number[], overrides: Partial<DraftPod> = {}): DraftPod
     assert.deepEqual(await trySeedGauntlet(shrunkClient as never, 40), { status: 'drift', shapeSeedCount: 5, currentCount: 4 });
   });
 
-  await test('tryReplacePairingAndVeto: keeps a locked-in bracket and stores the new pairing and pick/ban', async () => {
+  await test('tryReplacePairingAndVeto: keeps a locked-in bracket and stores the new pairing and pick/ban, the season\'s veto_format included', async () => {
     const db = unfinishedField(10);
     const client = installFixture(db);
-    assert.equal((await tryReplacePairingAndVeto(client as never, 40, { podPairing: 'balanced', veto: 'pick-ban' })).status, 'no-gauntlet');
+    assert.equal((await tryReplacePairingAndVeto(client as never, 40, { podPairing: 'balanced', veto: 'regular' })).status, 'no-gauntlet');
     await lockInCustomBracket(client as never, 40, topFive());
     const gauntletId = gauntletOf(db).id as number;
     const podIds = podsOf(db, gauntletId).map((p) => p.id);
 
-    const result = await tryReplacePairingAndVeto(client as never, 40, { podPairing: 'balanced', veto: 'pick-ban' });
+    const result = await tryReplacePairingAndVeto(client as never, 40, { podPairing: 'balanced', veto: 'regular' });
     assert.deepEqual(result, { status: 'replaced', gauntletSeasonId: gauntletId });
     assert.deepEqual(podsOf(db, gauntletId).map((p) => p.id), podIds);
     const phase = gauntletOf(db).format_settings as { shape: string; settings: { podPairing: string; veto: string; qualifiers: number } };
-    assert.deepEqual([phase.shape, phase.settings.podPairing, phase.settings.veto, phase.settings.qualifiers], ['custom', 'balanced', 'pick-ban', 5]);
+    assert.deepEqual([phase.shape, phase.settings.podPairing, phase.settings.veto, phase.settings.qualifiers], ['custom', 'balanced', 'regular', 5]);
+    assert.equal(gauntletOf(db).veto_format, 'regular', "the season's veto_format follows the phase");
 
     db.matches.find((m) => m.id === 2)!.final_score = '13-5';
     assert.equal((await trySeedGauntlet(client as never, 40)).status, 'seeded');
-    assert.deepEqual(await tryReplacePairingAndVeto(client as never, 40, { podPairing: 'seed-advantage', veto: 'four-ban' }), { status: 'seeded' });
+    assert.deepEqual(await tryReplacePairingAndVeto(client as never, 40, { podPairing: 'seed-advantage', veto: 'gauntlet' }), { status: 'seeded' });
   });
 }
 

@@ -1,14 +1,14 @@
--- `replace_gauntlet_shape()` (supabase/migrations/20261223120000_replace_gauntlet_shape.sql): a
+-- `replace_gauntlet_shape()` (supabase/migrations/20261224120000_replace_gauntlet_shape.sql): a
 -- gauntlet's playoffs phase and unseeded bracket shape are replaced together, and never once the
 -- bracket is seeded. Run with `npm run db:test` against the local stack (docs/e2e.md). Everything
 -- happens inside one transaction that rolls back, so the stack's data is untouched.
 begin;
-select plan(15);
+select plan(18);
 
-insert into seasons (id, name, status, is_gauntlet) values
-  (9511, 'pgtap gauntlet', 'UPCOMING', true),
-  (9512, 'pgtap regular', 'ACTIVE', false),
-  (9513, 'pgtap seeded gauntlet', 'UPCOMING', true);
+insert into seasons (id, name, status, is_gauntlet, veto_format) values
+  (9511, 'pgtap gauntlet', 'UPCOMING', true, 'gauntlet'),
+  (9512, 'pgtap regular', 'ACTIVE', false, 'regular'),
+  (9513, 'pgtap seeded gauntlet', 'UPCOMING', true, 'gauntlet');
 insert into players (id, name) values (95101, 'pgtap seeded player');
 
 -- A 5-player field: round 1 seats seeds 2-5 in one wildcard pod, the final seats seed 1 and its three survivors.
@@ -52,6 +52,13 @@ select is(replace_gauntlet_shape(9511, '{"kind": "playoffs", "fieldSize": 4, "sh
 select is(
   (select count(*)::int from gauntlet_pods where season_id = 9511)::text || ':' || (select format_settings->>'shape' from seasons where id = 9511),
   '1:custom', 'null pods keep the pods and store the new phase');
+
+-- The phase's pick/ban format is the season's veto_format; a phase without one keeps it.
+select is(replace_gauntlet_shape(9511, '{"kind": "playoffs", "fieldSize": 4, "shape": "custom", "settings": {"veto": "regular"}}'::jsonb, null), 'replaced', 'a phase naming a veto format is stored');
+select is((select veto_format from seasons where id = 9511), 'regular', 'the phase''s veto format is the season''s');
+select throws_ok(
+  $$select replace_gauntlet_shape(9511, '{"kind": "playoffs", "fieldSize": 4, "settings": {"veto": "snake-draft"}}'::jsonb, null)$$,
+  '23514', null, 'an unknown veto format is refused by the column check');
 
 -- A malformed shape writes nothing.
 select throws_ok(

@@ -4,7 +4,7 @@ import { accessDenied } from '@/lib/access-control';
 import { matchWriteError } from '@/lib/route-errors';
 import { isPlayedScore, parseRouteId } from '@/lib/util';
 import { getAdminClient } from '@/lib/supabase-admin';
-import { VETO_FIELDS, VETO_STEPS, isVetoComplete, isVetoWindowOpen, seasonVetoFormat, type VetoFields } from '@/lib/veto';
+import { DEFAULT_VETO_FORMAT, VETO_FIELDS, isVetoComplete, isVetoWindowOpen, vetoFormat, vetoStep, type VetoField, type VetoFields } from '@/lib/veto';
 import {
   provisionMatchServer,
   matchzyConfigContext,
@@ -15,9 +15,7 @@ import {
 import { afterBestEffort } from '@/lib/after';
 import { clearOpsError } from '@/lib/ops-errors';
 import { getLinkedRegularSeason } from '@/lib/queries/seasons';
-import { VetoStepChangedError, setFourBanPick, setVetoFields } from '@/lib/match-day';
-
-type VetoField = (typeof VETO_FIELDS)[number];
+import { VetoStepChangedError, setAutoPick, setVetoFields } from '@/lib/match-day';
 
 type MatchRow = {
   id: number;
@@ -33,7 +31,7 @@ type MatchRow = {
     seasons: {
       name: string;
       is_gauntlet: boolean;
-      format_settings: unknown;
+      veto_format: string;
       map_pool: string[] | null;
     };
   };
@@ -58,7 +56,7 @@ export async function PATCH(
     supabaseAdmin
       .from('matches')
       .select(
-        'id, final_score, scheduled_at, shirts_ban, shirts_ban2, skins_ban1, skins_ban2, shirts_pick, skins_starting_side, weeks(seasons(name, is_gauntlet, format_settings, map_pool))',
+        'id, final_score, scheduled_at, shirts_ban, shirts_ban2, skins_ban1, skins_ban2, shirts_pick, skins_starting_side, weeks(seasons(name, is_gauntlet, veto_format, map_pool))',
       )
       .eq('id', matchId)
       .maybeSingle(),
@@ -118,8 +116,6 @@ export async function PATCH(
   }
 
   const isGauntlet = season?.is_gauntlet ?? false;
-  const format = seasonVetoFormat(season);
-  const steps = VETO_STEPS[format];
   // A gauntlet season's own map_pool can be null for a pre-existing row created before its bans
   // started being carried over at creation — the pool it bans from is always the paired regular
   // season's (docs/glossary.md's Gauntlet entry).
@@ -136,43 +132,26 @@ export async function PATCH(
     skins_starting_side: m.skins_starting_side,
   };
 
-  if (!steps.includes(field)) {
-    return NextResponse.json({ error: "Not a step of this match's pick/ban format" }, { status: 400 });
+  // The season's format (`VETO_FORMATS`) decides which fields are steps, who fills each, and in what
+  // order. A player may always overwrite a filled step of their own faction.
+  const format = vetoFormat(season?.veto_format ?? DEFAULT_VETO_FORMAT);
+  const step = vetoStep(format, field);
+  if (!step) {
+    return NextResponse.json({ error: 'Invalid field for this match type' }, { status: 400 });
   }
-  if (format === 'four-ban') {
-    // Four-ban bans are simultaneous and shared per faction — either player may fill or correct
-    // either of their faction's two ban slots, in any order, right up until the 4th ban locks in the
-    // map left.
-    if (!isAdmin) {
-      const stepFaction = field.startsWith('shirts_') ? 'SHIRTS' : 'SKINS';
-      if (myFaction !== stepFaction) {
-        return NextResponse.json({ error: "Not your faction's ban" }, { status: 403 });
-      }
+  if (format.order === 'sequential' && currentValues[field] === null) {
+    // Filling a new step: it must be the first unfilled one (there is one: `field` itself is unfilled)
+    const nextField = format.steps.find((s) => currentValues[s.field] === null)?.field;
+    if (field !== nextField) {
+      return NextResponse.json({ error: `Expected next field: ${nextField}` }, { status: 400 });
     }
-    // Allow overwriting an already-set slot (any teammate, or admin, can correct it)
-  } else {
-    // Pick-ban: enforce sequential order for new entries; allow overwriting existing ones
-    if (currentValues[field] === null) {
-      // Filling a new step: must be the next unfilled one in sequence
-      const nextStep = steps.find((s) => currentValues[s] === null);
-      if (!nextStep) {
-        return NextResponse.json({ error: 'Pick/ban phase already complete' }, { status: 400 });
-      }
-      if (field !== nextStep) {
-        return NextResponse.json({ error: `Expected next field: ${nextStep}` }, { status: 400 });
-      }
-    }
-    // Overwriting an existing value: no sequence restriction, but faction still applies
-    if (!isAdmin) {
-      const stepFaction = field.startsWith('shirts_') ? 'SHIRTS' : 'SKINS';
-      if (myFaction !== stepFaction) {
-        return NextResponse.json({ error: "Not your faction's turn" }, { status: 403 });
-      }
-    }
+  }
+  if (!isAdmin && myFaction !== step.faction) {
+    return NextResponse.json({ error: "Not your faction's turn" }, { status: 403 });
   }
 
   // Validate value
-  if (field === 'skins_starting_side') {
+  if (step.kind === 'side') {
     if (value !== 'CT' && value !== 'T') {
       return NextResponse.json({ error: 'Side must be CT or T' }, { status: 400 });
     }
@@ -181,13 +160,10 @@ export async function PATCH(
       return NextResponse.json({ error: 'Map not in pool' }, { status: 400 });
     }
     // Check value not already used by another field (exclude the field being overwritten)
-    const usedMaps = [
-      field !== 'shirts_ban'  ? m.shirts_ban  : null,
-      field !== 'shirts_ban2' ? m.shirts_ban2 : null,
-      field !== 'skins_ban1'  ? m.skins_ban1  : null,
-      field !== 'skins_ban2'  ? m.skins_ban2  : null,
-      field !== 'shirts_pick' ? m.shirts_pick : null,
-    ].filter((v): v is string => v !== null);
+    const usedMaps = VETO_FIELDS
+      .filter((f) => f !== field && f !== 'skins_starting_side')
+      .map((f) => currentValues[f])
+      .filter((v): v is string => v !== null);
     if (usedMaps.includes(value)) {
       return NextResponse.json({ error: 'Map already used' }, { status: 400 });
     }
@@ -201,8 +177,8 @@ export async function PATCH(
   try {
     row = await setVetoFields(supabaseAdmin, matchId, { [field]: value }, { [field]: currentValues[field] });
 
-    // Four-ban: once all 4 bans are set, pick the remaining map.
-    if (format === 'four-ban') row = await setFourBanPick(supabaseAdmin, matchId, row, mapPool);
+    // An auto-pick format: once every ban is set, pick the map they leave.
+    row = await setAutoPick(supabaseAdmin, matchId, row, format, mapPool);
   } catch (err) {
     if (err instanceof VetoStepChangedError) return NextResponse.json({ error: err.message }, { status: 409 });
     return matchWriteError(err, 'Saving the pick/ban failed');

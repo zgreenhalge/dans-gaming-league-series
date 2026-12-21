@@ -27,7 +27,14 @@ import { getDevFallbackSupabaseClient } from './dev-fallback-supabase';
 import { createFakeSupabaseClient, type FakeDb } from './test-support/fakeSupabase';
 import { buildFakeDb } from './test-support/fixtures';
 import { OPERATIONAL_TABLES } from './test-support/migrationSql';
-import { decodeCacheValue, encodeCacheValue, persistentQuery } from './queries/_persistentCache';
+import {
+  CACHE_ITEM_LIMIT,
+  cacheItemSize,
+  cacheItemSizeWarning,
+  decodeCacheValue,
+  encodeCacheValue,
+  persistentQuery,
+} from './queries/_persistentCache';
 import * as q from './queries';
 
 const db: FakeDb = { data_version: [{ id: 1, version: 1 }] };
@@ -118,6 +125,19 @@ describe('persistentQuery', () => {
     expect(await persistentQuery('empty', read)()).toEqual({ ok: true });
     expect(read).toHaveBeenCalledTimes(1);
     expect(consoleError).toHaveBeenCalled();
+  });
+
+  test('a stored read near the item size limit is logged with its name and size', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const big = 'x'.repeat(Math.ceil(CACHE_ITEM_LIMIT * 0.8));
+    await persistentQuery('bigRead', async () => big)();
+    expect(consoleError).toHaveBeenCalledWith(expect.stringContaining('"bigRead"'));
+  });
+
+  test('a stored read well under the item size limit is not logged', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+    await persistentQuery('smallRead', async () => ({ ok: true }))();
+    expect(consoleError).not.toHaveBeenCalled();
   });
 
   test('the no-config fixture client reads straight from the database, without logging', async () => {
@@ -217,5 +237,18 @@ describe('cached reads match uncached reads', () => {
     const uncached = await read();
     vi.stubEnv('NEXT_RUNTIME', 'nodejs');
     expect(await read()).toEqual(uncached);
+  });
+});
+
+describe('cacheItemSize', () => {
+  test('counts the entry as Next does: the encoded value escaped twice', () => {
+    const encoded = encodeCacheValue([{ a: 'b' }]);
+    expect(cacheItemSize(encoded)).toBe(JSON.stringify({ body: JSON.stringify(encoded) }).length - '{"body":}'.length);
+  });
+
+  test('the warning names reads near the limit and says when one is over it', () => {
+    expect(cacheItemSizeWarning('r', 'x'.repeat(1000))).toBeNull();
+    expect(cacheItemSizeWarning('r', 'x'.repeat(CACHE_ITEM_LIMIT * 0.8))).toMatch(/"r" is \d+ bytes, 80%/);
+    expect(cacheItemSizeWarning('r', 'x'.repeat(CACHE_ITEM_LIMIT))).toMatch(/over the data cache/);
   });
 });

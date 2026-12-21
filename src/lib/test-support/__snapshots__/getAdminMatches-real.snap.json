@@ -25,7 +25,7 @@
     "seasonNumber": 6,
     "weekNumber": 1,
     "isGauntlet": false,
-    "vetoFormat": "pick-ban",
+    "vetoFormat": "regular",
     "mapPool": [
       "Foroglio"
     ],
@@ -60,7 +60,7 @@
     "seasonNumber": 5,
     "weekNumber": 1,
     "isGauntlet": true,
-    "vetoFormat": "four-ban",
+    "vetoFormat": "gauntlet",
     "mapPool": [
       "Foroglio",
       "Cobblestone",
@@ -97,7 +97,7 @@
     "seasonNumber": 5,
     "weekNumber": 2,
     "isGauntlet": false,
-    "vetoFormat": "pick-ban",
+    "vetoFormat": "regular",
     "mapPool": [
       "Foroglio",
       "Cobblestone",
@@ -134,7 +134,7 @@
     "seasonNumber": 5,
     "weekNumber": 1,
     "isGauntlet": false,
-    "vetoFormat": "pick-ban",
+    "vetoFormat": "regular",
     "mapPool": [
       "Foroglio",
       "Cobblestone",
@@ -171,7 +171,7 @@
     "seasonNumber": 5,
     "weekNumber": 1,
     "isGauntlet": false,
-    "vetoFormat": "pick-ban",
+    "vetoFormat": "regular",
     "mapPool": [
       "Foroglio",
       "Cobblestone",
@@ -208,7 +208,7 @@
     "seasonNumber": 4,
     "weekNumber": 1,
     "isGauntlet": true,
-    "vetoFormat": "four-ban",
+    "vetoFormat": "gauntlet",
     "mapPool": null,
     "weekStart": "2025-11-01",
     "weekEnd": "2025-11-07",

@@ -10,7 +10,7 @@ import { requireMatchAccess } from '@/lib/match-access';
 import { getR2Object, deleteR2Object, headDemoObject, demoResultKey, mapResultKey } from '@/lib/r2';
 import { gunzipMaybe } from '@/lib/gzip';
 import { isPlayedScore, parseRouteId } from '@/lib/util';
-import { isReadyToPlay, seasonVetoFormat, type VetoFields } from '@/lib/veto';
+import { isReadyToPlay, type VetoFields } from '@/lib/veto';
 import { DEMO_INGEST_JOB_TYPE as JOB_TYPE, type DemoIngestResult } from '@/lib/demo/ingestResult';
 import { recordJobStatus, matchJobKey } from '@/lib/background-jobs';
 import { JOB_IN_PROGRESS_STATUSES, isStale } from '@/lib/jobs';
@@ -38,7 +38,7 @@ async function jobStatus(matchId: number): Promise<{ status: string | null; stal
 type OrphanGateRow = VetoFields & {
   final_score: string | null;
   scrim_night_id: number | null;
-  weeks: { seasons: { is_gauntlet: boolean; format_settings: unknown } | null } | null;
+  weeks: { seasons: { veto_format: string } | null } | null;
 };
 
 /**
@@ -52,7 +52,7 @@ async function isAwaitingScoreAfterVeto(matchId: number): Promise<boolean> {
   const { data } = await getAdminClient()
     .from('matches')
     .select(
-      'final_score, shirts_ban, shirts_ban2, skins_ban1, skins_ban2, shirts_pick, skins_starting_side, scrim_night_id, weeks(seasons(is_gauntlet, format_settings))',
+      'final_score, shirts_ban, shirts_ban2, skins_ban1, skins_ban2, shirts_pick, skins_starting_side, scrim_night_id, weeks(seasons(veto_format))',
     )
     .eq('id', matchId)
     .maybeSingle()
@@ -60,7 +60,7 @@ async function isAwaitingScoreAfterVeto(matchId: number): Promise<boolean> {
   if (!data) return false;
   const m = data as unknown as OrphanGateRow;
   if (isPlayedScore(m.final_score)) return false;
-  return isReadyToPlay(m, seasonVetoFormat(m.weeks?.seasons));
+  return isReadyToPlay(m, m.weeks?.seasons?.veto_format ?? null);
 }
 
 // A demo can land in R2 (e.g. a manual browser upload) slightly ahead of its background_jobs row
