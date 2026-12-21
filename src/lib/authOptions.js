@@ -1,5 +1,5 @@
 import CredentialsProvider from "next-auth/providers/credentials";
-import { hmacVerify } from "./hmacSign";
+import { verifyPayloadSignature } from "./payloadSignature";
 import { getAdminClient } from "./supabase-admin";
 
 async function fetchSteamProfile(steamId) {
@@ -25,7 +25,7 @@ const steamProvider = CredentialsProvider({
         Buffer.from(credentials.token, "base64url").toString()
       );
       if (Date.now() > expires) return null;
-      if (!hmacVerify(`${steamId}:${expires}`, sig)) return null;
+      if (!verifyPayloadSignature(`${steamId}:${expires}`, sig)) return null;
 
       const { name, image } = await fetchSteamProfile(steamId);
       return { id: steamId, name, image, steamId };

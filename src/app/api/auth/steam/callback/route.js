@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { hmacSign } from "@/lib/hmacSign";
+import { signPayload } from "@/lib/payloadSignature";
 
 export async function GET(request) {
   try {
@@ -38,7 +38,7 @@ export async function GET(request) {
 
     const expires = Date.now() + 60_000;
     const payload = `${steamId}:${expires}`;
-    const sig = hmacSign(payload);
+    const sig = signPayload(payload);
     const token = Buffer.from(JSON.stringify({ steamId, expires, sig })).toString("base64url");
 
     return NextResponse.redirect(`${process.env.NEXTAUTH_URL}/auth/steam?token=${token}`);

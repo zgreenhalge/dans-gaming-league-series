@@ -1,4 +1,4 @@
-import { hmacSign, hmacVerify } from "./hmacSign";
+import { signPayload, verifyPayloadSignature } from "./payloadSignature";
 
 // Signed state param for the Discord account-linking OAuth2 flow (#394): proves the callback's
 // code exchange writes discord_id onto the same player who actually initiated the link, since
@@ -8,7 +8,7 @@ const LINK_STATE_TTL_MS = 10 * 60 * 1000;
 
 export function signDiscordLinkState(playerId: number): string {
   const expires = Date.now() + LINK_STATE_TTL_MS;
-  const sig = hmacSign(`${playerId}:${expires}`);
+  const sig = signPayload(`${playerId}:${expires}`);
   return Buffer.from(JSON.stringify({ playerId, expires, sig })).toString("base64url");
 }
 
@@ -16,7 +16,7 @@ export function verifyDiscordLinkState(state: string): { playerId: number } | nu
   try {
     const { playerId, expires, sig } = JSON.parse(Buffer.from(state, "base64url").toString());
     if (typeof playerId !== "number" || typeof expires !== "number" || Date.now() > expires) return null;
-    if (!hmacVerify(`${playerId}:${expires}`, sig)) return null;
+    if (!verifyPayloadSignature(`${playerId}:${expires}`, sig)) return null;
     return { playerId };
   } catch {
     return null;
