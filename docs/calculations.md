@@ -647,6 +647,28 @@ keep roster order. `getShortCountHistory()` (`src/lib/queries/leaderboard.ts`) s
 archived regular seasons where match counts were uneven and the player sat on the minimum; gauntlet
 and in-progress seasons don't count.
 
+### Gauntlet history in schedule generation
+
+A player's gauntlet play carries into regular-season schedule generation through **side balance
+only**. `getSideBalance()` (`src/lib/queries/leaderboard.ts`) sums Shirts minus Skins over every
+played match, regular season and gauntlet alike, and both engines label sides against it: the round
+robin through `getLedgerSeed()`'s `sideBalance`, the format planner through `LedgerSeed.sideBalance`
+(`getScheduleLabData()`, `planNextStage()`). A side is a side wherever it was played, and labelling
+never changes who plays whom, so the carry costs nothing else.
+
+Nothing else reads the gauntlet:
+
+| Input | Reads the gauntlet? | Why |
+|---|---|---|
+| Side balance (`getSideBalance()`) | Yes | Every match a player has played counts toward how far they lean to one side. |
+| Short-count rotation (`getShortCountHistory()`) | No | Gauntlet appearances depend on how far a player advances, not on the schedule, so they say nothing about who the generator shorted. |
+| Doubleheader donors (`pickDonorTeam()` / `pickDonorPlayer()`, `gamesPerSeed()`) | No | They balance match counts inside the season being built and read no history at all. |
+| The format planner's game counts and pair history (`LedgerSeed.matches`, played stages) | No | They come from the season's own played stages, or a scrim night's earlier matches; `getLedgerSeed()` passes no earlier matches. |
+| Teammate/opponent variety, byes, seed order | No | A gauntlet's pods are fixed by seeding and results, not chosen for variety, and they reach only the players who advance; steering the next season's pairings from them would favor or penalize players for their playoff run. |
+
+`queries-ledger-seed.test.ts` pins this: a balance skewed only by gauntlet play moves each engine's
+Shirts/Skins labels and leaves its matchups and the short-count rotation unchanged.
+
 ## Canonical Gauntlet Ranking
 
 The official finish order for a completed gauntlet season. Used by the leaderboard table on
@@ -717,9 +739,13 @@ feeding the same `gauntletSeeding` prop on `LeaderboardTable`:
   bracket only ever contains players who already qualified into it. `SeasonTabView.tsx` reads this
   directly off `gauntletBracketShape`.
 
-- **Live projection, otherwise.** While the regular season is still *ACTIVE* and no real bracket
-  exists yet, a live preview of what the gauntlet bracket would look like if built from the current
-  standings today. Seed 1 is the canonical-sort leader, seed N the canonical-sort last place, same
+- **Live projection, otherwise.** While the regular season is still *ACTIVE* and the bracket isn't
+  seeded yet, a live preview of where each player would land if it were seeded from the current
+  standings today. When the gauntlet already has its unseeded bracket shape (built at go-live, or
+  locked in by hand in the pod editor), the projection reads that shape through
+  `seedPlacementsBySeed(pods, N)`: a seed with a seed slot in the final pod is a bye, a seed with no
+  seed slot won't qualify, and everyone else plays the round its slot is in. Without a stored shape it
+  falls back to the standard bracket for the current standings, below. Seed 1 is the canonical-sort leader, seed N the canonical-sort last place, same
   convention `buildGauntletBracket(N)` itself uses. For a qualifier count `N` = the current
   leaderboard's length (matching exactly what `tryBuildGauntletShape()` uses when it later builds the
   real bracket):
@@ -733,7 +759,7 @@ feeding the same `gauntletSeeding` prop on `LeaderboardTable`:
   Every seed's projected round and pod are fully determined by `N` alone (no player-vs-player
   uncertainty). Returns no projection for a qualifier count `buildGauntletBracket` doesn't support
   (outside 4-20). Implemented by `projectGauntletSeeding(qualifierCount)` in
-  `src/lib/gauntlet-bracket.ts`, which maps seeds to placements; `SeasonTabView.tsx` zips that
+  `src/lib/gauntlet-bracket.ts`, which runs `seedPlacementsBySeed()` over the planned pods; `SeasonTabView.tsx` zips that
   against the current standings (already in canonical-sort order) to key it by `player_id`.
   The Gauntlet Preview tool (`/tools/gauntlet-preview`) shows the same projection for any qualifier
   count, one row per seed: bye, plays in (with the round and group it enters), or won't qualify

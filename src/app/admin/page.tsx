@@ -10,11 +10,13 @@ import {
   getMapsForWorkshopPicker,
   getSeasons,
   getGauntletSeasonProgress,
+  getSeasonLeaderboard,
 } from '@/lib/queries';
 import { getActiveServerMatch } from '@/lib/dathost-lifecycle';
 import { listConfigSets } from '@/lib/dathost-config';
 import { getAdminClient } from '@/lib/supabase-admin';
 import { buildRegularToGauntletMap, nextRegularSeasonName } from '@/lib/util';
+import { storedPlayoffsPhase } from '@/lib/playoffs-format';
 import { loadPanel, mapPanel, type PanelData } from '@/lib/panel-load';
 import type { OpsErrorItem } from '@/components/OpsErrorList';
 import type { GauntletRow } from '@/components/GauntletLifecycleList';
@@ -51,14 +53,20 @@ async function loadSeasonPanel(opsErrorsPanel: Promise<PanelData<OpsErrorItem[]>
       })
       .map(async (s) => {
         const gauntletId = paired.get(s.id)!;
-        const { seeded, started } = await getGauntletSeasonProgress(gauntletId);
+        const gauntlet = gauntletById.get(gauntletId);
+        const [{ seeded, started }, leaderboard] = await Promise.all([
+          getGauntletSeasonProgress(gauntletId),
+          getSeasonLeaderboard(s.id),
+        ]);
         return {
           regularSeasonId: s.id,
           regularSeasonName: s.name,
           gauntletSeasonId: gauntletId,
-          gauntletName: gauntletById.get(gauntletId)?.name ?? `Season ${gauntletId} Gauntlet`,
+          gauntletName: gauntlet?.name ?? `Season ${gauntletId} Gauntlet`,
           seeded,
           started,
+          rosterSize: leaderboard.length,
+          phase: gauntlet ? storedPlayoffsPhase(gauntlet) : null,
         };
       }),
   );

@@ -1,15 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireAdminAccess } from '@/lib/admin-access';
 import { getSeason, getSeasonLeaderboard, getLinkedGauntlet } from '@/lib/queries';
-import { buildGauntletBracket, planToPreviewPods } from '@/lib/gauntlet-bracket';
+import { defaultPlayoffsSettings, PLAYOFFS_MAX_FIELD, PLAYOFFS_MIN_FIELD } from '@/lib/playoffs-format';
 import { parseRouteId } from '@/lib/util';
 import { accessDenied } from '@/lib/access-control';
 
 /**
- * Computes what `POST /api/seasons/[id]/gauntlet` *would* build — qualifier count, games, rounds,
- * and the pod/slot shape — without writing anything. `buildGauntletBracket()` is pure, so this is
- * just that plus a DB read for the current roster size; nothing here is persisted. Lets the admin UI
- * show the bracket before committing to it (`CreateGauntletForm`'s preview/confirm/cancel flow).
+ * What `POST /api/seasons/[id]/gauntlet` would plan from, without writing anything: the field size
+ * (the regular season's roster) and the standard gauntlet's settings for it
+ * (`defaultPlayoffsSettings()`). `CreateGauntletForm` starts its settings editor from these and draws
+ * each change's bracket in the browser (`buildPlayoffsBracket()` is pure) before the admin confirms.
  */
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const access = await requireAdminAccess();
@@ -34,20 +34,14 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     return NextResponse.json({ error: 'This season already has a gauntlet' }, { status: 409 });
   }
 
-  const leaderboard = await getSeasonLeaderboard(regularSeasonId);
-  const qualifiers = leaderboard.length;
-
-  let plan;
-  try {
-    plan = buildGauntletBracket(qualifiers);
-  } catch (err) {
-    return NextResponse.json({ error: (err as Error).message }, { status: 400 });
+  const fieldSize = (await getSeasonLeaderboard(regularSeasonId)).length;
+  const settings = defaultPlayoffsSettings(fieldSize);
+  if (!settings) {
+    return NextResponse.json(
+      { error: `No gauntlet for ${fieldSize} players (supported: ${PLAYOFFS_MIN_FIELD}-${PLAYOFFS_MAX_FIELD})` },
+      { status: 400 },
+    );
   }
 
-  const rounds = Math.max(...plan.pods.map((p) => p.round_number));
-
-  return NextResponse.json({
-    shape: { qualifiers, games: plan.games, rounds },
-    pods: planToPreviewPods(plan),
-  });
+  return NextResponse.json({ fieldSize, settings });
 }

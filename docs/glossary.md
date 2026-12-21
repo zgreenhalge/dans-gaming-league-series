@@ -69,26 +69,27 @@ see [`season-lifecycle.md`](./season-lifecycle.md).
     made the pick, `shirts_pick` is set and `skins_pick` is `null`; when skins made the pick,
     `shirts_pick` is `null` and `skins_pick` is set. Always resolve with `effectivePickedMap()`
     (`src/lib/veto.ts`) rather than an inline `shirts_pick ?? skins_pick`. `skins_pick` is
-    written only when skins picked: it is never written for a gauntlet match (the auto-pick always
-    lands in `shirts_pick`), so `skins_pick IS NULL` is neither a "gauntlet" nor a "pick/bans
-    incomplete" signal — use `season.is_gauntlet` and `isVetoComplete()`.
+    written only when skins picked: it is never written under an auto-pick format such as `gauntlet`
+    (the auto-pick always lands in `shirts_pick`), so `skins_pick IS NULL` is neither a format nor a
+    "pick/bans incomplete" signal — use the season's `veto_format` and `isVetoComplete()`.
   - **Who picked** is determined by `shirts_pick != null` (shirts picked) vs `shirts_pick == null`
     (skins picked). Do **not** compare `shirts_pick === skins_pick` — they are never equal because
     only one is populated per match.
   - **`GauntletMatch`** (`src/lib/stage-types.ts`, the bracket-display read shape) surfaces only
     `skins_pick`/`shirts_pick`/`skins_starting_side` — never the four ban fields. It is not the same
     struct as the underlying `matches` row, which stores the full gauntlet ban history like any other
-    match (see below). Veto aggregations over ban data must be guarded with `is_gauntlet` checks or
-    operate on structures that carry all veto fields (`Match`, `MatchWithRoster`, `MapMatchRow`).
+    match (see below). Veto aggregations over ban data must be guarded by the match's
+    season's `veto_format` or operate on structures that carry all veto fields (`Match`, `MatchWithRoster`, `MapMatchRow`).
 - **Gauntlet** — a season format (`is_gauntlet = true`) that runs as a single-elimination bracket
   instead of round-robin weeks. **Gauntlet = playoffs**: there is no separate non-gauntlet "playoff"
   format anywhere in the app. `is_gauntlet` (season) picks the bracket and ranking rule, and a
-  gauntlet season is created with `veto_format = 'gauntlet'`. Every
+  gauntlet season is created with `veto_format = 'gauntlet'`, which its playoffs settings' `veto`
+  (`PlayoffsSettings`, `src/lib/playoffs-format.ts`) can change while its bracket is unseeded. Every
   match in a gauntlet season is written with `is_playoff_game = true` and a regular season holds
   none, so either flag scopes a read to the playoffs; `materializePod()` (`src/lib/gauntlet-engine.ts`)
   keeps that pairing, not a DB constraint.
   - `weeks` rows represent **bracket rounds**, not calendar weeks
-  - **Ban phase** — the 4 rostered players ban 4 maps total from the paired regular season's 5-map
+  - **`gauntlet` format** (the default for a gauntlet season) — the 4 rostered players ban 4 maps total from the paired regular season's 5-map
     `map_pool`, into two slots per faction (`shirts_ban`/`shirts_ban2` for SHIRTS,
     `skins_ban1`/`skins_ban2` for SKINS). Either player on a faction may fill or correct either of
     that faction's two slots — there's no turn order or per-player slot assignment, within or between
@@ -151,8 +152,12 @@ see [`season-lifecycle.md`](./season-lifecycle.md).
 - **Pod** — the atomic unit of a gauntlet bracket: 4 players, 2 games, two distinct partner
   pairings (guaranteeing exactly one 2-0 and one 0-2 regardless of results). A pod's
   `advance_rule` is `single` (only the 2-0 survives) or `wildcard` (only the 0-2 is eliminated).
-  Generated deterministically by `buildGauntletBracket(N)` in `src/lib/gauntlet-bracket.ts` and
-  stored as a real FK graph in `gauntlet_pods`/`gauntlet_pod_slots`; materialized into playable
+  The playoffs settings' pod pairing (`seed-advantage` or `balanced`, `src/lib/pod-games.ts`)
+  decides which two splits it plays.
+  Planned from the playoffs settings (`buildPlayoffsBracket()`, `src/lib/playoffs-format.ts`; the
+  standard gauntlet is `buildGauntletBracket(N)` in `src/lib/gauntlet-bracket.ts`), or hand-built
+  in the pod editor and locked in whole (`lockInCustomBracket()`, `src/lib/gauntlet-draft.ts`'s
+  `lockInIssues()`: the top Q seeds qualify), and stored as a real FK graph in `gauntlet_pods`/`gauntlet_pod_slots`; materialized into playable
   `matches` rows by `src/lib/gauntlet-engine.ts` as the bracket progresses. See
   [`architecture.md`](./architecture.md#gauntlet-bracket-scheduling).
 - **Week / Round / Group** — the linkable stages under a season. A regular-season **week** (`weeks` row) holds independent 2v2 matches and *is* the group; a gauntlet **round** (stored as a `weeks` row on the gauntlet season, but identified by its round number) holds **groups**, which are pods. Each has its own page (`/seasons/[id]/weeks/[weekId]`, `/rounds/[round]`, `/groups/[podId]`) with a scorecard and prev/next navigation; see [`architecture.md`](./architecture.md#week-round-and-group-pages) and [`calculations.md`](./calculations.md#group-scorecards).
@@ -291,7 +296,7 @@ see [`season-lifecycle.md`](./season-lifecycle.md).
 | Win Probability tool (any-four-players 2v2 odds, best split) | `src/lib/win-probability.ts`, `src/lib/queries/win-probability.ts`, `src/components/WinProbabilityCalculator.tsx`, `src/app/tools/win-probability/` |
 | Gauntlet Preview tool | `src/lib/gauntlet-preview.ts`, `src/lib/queries/gauntlet-preview.ts`, `src/components/GauntletPreviewView.tsx`, `src/app/tools/gauntlet-preview/` |
 | Tools section (open sandbox pages) | `src/lib/tools.ts` (`TOOLS` registry, links, breadcrumbs), `src/app/tools/` |
-| Gauntlet bracket generation + advancement engine | `src/lib/gauntlet-bracket.ts`, `src/lib/gauntlet-engine.ts` |
+| Gauntlet bracket generation + advancement engine | `src/lib/playoffs-format.ts`, `src/components/PlayoffsSettingsEditor.tsx`, `src/lib/gauntlet-bracket.ts`, `src/lib/gauntlet-engine.ts`, `src/lib/pod-games.ts`, `src/lib/gauntlet-draft.ts` + `src/components/GauntletPodEditor.tsx` (the pod editor) |
 | Post-season survey + superlatives vote (core questions, validation, tallying; reads; access gate; player pages; admin page) | `src/lib/survey.ts` (survey questions, validation, summary), `src/lib/superlatives.ts` (superlatives validation, tally), `src/lib/survey-writes.ts` / `src/lib/superlative-writes.ts` (the admin edit writes: `createSurvey()`, `replaceSurveyQuestions()`, `addSuperlative()`, `removeSuperlative()`, `renameSuperlative()`, `reorderSuperlatives()`), `src/lib/feedback-rules.ts` (`isFeedbackLocked()`, `Validated`), `src/lib/queries/feedback.ts` (+ `getSeasonPlayedPlayers()` in `queries/seasons.ts`), `src/lib/feedback-access.ts`, `src/lib/feedback-lifecycle.ts` (shared open/close, reset and answer-save handlers; the lock rule is `isFeedbackLocked()` in `feedback-rules.ts`), `src/app/api/seasons/[id]/survey/`, `src/app/api/seasons/[id]/superlatives/`, `src/app/admin/seasons/survey/[id]/`, `src/app/admin/seasons/superlatives/[id]/` (via `resolveFeedbackAdminSeason()`, `src/lib/feedback-page.ts`), `src/components/feedbackTabs.tsx` (season-page tab bodies), `src/components/Survey*.tsx` / `Superlative*.tsx` / `SeasonFeedbackTabs.tsx` / `Feedback*.tsx` (banner, player editor, admin controls, form frame, reset control) / `RemoveXButton.tsx` |
 | Scrim nights (timing, reads, writes, access gate, page) | `src/lib/scrim-schedule.ts` (pure: start, idle end, reopen and check-in timing, input parsing), `src/lib/queries/scrims.ts` (`getUpcomingScrimNights()`, `getScrimNight()`), `src/lib/scrim-nights.ts` (writes), `src/lib/scrim-signup-access.ts`, `src/app/api/scrims/`, `src/lib/scrim-matchmaking.ts` (`pickNextScrimMatch()`), `src/lib/scrim-matches.ts` (lobby rules + match writes), `src/lib/scrim-match-access.ts`, `src/app/scrims/page.tsx`, `src/app/scrims/[id]/page.tsx` (a night: what it shows for a viewer and its tab order from `src/lib/scrim-night-page.ts`, with `src/components/ScrimRoundsGenerator.tsx` reusing `ScheduleLabView` to generate rounds), `src/app/scrims/matches/[id]/page.tsx` (a scrim match, with `src/lib/match-page-data.ts` and `src/components/MatchBackdrop.tsx` shared with the league match page), `src/components/ScrimNightPanel.tsx` / `ScrimNightStatusBar.tsx` / `ScrimNightRoster.tsx` / `ScrimCommitmentButtons.tsx` / `ScrimLobbyPanel.tsx` / `ScrimNightResults.tsx` (with `ScrimPendingMatchActions.tsx`) / `ScrimNightTabs.tsx` / `ScrimNightH2H.tsx` / `ScrimNightStats.tsx` (data: `src/lib/queries/scrimStats.ts`) / `ScrimPastNights.tsx` / `ScrimCalendar.tsx` (with `src/lib/calendar-month.ts`) / `ScrimSeats.tsx` (seats shared with the home page's Upcoming panel and its `UpcomingWeekStrip.tsx`; counts and fill from `src/lib/scrim-seats.ts`) / `StartScrimNightForm.tsx` |
 | Scrim night Discord announcements (announcement, then one night message edited in place: roster, latest match score, final standings) | `src/lib/discord-scrim-notify.ts`, `src/lib/discord-webhook.ts` (webhook primitives shared with `discord-notify.ts`), `src/app/api/cron/scrim-reminder/route.ts`, `scrim_night_discord_state` |

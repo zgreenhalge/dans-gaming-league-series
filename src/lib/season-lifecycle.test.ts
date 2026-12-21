@@ -16,6 +16,7 @@
 import assert from 'node:assert/strict';
 import { __setTestAdminClient } from './supabase-admin';
 import { createFakeSupabaseClient, type FakeDb } from './test-support/fakeSupabase';
+import { makeReplaceGauntletShapeRpc } from './test-support/replaceGauntletShapeRpc';
 import { setDiscordEnv, clearDiscordEnv, stubFetch } from './test-support/discordFetchStub';
 import { test, report } from './test-support/miniTest';
 import { activateSeason, checkSeasonCompletion, checkGauntletCompletion } from './season-lifecycle';
@@ -29,7 +30,7 @@ function leaderboardFor(seasonId: number, playerIds: number[]): FakeDb['player_s
 }
 
 function installFixture(db: FakeDb): ReturnType<typeof createFakeSupabaseClient> {
-  const client = createFakeSupabaseClient(db);
+  const client = createFakeSupabaseClient(db, { replace_gauntlet_shape: makeReplaceGauntletShapeRpc() });
   __setTestAdminClient(client);
   return client;
 }

@@ -68,8 +68,16 @@ export const VETO_FORMATS = {
   },
 } as const satisfies Record<string, VetoFormat>;
 
+/** A format's name, as `seasons.veto_format` stores it. */
+export type VetoFormatName = keyof typeof VETO_FORMATS;
+
+/** True when `name` names a format in `VETO_FORMATS`. */
+export function isVetoFormatName(name: unknown): name is VetoFormatName {
+  return typeof name === 'string' && Object.hasOwn(VETO_FORMATS, name);
+}
+
 /** The format of a season row created without naming one (the column's default). */
-export const DEFAULT_VETO_FORMAT: keyof typeof VETO_FORMATS = 'regular';
+export const DEFAULT_VETO_FORMAT: VetoFormatName = 'regular';
 
 /** The format a season names. Throws on a name `VETO_FORMATS` doesn't have. */
 export function vetoFormat(name: string): VetoFormat {

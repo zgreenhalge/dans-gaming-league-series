@@ -1968,6 +1968,10 @@ export type Database = {
         Args: { p_night_id: number }
         Returns: undefined
       }
+      replace_gauntlet_shape: {
+        Args: { p_phase: Json; p_pods: Json; p_season_id: number }
+        Returns: string
+      }
       reorder_superlatives: {
         Args: { p_order: number[]; p_season_id: number }
         Returns: undefined

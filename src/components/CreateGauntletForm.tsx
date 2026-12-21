@@ -3,10 +3,10 @@
 import { useId, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { GauntletBracketDiagram } from './GauntletBracketDiagram';
+import { PlayoffsSettingsEditor } from './PlayoffsSettingsEditor';
 import EmptyState from './EmptyState';
 import { ADMIN_PRIMARY_BUTTON_CLS } from './buttonStyles';
-import type { BracketPod } from '@/lib/queries';
+import { playoffsIssues, type PlayoffsSettings } from '@/lib/playoffs-format';
 import ErrorText from '@/components/ErrorText';
 import FieldLabel from './FieldLabel';
 import { routeError } from '@/lib/util';
@@ -15,8 +15,8 @@ interface Props {
   seasons: { id: number; name: string }[];
 }
 
-type Shape = { qualifiers: number; games: number; rounds: number };
-type BuildResult = { shape: Shape; pods: BracketPod[] };
+/** The field the gauntlet is planned for and the settings being edited for it. */
+type Draft = { fieldSize: number; settings: PlayoffsSettings };
 
 export function CreateGauntletForm({ seasons }: Props) {
   const router = useRouter();
@@ -27,8 +27,9 @@ export function CreateGauntletForm({ seasons }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [previewing, setPreviewing] = useState(false);
   const [confirming, setConfirming] = useState(false);
-  // Set once a preview has been fetched — nothing is written to the DB until the admin confirms it.
-  const [preview, setPreview] = useState<BuildResult | null>(null);
+  // Set once the standard settings have been fetched — the admin edits them and sees the bracket they
+  // make; nothing is written to the DB until the admin confirms it.
+  const [preview, setPreview] = useState<Draft | null>(null);
 
   // Falls back to the first eligible season whenever `seasonId` no longer names one in the current
   // `seasons` list — most notably right after a build, when `router.refresh()` drops the just-built
@@ -45,22 +46,22 @@ export function CreateGauntletForm({ seasons }: Props) {
         setError(await routeError(res, 'Failed to preview the gauntlet bracket.'));
         return;
       }
-      const body = await res.json().catch(() => ({}));
-      setPreview({ shape: body.shape as Shape, pods: (body.pods as BracketPod[]) ?? [] });
+      const body = (await res.json()) as Draft;
+      setPreview({ fieldSize: body.fieldSize, settings: body.settings });
     } finally {
       setPreviewing(false);
     }
   }
 
   async function confirm() {
-    if (!selectedSeasonId) return;
+    if (!selectedSeasonId || !preview) return;
     setError(null);
     setConfirming(true);
     try {
       const res = await fetch(`/api/seasons/${selectedSeasonId}/gauntlet`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ start_date: startDate || null }),
+        body: JSON.stringify({ start_date: startDate || null, settings: preview.settings }),
       });
       if (!res.ok) {
         setError(await routeError(res, 'Failed to build the gauntlet bracket.'));
@@ -81,23 +82,26 @@ export function CreateGauntletForm({ seasons }: Props) {
   }
 
   if (preview) {
-    const { shape, pods } = preview;
+    const playable = playoffsIssues(preview.fieldSize, preview.settings).length === 0;
     return (
       <div className="flex flex-col gap-4">
         <div className="border border-[var(--color-accent-amber-border)] bg-[var(--color-accent-amber-bg)] px-4 py-3">
           <div className="tracked text-[10px] text-[var(--color-accent-amber-fg)] mb-1">Preview — Nothing Saved Yet</div>
           <div className="font-mono text-[12px] text-[var(--color-text-primary)]">
-            {shape.qualifiers} qualifiers, {shape.games} games across {shape.rounds} round
-            {shape.rounds === 1 ? '' : 's'}.
+            The standard gauntlet for {preview.fieldSize} players. Change the settings to see the bracket they make.
           </div>
         </div>
-        <GauntletBracketDiagram pods={pods} currentPlayerId={null} />
+        <PlayoffsSettingsEditor
+          fieldSize={preview.fieldSize}
+          settings={preview.settings}
+          onChange={(settings) => setPreview({ ...preview, settings })}
+        />
         <ErrorText error={error} size={12} />
         <div className="flex gap-3">
           <button
             type="button"
             onClick={confirm}
-            disabled={confirming}
+            disabled={confirming || !playable}
             className={`${ADMIN_PRIMARY_BUTTON_CLS} disabled:opacity-40`}
           >
             {confirming ? 'Saving…' : 'Confirm & Build'}
@@ -113,8 +117,8 @@ export function CreateGauntletForm({ seasons }: Props) {
         </div>
         <div className="flex flex-col gap-1">
           <div className="tracked text-[9px] text-[var(--color-text-secondary)]">
-            Doesn&apos;t fit? Build a custom bracket by hand instead — it opens pre-loaded with this
-            same shape:
+            Doesn&apos;t fit? Build a custom bracket by hand instead — it opens pre-loaded with the
+            standard shape:
           </div>
           <Link
             href={`/admin/seasons/gauntlet/manual/${selectedSeasonId}`}
