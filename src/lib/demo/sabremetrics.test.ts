@@ -71,7 +71,7 @@ async function main() {
     assert.equal(db.player_match_sabremetrics!.length, 0);
   });
 
-  await test('persistSabremetrics: a passed-in pmsById is used instead of resolving one (#518)', async () => {
+  await test('persistSabremetrics: a passed-in pmsById is used instead of resolving one', async () => {
     // No player_match_stats rows at all — if this resolved its own map it would find nothing and
     // drop every row. matchScore.ts shares one pre-resolved map across all six sibling fact tables
     // rather than each re-querying the same match redundantly — this must still work when passed one.
@@ -83,7 +83,7 @@ async function main() {
     assert.equal(db.player_match_sabremetrics![0].player_match_stats_id, 1000);
   });
 
-  await test('persistSabremetrics: a failed upsert throws instead of silently dropping the write (#576)', async () => {
+  await test('persistSabremetrics: a failed upsert throws instead of silently dropping the write', async () => {
     const db = baseDb();
     const failing = clientFailingOn(createFakeSupabaseClient(db), 'player_match_sabremetrics', 'upsert', {
       code: '23503', message: 'simulated upsert failure',
@@ -95,7 +95,7 @@ async function main() {
     );
   });
 
-  await test('clearSabremetrics: a failed delete throws instead of silently dropping the write (#576)', async () => {
+  await test('clearSabremetrics: a failed delete throws instead of silently dropping the write', async () => {
     const db = baseDb();
     db.player_match_sabremetrics = [{ player_match_stats_id: 1000, ...zeroSab() }];
     const failing = clientFailingOn(createFakeSupabaseClient(db), 'player_match_sabremetrics', 'delete', {

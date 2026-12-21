@@ -550,7 +550,7 @@ test('mergeSabremetricResults: warnings are deduped across segments', () => {
   assert.deepEqual(merged.warnings, [w]);
 });
 
-test('mergeSabremetricResults: resolvedPlayerIds reflects a segment whose roster resolved but had no computable sabremetrics (#560)', () => {
+test('mergeSabremetricResults: resolvedPlayerIds reflects a segment whose roster resolved but had no computable sabremetrics', () => {
   // A segment whose starting side couldn't be resolved has sabremetrics: [] (parseDemoSabremetrics's
   // early return never fabricates zero-valued rows — persistSabremetrics()'s empty-array no-op guard
   // must stay meaningful) but still reports resolvedPlayerIds for whoever the roster did resolve, so

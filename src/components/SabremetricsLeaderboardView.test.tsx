@@ -60,7 +60,7 @@ describe('SabremetricsLeaderboardView — sub-tab URL state', () => {
     expect(screen.getByRole('tab', { name: 'Aim' })).toHaveAttribute('aria-selected', 'true');
   });
 
-  test('hides Economy when no economyRows are wired (#481)', () => {
+  test('hides Economy when no economyRows are wired', () => {
     renderWithUrlState(<SabremetricsLeaderboardView rows={[row()]} />);
     expect(screen.queryByRole('tab', { name: 'Economy' })).not.toBeInTheDocument();
   });

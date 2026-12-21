@@ -34,7 +34,7 @@ function gauntletMatch(overrides: Partial<GauntletMatch> & { id: number }): Gaun
   };
 }
 
-describe('GauntletRoundsList — pending pod placeholders (#528)', () => {
+describe('GauntletRoundsList — pending pod placeholders', () => {
   test('a pending pod with only seed slots shows a "Not yet scheduled" placeholder naming each seed', () => {
     const pod = bracketPod({
       id: 27,
