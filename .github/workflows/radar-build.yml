@@ -1,4 +1,4 @@
-# Action B — radar-build (issue #121)
+# Action B — radar-build
 #
 # Steam workshop map → top-down radar PNG + calibration → R2 `maps/<id>/radar.png` +
 # the `maps` row's radar_* columns. Heavy/fragile external tooling (SteamCMD, the

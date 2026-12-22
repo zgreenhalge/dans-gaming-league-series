@@ -1,4 +1,4 @@
-# pr-checks (part of #273) — PR hygiene gates: Conventional Commits for the PR title, plus a
+# pr-checks — PR hygiene gates: Conventional Commits for the PR title, plus a
 # completed PR-template checklist. PRs are squash-merged, so the title becomes the commit on main;
 # individual commit messages on the branch are not linted. Re-runs on every edit/push so a fix pushed
 # after a failure re-evaluates automatically.

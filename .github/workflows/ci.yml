@@ -1,4 +1,4 @@
-# CI — lint/test/build/E2E gate (issue #116).
+# CI — lint/test/build/E2E gate.
 #
 # Runs on every PR and push to main. Independent jobs, gated by changed paths so a docs-only PR
 # doesn't spin up Node. Frontend build needs real Supabase creds because `next build` prerenders
@@ -141,8 +141,7 @@ jobs:
 
       # `$GITHUB_ENV` writes only become real env vars starting the *next* step, not later in the
       # same script that wrote them — this has to be its own step, not folded into the one above,
-      # or $API_URL reads back empty even though the write succeeded (regression from #418: it was
-      # briefly a single step and silently broke this exact way — see #420 CI run 32058589313).
+      # or $API_URL reads back empty even though the write succeeded.
       - name: Map to the app's expected env var name
         run: echo "NEXT_PUBLIC_SUPABASE_URL=$API_URL" >> "$GITHUB_ENV"
 

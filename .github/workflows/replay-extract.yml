@@ -1,4 +1,4 @@
-# Action A — replay-extract (issue #121)
+# Action A — replay-extract
 #
 # demo (R2) → replay.json (R2 `<matchId>/replay.json`). Heavy full-tick parsing runs
 # here, NOT on Vercel. Triggered by the app via repository_dispatch (type

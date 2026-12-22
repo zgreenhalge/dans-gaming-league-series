@@ -1,4 +1,4 @@
-# replay-extract-all (issue #128)
+# replay-extract-all
 #
 # Batch backfill: re-run `replay-extract` for every match that has a demo in R2. Use
 # this after a change to the extract logic or schema (e.g. the post-round-kill fix, or a
