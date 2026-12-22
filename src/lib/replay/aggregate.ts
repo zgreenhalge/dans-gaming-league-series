@@ -1,6 +1,6 @@
 // One player's movement across many rounds, time-zeroed to each round's own start so
 // they can all play back on a single shared clock — the "replay all of a player's
-// rounds in aggregate" mode (issue #128). Pure and runtime-agnostic like the rest of
+// rounds in aggregate" mode. Pure and runtime-agnostic like the rest of
 // `src/lib/replay/` (no DOM, no fetch): callers extract a `PlayerTrace[]` either from a
 // single already-fetched `ReplayPayload` (a match's own rounds) or by fanning out over
 // several matches' payloads (a player's whole history on a map) — see `docs/replay.md`.
@@ -131,7 +131,7 @@ export interface MatchPlayerTraces {
 }
 
 /**
- * A match's compact per-player trace artifact (issue #127's Pathing-tab extension) —
+ * A match's compact per-player trace artifact (for the Pathing tab) —
  * every rostered player's `PlayerTrace[]`, derived from the same payload the 2D
  * Replay player reads. The Pathing tab only ever needs positions, not the full
  * `replay.json` (events, grenades, shots, blinds, hurts), so this is a much smaller

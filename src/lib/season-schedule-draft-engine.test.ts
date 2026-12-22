@@ -2,7 +2,7 @@
  * Coverage for the DB-touching counterpart to season-schedule-engine.ts's pure planning:
  * generateSeasonScheduleDraft()/deleteSeasonScheduleDraft()/saveSeasonScheduleDraft()/
  * confirmSeasonScheduleDraft()/rollbackSeasonScheduleDraft(), the already-materialized guard each
- * one's underlying RPC enforces, and mapScheduleDraftError()'s error-code mapping (#320, #380).
+ * one's underlying RPC enforces, and mapScheduleDraftError()'s error-code mapping.
  *
  * Both this file's functions (via their `supabaseAdmin` parameter) and the `./queries` helpers they
  * call into (`getSeasonRoster`, `getSeasonScheduleDraft`, both built on the `getAdminClient()`

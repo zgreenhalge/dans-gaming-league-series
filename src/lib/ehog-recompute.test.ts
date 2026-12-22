@@ -1,5 +1,5 @@
 /**
- * Regression harness for ehog-recompute.ts's background_jobs status tracking (#335) — specifically
+ * Regression harness for ehog-recompute.ts's background_jobs status tracking — specifically
  * guards the ordering fix where the 'running' status write must fully settle before the recompute
  * fetch is even invoked. An earlier version ran them concurrently via Promise.all; when the fetch
  * rejected before that write landed, Promise.all moved straight to recording 'failed' without

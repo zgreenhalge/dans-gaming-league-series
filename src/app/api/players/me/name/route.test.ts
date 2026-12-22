@@ -1,5 +1,5 @@
 /**
- * Route-handler tests for PATCH /api/players/me/name (#268) — the self-service rename: the session
+ * Route-handler tests for PATCH /api/players/me/name — the self-service rename: the session
  * gate, name validation, the once-a-week cooldown (a 429 carrying when the next rename opens), a taken
  * name as a 409, and a read or write failure as a 500. A rename that lands starts the cooldown clock and
  * writes a name-history row.

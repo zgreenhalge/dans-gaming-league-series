@@ -190,7 +190,7 @@ export function weekWindowBoundaries(startDate: string, weekNumber: number): num
  *  contains `now` (epoch ms, the current time by default), else the next upcoming week, else the
  *  last week if every window is past. Falls back to the first week with any matches when the season
  *  has no `start_date` yet. Shared by `getUpcomingGames()` (below) and the `/scheduled` Discord
- *  command (#396) so they can't drift on what "current week" means. */
+ *  command so they can't drift on what "current week" means. */
 export function findCurrentWeek(schedule: WeekWithMatches[], startDate: string | null, now: number = Date.now()): WeekWithMatches | null {
   if (schedule.length === 0) return null;
 

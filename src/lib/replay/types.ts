@@ -1,6 +1,6 @@
 // The `replay.json` contract.
 //
-// This file is the doc-of-record-in-code for the 2D replay payload (issue #121).
+// This file is the doc-of-record-in-code for the 2D replay payload.
 // The extract code (`src/lib/replay/extract.ts`), the GitHub `replay-extract` Action,
 // the client `<ReplayPlayer>`, and the on-demand `replay-mp4` Action all contract
 // against these types — lock the shape here before changing any of them.

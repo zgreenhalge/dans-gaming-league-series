@@ -140,8 +140,7 @@ export interface PlayedMatchOptions {
  *  roster, and the `player_match_sabremetrics`/`match_kills` rows a played match's demo-parse
  *  pipeline would have produced — enough for the match page's Advanced Stats tab
  *  (`SabremetricsLeaderboardView`, gated on `getMatchSabremetrics()` returning rows) to actually
- *  render during a test, the exact tab issue #480 exists to catch a missing page-level provider
- *  under. */
+ *  render during a test; that tab needs a page-level context provider. */
 export async function seedPlayedMatchWithSabremetrics(options: PlayedMatchOptions = {}): Promise<TestMatch> {
   const { status = 'ACTIVE' } = options;
   const supabase = adminClient();

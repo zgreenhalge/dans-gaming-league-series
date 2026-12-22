@@ -1,5 +1,5 @@
 /**
- * Regression harness for queries.ts's trophies/medals function (#63) — getAllSeasonMedalists.
+ * Regression harness for queries.ts's trophies/medals function — getAllSeasonMedalists.
  * The fixture's regular season (id 1) is ARCHIVED, so it exercises the regular-season trophy path
  * alongside the gauntlet trophy path — the fixture's other regular season (id 3, "Season 6") is
  * ACTIVE and deliberately exercises the "not archived, skip" branch.

@@ -14,7 +14,7 @@ import { missingIds, getVersionedR2Json } from './_shared';
 
 export type { ReplayStatus };
 
-// --- Match replay / events (issue #121; see docs/replay.md) ---
+// --- Match replay / events (see docs/replay.md) ---
 
 export interface ReplayJobState {
   status: ReplayStatus;
@@ -161,7 +161,7 @@ export interface MapTraceRollupEntry {
 }
 
 /**
- * A map's merged player-trace rollup (issue #127) — every rostered player's traces
+ * A map's merged player-trace rollup — every rostered player's traces
  * across every match played on the map, precomputed by the `replay-extract` Action
  * from each match's compact `MatchTraceArtifact` instead of fanning out live over full
  * `replay.json` payloads. `matchIds` records which matches are currently folded in.
@@ -197,7 +197,7 @@ export async function getMapTraces(matchIds: number[]): Promise<MapTraceRollupEn
 }
 
 /**
- * Read a map's precomputed trace rollup (issue #127), or `null` if none exists for
+ * Read a map's precomputed trace rollup, or `null` if none exists for
  * this map yet, or its version doesn't match the current shape.
  */
 async function getMapTraceRollup(slug: string): Promise<MapTraceRollup | null> {
@@ -206,7 +206,7 @@ async function getMapTraceRollup(slug: string): Promise<MapTraceRollup | null> {
 
 /**
  * Aggregate one player's per-round position trace across several matches — the source
- * for the "replay all of a player's rounds" overlay (#128), both scoped to a single
+ * for the "replay all of a player's rounds" overlay, both scoped to a single
  * match (traces from one payload) and career-wide across every match a player has
  * played on a map (this function, fanned out over `matchIds`). Three tiers, cheapest
  * first: the map's trace rollup (one R2 GET total, when `slug` is given and the

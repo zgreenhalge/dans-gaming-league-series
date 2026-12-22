@@ -1,6 +1,6 @@
 'use client';
 
-// Shared schedule-edit logic for a match (#144 admin console + the in-match `MatchHeaderSection`
+// Shared schedule-edit logic for a match (admin console + the in-match `MatchHeaderSection`
 // hero). One place for the edit-state machine, the week-window / shared-server-collision warnings,
 // and the save/clear PATCHes to `/schedule`, so the match page and the console can't drift. Each
 // surface renders its own markup (hero vs compact row) off this hook.
@@ -49,7 +49,7 @@ export function useScheduleEditor(opts: {
   scheduledAt: string | null;
   weekStart?: string | null;
   weekEnd?: string | null;
-  /** Other unplayed scheduled matches — drives the shared-server collision warning (#134). */
+  /** Other unplayed scheduled matches — drives the shared-server collision warning. */
   otherScheduled?: ScheduledMatchRef[];
 }): ScheduleEditor {
   const { matchId, scheduledAt, weekStart = null, weekEnd = null, otherScheduled = [] } = opts;

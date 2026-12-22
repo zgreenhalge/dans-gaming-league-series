@@ -109,7 +109,7 @@ export async function POST(
     }
   }
 
-  // Refuse up front if another match holds the shared server (#134), so the panel gets a clear 409
+  // Refuse up front if another match holds the shared server, so the panel gets a clear 409
   // instead of a silent no-op. `provisionMatchServer` re-checks authoritatively to close the race.
   let occupant: number | null;
   try {

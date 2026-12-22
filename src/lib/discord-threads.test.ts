@@ -1,6 +1,6 @@
 /**
  * Unit tests for discord-threads.ts: `publishWeekThreads()`'s admin-triggered weekly match-thread
- * publish (#398) — forum-channel resolution, per-match idempotency that prefers a previously-recorded
+ * publish — forum-channel resolution, per-match idempotency that prefers a previously-recorded
  * `match_discord_state.thread_id` (once confirmed still live) and falls back to an exact title match
  * against Discord itself otherwise, so a hand-created thread is discovered and adopted rather than
  * duplicated, explicit thread-member addition for every linked, rostered participant on a newly

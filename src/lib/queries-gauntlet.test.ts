@@ -1,5 +1,5 @@
 /**
- * Regression harness for queries.ts's gauntlet functions (#63) — getGauntletStats,
+ * Regression harness for queries.ts's gauntlet functions — getGauntletStats,
  * getGauntletSeasonLeaderboard, getGauntletPodForMatch, getGauntletBracketShape,
  * getGauntletRounds, getAllGauntletSummaries.
  *

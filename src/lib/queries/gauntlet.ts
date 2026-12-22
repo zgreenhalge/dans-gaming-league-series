@@ -442,7 +442,7 @@ export const getGauntletSeasonLightView = persistentQuery('getGauntletSeasonLigh
   ]);
   const leaderboard = deriveGauntletSeasonLeaderboard(rounds, seasonId, playersById);
   // Computed from `rounds` — already fetched above — instead of a second, redundant getH2HData()
-  // round-trip over the same matches (see #441).
+  // round-trip over the same matches.
   const h2hData = computeH2H(gauntletRoundsToH2HInput(rounds, seasonNumber), playersById);
   return { rounds, leaderboard, h2hData, ehogRatings, hasAdvancedStats };
 });

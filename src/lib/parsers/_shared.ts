@@ -38,7 +38,7 @@ export interface RoundBounds {
  * `total_rounds_played` also increments the instant `round_end` fires, but real trailing action —
  * a planted bomb detonating on its own fuse timer, lingering grenade/molotov damage, a gunfight
  * blow landing a few ticks late — can still produce an event after that tick and before the round
- * actually resets (#518). `total_rounds_played` already reports the *next* round by then, so the
+ * actually resets. `total_rounds_played` already reports the *next* round by then, so the
  * naive offset is corrected back to the previous round whenever the event's tick falls strictly
  * after that round's own `round_end` tick and at or before its settle tick
  * (`computeSettleTicks()`) — a real next-round event can never land that early, since nothing

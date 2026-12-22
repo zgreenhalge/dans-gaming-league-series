@@ -1,5 +1,5 @@
 /**
- * Route-handler tests for DELETE /api/players/me/discord (#394) — self-service Discord unlink.
+ * Route-handler tests for DELETE /api/players/me/discord — self-service Discord unlink.
  * Covers the auth gate and that unlink clears discord_id. Never touches @Participants: the role
  * tracks active-season roster membership, not link status, so unlinking makes no Discord API call.
  *

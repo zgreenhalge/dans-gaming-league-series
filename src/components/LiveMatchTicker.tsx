@@ -1,7 +1,7 @@
 'use client';
 
 // Site-wide "a match is live" ticker, mounted once in the root layout below the fixed topbar. The
-// league runs one shared match server (#134), so at most one match is ever live — this shows that
+// league runs one shared match server, so at most one match is ever live — this shows that
 // match's title and running score to every visitor, not just whoever's on its match page.
 //
 // Sourced the same way `MatchScoreHero` sources its own per-match live score: an initial GET

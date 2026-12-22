@@ -1,5 +1,5 @@
 /**
- * Route-handler harness for POST /api/seasons/[id]/gauntlet/pods (#379) — exercises
+ * Route-handler harness for POST /api/seasons/[id]/gauntlet/pods — exercises
  * requireAdminAccess()'s 401/403 branches, the route's own pod/slot body validation, the default
  * lock-in (`lockInCustomBracket()`: locked, invalid, and 409 for a seeded bracket) and the confirmed
  * repair (`saveManualDraft()` with `repair: true`), through the exported handler directly.

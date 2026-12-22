@@ -9,7 +9,7 @@
 // demo's ticks look parseable but its player traces come out empty) — so this exits cleanly instead of
 // writing one, rather than leaving that up to demo-ingest's quarantine check alone.
 //
-// Observability: each named stage is reported two ways (issue #121) —
+// Observability: each named stage is reported two ways —
 //   1. collapsible GitHub log groups + ::notice/::warning/::error annotations, and
 //   2. `background_jobs.stage`, so the app can show progress without opening Actions.
 //
@@ -215,7 +215,7 @@ async function main() {
     notice(`heatmap.json: ${artifact.points.length} points, ${bytes} bytes gzipped`);
   });
 
-  // Compact per-player trace artifact (issue #127) for the player page's Pathing tab —
+  // Compact per-player trace artifact for the player page's Pathing tab —
   // same reasoning as heatmap.json: derived from the same payload, no second source
   // of truth, and much smaller than replay.json since it carries positions only.
   await stage('traces', async () => {
@@ -224,7 +224,7 @@ async function main() {
     notice(`traces.json: ${artifact.players.length} players, ${bytes} bytes gzipped`);
   });
 
-  // Rebuild this map's heatmap + trace rollups (issue #127) — precomputed merges of
+  // Rebuild this map's heatmap + trace rollups — precomputed merges of
   // every match on the map, read by the map page / Scouting Report / player Pathing
   // tab instead of fanning out one R2 GET per match on every open. Always a *full*
   // rebuild from the per-match artifacts (never an incremental patch), so it's

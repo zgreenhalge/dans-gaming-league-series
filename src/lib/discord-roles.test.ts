@@ -1,5 +1,5 @@
 /**
- * Unit tests for discord-roles.ts's @Participants role sync (#397) and its name-color role lifecycle
+ * Unit tests for discord-roles.ts's @Participants role sync and its name-color role lifecycle
  * (create/rename/delete/color/backfill), including the ops_errors observability retrofit — a real
  * Discord API failure must be visible in the admin console's Activity feed, not just a Vercel
  * function log.
@@ -32,7 +32,7 @@ const ROSTERED_PLAYER_ID = 1;
 const UNROSTERED_PLAYER_ID = 4;
 // Player 5 (Erin) has no season_players row for season 3, but is already rostered into match 400
 // (week 13, season 3's own zero-stat placeholder rows) — the shape of a season scheduled/imported
-// without ever writing season_players, which is what #397's bug report turned out to be (see
+// without ever writing season_players (see
 // discord-roles.ts's getSeasonParticipants() usage).
 const MATCH_ROSTERED_ONLY_PLAYER_ID = 5;
 

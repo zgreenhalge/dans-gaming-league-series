@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /**
- * Component tests for the Schedule tab's placeholder rows for not-yet-materialized pods (#528):
+ * Component tests for the Schedule tab's placeholder rows for not-yet-materialized pods:
  * `GauntletRoundsList` merges `bracketShape` (the full, unmaterialized-included bracket shape) in
  * alongside the real, played-or-scheduled `matches` a round already has, so a round with a pending
  * pod shows *something* instead of silently omitting it.

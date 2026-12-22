@@ -6,7 +6,7 @@ import { unlinkDiscordId } from "@/lib/player-identity";
 import { afterBestEffort } from "@/lib/after";
 import { internalError } from '@/lib/route-errors';
 
-// Self-service Discord unlink (#394) — clears the caller's own players.discord_id. Linking itself
+// Self-service Discord unlink — clears the caller's own players.discord_id. Linking itself
 // goes through the OAuth2 redirect flow (/api/auth/discord/link + callback); unlinking needs no
 // round trip to Discord, so it's a plain authenticated DELETE, same auth pattern as
 // PATCH /api/players/me/name.

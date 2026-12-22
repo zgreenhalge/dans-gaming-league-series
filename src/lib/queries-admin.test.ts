@@ -1,5 +1,5 @@
 /**
- * Regression harness for queries.ts's admin-console functions (#63) — getAdminMatches,
+ * Regression harness for queries.ts's admin-console functions — getAdminMatches,
  * getAdminPlayers, isPlayerAdmin. getAdminMatches exercises the fake client's embedded-select
  * (`matches -> weeks -> seasons`) resolution.
  *

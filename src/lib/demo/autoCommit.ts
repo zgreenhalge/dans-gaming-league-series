@@ -1,4 +1,4 @@
-// Trusted auto-commit predicate (issue #138) — pure decision logic, no I/O. Kept separate from
+// Trusted auto-commit predicate — pure decision logic, no I/O. Kept separate from
 // the demo-ingest Action (which gathers the inputs and performs the write) so the rule is
 // independently readable and testable, mirroring `quarantine.ts`'s split between decision and caller.
 

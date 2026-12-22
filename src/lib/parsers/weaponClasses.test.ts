@@ -1,5 +1,5 @@
 /**
- * Unit tests for weaponClasses.ts's weapon-identity helpers (#474) — weaponGroupKey (collapsing
+ * Unit tests for weaponClasses.ts's weapon-identity helpers — weaponGroupKey (collapsing
  * every knife/bayonet skin into one `knife` key) and weaponDisplayName (CS2 buy-menu names instead
  * of raw backend classnames). killWeaponCategory's own category-bucketing behavior is covered
  * indirectly via queries-kills.test.ts's aggregateKillCategoryStats coverage.

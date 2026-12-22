@@ -1,6 +1,5 @@
 /** A small "?" badge that reveals `children` in a popover on hover or keyboard focus — the
- *  site's one hover-for-definition primitive (originally `WinProbabilityBar.tsx`'s own
- *  `WinProbabilityTooltip`, generalized here once a second caller needed the same UI). Reach for
+ *  site's one hover-for-definition primitive. Reach for
  *  this instead of a bespoke tooltip whenever a label needs a fuller explanation than fits inline
  *  or in a `title` attribute (which can't hold multi-line/formatted content). */
 export function InfoTooltip({

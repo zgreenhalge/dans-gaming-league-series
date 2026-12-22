@@ -134,12 +134,12 @@ export default async function MatchPage({
     getSeasonScope(season),
     podPromise,
     showPreMatchScouting ? getMatchScoutingData(matchId) : Promise.resolve(null),
-    // Cached and shared across every match page (see #441 item 3) rather than a fresh
+    // Cached and shared across every match page rather than a fresh
     // full-league computeH2H() scan on each load.
     showPreMatchScouting ? getCareerH2HDataCached() : Promise.resolve(null),
     loadMatchPageFacts(matchId, played),
     played ? getMatchRatingDeltas(matchId) : Promise.resolve(new Map<number, number>()),
-    // Match ids on this map — feeds the scouting report's Map Intel heatmap (#128).
+    // Match ids on this map — feeds the scouting report's Map Intel heatmap.
     showPreMatchScouting && map ? getMatchIdsForMap(map) : Promise.resolve<number[]>([]),
     podSiblingPromise,
     otherScheduledPromise,
@@ -242,7 +242,7 @@ export default async function MatchPage({
   const utcDay = (ms: number) => new Date(ms).toISOString().slice(0, 10);
 
   // Other unplayed matches' scheduled times, for the single-server scheduling-collision warning
-  // (#134) — both the schedule editor and the overlap banner. Fetched for any viewer of an unplayed
+  // — both the schedule editor and the overlap banner. Fetched for any viewer of an unplayed
   // match, gauntlet included, so the banner shows regardless of edit rights; a gauntlet match's own
   // pod sibling is excluded here (not inside getOtherScheduledMatches, which stays gauntlet-agnostic)
   // since the pod's two games are meant to be scheduled close together for one session — a synced
@@ -340,7 +340,7 @@ export default async function MatchPage({
 
           {/* Match server — below pick/ban, still in the header. Always shown in dev.
               Hidden once the match has a final score — a scored match doesn't need a server,
-              whether or not it went through the demo pipeline (#140). */}
+              whether or not it went through the demo pipeline. */}
           {showServerPanel && (
             <MatchPanelSlot>
               <MatchServerPanel matchId={match.id} canManage={canManageServer} autoProvisioning={vetoComplete} initialState={serverState} />

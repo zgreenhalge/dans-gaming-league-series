@@ -23,7 +23,7 @@ export async function GET(
   const access = await requireServerStatusAccess(matchId);
   if (!access.ok) return accessDenied(access);
 
-  // Reconciles a stale `live` against real DatHost state (#135) so the UI never offers a dead server.
+  // Reconciles a stale `live` against real DatHost state so the UI never offers a dead server.
   try {
     const view = await getReconciledServerState(getAdminClient(), matchId);
     return NextResponse.json(view);

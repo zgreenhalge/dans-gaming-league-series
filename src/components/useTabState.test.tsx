@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /**
- * Unit tests for `useTabState.ts` — the URL-backed tab hook every tab bar migrates onto for
- * issue #90. Covers the invalid/missing-tab fallback and confirms tab changes push a history entry
+ * Unit tests for `useTabState.ts` — the URL-backed tab hook every tab bar migrates onto.
+ * Covers the invalid/missing-tab fallback and confirms tab changes push a history entry
  * (the one interaction in the URL-state work that does), unlike `useUrlState`'s replace default.
  *
  * Run:  npx vitest run src/components/useTabState.test.tsx

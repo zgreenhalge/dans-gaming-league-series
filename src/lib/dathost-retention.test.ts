@@ -1,5 +1,5 @@
 /**
- * Unit tests for dathost-retention.ts (#163) — groupByMatchId, daysAgo, parseModifiedAt, and
+ * Unit tests for dathost-retention.ts — groupByMatchId, daysAgo, parseModifiedAt, and
  * residueAgeDays, the pure file-naming and age-math logic behind scripts/dathost-cleanup.ts. The
  * script's own IO (DatHost file listing, R2 HEAD checks, Supabase reads) stays integration-only.
  *

@@ -1,5 +1,5 @@
 /**
- * Regression harness for queries.ts's admin jobs/ops functions (#63) — getBackgroundJobs,
+ * Regression harness for queries.ts's admin jobs/ops functions — getBackgroundJobs,
  * getOpsErrors. getOpsErrors exercises the fake client's embedded-select resolution again (a
  * second, independent call site from getAdminMatches/getOtherScheduledMatches).
  *

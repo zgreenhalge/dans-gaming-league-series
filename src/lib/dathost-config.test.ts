@@ -1,5 +1,5 @@
 /**
- * Unit tests for dathost-config.ts's pure cfg-parsing, diff, and capture logic (#163, #384) —
+ * Unit tests for dathost-config.ts's pure cfg-parsing, diff, and capture logic —
  * parseCfg, compareCfg, compareFlat, and captureOverlay. diffConfigSet/pushCfgFiles/resolveConfigSet
  * hit Supabase and the live DatHost API directly; they're left as integration-only (exercised for
  * real by scripts/dathost-golden-diff.ts and scripts/dathost-golden-apply.ts against an actual

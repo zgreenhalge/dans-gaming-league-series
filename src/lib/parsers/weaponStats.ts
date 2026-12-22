@@ -74,7 +74,7 @@ function accumulateHurtDamage(
 }
 
 /**
- * Per-weapon shot/accuracy/damage/rounds breakdown (#279, #474) — bucketed by the exact weapon
+ * Per-weapon shot/accuracy/damage/rounds breakdown — bucketed by the exact weapon
  * classname (e.g. `ak47`), not by category; `player_match_weapon_stats` derives category from it
  * at read time (`WEAPON_CATEGORY[weapon]`, `queries/weaponStats.ts`) instead of storing it
  * redundantly, the same relationship `killWeaponCategory()` already has to `match_kills.weapon`.
@@ -115,7 +115,7 @@ export function collectWeaponClassStats(
 }
 
 /**
- * Per-round-economy shot/accuracy/damage/rounds breakdown (#279). `rounds_played` is seeded
+ * Per-round-economy shot/accuracy/damage/rounds breakdown. `rounds_played` is seeded
  * directly from `roundEconomy` (one bucket per live round the player was classified in) rather
  * than derived from shot events, since a round with zero shots fired still counts toward its
  * economy tier — unlike the weapon-category breakdown above, where "played" is shot-triggered.

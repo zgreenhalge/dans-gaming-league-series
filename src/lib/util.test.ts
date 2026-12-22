@@ -419,7 +419,7 @@ test('mapSlug: lowercases, trims, and dashes non-alphanumerics', () => {
 });
 
 // --- groupByMap: buckets by mapSlug(), so it always agrees with the replay-extract
-//     Action's own mapSlug()-derived rollup key (issue #245) ---
+//     Action's own mapSlug()-derived rollup key ---
 test('groupByMap: names differing only in punctuation/spacing land in the same bucket', () => {
   const rows = [{ map: 'de dust 2' }, { map: 'de-dust-2' }];
   const buckets = groupByMap(rows, (r) => r.map);
@@ -450,7 +450,7 @@ test('addNumericFields: leaves non-numeric fields untouched', () => {
   assert.deepEqual(a, { kills: 13, name: 'p1' });
 });
 
-// --- finalRoundOf / finalRoundNumberOf: the bracket-aware final-round lookup (#565) ---
+// --- finalRoundOf / finalRoundNumberOf: the bracket-aware final-round lookup ---
 test('finalRoundOf: an explicit finalRoundNumber wins over any is_final_round flag or highest round_number', () => {
   const rounds = [
     { round_number: 1, is_final_round: false },

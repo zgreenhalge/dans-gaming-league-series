@@ -1,4 +1,4 @@
-// Re-dispatch the radar-build Action for a map (#145). Admin-gated — radar is keyed by map, not by a
+// Re-dispatch the radar-build Action for a map. Admin-gated — radar is keyed by map, not by a
 // match/player, so there's no in-match fallback like the demo/replay dispatchers. Mirrors those
 // routes: guard against an in-flight job, record `queued`, then fire the GitHub Action (SteamCMD +
 // Source2Viewer run there, not in this request — see docs/replay.md).

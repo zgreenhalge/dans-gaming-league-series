@@ -2,7 +2,7 @@
 // `replay-extract.ts`, `radar-build.ts`): the queued→running claim, per-stage progress reporting, and
 // the top-level failure write every script's `main().catch(fail)` uses.
 //
-// Each named stage is reported two ways (issue #121): a collapsible GitHub Actions log group +
+// Each named stage is reported two ways: a collapsible GitHub Actions log group +
 // `::notice::` annotation, and a `background_jobs.stage` write, so the admin dashboard can show
 // progress without opening Actions. `currentStage` lets `fail()` report exactly where a run died,
 // instead of a fixed catch-all string.

@@ -1,6 +1,6 @@
 /**
- * Regression harness for queries.ts's sabremetrics functions (#63) — getAllSabremetrics,
- * getSabremetricSeasonTotals — plus the shared Plus-stat composite (#163): aggregateRows,
+ * Regression harness for queries.ts's sabremetrics functions — getAllSabremetrics,
+ * getSabremetricSeasonTotals — plus the shared Plus-stat composite: aggregateRows,
  * chokeScore, computeLeagueAverages, computePlusStats, computePlayerRating. That composite is the one
  * implementation shared by SabremetricsLeaderboardView.tsx and scripts/match-context.ts.
  *

@@ -85,7 +85,7 @@ export function demoResultKey(matchId: number): string {
 }
 
 /** Deterministic key for a match's staged MatchZy `map_result` event (gzipped JSON) — the trusted
- *  auto-commit cross-check (#138). Transient — written by `POST /api/ingest/matchzy-log`. */
+ *  auto-commit cross-check. Transient — written by `POST /api/ingest/matchzy-log`. */
 export function mapResultKey(matchId: number): string {
   return `${matchId}/map-result.json`;
 }

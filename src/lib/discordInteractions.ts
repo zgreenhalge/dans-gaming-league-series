@@ -1,4 +1,4 @@
-// Discord Interactions HTTP endpoint support (#396) — signature verification and the minimal
+// Discord Interactions HTTP endpoint support — signature verification and the minimal
 // response-shape helpers the slash commands need. Deliberately not a dependency on
 // discord-api-types/discord.js: this project only ever builds PING/PONG and a plain text message
 // response, so a few inline types cover it without pulling in either package's full surface.

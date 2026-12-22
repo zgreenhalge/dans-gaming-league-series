@@ -1,6 +1,6 @@
 /**
  * Unit tests for queries/utility.ts's deriveUtilityCounts() — the query-time replacement for
- * parsers/utility.ts's collectUtility() flash-effectiveness logic (#489). Ported 1:1 from that
+ * parsers/utility.ts's collectUtility() flash-effectiveness logic. Ported 1:1 from that
  * collector's own removed unit tests (parsers/utility.test.ts), translated from steamid/MatchContext
  * inputs to the player_id/Faction-map inputs deriveUtilityCounts() actually takes — same tick math,
  * same boundary values, same expected outcomes. The flash-assist window (blind expiry + a fixed

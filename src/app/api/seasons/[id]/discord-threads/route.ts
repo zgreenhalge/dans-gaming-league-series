@@ -1,5 +1,5 @@
 // Admin-triggered publish of one week's (or, for a gauntlet season, one round's pod) Discord
-// threads (#398). No automatic cron — a season's start_date is often arbitrary, and so is when an
+// threads. No automatic cron — a season's start_date is often arbitrary, and so is when an
 // admin actually wants threads posted, so this is the only trigger.
 
 import { NextRequest, NextResponse } from 'next/server';

@@ -1,6 +1,6 @@
 import { signPayload, verifyPayloadSignature } from "./payloadSignature";
 
-// Admin-issued claim links (#322): proves the caller was actually handed this specific unclaimed
+// Admin-issued claim links: proves the caller was actually handed this specific unclaimed
 // player row (by an admin, out of band), rather than letting any authenticated-but-unlinked visitor
 // self-declare "I'm <any unclaimed name>" from an open list. `name` rides along in the token so the
 // client can show a confirmation UI without a second round trip — it's plain, unsigned-for-reading

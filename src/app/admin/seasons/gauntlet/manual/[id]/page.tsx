@@ -11,7 +11,7 @@ export const metadata = {
   description: 'Hand-build a gauntlet bracket, every round at once.',
 };
 
-// Admin gate lives in this route group's layout.tsx (#336) — this page doesn't need the session
+// Admin gate lives in this route group's layout.tsx — this page doesn't need the session
 // itself.
 export default async function ManualGauntletPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;

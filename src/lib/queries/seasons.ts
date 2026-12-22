@@ -310,7 +310,7 @@ export const getRegularSeasonLightView = persistentQuery('getRegularSeasonLightV
     getPlayersById(),
   ]);
   // Computed from `schedule` — already fetched above — instead of a second, redundant
-  // getH2HData() round-trip over the same matches (see #441).
+  // getH2HData() round-trip over the same matches.
   const h2hData = computeH2H(scheduleToH2HInput(schedule, seasonNumber), playersById);
   return { schedule, h2hData, ehogRatings, hasAdvancedStats };
 });

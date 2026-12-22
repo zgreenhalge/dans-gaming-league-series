@@ -1,6 +1,6 @@
 'use client';
 
-// Compact schedule editor for the admin match console (#144). Presentation only — the edit-state
+// Compact schedule editor for the admin match console. Presentation only — the edit-state
 // machine, window/collision warnings, and save/clear all live in the shared `useScheduleEditor` hook
 // (the match-page hero renders its own markup off the same hook).
 

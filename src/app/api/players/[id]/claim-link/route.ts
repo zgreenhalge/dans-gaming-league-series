@@ -5,7 +5,7 @@ import { signPlayerClaim } from '@/lib/playerClaim';
 import { parseRouteId } from '@/lib/util';
 import { accessDenied } from '@/lib/access-control';
 
-// Mints a signed claim link (#322) for an unlinked player, so an admin can hand it to the actual
+// Mints a signed claim link for an unlinked player, so an admin can hand it to the actual
 // person out of band (Discord, text) instead of self-service registration trusting a caller's
 // unverified choice of `existingPlayerId`.
 

@@ -1,5 +1,5 @@
 /**
- * Route-handler harness for POST /api/seasons/[id]/schedule/rollback (#320) — exercises
+ * Route-handler harness for POST /api/seasons/[id]/schedule/rollback — exercises
  * requireAdminAccess()'s 401/403 branches and rollbackSeasonScheduleDraft()'s
  * not-materialized/rolled-back outcomes (including the played-match protection) through the
  * exported handler directly.

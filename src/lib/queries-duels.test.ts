@@ -1,5 +1,5 @@
 /**
- * Unit tests for queries/duels.ts's computeMatchDuels() (#461) — a single match's per-pair kill
+ * Unit tests for queries/duels.ts's computeMatchDuels() — a single match's per-pair kill
  * exchange, headshots, damage, and weapon-category breakdown, computed from already-joined
  * MatchKillRow[]/MatchDamageEventRow[] in memory, so no fake-DB harness is needed.
  *

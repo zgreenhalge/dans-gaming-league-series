@@ -58,7 +58,7 @@ export const getMatch = persistentQuery('getMatch', async (matchId: number): Pro
   if (m.week_id == null) return null;
 
   // Week and season resolve in one embedded query — the DB does the join instead of two
-  // sequential hand-rolled round trips (#332).
+  // sequential hand-rolled round trips.
   const [{ data: week, error: wErr }, { data: stats, error: sErr }, players] =
     await Promise.all([
       getAdminClient().from('weeks').select('*, seasons(*)').eq('id', m.week_id).maybeSingle(),
@@ -87,7 +87,7 @@ export const getMatch = persistentQuery('getMatch', async (matchId: number): Pro
 });
 
 /** A rostered player's name plus their personal Discord name-color role
- *  (`players.discord_name_role_id`, #405) — `null` for a player who hasn't linked Discord/gotten one
+ *  (`players.discord_name_role_id`) — `null` for a player who hasn't linked Discord/gotten one
  *  yet, in which case a caller falls back to `name`. */
 export interface MatchDiscordPlayer {
   name: string;
@@ -220,7 +220,7 @@ export async function getMatchBoxScore(matchId: number, client?: SupabaseClient)
 }
 
 /** Whichever match is currently live, with no `matchId` known ahead of time — the first step of
- *  `getLiveTickerMatch` below. The league runs one shared match server (#134), so this table holds at
+ *  `getLiveTickerMatch` below. The league runs one shared match server, so this table holds at
  *  most one row in practice; `order`+`limit(1)` is just a defensive tie-break, not evidence more than
  *  one is expected. Reads through `getAdminClient()`, matching every other query in this
  *  file. */
@@ -296,7 +296,7 @@ export async function getMatchServerState(matchId: number): Promise<ServerState>
 /**
  * Every unplayed match with a scheduled time — league matches only, since a scrim match is never
  * scheduled. Used to warn (and link) when a match is scheduled close to another, and to keep scrim
- * matches off the server near one, since they'd contend for the single shared DatHost server (#134).
+ * matches off the server near one, since they'd contend for the single shared DatHost server.
  * Played matches are excluded (their scheduled time is moot).
  */
 export const getScheduledUnplayedMatches = persistentQuery('getScheduledUnplayedMatches', async (): Promise<ScheduledMatchRef[]> => {
@@ -357,7 +357,7 @@ export interface MatchSabremetricsRow extends PlayerMatchSabremetrics, DerivedSa
  *  `blind_duration_dealt`/`blind_duration_max_sum` are overwritten with the `derive*()` helpers'
  *  results rather than read off the stored `player_match_sabremetrics` row — all were exact
  *  duplicates of (or directly reconstructible from) `match_kills`/`player_match_weapon_stats`/
- *  `match_rounds`/`match_utility_throws` (#457/#488/#489). */
+ *  `match_rounds`/`match_utility_throws`. */
 export const getMatchSabremetrics = persistentQuery('getMatchSabremetrics', async (matchId: number): Promise<MatchSabremetricsRow[]> => {
   const { data: pmsRows } = await getAdminClient()
     .from('player_match_stats')
@@ -369,7 +369,7 @@ export const getMatchSabremetrics = persistentQuery('getMatchSabremetrics', asyn
   const pmsIds = pms.map((r) => r.id);
   // Passing `pms` (already fetched above) into `getAllUtilityThrows()` skips a redundant
   // `player_match_stats` fetch it would otherwise make internally via `fetchPmsLookup()` — `cache()`
-  // (#507) can't collapse this into that call since this read's columns (`faction`, no `match_id`)
+  // can't collapse this into that call since this read's columns (`faction`, no `match_id`)
   // are a different shape than `fetchPmsLookup()`'s own. `getPlayersById()`/`getMatchKills()` need
   // no such sharing — both are themselves `persistentQuery()`-wrapped, so calling each once below already
   // shares one `players` read without a local promise to thread through.

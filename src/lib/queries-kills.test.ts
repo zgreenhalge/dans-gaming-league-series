@@ -1,5 +1,5 @@
 /**
- * Unit tests for queries/kills.ts's pure aggregation helpers (#452, #474) —
+ * Unit tests for queries/kills.ts's pure aggregation helpers —
  * aggregateWeaponKillStats, favoriteWeapon, allWeaponsWithKills, resolveWeaponFilterStat
  * (`resolveWeaponStat()` is an unexported internal the `weapon`/`favorite` branches of
  * `resolveWeaponFilterStat()` delegate to, so it's covered indirectly rather than tested on its

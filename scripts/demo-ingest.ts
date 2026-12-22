@@ -176,7 +176,7 @@ async function main() {
   }
 
   // Confirm-ready payload whenever a score derived — including gauntlet/knife matches, which
-  // self-derive via demo-side inference (#137). Only null on a genuinely undecidable demo.
+  // self-derive via demo-side inference. Only null on a genuinely undecidable demo.
   const payload =
     parsed.shirts_score !== null && parsed.skins_score !== null
       ? {
@@ -202,7 +202,7 @@ async function main() {
         }
       : null;
 
-  // Trusted auto-commit (#138): a clean, corroborated parse skips the human Confirm. Roster
+  // Trusted auto-commit: a clean, corroborated parse skips the human Confirm. Roster
   // resolution is already guaranteed here — an unresolved demo player throws inside parseDemoFile,
   // well before this point — so the auto-commit predicate only needs to check what's left.
   if (payload !== null) {

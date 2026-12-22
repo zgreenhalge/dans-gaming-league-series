@@ -1,5 +1,5 @@
 // Polls Discord for scheduled events and writes any matching match's start time into
-// `matches.scheduled_at` (#398) — see `syncSeasonScheduledEvents()` in `../src/lib/discord-event-sync.ts`
+// `matches.scheduled_at` — see `syncSeasonScheduledEvents()` in `../src/lib/discord-event-sync.ts`
 // for the correlation and idempotency rules. Runs against every currently `ACTIVE` season, regular or
 // gauntlet — a no-op (not an error) when none are.
 //

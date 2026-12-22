@@ -5,7 +5,7 @@
  * the live match's own round numbers (MatchZy's round counter doesn't reliably reset at
  * `begin_new_match`), so an event before `matchStartTick` must never count as a live round even
  * when its round-number offset happens to collide with one. Also covers the trailing-action
- * correction (#518): `total_rounds_played` increments at `round_end`, but a real event can still
+ * correction: `total_rounds_played` increments at `round_end`, but a real event can still
  * land in that round's settle window afterward — it's reattributed back to the round it actually
  * happened in rather than left on the next one.
  *

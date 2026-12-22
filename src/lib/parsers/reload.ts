@@ -29,7 +29,7 @@ export function neededReloadTicks(reloadEvents: WeaponReloadRow[], bounds: Round
 }
 
 /**
- * Rounds dropped on reload (#212): bullets still in the magazine — and therefore wasted — when a
+ * Rounds dropped on reload: bullets still in the magazine — and therefore wasted — when a
  * player reloads before it's empty. `weapon_reload` is a discrete game event (confirmed against a
  * real DGLS demo, despite CS2's demo stream generally lacking one for most actions), so this reads
  * `Weapon.m_iClip1`/`Weapon.m_bInReload` at each event's own tick rather than periodic sampling —

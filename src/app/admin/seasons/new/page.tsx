@@ -9,11 +9,10 @@ export const metadata = {
 };
 
 /**
- * Its own page rather than an inline panel in the admin console's Manage -> Season view (issue
- * #262) — season creation is a deliberate, occasional, multi-field flow (optional map pool + new-map entry),
+ * Its own page rather than an inline panel in the admin console's Manage -> Season view: season creation is a deliberate, occasional, multi-field flow (optional map pool + new-map entry),
  * not a quick action that belongs collapsed alongside a season list.
  */
-// Admin gate lives in this route group's layout.tsx (#336) — this page doesn't need the session
+// Admin gate lives in this route group's layout.tsx — this page doesn't need the session
 // itself.
 export default async function NewSeasonPage() {
   const [seasons, knownMaps] = await Promise.all([getSeasons(), getKnownMapNames()]);

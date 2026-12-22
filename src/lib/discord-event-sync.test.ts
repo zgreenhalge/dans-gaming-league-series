@@ -2,7 +2,7 @@
  * Unit tests for discord-event-sync.ts: `syncSeasonScheduledEvents()`'s correlation between a
  * season's unplayed matches and Discord scheduled events, via the earliest *live* event-share link
  * (either Discord's actual invite-link share form, `discord.gg/{code}?event={id}`, or the direct
- * `discord.com/events/{guild}/{event}` form) found in each match's own thread (#398) — thread discovery
+ * `discord.com/events/{guild}/{event}` form) found in each match's own thread — thread discovery
  * that prefers a previously-recorded `match_discord_state.thread_id` (once confirmed still live) and
  * falls back to an exact title match otherwise, the checkpointed scan (a full backward walk only
  * the first time a thread is seen, an `after=<checkpoint>` catch-up on every poll after that, and no

@@ -98,13 +98,13 @@ async function loadSeasonPanel(opsErrorsPanel: Promise<PanelData<OpsErrorItem[]>
 }
 
 /**
- * Unified admin console (issue #262). One page, replacing the seven separate admin routes: a
+ * Unified admin console, one page: a
  * standalone Server panel, an Activity feed (background jobs + ops errors), and Manage
  * (Match/Player/Season). This server component only gates access and fetches — `AdminConsole` owns
- * all the interactive composition, reusing the same panels/forms the old routes used unmodified.
+ * all the interactive composition, composed from shared panels and forms.
  */
 export default async function AdminPage() {
-  // Admin gate lives in this route group's layout.tsx (#336) — sessionPlayerId() trusts that
+  // Admin gate lives in this route group's layout.tsx — sessionPlayerId() trusts that
   // guarantee instead of re-deriving and re-checking it.
   const selfId = await sessionPlayerId();
 

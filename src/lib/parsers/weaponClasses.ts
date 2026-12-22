@@ -1,5 +1,5 @@
 /**
- * Weapon class lookup for #279's per-category stats, keyed by demoparser2's unprefixed weapon
+ * Weapon class lookup for per-category stats, keyed by demoparser2's unprefixed weapon
  * name (the same short form `player_hurt`'s `weapon` field already reports). `weapon_fire`'s
  * `weapon` field carries the `weapon_` prefix, so callers strip it via `stripWeaponPrefix()`
  * before looking a fire event up here.
@@ -36,12 +36,12 @@ export function stripWeaponPrefix(classname: string): string {
 }
 
 /** The gun-only categories `player_match_weapon_stats`/`getAllWeaponClassStats()` bucket shot/
- *  accuracy/damage/rounds breakdowns into (#279) — a fixed, ordered subset of `KillWeaponCategory`
+ *  accuracy/damage/rounds breakdowns into — a fixed, ordered subset of `KillWeaponCategory`
  *  covering guns alone, since that breakdown has no melee/utility/other rows to display. */
 export const WEAPON_CATEGORIES: WeaponCategory[] = ['pistol', 'smg', 'rifle', 'sniper', 'shotgun'];
 
 /** Whether `weapon` is one CS2 tracks shots-fired/accuracy for at all — i.e. it has a
- *  `WEAPON_CATEGORY` entry (#474). A knife, grenade, taser, or bomb has no such concept; a gun a
+ *  `WEAPON_CATEGORY` entry. A knife, grenade, taser, or bomb has no such concept; a gun a
  *  player simply hasn't fired in scope is a real *zero*, which is a different thing entirely
  *  (`resolveWeaponFilterStat()`, `kills.ts`, treats the two distinctly). */
 export function isGunWeapon(weapon: string): boolean {
@@ -73,18 +73,18 @@ export function killWeaponCategory(weapon: string): KillWeaponCategory {
  *  real player attacker, so a kill is never credited to anyone for them. Exported so a caller that
  *  needs to single one out (e.g. the Flair sub-tab's uncredited-death display,
  *  `aggregateFlairKillStats()` in `queries/kills.ts`) reads the same two literals this file's own
- *  classification is built from, rather than re-asserting them independently (#498). */
+ *  classification is built from, rather than re-asserting them independently. */
 export const WORLD_DEATH_WEAPON = 'world';
 export const PLANTED_C4_DEATH_WEAPON = 'planted_c4';
 
-/** Every `KillWeaponCategory`, in the order the Weapons sub-tab's category filter lists them
- *  (#474) — guns from closest-range to longest, then melee, utility, and the catch-all last. */
+/** Every `KillWeaponCategory`, in the order the Weapons sub-tab's category filter lists them:
+ *  guns from closest-range to longest, then melee, utility, and the catch-all last. */
 export const KILL_WEAPON_CATEGORIES: KillWeaponCategory[] = [
   'pistol', 'smg', 'shotgun', 'rifle', 'sniper', 'melee', 'utility', 'other',
 ];
 
 /** Display label for a kill-weapon category — the category filter's option text and the Weapons
- *  sub-tab's column/tile title when a whole category is selected rather than one weapon (#474). */
+ *  sub-tab's column/tile title when a whole category is selected rather than one weapon. */
 export const KILL_WEAPON_CATEGORY_LABEL: Record<KillWeaponCategory, string> = {
   pistol: 'Pistols', smg: 'SMGs', rifle: 'Rifles', sniper: 'Snipers', shotgun: 'Shotguns',
   melee: 'Knives', utility: 'Utility', other: 'Other',
@@ -94,7 +94,7 @@ export const KILL_WEAPON_CATEGORY_LABEL: Record<KillWeaponCategory, string> = {
  *  (`bayonet`, `knife_karambit`, `knife_m9_bayonet`, …) collapses to the single `knife` key so
  *  kills-by-weapon breakdowns (`aggregateWeaponKillStats()`, the Weapons sub-tab's per-weapon
  *  filter) show one combined "Knife" row instead of splitting an equivalent kill across a dozen
- *  cosmetically-different skin names (#474). Every other weapon keeps its own stripped, lowercased
+ *  cosmetically-different skin names. Every other weapon keeps its own stripped, lowercased
  *  classname as its own key. Defers to `killWeaponCategory()`'s own `melee` detection rather than
  *  re-matching the knife/bayonet pattern here, so the variant list has one source of truth. */
 export function weaponGroupKey(weapon: string): string {
@@ -104,7 +104,7 @@ export function weaponGroupKey(weapon: string): string {
 
 /** Display name for a weapon's grouped identity (`weaponGroupKey()`) — the CS2 buy-menu name
  *  players expect (`AK-47`, `USP-S`, `Desert Eagle`, …) instead of the raw backend classname
- *  `match_kills.weapon` stores (#474). Anything not in the roster (a legacy/unrecognized weapon)
+ *  `match_kills.weapon` stores. Anything not in the roster (a legacy/unrecognized weapon)
  *  falls back to a title-cased version of its own key rather than hiding it. */
 const WEAPON_DISPLAY_NAME: Record<string, string> = {
   // Pistols

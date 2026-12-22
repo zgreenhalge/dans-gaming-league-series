@@ -1,5 +1,5 @@
 /**
- * Route-handler harness for POST /api/matches/[id]/server/provision (#379) — exercises
+ * Route-handler harness for POST /api/matches/[id]/server/provision — exercises
  * requireMatchAccess()'s admin-or-in-match gate, the hosting-not-configured and server-busy
  * pre-checks, a league match's forceable `server_occupied` check on a live server, a scrim match's side choice
  * becoming its starting side, and that the deferred

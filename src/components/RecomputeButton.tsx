@@ -1,6 +1,6 @@
 'use client';
 
-// Admin "recompute EHOG ratings now" control (#144). Fires `POST /api/ehog/recompute/trigger`, which
+// Admin "recompute EHOG ratings now" control. Fires `POST /api/ehog/recompute/trigger`, which
 // kicks off a full rating walk in the background. Ratings already recompute on every score write, so
 // this is a manual force — the button reports that it started, not when the walk finishes.
 

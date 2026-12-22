@@ -1,4 +1,4 @@
-// Discord slash-command definitions (#396) and the registration call that pushes them to the
+// Discord slash-command definitions and the registration call that pushes them to the
 // application's global command set. Discord does not pick up src/lib/discord-commands.ts's handler
 // logic on its own — the command *shape* (name/options) is separate, declared state that only this
 // push updates, so it needs re-running whenever DISCORD_COMMANDS changes. Shared by

@@ -1,6 +1,6 @@
 /**
  * Unit tests for discordLinkState.ts — the signed state param protecting the Discord
- * account-linking OAuth2 flow (#394).
+ * account-linking OAuth2 flow.
  *
  * Run:  npx tsx src/lib/discordLinkState.test.ts
  */

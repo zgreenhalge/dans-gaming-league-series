@@ -1,5 +1,5 @@
 // Shared rendering for the schedule-collision / week-window warning driven by `useScheduleEditor`
-// (#134 shared-server collisions, #144 admin console). `ScheduleCollisionMessage` is the "within an
+// (shared-server collisions and week windows). `ScheduleCollisionMessage` is the "within an
 // hour of X" copy used by the overlap banner and the warning box alike. `ScheduleWarningBox` adds the
 // "Schedule anyway" / "Cancel" actions used by the console (compact) and the match-page hero (hero) —
 // `variant` only switches chrome, never copy or behavior.

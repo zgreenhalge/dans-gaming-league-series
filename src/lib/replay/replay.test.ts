@@ -664,7 +664,7 @@ test('aggregate: maxDurationTicks picks the longest trace', () => {
   assert.equal(maxDurationTicks([short, long]), 80);
 });
 
-// --- buildMatchTraces: the compact per-match trace artifact (issue #127) ---
+// --- buildMatchTraces: the compact per-match trace artifact ---
 test('buildMatchTraces: every rostered player gets their own traces, tagged with faction', () => {
   const payload = {
     version: 2,

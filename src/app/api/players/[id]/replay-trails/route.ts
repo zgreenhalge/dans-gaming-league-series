@@ -3,14 +3,14 @@ import { getPlayerRoundTraces } from '@/lib/queries';
 import { parseRouteId } from '@/lib/util';
 
 // Aggregates a player's per-round position trace across the matches the caller
-// specifies — the career-wide "replay all of a player's rounds" overlay (#128), a
+// specifies — the career-wide "replay all of a player's rounds" overlay, a
 // sibling to `/api/maps/[slug]/heatmap`. POSTed for the same reason: the player page
 // already knows (from `history`, respecting its own season filter) which of the
 // player's matches were played on the map in question, so it hands that set straight
 // through instead of this route re-deriving it. Runs only when the Pathing tab is
 // opened for a chosen map.
 //
-// `slug` (issue #127) lets `getPlayerRoundTraces` check the map's precomputed trace
+// `slug` lets `getPlayerRoundTraces` check the map's precomputed trace
 // rollup first, falling back progressively (a direct per-match artifact fetch, then
 // the full `replay.json` fan-out) only for whatever matches it doesn't cover —
 // optional so a caller without a map in hand (there is none today) still gets

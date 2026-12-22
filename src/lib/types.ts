@@ -205,8 +205,8 @@ export interface PlayerMatchSabremetrics {
   // headshot_kills/teamkills/opening_kills/opening_deaths/two_k_rounds/shots_fired/shots_hit/
   // headshot_hits/kills_ct/_t/deaths_ct/_t/assists_ct/_t/headshot_kills_ct/_t/clutch_1v1/1v2/2v1_
   // attempts/wins/flash_assists/teamflash_duration/enemies_flashed/flashes_leading_to_kill/
-  // effective_flashes/blind_duration_dealt/blind_duration_max_sum are all derived at query time
-  // (#457/#488/#489), not stored — see queries/kills.ts's deriveHeadshotAndTeamkillCounts()/
+  // effective_flashes/blind_duration_dealt/blind_duration_max_sum are all derived at query time,
+  // not stored — see queries/kills.ts's deriveHeadshotAndTeamkillCounts()/
   // deriveOpeningDuelCounts()/deriveTwoKRoundCounts()/deriveSideSplitCounts()/deriveClutchCounts(),
   // queries/weaponStats.ts's deriveAccuracyTotals(), and queries/utility.ts's
   // deriveUtilityCounts(). flashes_thrown stays stored — it needs `weapon_fire` events, which no
@@ -287,7 +287,7 @@ export interface DemoSabremetricStat {
   sabremetrics: SabFields;
 }
 
-// #279: per-player shot/accuracy/damage/rounds breakdown, bucketed either by weapon class
+// Per-player shot/accuracy/damage/rounds breakdown, bucketed either by weapon class
 // (pistol/smg/rifle/sniper/shotgun) or by round-economy tier (save/eco/force/full_buy) — same
 // metric shape, two different tables (`player_match_weapon_stats`/`player_match_economy_stats`)
 // since a round's economy classification is independent of which weapon fired.

@@ -1,6 +1,6 @@
 import { signPayload, verifyPayloadSignature } from "./payloadSignature";
 
-// Signed state param for the Discord account-linking OAuth2 flow (#394): proves the callback's
+// Signed state param for the Discord account-linking OAuth2 flow: proves the callback's
 // code exchange writes discord_id onto the same player who actually initiated the link, since
 // Discord hands our own `state` value back unmodified but doesn't itself vouch for who it belongs
 // to. Same signed-token shape as playerClaim.ts, scoped to this flow's own short TTL.

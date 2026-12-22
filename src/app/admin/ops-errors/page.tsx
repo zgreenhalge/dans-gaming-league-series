@@ -1,7 +1,7 @@
 import { redirect } from 'next/navigation';
 
-// Folded into the unified admin console's Activity -> Errored tab (issue #262) — merged with failed
-// background jobs rather than living on its own page.
+// Redirects to the unified admin console's Activity tab, which lists ops errors alongside failed
+// background jobs.
 export default function OpsErrorsRedirect() {
   redirect('/admin?section=activity');
 }

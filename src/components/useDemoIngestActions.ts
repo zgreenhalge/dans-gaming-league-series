@@ -1,6 +1,6 @@
 'use client';
 
-// Shared demo-ingest actions for a match (#136 console + the in-match review block). One place for
+// Shared demo-ingest actions for a match (admin console + the in-match review block). One place for
 // the confirm / dismiss / re-parse fetches so the match page (MatchDemoReviewBlock) and the admin
 // dashboard (IngestJobActions) can't drift. Callers own their own refresh via `onSuccess`.
 

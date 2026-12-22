@@ -38,7 +38,7 @@ function colorTrace(
 /**
  * Plays every round in `traces` at once, each round's clock zeroed to its own start —
  * many translucent ghosts of the same player moving simultaneously, so common
- * paths/timings read as brighter density (issue #128). Traces must all share one map
+ * paths/timings read as brighter density. Traces must all share one map
  * (positions are world coords projected onto that map's radar/auto-fit bounds); the
  * caller is responsible for only passing traces from one map at a time.
  */

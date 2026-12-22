@@ -1,5 +1,5 @@
 /**
- * Route-handler tests for PATCH /api/players/[id] (#144, #394) — admin player management: the
+ * Route-handler tests for PATCH /api/players/[id] — admin player management: the
  * admin gate, each body validation, the single multi-field `players` update (name, is_admin,
  * steam_id, discord_id, seed_ehog), the name-history audit row a rename writes, the 409s for a taken
  * Steam id / Discord id / name, and a write failure as a 500.

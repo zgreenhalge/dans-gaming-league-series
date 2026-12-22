@@ -1,6 +1,6 @@
 /**
  * Unit tests for playerClaim.ts — the signed claim-link tokens that replaced self-declared
- * `existingPlayerId` linking (#322) in the player registration flow.
+ * `existingPlayerId` linking in the player registration flow.
  *
  * Run:  npx vitest run src/lib/playerClaim.test.ts
  */

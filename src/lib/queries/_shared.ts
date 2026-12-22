@@ -57,7 +57,7 @@ export async function batchedIn<T>(
 
 /**
  * Which of `requested` aren't present in `covered` — a plain set difference, used
- * wherever a precomputed artifact (issue #127) only partially answers a request:
+ * wherever a precomputed artifact only partially answers a request:
  * `getMapHeatmapPoints()` and `getPlayerRoundTraces()` both use this to find which
  * match ids a map-level rollup doesn't cover yet (`covered` = the rollup's own
  * `matchIds`), and `getPlayerRoundTraces()` reuses it again to find which of those
@@ -147,7 +147,7 @@ export type PmsRow = { id: number; player_id: number; match_id: number };
  *  React's `cache()` so every caller within one render pass — `getAllMatchKills()`,
  *  `getAllWeaponClassStats()`/`getAllEconomyStats()` (via `getAllJoinedStats()`),
  *  `getAllUtilityThrows()`, `deriveAccuracyTotals()`, and `fetchPmsLookup()`'s own unscoped fetch —
- *  shares one `player_match_stats` read instead of each doing its own full-table fetch (#503, #507).
+ *  shares one `player_match_stats` read instead of each doing its own full-table fetch.
  *  Those functions' own `pmsRows` params still exist for a caller sharing a differently-shaped but
  *  structurally-compatible fetch (e.g. `getAllSabremetrics()`'s own `id, player_id, match_id,
  *  rounds_played, faction` read) — `cache()` can't collapse two different column selections into
@@ -301,7 +301,7 @@ export const resolveAllMatches = persistentQuery('resolveAllMatches', async (): 
  * `getAllSabremetrics()` and the weapon-class/economy breakdown queries so the join logic can't
  * drift between them. Derived from `resolveAllMatches()` (itself `persistentQuery()`-wrapped) rather than its
  * own `matches` read, so this and every unplayed-inclusive caller of `resolveAllMatches()` share one
- * fetch. Wrapped in `cache()` (#507) so every caller within one render pass — `getAllMatchRounds()`,
+ * fetch. Wrapped in `cache()` so every caller within one render pass — `getAllMatchRounds()`,
  * `getAllMatchKills()`, `getAllWeaponClassStats()`/`getAllEconomyStats()`,
  * `getSabremetricSeasonTotals()` — shares one result rather than each resolving the join
  * independently.

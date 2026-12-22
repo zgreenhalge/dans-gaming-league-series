@@ -40,7 +40,7 @@ test('dedupeDeathEvents: a genuine duplicate death for the same (round, victim) 
 });
 
 test('dedupeDeathEvents: a warmup-period death is left alone by dedup (roundOf already excludes it by tick)', () => {
-  // The actual bug behind #452's missing match_kills rows: a warmup death with
+  // A warmup death with
   // total_rounds_played=0 (so total_rounds_played+1 === 1, a real live round number) landing
   // before matchStartTick. roundOf() excludes it by tick, so it never collides with the real
   // round-1 death in the dedup key space — both events pass through, no warning.

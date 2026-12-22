@@ -116,7 +116,7 @@ function buildJobSubject(
 
 /**
  * All background jobs across every pipeline, newest activity first. The admin jobs
- * dashboard (#145) is the single notification channel for anything that would otherwise
+ * dashboard is the single notification channel for anything that would otherwise
  * fail silently. A failed read throws, so an unreadable table never looks like "no jobs"; the
  * caller decides how to show the failure (the admin console renders it inline in its own panel).
  */
@@ -330,7 +330,7 @@ function weekStartOf(iso: string): string {
 }
 
 /**
- * Recent-failure history for the admin console's History tab (#343): every `ops_errors` row from
+ * Recent-failure history for the admin console's History tab: every `ops_errors` row from
  * the last `OPS_ERROR_HISTORY_WEEKS` weeks — dismissed or still live — grouped into a flat
  * `(operation, week)` count so a pattern of intermittent failures shows up even after the rows
  * behind it have been dismissed. Not a full analytics layer, just enough to spot a trend a flat

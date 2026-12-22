@@ -2,8 +2,8 @@
 // github.com/Juknum/counter-strike-icons — a community project that watches Valve's CS2 depot and
 // re-extracts Panorama UI assets on every game update. We don't mirror that repo wholesale: this
 // script only ever touches the specific files listed in MANIFEST below, each mapped to the exact
-// upstream source we originally sourced it from (see #103/#464's session history for how each
-// pick was chosen). A file appearing upstream that isn't in MANIFEST is never pulled in.
+// upstream source we originally sourced it from.
+// A file appearing upstream that isn't in MANIFEST is never pulled in.
 //
 // For each manifest entry: fetch the raw upstream SVG and run it through
 // `extractRecolorableSvg()` (`src/lib/svgExtract.ts`), which extracts its real shape elements
@@ -176,7 +176,7 @@ async function openOrUpdatePr(changed: EntryResult[], problems: EntryResult[], a
   const bodyLines = [
     '## Summary',
     '',
-    `- Automated re-sync of ${changed.length} icon(s) from [Juknum/counter-strike-icons](https://github.com/Juknum/counter-strike-icons), the upstream source for every SVG in \`public/{round,grenade,side,kill,weapon}-icons/\` (see #103).`,
+    `- Automated re-sync of ${changed.length} icon(s) from [Juknum/counter-strike-icons](https://github.com/Juknum/counter-strike-icons), the upstream source for every SVG in \`public/{round,grenade,side,kill,weapon}-icons/\`.`,
     '',
   ];
   if (changed.length > 0) {

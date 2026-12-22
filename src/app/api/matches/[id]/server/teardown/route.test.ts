@@ -1,5 +1,5 @@
 /**
- * Route-handler harness for POST /api/matches/[id]/server/teardown (#379) — exercises
+ * Route-handler harness for POST /api/matches/[id]/server/teardown — exercises
  * requireMatchAccess()'s admin-or-in-match gate directly (no deferred work here — unlike provision,
  * this route awaits teardownMatchServer() synchronously, so no after()-seam is needed).
  *

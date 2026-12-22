@@ -1,4 +1,4 @@
-// Scheduling-collision detection for the single shared DatHost server (#134). Two matches whose
+// Scheduling-collision detection for the single shared DatHost server. Two matches whose
 // scheduled times fall within the window contend for the one server. Shared by the schedule editor
 // (MatchHeaderSection) and the match-page overlap banner so both agree on the boundary and can name
 // the conflicting match.

@@ -1,6 +1,6 @@
 'use client';
 
-// Manage -> Season's Discord thread publisher (#398) — admin-triggered only, since a season's
+// Manage -> Season's Discord thread publisher — admin-triggered only, since a season's
 // start_date is often arbitrary and so is when an admin actually wants threads posted. For a regular
 // season, "Publish Next Week" resolves "next" as the first week with no played matches yet
 // (`findNextUnplayedWeek()`, server-side in `publishWeekThreads()`) — deliberately not the home page /

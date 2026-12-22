@@ -1,10 +1,10 @@
 /**
- * E2E coverage for issue #480: a shallow smoke pass over every top-level page type, clicking
+ * E2E coverage: a shallow smoke pass over every top-level page type, clicking
  * through each page's visible tabs and asserting the app never falls back to the route
  * `error.tsx`/`global-error.tsx` boundary ("Something went wrong"). Deliberately not a check of
  * specific behavior — that's what the targeted specs and `queries-*.test.ts` regression harness
  * are for — just the one thing neither of those can catch: a page that forgot to wrap a client
- * component in a context provider it needs (`UrlStateProvider`, see #477's `matches/[id]` gap),
+ * component in a context provider it needs (`UrlStateProvider`),
  * which only breaks once you're on that exact page. See docs/e2e.md.
  */
 
@@ -61,7 +61,7 @@ test('every top-level page renders and every tab is reachable without hitting th
   await test.step('match', async () => {
     await page.goto(`/matches/${fixture.matchId}`);
     await assertNoErrorBoundary(page);
-    // The exact tab #480 exists for: SabremetricsLeaderboardView needs UrlStateProvider.
+    // SabremetricsLeaderboardView needs UrlStateProvider.
     await expect(page.getByRole('tab', { name: 'Advanced Stats' })).toBeVisible();
     await clickThroughTabs(page);
   });

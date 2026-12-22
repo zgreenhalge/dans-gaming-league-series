@@ -1,5 +1,5 @@
 /**
- * Regression harness for queries.ts's season-core functions (#63) — getSeasons, getSeason,
+ * Regression harness for queries.ts's season-core functions — getSeasons, getSeason,
  * getLinkedGauntlet, getLinkedRegularSeason. Golden-master snapshots against the shared fixture
  * (test-support/fixtures.ts) prove the eventual file split changes nothing.
  *

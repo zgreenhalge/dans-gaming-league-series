@@ -1,5 +1,5 @@
 /**
- * Route-handler harness for POST /api/seasons/[id]/schedule/confirm (#379) — exercises
+ * Route-handler harness for POST /api/seasons/[id]/schedule/confirm — exercises
  * requireAdminAccess()'s 401/403 branches and confirmSeasonScheduleDraft()'s
  * no-draft/invalid/already-materialized/confirmed outcomes through the exported handler directly.
  *

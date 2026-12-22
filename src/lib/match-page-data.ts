@@ -55,15 +55,15 @@ export async function loadMatchPageFacts(matchId: number, played: boolean) {
       .catch(() => null),
     played ? getMatchSabremetrics(matchId) : Promise.resolve([]),
     played ? getMatchKills(matchId) : Promise.resolve([]),
-    // Feeds the H2H tab's per-pair damage bar (#461) — a match's own kill/damage exchange, not
+    // Feeds the H2H tab's per-pair damage bar — a match's own kill/damage exchange, not
     // each player's own damage total (`player_match_stats.damage`).
     played ? getMatchDamageEvents(matchId) : Promise.resolve([]),
     played ? getMatchWeaponClassStats(matchId) : Promise.resolve([]),
     played ? getMatchEconomyStats(matchId) : Promise.resolve([]),
-    // Feeds the Economy sub-tab's round-by-round chart (#519) — per-round equipment value per
+    // Feeds the Economy sub-tab's round-by-round chart — per-round equipment value per
     // player, distinct from `matchEconomyStats`'s tier-bucketed aggregate above.
     played ? getMatchRoundEconomy(matchId) : Promise.resolve([]),
-    // Replay/Events (issue #121), chained rather than a second query: the events lookup needs the
+    // Replay/Events, chained rather than a second query: the events lookup needs the
     // job's own status first. Status is defensive (tolerates missing DB columns). The events payload
     // loads whenever a job has ever run (status !== 'none'), NOT only when status === 'ready', so a
     // failed/in-flight *re*generation never hides a replay whose payload still exists in R2 — the

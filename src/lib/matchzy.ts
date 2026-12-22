@@ -8,7 +8,7 @@
 //
 // MatchZy locks the server to the roster once a match JSON is loaded — anyone not listed in
 // team1/team2/spectators gets kicked on connect, including would-be spectators (confirmed live,
-// see shobhit-pathak/MatchZy issue #372). `spectators` is populated with every known DGLS player's
+// see https://github.com/shobhit-pathak/MatchZy/issues/372). `spectators` is populated with every known DGLS player's
 // steamid64 (minus whoever's already placed on team1/team2) so any league member can watch without
 // being kicked; it does not cover spectators outside the player roster.
 
@@ -37,7 +37,7 @@ export interface BuiltMatchzyConfig {
 }
 
 export interface MatchzyConfigOptions {
-  /** Where MatchZy POSTs match events, including the final `map_result` (#138's auto-commit oracle,
+  /** Where MatchZy POSTs match events, including the final `map_result` (the auto-commit oracle,
    *  and this pipeline's trigger — see `matchzy-log/route.ts`). */
   remoteLogUrl?: string;
   /** Shared secret sent as `X-MatchZy-Token` with each remote-log event. */

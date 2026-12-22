@@ -7,7 +7,7 @@ import { getLinkedRegularSeason } from './seasons';
 import { asPage, fetchAllPages, onlyLeagueMatches } from './_shared';
 
 
-/** One row of the admin match-management console (#144) — a full match plus the context its editors
+/** One row of the admin match-management console — a full match plus the context its editors
  *  (reschedule, clear/redo pick-ban, feature toggle) need. */
 export interface AdminMatchRow {
   match: Match;
@@ -35,7 +35,7 @@ export interface AdminMatchRow {
 }
 
 /**
- * Every match with the context the admin match console (#144) needs to reschedule, clear/redo the
+ * Every match with the context the admin match console needs to reschedule, clear/redo the
  * pick-ban, or toggle the feature flag: the full row plus season/week labels, map pool, gauntlet flag,
  * and week window. Sorted newest (season → week → match) first — same canonical order as the rest of
  * the site. Admin-only surface; the page gates access.
@@ -122,7 +122,7 @@ export async function getAdminMatches(): Promise<AdminMatchRow[]> {
 }
 
 /**
- * All players for the admin player console (#144), sorted by display name. Returns the full `Player`
+ * All players for the admin player console, sorted by display name. Returns the full `Player`
  * row (name, `is_admin`, and the steam-link fields) so the console can edit them in place.
  */
 export async function getAdminPlayers(): Promise<Player[]> {

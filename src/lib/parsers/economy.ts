@@ -149,7 +149,7 @@ export function foldRoundEconomyByPlayer(
 }
 
 /**
- * Classifies each player's economy tier (#279) for every live round — `collectMatchRoundEconomy()`
+ * Classifies each player's economy tier for every live round — `collectMatchRoundEconomy()`
  * plus `foldRoundEconomyByPlayer()`, for a caller that wants the `(steamid -> round -> tier)` shape
  * without already having the flat rows on hand. One entry per (player, round); a round
  * `collectMatchRoundEconomy()` couldn't classify (parser miss, unresolvable side) is simply absent

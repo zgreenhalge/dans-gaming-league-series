@@ -1,5 +1,5 @@
 /**
- * E2E coverage for issue #696: the home page (`src/app/page.tsx`) composed end to end — signed out
+ * E2E coverage for the home page (`src/app/page.tsx`) composed end to end — signed out
  * (Login placeholder, no feedback banners), signed in (My Stats, Top duos linking to the
  * career H2H view, no Hottest Rivalries until a pair rates) and between seasons (the latest finished season's standings, no
  * Upcoming panel). The home page reads the whole league, so each test seeds its own played season

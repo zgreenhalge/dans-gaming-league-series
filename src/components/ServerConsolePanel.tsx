@@ -1,13 +1,13 @@
 'use client';
 
-// Admin server console (#134/#135, admin console b — now server-centric). One panel: occupancy/raw
+// Admin server console, server-centric. One panel: occupancy/raw
 // DatHost state at top (Stop, plus, on an occupying match, "Apply match settings" — re-push the
 // match's loadmatch config to restore forced map_sides + demo-upload cvars — and Teardown, the
 // autostop-failed safety valve); below it, in the same box, the shared `LaunchOptionsPicker`
 // (config-set + map + playout/friendly toggles) with Start and Apply config set side by side — Start
 // boots with them, Apply config set pushes them without starting (settings-only, doesn't load a match
 // config) — and "Compare to live config" (read-only drift check against the selected config set).
-// Below that, disk cleanup (issue #132) — enable/disable + interval + a manual "run now" for the
+// Below that, disk cleanup — enable/disable + interval + a manual "run now" for the
 // dathost-cleanup GitHub Action. The per-match MatchServerPanel still handles per-match provisioning
 // on the match page; this is the global operator view.
 //
@@ -678,7 +678,7 @@ export function ServerConsolePanel({
 
       {/* Server config — pick a config set + map + launch-time toggles, then either Start (boot with
           them) or Apply config set (push them without starting) — the two actions that consume this
-          picker's state, side by side (#315). Its own collapsible panel (rather than living inside
+          picker's state, side by side. Its own collapsible panel (rather than living inside
           "Server" above) since it's edited far less often than the status/occupancy controls are
           watched. */}
       <CollapsiblePanel
@@ -750,7 +750,7 @@ export function ServerConsolePanel({
         </div>
       </CollapsiblePanel>
 
-      {/* Disk cleanup (#132) — collapsed by default; the preview still shows live schedule/last-run
+      {/* Disk cleanup — collapsed by default; the preview still shows live schedule/last-run
           status so a paused schedule reads as amber even without expanding. */}
       <CollapsiblePanel
         title="Disk cleanup"
@@ -831,7 +831,7 @@ export function ServerConsolePanel({
         )}
       </CollapsiblePanel>
 
-      {/* Discord slash-command registration (#396) — a stand-in for running
+      {/* Discord slash-command registration — a stand-in for running
           scripts/register-discord-commands.ts locally, for pushing a command definition change to
           Discord from anywhere admin access reaches (no .env.local needed). Remove this panel and its
           route once local registration is no longer needed.

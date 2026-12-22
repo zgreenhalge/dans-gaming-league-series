@@ -1,5 +1,5 @@
 /**
- * Regression harness for queries.ts's replay-status function (#63) — getReplayJobState.
+ * Regression harness for queries.ts's replay-status function — getReplayJobState.
  * (getAllPlayedMatchIds is covered in queries-maps.test.ts since it shares the map-domain
  * pagination test; getReplayEventsView reads R2 directly, no Supabase involved, out of scope.)
  *
