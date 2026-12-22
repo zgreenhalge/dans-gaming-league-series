@@ -103,12 +103,12 @@ export async function getH2HData(selection: H2HSeasonSelection): Promise<H2HData
   if (weekLookup.size === 0) return { duos: [], rivals: [], players: [] };
   const allSeasons = [...regularSeasons, ...gauntletSeasons];
   const seasonNumberById = new Map(allSeasons.map((s) => [s.id, extractSeasonNumber(s.name)]));
-  const seasonIsGauntletById = new Map(allSeasons.map((s) => [s.id, s.is_gauntlet]));
 
   type MatchRow = {
     id: number;
     week_id: number;
     match_number: number;
+    is_playoff_game: boolean;
     final_score: string | null;
     pre_match_win_prob: number | null;
     shirts_pick: string | null;
@@ -119,7 +119,7 @@ export async function getH2HData(selection: H2HSeasonSelection): Promise<H2HData
     'matches',
     'week_id',
     [...weekLookup.keys()],
-    'id, week_id, match_number, final_score, pre_match_win_prob, shirts_pick, skins_pick, skins_starting_side',
+    'id, week_id, match_number, is_playoff_game, final_score, pre_match_win_prob, shirts_pick, skins_pick, skins_starting_side',
   );
   const playedMatches = matches.filter((m) => isPlayedScore(m.final_score));
   if (playedMatches.length === 0) return { duos: [], rivals: [], players: [] };
@@ -165,7 +165,7 @@ export async function getH2HData(selection: H2HSeasonSelection): Promise<H2HData
       weekNumber: week?.week_number ?? 0,
       matchNumber: m.match_number,
       seasonNumber: seasonNumberById.get(seasonId) ?? null,
-      isGauntlet: seasonIsGauntletById.get(seasonId) ?? false,
+      isGauntlet: m.is_playoff_game,
       map: effectivePickedMap(m),
       shirtsWinProb: m.pre_match_win_prob,
       pickedBy: resolveH2HPickedBy(m.shirts_pick, m.skins_pick),

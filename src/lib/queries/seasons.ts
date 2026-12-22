@@ -130,6 +130,16 @@ export async function getLinkedRegularSeason(gauntletName: string, client?: Supa
   return findPairedSeason(gauntletName, seasons.filter((s) => !s.is_gauntlet));
 }
 
+/** The map pool a season's matches pick and ban from. A gauntlet's is its paired regular season's
+ *  (`docs/glossary.md`'s Gauntlet entry), whatever its own `map_pool` column holds. */
+export async function getSeasonMapPool(
+  season: Pick<Season, 'name' | 'is_gauntlet' | 'map_pool'>,
+  client?: SupabaseClient,
+): Promise<string[] | null> {
+  if (!season.is_gauntlet) return season.map_pool;
+  return (await getLinkedRegularSeason(season.name, client))?.map_pool ?? null;
+}
+
 /** Where a season's sub-pages live: the *hub* is the regular season every public season link points
  *  at (a gauntlet season id redirects there), and `gauntlet` is its paired gauntlet if one exists.
  *  A gauntlet with no paired regular season is its own hub. Given either season of a pair, both

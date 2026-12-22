@@ -111,7 +111,7 @@ export default async function MatchPage({
 
   // A pod's sibling lookup needs the pod itself first — chained rather than a second query, since
   // both games share one `gauntlet_pods` row.
-  const podPromise = season.is_gauntlet ? getGauntletPodForMatch(matchId) : Promise.resolve(null);
+  const podPromise = match.is_playoff_game ? getGauntletPodForMatch(matchId) : Promise.resolve(null);
   const podSiblingPromise = podPromise.then((pod) => (pod ? getGauntletPodSibling(matchId, pod) : null));
   // Independent of podSiblingPromise (getOtherScheduledMatches() itself has no gauntlet awareness) —
   // the pod sibling it needs to exclude from the collision pool is filtered out below, once both
@@ -232,9 +232,9 @@ export default async function MatchPage({
 
   const crumbs = buildCrumbs({
     season: scope.hub,
-    gauntlet: season.is_gauntlet,
-    week: season.is_gauntlet ? undefined : { id: week.id, number: week.week_number },
-    round: season.is_gauntlet ? week.week_number : undefined,
+    gauntlet: match.is_playoff_game,
+    week: match.is_playoff_game ? undefined : { id: week.id, number: week.week_number },
+    round: match.is_playoff_game ? week.week_number : undefined,
     group: pod ? { id: pod.id, podIndex: pod.pod_index, isFinal: pod.is_final } : undefined,
     leaf: pod ? `Game ${pod.match1_id === matchId ? 1 : 2}` : `Match ${match.match_number}`,
   });
@@ -256,7 +256,7 @@ export default async function MatchPage({
     matchId: match.id,
     seasonName: season.name,
     weekNumber: week.week_number,
-    isGauntlet: season.is_gauntlet,
+    isGauntlet: match.is_playoff_game,
     matchNumber: match.match_number,
     scheduledAt: match.scheduled_at,
     played,

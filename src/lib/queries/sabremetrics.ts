@@ -2,8 +2,7 @@ import { getAdminClient } from '../supabase-admin';
 import type { SabFieldsWithDerived, PlayerMatchSabremetrics, Faction } from '../types';
 import { addNumericFields } from '../util';
 import { getPlayersById } from './player';
-import { getSeasons } from './seasons';
-import { resolveMatchSeasons, matchIdsForSeasons, fetchAllPages, asPage, batchedIn } from './_shared';
+import { resolveAllMatches, resolveMatchSeasons, matchIdsForSeasons, fetchAllPages, asPage, batchedIn } from './_shared';
 import {
   getAllKillCreditFlags, deriveKillCreditCounts, deriveSideSplitCounts, deriveClutchCounts,
   buildPlayerFactionsAndRoster, lookupDerivedSabFields, deriveRoundsBySide,
@@ -58,7 +57,7 @@ export const getAllSabremetrics = persistentQuery('getAllSabremetrics', async (s
   const [
     sabRows,
     pmsRows,
-    seasons,
+    allMatches,
     matchSeason,
     playersById,
     kills,
@@ -70,7 +69,7 @@ export const getAllSabremetrics = persistentQuery('getAllSabremetrics', async (s
       getAdminClient().from('player_match_sabremetrics').select('*').order('player_match_stats_id').range(from, to),
     ),
     pmsRowsPromise,
-    getSeasons(),
+    resolveAllMatches(),
     resolveMatchSeasons(),
     getPlayersById(),
     getAllKillCreditFlags(pmsRowsPromise),
@@ -79,8 +78,7 @@ export const getAllSabremetrics = persistentQuery('getAllSabremetrics', async (s
     getAllUtilityThrows(undefined, pmsRowsPromise),
   ]);
 
-  const seasonIsGauntlet = new Map<number, boolean>();
-  for (const s of seasons) seasonIsGauntlet.set(s.id, s.is_gauntlet);
+  const playoffMatchIds = new Set(allMatches.filter((m) => m.is_playoff_game).map((m) => m.id));
 
   const pmsLookup = new Map<number, { player_id: number; match_id: number; rounds_played: number }>();
   for (const r of pmsRows) pmsLookup.set(r.id, r);
@@ -112,7 +110,7 @@ export const getAllSabremetrics = persistentQuery('getAllSabremetrics', async (s
       player_name: player?.name ?? `#${pms.player_id}`,
       match_id: pms.match_id,
       season_id: sid,
-      is_gauntlet: seasonIsGauntlet.get(sid) ?? false,
+      is_gauntlet: playoffMatchIds.has(pms.match_id),
       rounds_played: pms.rounds_played,
       sab,
     });

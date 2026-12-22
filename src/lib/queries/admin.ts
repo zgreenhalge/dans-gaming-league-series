@@ -3,7 +3,7 @@ import type { Match, Player } from '../types';
 import { matchLabel, extractSeasonNumber, compareMatchRefDesc, weekWindow } from '../util';
 import { podGames } from '../gauntlet-pod';
 import { DEFAULT_VETO_FORMAT } from '../veto';
-import { getLinkedRegularSeason } from './seasons';
+import { getSeasonMapPool } from './seasons';
 import { asPage, fetchAllPages, onlyLeagueMatches } from './_shared';
 
 
@@ -45,8 +45,8 @@ export async function getAdminMatches(): Promise<AdminMatchRow[]> {
     weeks: {
       week_number: number | null;
       seasons: {
-        name: string | null;
-        is_gauntlet: boolean | null;
+        name: string;
+        is_gauntlet: boolean;
         veto_format: string;
         map_pool: string[] | null;
         start_date: string | null;
@@ -85,13 +85,7 @@ export async function getAdminMatches(): Promise<AdminMatchRow[]> {
     const win =
       season?.start_date && weekNumber != null ? weekWindow(season.start_date, weekNumber) : null;
     const fmt = (d: Date) => d.toISOString().slice(0, 10);
-    // A gauntlet season's own map_pool can be null for a pre-existing row — the pool it bans from
-    // is always the paired regular season's, resolved the same way as getMatch()/the veto route.
-    // getLinkedRegularSeason() reads through the request-cached getSeasons(), so resolving this per
-    // row costs no extra query beyond the first.
-    const mapPool = season?.is_gauntlet
-      ? (await getLinkedRegularSeason(season.name ?? ''))?.map_pool ?? null
-      : (season?.map_pool ?? null);
+    const mapPool = season ? await getSeasonMapPool(season) : null;
     return {
       match: match as Match,
       label: matchLabel({
@@ -102,7 +96,7 @@ export async function getAdminMatches(): Promise<AdminMatchRow[]> {
       }),
       seasonNumber: season?.name ? extractSeasonNumber(season.name) : null,
       weekNumber,
-      isGauntlet: season?.is_gauntlet ?? false,
+      isGauntlet: match.is_playoff_game ?? false,
       vetoFormat: season?.veto_format ?? DEFAULT_VETO_FORMAT,
       mapPool,
       weekStart: win ? fmt(win.start) : null,

@@ -10,14 +10,14 @@ import { persistentQuery } from './_persistentCache';
 // ---------------------------------------------------------------------------
 
 interface MatchContext {
-  matchById: Map<number, { match_number: number; week_id: number }>;
+  matchById: Map<number, { match_number: number; week_id: number; is_playoff_game: boolean }>;
   weekById: Map<number, { season_id: number; week_number: number }>;
-  seasonById: Map<number, { name: string; is_gauntlet: boolean }>;
+  seasonById: Map<number, { name: string }>;
 }
 
 async function resolveMatchContext(matchIds: number[]): Promise<MatchContext> {
-  const matches = await batchedIn<{ id: number; match_number: number; week_id: number }>(
-    'matches', 'id', matchIds, 'id, match_number, week_id',
+  const matches = await batchedIn<{ id: number; match_number: number; week_id: number; is_playoff_game: boolean }>(
+    'matches', 'id', matchIds, 'id, match_number, week_id, is_playoff_game',
   );
   const matchById = new Map(matches.map((m) => [m.id, m]));
 
@@ -28,8 +28,8 @@ async function resolveMatchContext(matchIds: number[]): Promise<MatchContext> {
   const weekById = new Map(weeks.map((w) => [w.id, w]));
 
   const seasonIds = Array.from(new Set(weeks.map((w) => w.season_id)));
-  const seasons = await batchedIn<{ id: number; name: string; is_gauntlet: boolean }>(
-    'seasons', 'id', seasonIds, 'id, name, is_gauntlet',
+  const seasons = await batchedIn<{ id: number; name: string }>(
+    'seasons', 'id', seasonIds, 'id, name',
   );
   const seasonById = new Map(seasons.map((s) => [s.id, s]));
 
@@ -46,7 +46,7 @@ function matchSeasonInfo(
   return {
     seasonName: s?.name ?? '',
     seasonNumber: s ? extractSeasonNumber(s.name) : null,
-    isGauntlet: s?.is_gauntlet ?? false,
+    isGauntlet: m?.is_playoff_game ?? false,
     weekNumber: w?.week_number ?? 0,
     matchNumber: m?.match_number ?? 0,
   };

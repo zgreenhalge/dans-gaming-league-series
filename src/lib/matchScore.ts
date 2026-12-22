@@ -275,7 +275,7 @@ export async function writeMatchScore(
     const [{ data: matchRow }, { data: matchStats }] = await Promise.all([
       supabaseAdmin
         .from('matches')
-        .select('id, weeks(season_id, seasons(is_gauntlet))')
+        .select('id, is_playoff_game, weeks(season_id)')
         .eq('id', matchId)
         .maybeSingle(),
       supabaseAdmin
@@ -285,9 +285,9 @@ export async function writeMatchScore(
     ]);
     if (!matchRow) return { ok: false, error: 'Match not found', status: 404 };
     // A scrim match has no week, so no season.
-    const m = matchRow as unknown as { weeks: { season_id: number; seasons: { is_gauntlet: boolean } } | null };
+    const m = matchRow as unknown as { is_playoff_game: boolean; weeks: { season_id: number } | null };
     seasonId = m.weeks?.season_id ?? null;
-    isGauntlet = m.weeks?.seasons?.is_gauntlet ?? false;
+    isGauntlet = m.is_playoff_game ?? false;
     statsByPlayerId = toStatsByPlayerId((matchStats ?? []) as { player_id: number; faction: string }[]);
   }
 

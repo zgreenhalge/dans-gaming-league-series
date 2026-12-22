@@ -87,7 +87,8 @@ see [`season-lifecycle.md`](./season-lifecycle.md).
   (`PlayoffsSettings`, `src/lib/playoffs-format.ts`) can change while its bracket is unseeded. Every
   match in a gauntlet season is written with `is_playoff_game = true` and a regular season holds
   none, so either flag scopes a read to the playoffs; `materializePod()` (`src/lib/gauntlet-engine.ts`)
-  keeps that pairing, not a DB constraint.
+  keeps that pairing, not a DB constraint. Code holding a match reads the match's `is_playoff_game`;
+  `is_gauntlet` is for code that holds only a season.
   - `weeks` rows represent **bracket rounds**, not calendar weeks
   - **`gauntlet` format** (the default for a gauntlet season) — the 4 rostered players ban 4 maps total from the paired regular season's 5-map
     `map_pool`, into two slots per faction (`shirts_ban`/`shirts_ban2` for SHIRTS,
@@ -96,8 +97,9 @@ see [`season-lifecycle.md`](./season-lifecycle.md).
     factions. `createGauntletSeasonRow()` (`src/lib/gauntlet-engine.ts`) copies the regular season's
     `map_pool` onto the gauntlet season row at creation, but a gauntlet season predating that copy can
     still have its own `map_pool` sitting `null` — so any code needing the pool for a gauntlet match
-    resolves it via `getLinkedRegularSeason()` rather than trusting the gauntlet row's own column,
-    same as `getMatch()` (`src/lib/queries/match.ts`), the veto route, and `getAdminMatches()` do. Once
+    resolves it via `getSeasonMapPool()` (`src/lib/queries/seasons.ts`) rather than trusting the
+    gauntlet row's own column, as `getMatch()` (`src/lib/queries/match.ts`), the veto route, and
+    `getAdminMatches()` do. Once
     all 4 slots are filled, the one map neither side banned is auto-picked into `shirts_pick`
     (`vetoAutoPick()`, written by `setAutoPick()` in `src/lib/match-day.ts`).
   - **No side pick** — the `gauntlet` format has no side step, so the veto route rejects

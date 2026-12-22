@@ -4,7 +4,7 @@ import type { Player, Season, Match, PlayerMatchStat, ReplayStatus } from '../ty
 import { extractSeasonNumber, compareMatchRefDesc, isPlayedScore } from '../util';
 import type { RosterStat } from './schedule';
 import { getAllSeasonMedalists, type TrophyEntry } from './trophies';
-import { asPage, batchedIn, fetchAllPages, getWeekLookup, resolveMatchSeasons } from './_shared';
+import { asPage, batchedIn, fetchAllPages, getWeekLookup, resolveAllMatches, resolveMatchSeasons } from './_shared';
 import { getSeasons } from './seasons';
 import type { PlayerSeasonAdrTotal } from '../h2h';
 import { effectivePickedMap } from '../veto';
@@ -255,7 +255,7 @@ function toHistory(
       season_id: se.id,
       season_number: extractSeasonNumber(se.name),
       season_name: se.name,
-      is_gauntlet: se.is_gauntlet,
+      is_gauntlet: m.is_playoff_game,
       veto_format: se.veto_format,
       map: effectivePickedMap(m),
       final_score: m.final_score,
@@ -306,7 +306,7 @@ async function loadPlayerRecentHistory(playerId: number, recentLimit: number): P
 
   const matchIds = Array.from(new Set(stats.map((s) => s.match_id)));
   const [placedMatches, weekLookup] = await Promise.all([
-    batchedIn<Pick<Match, 'id' | 'week_id' | 'match_number' | 'final_score'>>('matches', 'id', matchIds, 'id, week_id, match_number, final_score'),
+    batchedIn<Pick<Match, 'id' | 'week_id' | 'match_number' | 'final_score' | 'is_playoff_game'>>('matches', 'id', matchIds, 'id, week_id, match_number, final_score, is_playoff_game'),
     getWeekLookup(),
   ]);
   const seasonById = await fetchSeasonsById();
@@ -324,7 +324,7 @@ async function loadPlayerRecentHistory(playerId: number, recentLimit: number): P
         match_number: m.match_number,
         week_number: placed.week_number,
         season_name: placed.season.name,
-        is_gauntlet: placed.season.is_gauntlet,
+        is_gauntlet: m.is_playoff_game,
       }];
     }),
   );
@@ -358,20 +358,21 @@ export const getPlayer = persistentQuery('getPlayer', async (playerId: number): 
  * player's own matches.
  */
 export const getPlayerSeasonAdrTotals = persistentQuery('getPlayerSeasonAdrTotals', async (): Promise<PlayerSeasonAdrTotal[]> => {
-  const [matchSeason, seasons, statRows] = await Promise.all([
+  const [matchSeason, allMatches, statRows] = await Promise.all([
     resolveMatchSeasons(),
-    getSeasons(),
+    resolveAllMatches(),
     fetchAllPages<Pick<PlayerMatchStat, 'match_id' | 'player_id' | 'adr' | 'rounds_played'>>((from, to) =>
       asPage(getAdminClient().from('player_match_stats').select('match_id, player_id, adr, rounds_played').order('id').range(from, to)),
     ),
   ]);
-  const gauntletSeasonIds = new Set(seasons.filter((s) => s.is_gauntlet).map((s) => s.id));
+  const playoffMatchIds = new Set(allMatches.filter((m) => m.is_playoff_game).map((m) => m.id));
   const totals = new Map<string, PlayerSeasonAdrTotal>();
   for (const r of statRows) {
     const seasonId = matchSeason.get(r.match_id);
     if (seasonId == null || !(r.rounds_played > 0)) continue;
-    const key = `${r.player_id}:${seasonId}`;
-    const total = totals.get(key) ?? { player_id: r.player_id, season_id: seasonId, is_gauntlet: gauntletSeasonIds.has(seasonId), games: 0, adr_sum: 0 };
+    const isPlayoff = playoffMatchIds.has(r.match_id);
+    const key = `${r.player_id}:${seasonId}:${isPlayoff}`;
+    const total = totals.get(key) ?? { player_id: r.player_id, season_id: seasonId, is_gauntlet: isPlayoff, games: 0, adr_sum: 0 };
     total.games += 1;
     total.adr_sum += r.adr ?? 0;
     totals.set(key, total);

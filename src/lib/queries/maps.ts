@@ -123,7 +123,7 @@ export const getAllMatchesWithPickBan = persistentQuery('getAllMatchesWithPickBa
         season_id: season.id,
         season_number: extractSeasonNumber(season.name),
         season_name: season.name,
-        is_gauntlet: season.is_gauntlet,
+        is_gauntlet: m.is_playoff_game,
         veto_format: season.veto_format,
         final_score: m.final_score,
         pre_match_win_prob: m.pre_match_win_prob,
@@ -146,6 +146,7 @@ type RawMatch = {
   id: number;
   week_id: number;
   match_number: number;
+  is_playoff_game: boolean;
   final_score: string | null;
   pre_match_win_prob: number | null;
   shirts_pick: string | null;
@@ -171,7 +172,7 @@ const fetchMapRawData = persistentQuery('fetchMapRawData', async (): Promise<{
   const [matches, weekLookup, seasons] =
     await Promise.all([
       fetchAllPages<RawMatch>((from, to) =>
-        asPage(onlyLeagueMatches(getAdminClient().from('matches').select('id, week_id, match_number, final_score, pre_match_win_prob, shirts_pick, skins_pick, shirts_ban, shirts_ban2, skins_ban1, skins_ban2, skins_starting_side')).order('id').range(from, to)),
+        asPage(onlyLeagueMatches(getAdminClient().from('matches').select('id, week_id, match_number, is_playoff_game, final_score, pre_match_win_prob, shirts_pick, skins_pick, shirts_ban, shirts_ban2, skins_ban1, skins_ban2, skins_starting_side')).order('id').range(from, to)),
       ),
       getWeekLookup(),
       getSeasons(),
@@ -476,7 +477,7 @@ export const getMapDetail = persistentQuery('getMapDetail', async (slug: string)
         season_id: season.id,
         season_number: extractSeasonNumber(season.name),
         season_name: season.name,
-        is_gauntlet: season.is_gauntlet,
+        is_gauntlet: m.is_playoff_game,
         veto_format: season.veto_format,
         final_score: m.final_score,
         pre_match_win_prob: m.pre_match_win_prob,
