@@ -9,7 +9,7 @@ export const metadata = {
   description: 'Generate or hand-edit a regular season’s schedule.',
 };
 
-// Admin gate lives in this route group's layout.tsx (#336) — this page doesn't need the session
+// Admin gate lives in this route group's layout.tsx — this page doesn't need the session
 // itself.
 export default async function SeasonScheduleEditorPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;

@@ -1,5 +1,5 @@
 /**
- * Regression harness for queries.ts's EHOG functions (#63) — getPlayerEhogRating,
+ * Regression harness for queries.ts's EHOG functions — getPlayerEhogRating,
  * getAllEhogSnapshots, getSeasonEhogRatings, getBatchMatchRatingDeltas, getMatchRatingDeltas,
  * getPlayerRatings. getPlayerRatings covers all three player-rating fallback tiers: full history
  * (player 1), seed_ehog-only (player 6), and neither (player 7).

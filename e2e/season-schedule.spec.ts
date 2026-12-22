@@ -1,12 +1,11 @@
 /**
- * E2E coverage for the highest-priority flow in issue #413: season schedule
- * generate → confirm → match creation. Smallest fixture footprint of the three flows the issue
- * scopes (one season + a 7-player roster, no demo file, no gauntlet pod structure) — see
+ * E2E coverage for the highest-priority flow: season schedule
+ * generate → confirm → match creation. Smallest fixture footprint of the three covered flows
+ * (one season + a 7-player roster, no demo file, no gauntlet pod structure) — see
  * docs/e2e.md for the auth/fixture/CI design this suite runs under.
  *
- * Regression lock for #320's schedule-confirm atomicity gap while that's unresolved: this test
- * exercises the exact generate → confirm path #320 is about, through the real UI and a real
- * (disposable) season, not a mock.
+ * The test runs the generate → confirm path through the real UI and a real (disposable) season, not
+ * a mock.
  */
 
 import { test, expect } from '@playwright/test';

@@ -1,5 +1,5 @@
 -- Atomic, DB-side counterparts to season-schedule-draft-engine.ts's generate/save/delete/confirm
--- sequences (#320), mirroring the reconcile_gauntlet_draft() pattern: each whole
+-- sequences, mirroring the reconcile_gauntlet_draft() pattern: each whole
 -- delete/insert-or-update sequence runs as one Postgres transaction instead of several separate
 -- Supabase REST calls, so a mid-operation failure rolls back cleanly with no partial state. Every
 -- write function opens by calling `lock_and_check_season_materialized()`, which itself takes

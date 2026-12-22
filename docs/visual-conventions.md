@@ -347,9 +347,9 @@ conventions, distinct from the content-page patterns above:
   The exception is a fact that's also the *reason* you're looking at this surface right now (an ops
   error that explains why a season needs attention, shown again next to its fix) — that's not
   redundant ink, it's the "why" sitting next to the "what to do about it."
-- **Group by what a section of controls does, not by which old page it used to live on.** When
-  folding several previously-separate surfaces together, the goal is gathering genuinely related
-  functionality, not preserving each surface's old boundaries under one roof — re-derive the grouping
+- **Group by what a section of controls does, not by the surface it might have had on its own.** When
+  one surface holds several concerns, the goal is gathering genuinely related functionality, not
+  drawing a boundary per concern — re-derive the grouping
   from what the controls actually do (a status readout and everything that reacts to it; every
   control that asserts or compares server-level config), even if that cuts across where things used
   to be split.

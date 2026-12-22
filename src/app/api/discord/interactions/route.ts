@@ -14,7 +14,7 @@ import {
   handleNameColorCommand,
 } from '@/lib/discord-commands';
 
-// Discord Interactions HTTP endpoint (#396) — serverless slash commands, no gateway bot process.
+// Discord Interactions HTTP endpoint — serverless slash commands, no gateway bot process.
 // Discord POSTs every interaction here (after verifying this URL responds correctly to its PING
 // handshake at setup time) and expects a response within 3 seconds; every command handler below is
 // a handful of Supabase reads, well within that budget.

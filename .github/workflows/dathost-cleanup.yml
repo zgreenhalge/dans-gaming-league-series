@@ -1,4 +1,4 @@
-# dathost-cleanup (issue #132)
+# dathost-cleanup
 #
 # Removes stale per-match MatchZy artifacts (round-resume backups, stat CSVs, player-name
 # caches, and confirmed-uploaded demos) from the shared DatHost match server's local disk.

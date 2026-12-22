@@ -1,6 +1,6 @@
 'use client';
 
-// Manage -> Season for the unified admin console (issue #262). Every regular season is one row, with
+// Manage -> Season for the unified admin console. Every regular season is one row, with
 // its paired gauntlet shown as a badge on that row; gauntlet build/seed/reset for the season lives
 // inline in its expansion. A season is expandable when it's an ACTIVE regular season, or an
 // ARCHIVED one whose paired gauntlet is still open; every other row (UPCOMING, ARCHIVED, or an

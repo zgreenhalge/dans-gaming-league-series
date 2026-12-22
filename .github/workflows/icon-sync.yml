@@ -1,4 +1,4 @@
-# icon-sync (issue #103 follow-up)
+# icon-sync
 #
 # Re-pulls this repo's CS2 icon SVGs (public/{round,grenade,side,kill,weapon}-icons/) from
 # github.com/Juknum/counter-strike-icons, which itself re-extracts Panorama UI assets from Valve's

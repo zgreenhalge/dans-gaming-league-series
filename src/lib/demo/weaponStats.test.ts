@@ -50,7 +50,7 @@ async function main() {
     assert.ok(db.player_match_weapon_stats!.every((r) => r.player_match_stats_id === 1000));
   });
 
-  await test('persistWeaponStats: a passed-in pmsById is used instead of resolving one (#518)', async () => {
+  await test('persistWeaponStats: a passed-in pmsById is used instead of resolving one', async () => {
     // No player_match_stats rows at all — proves the pre-resolved map is what resolves the player,
     // not a fresh query (matchScore.ts shares one map across all six sibling fact tables this way).
     const db: FakeDb = { player_match_weapon_stats: [], player_match_economy_stats: [] };

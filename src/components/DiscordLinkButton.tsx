@@ -1,6 +1,6 @@
 'use client';
 
-// Discord account linking (#394), shown only on a player's own profile page. Linking is a
+// Discord account linking, shown only on a player's own profile page. Linking is a
 // full-page redirect through Discord's OAuth2 consent screen (/api/auth/discord/link → callback),
 // so there's no fetch/loading state for that half — the page just re-renders server-side with a
 // fresh discord_id once Discord redirects back to /players/[id]?discord=<status>. `feedback` is

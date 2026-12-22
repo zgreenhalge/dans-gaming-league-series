@@ -1,5 +1,5 @@
 /**
- * Regression harness for queries.ts's match-detail functions (#63) — getMatch,
+ * Regression harness for queries.ts's match-detail functions — getMatch,
  * getMatchSabremetrics, getMatchScoutingData, getMatchServerState.
  *
  * Run:  npx vitest run src/lib/queries-match-detail.test.ts

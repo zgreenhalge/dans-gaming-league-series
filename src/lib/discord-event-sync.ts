@@ -1,4 +1,4 @@
-// Best-effort Discord scheduled-event time sync-back for weekly matches (#398). Rather than trusting
+// Best-effort Discord scheduled-event time sync-back for weekly matches. Rather than trusting
 // a player to name their Discord Scheduled Event to match the site's own "Week N Game M" convention
 // (easy to typo, retype wrong, or just not bother with), this watches each match's own thread for
 // Discord's own "Share to Channel" action on an event — which posts an ordinary message containing

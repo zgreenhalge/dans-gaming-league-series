@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { requireSession } from "@/lib/session";
 import { signDiscordLinkState } from "@/lib/discordLinkState";
 
-// Starts the Discord account-linking OAuth2 flow (#394) for the signed-in player. This links an
+// Starts the Discord account-linking OAuth2 flow for the signed-in player. This links an
 // already-authenticated DGLS account to a Discord user id (players.discord_id) — distinct from
 // Steam's OpenID flow, which establishes the session itself; linking here never touches the
 // session or JWT.

@@ -89,7 +89,7 @@ type SeriesRef = { kind: 'player'; id: number } | { kind: 'team'; key: 'shirts' 
 type Focus = { kind: 'round'; round: number } | { kind: 'point'; series: SeriesRef; round: number };
 
 /** Round-by-round equipment value (money), with kills surfaced on hover — the Economy sub-tab's
- *  round timeline (#519), a finer grain than the tier-bucketed `EconomyTable` below it. One line
+ *  round timeline, a finer grain than the tier-bucketed `EconomyTable` below it. One line
  *  per player, grouped/colored by side rather than by SHIRTS/SKINS identity, matching
  *  `Scoreboard`/`TeamHeader`'s own convention of tinting each team by its match-long display side. */
 export default function RoundEconomyChart({

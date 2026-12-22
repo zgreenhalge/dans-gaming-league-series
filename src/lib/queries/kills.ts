@@ -213,10 +213,10 @@ function zeroWeaponStat(weapon: string): WeaponKillStat {
 /** Kills-with / headshot-kills-with / deaths-to, bucketed by weapon, for every player with a kill or
  *  death in `kills` — the Weapons sub-tab's multi-player table (`WeaponsTable`,
  *  `SabremetricsLeaderboardView.tsx`) calls this once per render and looks each row up in O(1),
- *  rather than rescanning `kills` once per player (#502); `aggregateWeaponKillStats()` below is a
+ *  rather than rescanning `kills` once per player; `aggregateWeaponKillStats()` below is a
  *  one-player lookup on this same grouping, so there's one accumulation pass, not two. Bucketed by
  *  `weaponGroupKey()`, not the raw `match_kills.weapon` string, so every knife/bayonet skin variant
- *  merges into one `knife` row rather than splitting across cosmetic skin names (#474). Self-kills
+ *  merges into one `knife` row rather than splitting across cosmetic skin names. Self-kills
  *  and teamkills don't count toward `kills`/`headshotKills`/`noscopeKills`/`wallbangKills`/
  *  `blindKills`/`midairKills` (they're not a credited kill) but do still count as a death for the
  *  victim side. A player with no kills/deaths in scope is simply absent from the map. */
@@ -271,7 +271,7 @@ export function favoriteWeapon(stats: WeaponKillStat[]): WeaponKillStat | null {
 }
 
 /** Every distinct weapon (grouped via `weaponGroupKey()`, so knife/bayonet skins collapse to one
- *  `knife` entry — #474) with at least one credited kill (excludes self-kills/teamkills) across
+ *  `knife` entry) with at least one credited kill (excludes self-kills/teamkills) across
  *  `kills`, sorted by total kill count descending — the option list for a "pick a specific weapon"
  *  filter (e.g. the Weapons sub-tab's weapon selector). */
 export function allWeaponsWithKills(kills: MatchKillRow[]): string[] {
@@ -325,8 +325,8 @@ function groupKillsByRound(kills: KillCreditFlags[]): Map<string, KillCreditFlag
  * Self-kills credit neither. A teamkill never also counts toward `headshot_kills` even when it
  * landed on the head, matching every other "credited kill" rule in this file
  * (`aggregateWeaponKillStats()`, `allWeaponsWithKills()`) and the CS2 engine's own `m_iKills`/
- * `m_iHeadShotKills` action-tracking stats those columns were originally sourced from, which don't
- * count teamkills either. Keyed by `` `${match_id}:${attacker_player_id}` `` so one map covers a
+ * `m_iHeadShotKills` action-tracking stats, which don't count teamkills
+ * either. Keyed by `` `${match_id}:${attacker_player_id}` `` so one map covers a
  * multi-match caller (`getAllSabremetrics()`) as well as a single-match one.
  */
 export function deriveHeadshotAndTeamkillCounts(kills: KillCreditFlags[]): Map<string, HeadshotTeamkillCounts> {
@@ -832,7 +832,7 @@ function resolveWeaponStat(stats: WeaponKillStat[], weapon: string | null): Weap
 }
 
 /** The Weapons sub-tab's filter selection, as a real discriminated union rather than an encoded
- *  string (#474) — `favorite` picks each player's own favorite weapon; `weapon` scopes to one
+ *  string — `favorite` picks each player's own favorite weapon; `weapon` scopes to one
  *  specific weapon (grouped via `weaponGroupKey()`); `category` scopes to every weapon in a whole
  *  `KillWeaponCategory`, rolled up via `aggregateKillCategoryStats()`. `WeaponFilterSelect`
  *  (`SabremetricsLeaderboardView.tsx`) is the only place that needs a string form of this, to
@@ -847,7 +847,7 @@ export const FAVORITE_WEAPON_FILTER: WeaponFilter = { kind: 'favorite' };
 
 /** One filter-resolved row's worth of kill stats plus the display label to show for it — the
  *  common shape `resolveWeaponFilterStat()` returns whether the Weapons sub-tab filter picked a
- *  favorite, one weapon, or a whole category (#474), so the table/tile renderers need only one
+ *  favorite, one weapon, or a whole category, so the table/tile renderers need only one
  *  resolve call and one set of fields regardless of which mode is active. */
 export interface WeaponFilterStat {
   label: string;
@@ -862,7 +862,7 @@ export interface WeaponFilterStat {
   blindKills: number;
   midairKills: number;
   deaths: number;
-  /** Shot/accuracy/damage/rounds breakdown for this selection (#474) — `null` when the selection
+  /** Shot/accuracy/damage/rounds breakdown for this selection — `null` when the selection
    *  has no such concept at all (a melee/utility/other weapon or category; CS2 tracks no
    *  shots-fired for a knife swing or grenade throw), which is a different thing from a real *zero*
    *  (a gun the player simply didn't fire in scope, which resolves to a zeroed `WeaponClassAggregateStat`
@@ -894,8 +894,8 @@ function toFilterStat(
   };
 }
 
-/** Resolves a player's `WeaponKillStat[]` against the Weapons sub-tab's three-mode `WeaponFilter`
- *  (#474), also resolving that same selection's accuracy from `accuracy` (this player's
+/** Resolves a player's `WeaponKillStat[]` against the Weapons sub-tab's three-mode `WeaponFilter`,
+ *  also resolving that same selection's accuracy from `accuracy` (this player's
  *  `PlayerWeaponAccuracy`, from `groupWeaponAccuracyByPlayer()` — `queries/weaponStats.ts`) when
  *  omitted, every gun weapon/category still resolves a real zeroed accuracy stat rather than `null`
  *  (an absent `accuracy` map just means "no rows fetched yet", not "no such stat exists"). A
@@ -972,10 +972,10 @@ export interface FlairKillStat {
   knifeKills: number;
   /** Deaths to fall damage / other environmental causes (`match_kills.weapon === 'world'`) — never
    *  has a real attacker (`killWeaponCategory()`), so it's an uncredited-death count, not a kill
-   *  count like every other field here (#498). */
+   *  count like every other field here. */
   fallDamageDeaths: number;
   /** Deaths to bomb detonation (`match_kills.weapon === 'planted_c4'`) — same uncredited-death
-   *  shape as `fallDamageDeaths` (#498). */
+   *  shape as `fallDamageDeaths`. */
   c4Deaths: number;
 }
 
@@ -987,8 +987,7 @@ export interface FlairKillStat {
  *  `fallDamageDeaths`/`c4Deaths` read the `WORLD_DEATH_WEAPON`/`PLANTED_C4_DEATH_WEAPON` buckets'
  *  `deaths` directly (via the same `resolveWeaponStat()` lookup `resolveWeaponFilterStat()` uses)
  *  rather than through `aggregateKillCategoryStats()`'s `other` rollup, which would merge the two
- *  causes together — the Weapons sub-tab's dedicated uncredited-death display needs them told apart
- *  (#498). */
+ *  causes together — the Weapons sub-tab's dedicated uncredited-death display needs them told apart. */
 export function aggregateFlairKillStats(kills: MatchKillRow[], playerId: number): FlairKillStat {
   const stats = aggregateWeaponKillStats(kills, playerId);
   const knifeKills = aggregateKillCategoryStats(stats).find((c) => c.category === 'melee')?.kills ?? 0;

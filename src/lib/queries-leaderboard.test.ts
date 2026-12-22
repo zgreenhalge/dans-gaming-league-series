@@ -1,5 +1,5 @@
 /**
- * Regression harness for queries.ts's leaderboard functions (#63) — getSeasonLeaderboard,
+ * Regression harness for queries.ts's leaderboard functions — getSeasonLeaderboard,
  * getCareerLeaderboard, getAllLeaderboards.
  *
  * Run:  npx vitest run src/lib/queries-leaderboard.test.ts

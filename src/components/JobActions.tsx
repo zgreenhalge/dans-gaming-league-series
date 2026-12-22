@@ -1,6 +1,6 @@
 'use client';
 
-// Client islands for the admin background-jobs dashboard (#145). The dashboard page stays a server
+// Client islands for the admin background-jobs dashboard. The dashboard page stays a server
 // component; these are the interactive bits. Demo-ingest rows keep their richer confirm/dismiss/
 // re-parse actions via `IngestJobActions` (over `useDemoIngestActions`); replay and radar rows only
 // need a re-dispatch, handled here by the generic `JobRetryButton`.

@@ -144,7 +144,7 @@ export default function SeasonTabView(props: SeasonTabViewProps) {
   // The full set of rounds the Schedule tab should see — real, materialized rounds (`rounds`, from
   // getGauntletRounds()) plus an empty shell for any round_number bracketShape knows about but that
   // has no week/matches yet (e.g. an unscheduled final), so a round always exists to attach that
-  // round's pending-pod placeholders to (#528) and GauntletRoundsList's final-round badge to. Distinct
+  // round's pending-pod placeholders to and GauntletRoundsList's final-round badge to. Distinct
   // from `rounds` itself, which stays untouched for any other purpose (Discord threads, event-sync,
   // ranking, …) — an empty shell round carries no real data of its own.
   const scheduleRounds = useMemo(() => {
@@ -247,8 +247,7 @@ export default function SeasonTabView(props: SeasonTabViewProps) {
   const [myGamesRaw] = useUrlState<'0' | '1'>('mine', '0');
   const myGamesOnly = myGamesRaw === '1';
 
-  // Which weeks/rounds are expanded is itself URL state (issue #90's "the exact view can be easily
-  // shared" ask) — `?week=<ids>` (regular season) or `?round=<ids>` (gauntlet), a comma-separated id
+  // Which weeks/rounds are expanded is itself URL state (so the exact view can be shared) — `?week=<ids>` (regular season) or `?round=<ids>` (gauntlet), a comma-separated id
   // list, replacing (not pushing — expand/collapse shouldn't spam the back button) on every toggle.
   // Built on `useUrlState` rather than hand-rolled: its `parse` option both validates each id against
   // this season's actual weeks/rounds (dropping ones that don't exist) *and* signals "fall back to
@@ -321,7 +320,7 @@ export default function SeasonTabView(props: SeasonTabViewProps) {
                 // A round can also be "mine" through a pending pod that hasn't resolved who's in it
                 // yet — dropping the round here (because none of its *real* matches involve me) would
                 // hide that placeholder from GauntletRoundsList entirely, before it ever gets a
-                // chance to show it (#528).
+                // chance to show it.
                 bracketShape.some(
                   (p) => p.round_number === r.round_number && !p.materialized && podMightBeMine(p, currentPlayerId),
                 ),

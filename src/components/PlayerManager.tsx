@@ -1,6 +1,6 @@
 'use client';
 
-// Admin player console (#144): a searchable table of every player with name / admin / Steam-link
+// Admin player console: a searchable table of every player with name / admin / Steam-link
 // shown up front, each editable in place via PlayerRow → `PATCH /api/players/[id]`. The EHOG
 // "recompute now" control lives here too — ratings are player-scoped, so this is its natural home.
 

@@ -1,5 +1,5 @@
 /**
- * Regression harness for queries.ts's map functions (#63) — getAllMatchesWithPickBan, getMapIndex,
+ * Regression harness for queries.ts's map functions — getAllMatchesWithPickBan, getMapIndex,
  * getMapDetail, getMapLookup, getMapsForWorkshopPicker, getMapCalibration, getMatchIdsForMap,
  * getAllPlayedMatchIds. (getMapHeatmap is excluded — it reads R2 directly, no Supabase involved,
  * out of scope for this harness.)

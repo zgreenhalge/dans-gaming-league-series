@@ -1,6 +1,6 @@
 'use client';
 
-// The unified admin console's Activity feed (issue #262): every background job and every live
+// The unified admin console's Activity feed: every background job and every live
 // ops_errors row, merged into one newest-first list, tagged Errored / In Progress / Completed rather
 // than split into separate tabs — a status is just another thing to filter by, not a reason to
 // partition the view, so the tag filter chips sit alongside the existing type/range chips and any
@@ -334,7 +334,7 @@ const RANGE_FILTERS: { value: RangeFilter; label: string }[] = [
   { value: '30m', label: '30m' },
 ];
 
-/** History tab (#343): a flat, week-grouped count of every `ops_errors` row (dismissed or still
+/** History tab: a flat, week-grouped count of every `ops_errors` row (dismissed or still
  * live) from `getOpsErrorHistory()` — enough to spot a pattern of intermittent failures across
  * weeks, without duplicating the Errored tier's per-row detail. */
 function HistoryTable({ rows }: { rows: OpsErrorHistoryRow[] }) {

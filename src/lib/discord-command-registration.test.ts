@@ -1,5 +1,5 @@
 /**
- * Unit tests for discord-command-registration.ts's registerDiscordCommands() (#396) — the shared
+ * Unit tests for discord-command-registration.ts's registerDiscordCommands() — the shared
  * PUT-to-Discord call behind both scripts/register-discord-commands.ts and
  * POST /api/admin/discord/register-commands.
  *

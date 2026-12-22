@@ -68,8 +68,7 @@ export function collectMatchUtilityThrows(
  * from `match_utility_throws` at query time, since it needs `weapon_fire` events (no fact table
  * carries them). Every other flash stat (`flash_assists`, `teamflash_duration`, `enemies_flashed`,
  * `flashes_leading_to_kill`, `effective_flashes`, `blind_duration_dealt`, `blind_duration_max_sum`)
- * is `queries/utility.ts`'s `deriveUtilityCounts()`, reading `match_utility_throws` instead
- * (#489).
+ * is `queries/utility.ts`'s `deriveUtilityCounts()`, reading `match_utility_throws` instead.
  */
 export function collectUtility(
   fireEvents: WeaponFireRow[],

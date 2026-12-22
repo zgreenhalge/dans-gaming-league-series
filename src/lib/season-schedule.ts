@@ -30,7 +30,7 @@ export interface TeammateRound {
 /** 1-factorization of K_m via the circle method: seed 1 stays fixed, seeds 2..m rotate around it.
  * `m` must be even. Returns m-1 rounds, each a perfect matching (m/2 disjoint pairs) — together
  * they partition every edge of K_m exactly once. */
-function oneFactorization(m: number): [number, number][][] {
+function roundRobinPairings(m: number): [number, number][][] {
   const rounds: [number, number][][] = [];
   const rot = Array.from({ length: m - 1 }, (_, i) => i + 2); // seeds 2..m
   for (let r = 0; r < m - 1; r++) {
@@ -52,7 +52,7 @@ export function buildTeammateRounds(seedCount: number): TeammateRound[] {
   const isOdd = seedCount % 2 === 1;
   const phantom = seedCount + 1;
   const m = isOdd ? phantom : seedCount;
-  const rounds = oneFactorization(m);
+  const rounds = roundRobinPairings(m);
 
   return rounds.map((pairs, i) => {
     if (!isOdd) return { round: i + 1, teams: pairs, byeSeed: null };
@@ -315,7 +315,7 @@ function isBetterCost(a: BalanceCost, b: BalanceCost): boolean {
 /** One hill climb to a local optimum, starting from `matches`' current orientation and `balance`'s
  * current values (both mutated in place): repeatedly flips whichever single match most reduces the
  * total, breaking ties uniformly via `rand`, until no flip improves. */
-function hillClimbSideBalance(matches: MatchPlan[], balance: Map<number, number>, rand: () => number): void {
+function improveSideBalanceByFlips(matches: MatchPlan[], balance: Map<number, number>, rand: () => number): void {
   for (;;) {
     let bestIdx = -1;
     let bestDelta = 0;
@@ -350,7 +350,7 @@ export function optimizeSideBalance(matches: MatchPlan[], initialBalance: Map<nu
       tallySides(m, balance);
     }
 
-    hillClimbSideBalance(matches, balance, rand);
+    improveSideBalanceByFlips(matches, balance, rand);
 
     const cost = balanceCost(balance);
     if (!best || isBetterCost(cost, best.cost)) {

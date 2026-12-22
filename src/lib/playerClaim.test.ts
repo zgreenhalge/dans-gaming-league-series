@@ -1,6 +1,6 @@
 /**
  * Unit tests for playerClaim.ts — the signed claim-link tokens that replaced self-declared
- * `existingPlayerId` linking (#322) in the player registration flow.
+ * `existingPlayerId` linking in the player registration flow.
  *
  * Run:  npx vitest run src/lib/playerClaim.test.ts
  */
@@ -8,7 +8,7 @@
 import assert from 'node:assert/strict';
 import { test, report } from './test-support/miniTest';
 import { signPlayerClaim, verifyPlayerClaim } from './playerClaim';
-import { hmacSign } from './hmacSign';
+import { signPayload } from './payloadSignature';
 
 process.env.NEXTAUTH_SECRET = 'test-secret-do-not-use-in-prod';
 
@@ -45,7 +45,7 @@ test('verifyPlayerClaim: name is unsigned — display-only, never a trust bounda
 test('verifyPlayerClaim: rejects an expired token even with a validly re-signed expiry', () => {
   const payload = decodePayload(signPlayerClaim(42, 'Dan'));
   payload.expires = Date.now() - 1000; // 1s in the past
-  payload.sig = hmacSign(`${payload.playerId}:${payload.expires}`);
+  payload.sig = signPayload(`${payload.playerId}:${payload.expires}`);
   assert.equal(verifyPlayerClaim(encodePayload(payload)), null);
 });
 

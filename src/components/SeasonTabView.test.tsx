@@ -5,7 +5,7 @@
  * comma-separated `week`/`round` param on every toggle — including a shared link opening straight to
  * one item and scrolling to it on mount. Also covers one content case tied to that same "My games"
  * URL state: a gauntlet round must survive its `myRounds` filter when a *pending* pod (not a real
- * match) might still be the current player's (#528 follow-up). Otherwise doesn't cover the
+ * match) might still be the current player's. Otherwise doesn't cover the
  * gauntlet-seeding/tab-visibility logic, which has no URL-state dependency of its own.
  *
  * Run:  npx vitest run src/components/SeasonTabView.test.tsx
@@ -287,7 +287,7 @@ describe('SeasonTabView — week/round deep link', () => {
   test('"My games" keeps a round whose only real match is someone else\'s, when a pending pod there might still be mine', () => {
     // Round 2's one real match is entirely other players (90/91) — under the old myRounds filter
     // this round would vanish under "My games" before GauntletRoundsList ever sees it, hiding the
-    // pending pod (#528) that might still turn out to include the current player (5).
+    // pending pod that might still turn out to include the current player (5).
     const otherPlayersMatch: GauntletMatch = {
       id: 500,
       match_number: 1,

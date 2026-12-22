@@ -1,5 +1,5 @@
 /**
- * Unit tests for discord-commands.ts's slash command handlers (#396).
+ * Unit tests for discord-commands.ts's slash command handlers.
  *
  * Run:  npx vitest run src/lib/discord-commands.test.ts
  */

@@ -2,7 +2,7 @@
 // `player_match_stats`, persists sabremetrics, and runs the rating-recompute + gauntlet-or-season
 // completion + steam-id-learning + Discord score-announcement/thread-close hooks. Shared by the
 // session-gated `PATCH /api/matches/[id]/score` route (human confirm) and the demo-ingest Action's
-// trusted auto-commit (#138), so the write — and every hook it fires — behaves identically regardless
+// trusted auto-commit, so the write — and every hook it fires — behaves identically regardless
 // of who triggers it. This is the only place any of those hooks fire from; a caller never fires them
 // itself, so a future caller can't forget to. A scrim match (no week, so no season) is outside the
 // league and gets only the steam-id-learning hook.
@@ -419,7 +419,7 @@ export async function writeMatchScore(
     );
   if (statErr) return { ok: false, error: statErr.message, status: 500 };
 
-  // Sabremetrics and weapon-category/round-economy breakdowns (#279): upsert or clean up, each
+  // Sabremetrics and weapon-category/round-economy breakdowns: upsert or clean up, each
   // non-fatal (never rolls back the committed score) and independent of the other, so they run
   // concurrently rather than serialized behind each other's Supabase round-trip. All six branches
   // resolve the same player_id -> player_match_stats.id map, so it's resolved once up front and

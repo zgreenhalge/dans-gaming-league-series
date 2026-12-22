@@ -1,6 +1,6 @@
 /**
  * Route-handler harness for POST/DELETE /api/seasons/[id]/players — the first `route.ts` covered
- * by dedicated tests (#319). Exercises `requireSeasonRosterAccess()`'s admin-vs-self branches and
+ * by dedicated tests. Exercises `requireSeasonRosterAccess()`'s admin-vs-self branches and
  * its `UPCOMING`-only status gate directly through the exported handlers, using:
  *  - `jsonRequest()` (test-support/nextRequest.ts) to build a real `NextRequest`
  *  - `__setTestSession()` (lib/session.ts) to stand in for `getServerSession()`

@@ -1,6 +1,6 @@
 // Derive a compact per-match heatmap artifact from a replay payload.
 //
-// The map page's Heatmap tab (issue #121 comment) plots kill/death/grenade
+// The map page's Heatmap tab plots kill/death/grenade
 // locations, filterable by season + side. Rather than have that page download
 // multi-MB `replay.json` payloads, the extract Action writes this tiny `points.json`
 // next to it (one row per located event), and the tab aggregates those small files.

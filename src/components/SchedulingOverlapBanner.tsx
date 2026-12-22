@@ -1,5 +1,5 @@
 // Persistent notice on a match page when its scheduled time overlaps another match within the
-// shared-server window (#134). Rendered like the Match-of-the-Week banner, in the same slot.
+// shared-server window. Rendered like the Match-of-the-Week banner, in the same slot.
 // Server-safe (no interactivity) — visibility is decided by the page from `findScheduleCollision`.
 
 import type { ScheduledMatchRef } from '@/lib/server-schedule-collision';

@@ -1,5 +1,5 @@
 /**
- * Unit tests for matchzy.ts's buildMatchzyConfig (#163) — the MatchZy match-config JSON assembly
+ * Unit tests for matchzy.ts's buildMatchzyConfig — the MatchZy match-config JSON assembly
  * shared by scripts/gen-matchzy-config.ts and the authenticated matchzy-config API route.
  * buildMatchzyConfig takes its SupabaseClient as a parameter (no shared/global client), so it's
  * testable end-to-end against an in-memory fake DB with no network or module-level mocking —

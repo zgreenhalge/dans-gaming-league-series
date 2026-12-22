@@ -131,7 +131,7 @@ export function parseDemoSabremetrics(
     demoBuffer, 'round_freeze_end', [], ['total_rounds_played'],
   ) as RoundFreezeEndRow[];
 
-  // Needed for accumulators.ts's settle-tick sampling (#491) — see buildMatchContext()'s
+  // Needed for accumulators.ts's settle-tick sampling — see buildMatchContext()'s
   // officiallyEndedTicks param / computeSettleTicks().
   const officiallyEndedEvents = parseEvent(
     demoBuffer, 'round_officially_ended', [], [],
@@ -279,7 +279,7 @@ export function parseDemoSabremetrics(
   }
   const unusedUtilStats = collectUnusedUtility(liveDeathEvents, inventoryRows, context, steamIds);
 
-  // Rounds dropped on reload (#212): weapon_reload is a discrete game event (confirmed against a
+  // Rounds dropped on reload: weapon_reload is a discrete game event (confirmed against a
   // real DGLS demo, unlike most CS2 actions), so this reads Weapon.m_iClip1/Weapon.m_bInReload at
   // each event's own tick instead of periodic sampling — the pre-reload clip count is frozen for
   // the whole reload window (can't fire mid-reload), so the event tick itself always lands inside
@@ -309,7 +309,7 @@ export function parseDemoSabremetrics(
   }
   const reloadStats = collectRoundsDropped(reloadEvents, reloadStateRows, context, steamIds);
 
-  // Round economy (#279, #519): classifies each player's save/eco/force/full-buy tier per round
+  // Round economy: classifies each player's save/eco/force/full-buy tier per round
   // from CCSPlayerPawn.m_unFreezetimeEndEquipmentValue and
   // CCSPlayerController.CCSPlayerController_InGameMoneyServices.m_iAccount (cash remaining after
   // buying — the primary signal for everything except full_buy), both confirmed against a real
@@ -345,11 +345,11 @@ export function parseDemoSabremetrics(
   const roundEconomyFacts = collectMatchRoundEconomy(freezeEndEvents, equipmentRows, context, steamIds);
   const roundEconomy = foldRoundEconomyByPlayer(roundEconomyFacts, steamIds);
 
-  // Per-weapon-category and per-round-economy shot/accuracy/damage/rounds breakdowns (#279).
+  // Per-weapon-category and per-round-economy shot/accuracy/damage/rounds breakdowns.
   const weaponClassStats = collectWeaponClassStats(fireEvents, hurtEvents, context, steamIds);
   const economyStats = collectEconomyStats(fireEvents, hurtEvents, roundEconomy, context, steamIds);
 
-  // Per-kill and per-round fact rows (#452/#453) — flat event rows, not per-player aggregates.
+  // Per-kill and per-round fact rows — flat event rows, not per-player aggregates.
   const killFacts = collectMatchKills(liveDeathEvents, context, steamIds, midairByTickSteam);
   const playerIdOf = (steamId: string | null): number | null =>
     steamId ? (steamToPlayer.get(steamId)?.player_id ?? null) : null;

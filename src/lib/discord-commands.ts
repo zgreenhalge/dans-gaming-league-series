@@ -1,4 +1,4 @@
-// Discord slash command handlers (#396) — /leaderboard, /scheduled, /player. Each returns a
+// Discord slash command handlers — /leaderboard, /scheduled, /player. Each returns a
 // Discord interaction-response object; the route (src/app/api/discord/interactions/route.ts) is
 // the only caller, and owns request verification and dispatch by command name.
 

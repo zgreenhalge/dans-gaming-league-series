@@ -1,5 +1,5 @@
 /**
- * Regression harness for queries.ts's schedule functions (#63) — getSeasonSchedule,
+ * Regression harness for queries.ts's schedule functions — getSeasonSchedule,
  * getOtherScheduledMatches.
  *
  * Run:  npx vitest run src/lib/queries-schedule.test.ts

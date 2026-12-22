@@ -5,7 +5,7 @@
  * the live match's own round numbers (MatchZy's round counter doesn't reliably reset at
  * `begin_new_match`), so an event before `matchStartTick` must never count as a live round even
  * when its round-number offset happens to collide with one. Also covers the trailing-action
- * correction (#518): `total_rounds_played` increments at `round_end`, but a real event can still
+ * correction: `total_rounds_played` increments at `round_end`, but a real event can still
  * land in that round's settle window afterward — it's reattributed back to the round it actually
  * happened in rather than left on the next one.
  *
@@ -42,7 +42,7 @@ test('roundOf: matchStartTick of 0 (no begin_new_match found) filters nothing by
   assert.equal(roundOf({ total_rounds_played: 0, tick: 0 }, bounds), 1);
 });
 
-test('roundOf: an event landing in the previous round\'s settle window is reattributed to that round (#518)', () => {
+test('roundOf: an event landing in the previous round\'s settle window is reattributed to that round', () => {
   // Round 1 ends at tick 1000 but real trailing action (a bomb's own fuse timer, lingering
   // grenade damage, ...) can still land up to its settle tick, here 1250 — total_rounds_played
   // has already incremented to report round 2 by then.

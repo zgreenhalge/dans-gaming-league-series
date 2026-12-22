@@ -119,7 +119,7 @@ export default function PlayerView({
    *  feeds the Weapons section's favorite-weapon/kills-by-weapon breakdown. */
   matchKills?: MatchKillRow[];
   /** `player_match_weapon_stats` rows (all seasons — filtered client-side alongside `history`) —
-   *  feeds the Weapons section's per-category accuracy/damage/rounds breakdown (#474). */
+   *  feeds the Weapons section's per-category accuracy/damage/rounds breakdown. */
   matchWeaponClassStats?: WeaponClassMatchRow[];
   /** League-wide per-economy-tier breakdown rows — filtered down to this player's own (season-
    *  filtered) matches the same way `matchKills` is, and feeds the Economy sub-tab. */

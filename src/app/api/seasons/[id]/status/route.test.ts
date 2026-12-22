@@ -1,8 +1,8 @@
 /**
- * Route-handler harness for PATCH /api/seasons/[id]/status (#379) — exercises requireAdminAccess()'s
+ * Route-handler harness for PATCH /api/seasons/[id]/status — exercises requireAdminAccess()'s
  * 401/403 branches and activateSeason()'s status transition + best-effort gauntlet-build side
  * effect, through the exported handler directly, using the same `jsonRequest()`/`__setTestSession()`/
- * `__setTestAdminClient()` harness `seasons/[id]/players/route.test.ts` (#319)
+ * `__setTestAdminClient()` harness `seasons/[id]/players/route.test.ts`
  * established.
  *
  * Run:  npx vitest run src/app/api/seasons/[id]/status/route.test.ts

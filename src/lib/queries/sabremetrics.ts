@@ -34,15 +34,14 @@ export interface SabremetricMatchRow {
  *  `blind_duration_dealt`/`blind_duration_max_sum` are overwritten with the `derive*()` helpers'
  *  results rather than read off the stored `player_match_sabremetrics` row — all were exact
  *  duplicates of (or directly reconstructible from) `match_kills`/`player_match_weapon_stats`/
- *  `match_rounds`/`match_utility_throws`, so those are now the source of truth for them
- *  (#457/#488/#489). `rounds_played_ct`/`_t` and `rounds_won_ct`/`_t` (#506) are likewise derived,
- *  from `match_rounds` via `deriveRoundsBySide()` — but were never a stored column at all, so
- *  there's nothing to overwrite; they're purely new, the ADR- and round-win-rate-by-side
+ *  `match_rounds`/`match_utility_throws`, so those are the source of truth for them. `rounds_played_ct`/`_t` and `rounds_won_ct`/`_t` are likewise derived,
+ *  from `match_rounds` via `deriveRoundsBySide()` — but are never a stored column, so
+ *  there's nothing to overwrite; they are the ADR- and round-win-rate-by-side
  *  denominators behind Advanced Stats' Sides sub-tab. */
 export const getAllSabremetrics = persistentQuery('getAllSabremetrics', async (seasonId?: number): Promise<SabremetricMatchRow[]> => {
   // pmsRows shared as one promise (not fetched again per consumer) so deriveAccuracyTotals()'s and
   // getAllKillCreditFlags()'s own internal `player_match_stats` reads don't duplicate the fetch
-  // below already needs — `cache()` (#507) can't collapse this into those functions' own
+  // below already needs — `cache()` can't collapse this into those functions' own
   // `fetchPmsLookup()`/`fetchAllPmsRows()` calls since this read's columns
   // (`rounds_played`, `faction`) are a different shape than theirs. `faction` is included so the
   // same fetch also feeds deriveSideSplitCounts()'s playerFactions map, rather than a separate
@@ -215,7 +214,7 @@ export const getSabremetricSeasonTotals = persistentQuery('getSabremetricSeasonT
 //
 // Shared by SabremetricsLeaderboardView.tsx (the live Stats Plus leaderboard) and
 // scripts/match-context.ts (the chirp-skill JSON report) so the two can't drift apart the way they
-// once did (#163) — the script's own copy had gone stale against an already-superseded Utility+
+// once did — the script's own copy had gone stale against an already-superseded Utility+
 // formula and used different zero-denominator fallbacks.
 
 /**
@@ -235,7 +234,7 @@ export interface SabremetricStatRow {
 // `AggregatedSab` inherits every sabremetric field from `SabFieldsWithDerived` as-is — including
 // the raw `_ct`/`_t` splits (`kills_ct`/`_t`, `deaths_ct`/`_t`, `assists_ct`/`_t`, `damage_ct`/`_t`,
 // `headshot_kills_ct`/`_t`, `rounds_played_ct`/`_t`, `rounds_won_ct`/`_t`) — so a season/career
-// caller can read a player's per-side breakdown (#482/#506), not just the merged total. `kills`/
+// caller can read a player's per-side breakdown, not just the merged total. `kills`/
 // `deaths`/`assists`/`damage` sit alongside the splits as their own flat fields (unioned from the
 // two `_ct`/`_t` halves in aggregateRows() below) since most tables only need the total and
 // shouldn't have to sum the split themselves — `rounds_played` gets no such flat union since it's

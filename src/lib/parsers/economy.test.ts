@@ -1,5 +1,5 @@
 /**
- * Unit tests for classifyRoundEconomy — round-economy tier classification (#279, #519), from each
+ * Unit tests for classifyRoundEconomy — round-economy tier classification, from each
  * player's own CCSPlayerPawn.m_unFreezetimeEndEquipmentValue and
  * CCSPlayerController.CCSPlayerController_InGameMoneyServices.m_iAccount at a round's
  * freeze-time-end, plus their side that round.

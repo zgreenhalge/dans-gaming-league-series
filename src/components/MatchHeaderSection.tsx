@@ -22,7 +22,7 @@ interface Props {
   /** The pod's other game, for the cross-link under the map name — null for a non-gauntlet match or
    *  one with no resolvable pod sibling. */
   podSibling?: { matchId: number; gameNumber: number } | null;
-  /** Other unplayed scheduled matches — drives the shared-server collision warning (#134). */
+  /** Other unplayed scheduled matches — drives the shared-server collision warning. */
   otherScheduled?: ScheduledMatchRef[];
 }
 

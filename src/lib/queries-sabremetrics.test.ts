@@ -1,6 +1,6 @@
 /**
- * Regression harness for queries.ts's sabremetrics functions (#63) — getAllSabremetrics,
- * getSabremetricSeasonTotals — plus the shared Plus-stat composite (#163): aggregateRows,
+ * Regression harness for queries.ts's sabremetrics functions — getAllSabremetrics,
+ * getSabremetricSeasonTotals — plus the shared Plus-stat composite: aggregateRows,
  * chokeScore, computeLeagueAverages, computePlusStats, computePlayerRating. That composite is the one
  * implementation shared by SabremetricsLeaderboardView.tsx and scripts/match-context.ts.
  *
@@ -63,7 +63,7 @@ async function main() {
     assert.equal(aggregateRows(rows).length, 2);
   });
 
-  await test('aggregateRows: sums blind_duration_dealt across matches (#483)', () => {
+  await test('aggregateRows: sums blind_duration_dealt across matches', () => {
     const rows: SabremetricStatRow[] = [
       row({ player_id: 1, match_id: 100, sab: zeroSab({ blind_duration_dealt: 3.5 }) }),
       row({ player_id: 1, match_id: 200, sab: zeroSab({ blind_duration_dealt: 2.25 }) }),
@@ -72,7 +72,7 @@ async function main() {
     assert.equal(agg.blind_duration_dealt, 5.75);
   });
 
-  await test('aggregateRows: retains the raw ct/t split alongside the merged totals (#482)', () => {
+  await test('aggregateRows: retains the raw ct/t split alongside the merged totals', () => {
     const rows: SabremetricStatRow[] = [
       row({ player_id: 1, match_id: 100, sab: zeroSab({ kills_ct: 5, kills_t: 3, deaths_ct: 4, deaths_t: 2, assists_ct: 1, assists_t: 1, damage_ct: 400, damage_t: 300, headshot_kills_ct: 2, headshot_kills_t: 1 }) }),
       row({ player_id: 1, match_id: 200, sab: zeroSab({ kills_ct: 4, kills_t: 6, deaths_ct: 3, deaths_t: 5, assists_ct: 2, assists_t: 0, damage_ct: 350, damage_t: 420, headshot_kills_ct: 1, headshot_kills_t: 3 }) }),

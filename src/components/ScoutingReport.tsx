@@ -242,7 +242,7 @@ export default function ScoutingReport({
   ];
 
   // Sub-tabs split the people-intel (Friends/Rivals) from the map-intel (per-map stat
-  // cards + the picked map's heatmap), keeping each view focused (#128).
+  // cards + the picked map's heatmap), keeping each view focused.
   const [sub, setSub] = useState<'scouting' | 'map'>('scouting');
   // Stable identity so MapHeatmap's filter memo doesn't churn each render.
   const visibleMatchIds = useMemo(() => new Set(mapMatchIds), [mapMatchIds]);

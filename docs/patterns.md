@@ -403,6 +403,19 @@ the rows the page depends on.
   able to select its primary key and every filter column ([`recipes.md`](./recipes.md), "Add a new
   table").
 
+## Name things for what they do
+
+Functions, types, constants and files are named for their job, not for where the code comes from: an
+algorithm, a library, a person or the task that prompted it. `seededRandom()` says what a caller gets;
+the algorithm behind it (mulberry32) goes in its doc comment, where a reader maintaining it looks.
+
+Two kinds of proper noun *are* the job, and stay in the name:
+
+- **What a module integrates with** — a DatHost, Discord, MatchZy or R2 client is named for the
+  service or format it talks to.
+- **Domain vocabulary** — the league's own terms ([`glossary.md`](./glossary.md)) and standard terms
+  a reader already knows, such as a snake draft, `lerp`, gzip or a stat like KAST.
+
 ## Identifiers vs. display names
 
 Use `id` for routing, queries, and props; treat `name` as display-only. Don't key logic off a

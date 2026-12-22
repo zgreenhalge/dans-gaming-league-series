@@ -53,7 +53,7 @@ type PodEntry =
   | { kind: 'pending'; pod_index: number; advance_rule: BracketPod['advance_rule']; pod: BracketPod };
 
 /** A round's pods, real and not-yet-materialized alike, in pod_index order — the merged view behind
- * the Schedule tab's placeholder rows (#528). A round can mix both: e.g. a wildcard pod that's fully
+ * the Schedule tab's placeholder rows. A round can mix both: e.g. a wildcard pod that's fully
  * played feeding an elimination pod still waiting on the rest of its bracket to resolve. */
 function buildPodEntries(matches: GauntletMatch[], pendingPods: BracketPod[]): PodEntry[] {
   const real: PodEntry[] = groupMatchesByPod(matches).map((g) => ({ kind: 'real', ...g }));
@@ -159,7 +159,7 @@ function GauntletRoundCard({
 }: {
   round: GauntletRound;
   allRounds: GauntletRound[];
-  /** This round's not-yet-materialized pods (#528) — already filtered to this round_number. */
+  /** This round's not-yet-materialized pods — already filtered to this round_number. */
   pendingPods: BracketPod[];
   podsById: Map<number, BracketPod>;
   advanceOrdinals: Map<string, number>;
@@ -340,7 +340,7 @@ export default function GauntletRoundsList({
   allRounds: GauntletRound[];
   /** The gauntlet's full pod/slot shape (`getGauntletBracketShape()`) — supplies the placeholder rows
    * this component renders for pods that exist in the bracket but haven't materialized real matches
-   * yet (#528). Omitted (or `[]`) renders exactly as before: real matches only. */
+   * yet. Omitted (or `[]`) renders exactly as before: real matches only. */
   bracketShape?: BracketPod[];
   /** The canonical gauntlet ranking (`canonicalGauntletRankMap()`), computed once by the caller
    *  (`SeasonTabView`'s `gauntletRanking`) against the *padded* round list — never recomputed here

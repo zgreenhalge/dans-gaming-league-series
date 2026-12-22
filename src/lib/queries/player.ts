@@ -102,7 +102,7 @@ export async function getPlayersBySteamId(steamIds: string[], client?: SupabaseC
 }
 
 /** Resolves a linked Discord user id (`players.discord_id`) to its player row — the "me" lookup
- *  behind Discord slash commands (#396). `null` for an unlinked/unknown id. */
+ *  behind Discord slash commands. `null` for an unlinked/unknown id. */
 export async function getPlayerByDiscordId(discordId: string): Promise<Player | null> {
   const { data, error } = await getAdminClient().from('players').select('*').eq('discord_id', discordId).maybeSingle();
   if (error) throw error;
@@ -110,7 +110,7 @@ export async function getPlayerByDiscordId(discordId: string): Promise<Player | 
 }
 
 /** Case-insensitive exact name match — `players_name_lower_unique` guarantees at most one row, so
- *  this is a lookup, not a search. Used by Discord slash commands (#396) resolving a typed player
+ *  this is a lookup, not a search. Used by Discord slash commands resolving a typed player
  *  name rather than an argument-less "me". Filters client-side over `getPlayersById()` rather than
  *  a server-side `ilike`, same "the whole table is cheap" reasoning `getPlayersById()` itself
  *  already relies on. */

@@ -7,7 +7,7 @@ import { recordOpsError, clearOpsError } from "@/lib/ops-errors";
 import { syncParticipantRoleForPlayer, createNameRole } from "@/lib/discord-roles";
 import { afterBestEffort } from "@/lib/after";
 
-// Completes the Discord account-linking OAuth2 flow (#394) started by /api/auth/discord/link:
+// Completes the Discord account-linking OAuth2 flow started by /api/auth/discord/link:
 // exchanges the auth code for a token, reads the caller's Discord user id via /users/@me, and
 // writes it to players.discord_id for the player named in the signed `state` param. Every outcome
 // (success, denial, config error, id already linked elsewhere) redirects back to that player's own

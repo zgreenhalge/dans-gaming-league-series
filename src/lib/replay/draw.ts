@@ -371,7 +371,7 @@ export function drawScene(args: DrawSceneArgs): void {
     } else if (g.radius > 0) {
       // Area effect, sized to its AoE and fading over its life. Smoke reads as a soft
       // billowing cloud; fire as flickering tongues; HE as an expanding blast ring —
-      // so none of them look like the same flat disc (issue #128).
+      // so none of them look like the same flat disc.
       const r = projector.scaleLength(g.radius);
       if (g.type === 'smoke') {
         drawSmokeCloud(ctx, p, r, color, g.fade, state.tick);
@@ -716,8 +716,8 @@ function weaponShort(weapon: string | null): string {
 
 /**
  * Kill-feed weapon label. Fire damage is reported by the engine as `inferno`, which
- * doesn't say whether it was a molotov or an incendiary — those aren't the same nade
- * (issue #128). Recover the distinction by matching the kill to the attacker's most
+ * doesn't say whether it was a molotov or an incendiary — those aren't the same
+ * nade. Recover the distinction by matching the kill to the attacker's most
  * recent fire grenade; fall back to a generic `fire` when none can be correlated.
  */
 export function killWeaponLabel(round: ReplayRound, k: { weapon: string | null; attackerId: number | null; tick: number }): string {

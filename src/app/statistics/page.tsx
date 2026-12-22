@@ -26,7 +26,7 @@ export default async function StatisticsPage() {
   // Two tiers. The Leaderboard tab (the default) needs only the first, which the page awaits; the
   // Stats, Advanced Stats and H2H tabs read the second (`getStatisticsDetail()`), started here so it
   // runs alongside the first but streamed to the client behind it instead of gating first paint.
-  // These reads are `cache()`-wrapped (#507), so the two tiers share one read per table across this
+  // These reads are `cache()`-wrapped, so the two tiers share one read per table across this
   // render pass rather than one per caller.
   const detail = getStatisticsDetail();
   // Marks `detail` handled before the awaits below can throw first and leave its rejection unhandled;

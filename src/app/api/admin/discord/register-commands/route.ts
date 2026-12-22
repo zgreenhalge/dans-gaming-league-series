@@ -1,4 +1,4 @@
-// Manually trigger Discord slash-command registration (#396) from the admin console — the same PUT
+// Manually trigger Discord slash-command registration from the admin console — the same PUT
 // scripts/register-discord-commands.ts makes, for registering against the production bot from an
 // environment (e.g. mobile) that can't run the script locally with DISCORD_APPLICATION_ID/
 // DISCORD_BOT_TOKEN sourced from .env.local.

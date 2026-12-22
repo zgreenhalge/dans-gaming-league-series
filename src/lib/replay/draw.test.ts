@@ -2,7 +2,7 @@
  * Unit tests for `killWeaponLabel()` — the one piece of `draw.ts` with real branching logic
  * independent of any Canvas2D call (everything else in the module draws directly onto a `Ctx2D`).
  * The engine reports fire damage as the generic `inferno` weapon, which doesn't say whether it was
- * a molotov or an incendiary (issue #128); this recovers the distinction by matching the kill to the
+ * a molotov or an incendiary; this recovers the distinction by matching the kill to the
  * attacker's most recent fire grenade at or before the kill tick. The rest of `draw.ts` is
  * legitimately canvas-only — every other helper takes a `Ctx2D` and calls draw methods directly, with
  * no extractable decision logic to test apart from the drawing itself.

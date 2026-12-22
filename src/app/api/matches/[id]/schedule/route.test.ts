@@ -2,7 +2,7 @@
  * Route-handler harness for PATCH /api/matches/[id]/schedule — the admin-or-in-match access gate,
  * that a gauntlet pod's Game 1 and Game 2 are each independently schedulable (no forced pairing —
  * that only happens via a synced Discord Scheduled Event, see discord-event-sync.test.ts), body
- * validation, and (#395) that a successful write always calls the `schedule_match_reminder` RPC
+ * validation, and that a successful write always calls the `schedule_match_reminder` RPC
  * afterward with the right args, best-effort (an RPC failure doesn't fail the request, since
  * scheduled_at itself already committed).
  *

@@ -1,4 +1,4 @@
-# discord-event-sync (#398)
+# discord-event-sync
 #
 # Watches each unplayed match's own Discord thread for the earliest scheduled-event share link
 # (Discord's own "Share to Channel" action posts an invite link carrying the event's id as an

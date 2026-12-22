@@ -336,18 +336,18 @@ export default function MatchTabView({
    *  damage bar. Empty until a demo is (re)parsed. */
   matchDamageEvents?: MatchDamageEventRow[];
   /** This match's `player_match_weapon_stats` rows — feeds the Advanced tab's Weapons sub-tab
-   *  category accuracy breakdown (#474). */
+   *  category accuracy breakdown. */
   matchWeaponClassStats?: WeaponClassMatchRow[];
-  /** This match's `player_match_economy_stats` rows — feeds the Advanced tab's Economy sub-tab
-   *  (#481). Empty until a demo is (re)parsed. */
+  /** This match's `player_match_economy_stats` rows — feeds the Advanced tab's Economy sub-tab.
+   *  Empty until a demo is (re)parsed. */
   matchEconomyStats?: EconomyMatchRow[];
   /** This match's `match_round_economy` rows, one row per (round, player) — feeds the Advanced
-   *  tab's Economy sub-tab round-by-round chart (#519), a finer grain than `matchEconomyStats`'s
+   *  tab's Economy sub-tab round-by-round chart, a finer grain than `matchEconomyStats`'s
    *  eco/force/full tier aggregate. Empty until a demo is (re)parsed. */
   matchRoundEconomy?: MatchRoundEconomyRow[];
   /** This match's round-by-round outcomes (`matches.round_history`) — the same array
    *  `RoundHistoryStrip` renders on the Overview tab, reused here to shade the round-by-round
-   *  chart's win/loss bands (#519). Null/empty is fine; the chart just shows no bands. */
+   *  chart's win/loss bands. Null/empty is fine; the chart just shows no bands. */
   roundHistory?: RoundHistoryEntry[];
   /** EHOG skill-rating inputs: this match's rating deltas, pre-match projections, and each
    *  player's current rating. */

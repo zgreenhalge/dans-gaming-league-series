@@ -1,4 +1,4 @@
-// Machine-authenticated MatchZy remote-log receiver — the `matchzy_remote_log_url` target (#138).
+// Machine-authenticated MatchZy remote-log receiver — the `matchzy_remote_log_url` target.
 // MatchZy POSTs every match event here (going_live, round_end, map_result, …); `map_result`'s full
 // payload is kept as the independent cross-check trusted auto-commit uses to corroborate the
 // demo-derived score, and it's also this pipeline's trigger: DGLS is BO1, so `map_result` (a map
@@ -99,7 +99,7 @@ async function dispatchReplayExtractIfEnabled(supabaseAdmin: SupabaseClient, mat
 }
 
 /** The map ending means the match is over → schedule the shared server's teardown, without waiting
- *  for the score write (#135). The actual `stop` runs `AUTO_TEARDOWN_DELAY_MS` later (see
+ *  for the score write. The actual `stop` runs `AUTO_TEARDOWN_DELAY_MS` later (see
  *  `getReconciledServerState`), not immediately, so players see the post-match scoreboard instead of
  *  an instant disconnect. Best-effort, skipped when hosting isn't configured; `onlyIfOwnsServer` so a
  *  map_result for one match never stops another match's live server. Score-write teardown remains the

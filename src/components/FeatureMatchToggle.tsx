@@ -1,6 +1,6 @@
 'use client';
 
-// Admin control to flip a match's `is_feature_match` flag via `PATCH /feature` (#144). Standalone so
+// Admin control to flip a match's `is_feature_match` flag via `PATCH /feature`. Standalone so
 // it can sit on the match console now and the match page later without duplication.
 
 import { useRouter } from 'next/navigation';

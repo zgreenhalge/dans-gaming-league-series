@@ -1,5 +1,5 @@
 /**
- * Unit tests for findScheduleCollision — the shared-server collision boundary (#134). The window is
+ * Unit tests for findScheduleCollision — the shared-server collision boundary. The window is
  * documented as strict (`<`, not `<=`) so matches exactly an hour apart do NOT collide; lock that
  * exact boundary down since it's the whole point of the function.
  *

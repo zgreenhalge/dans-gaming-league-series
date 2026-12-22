@@ -1,6 +1,6 @@
 'use client';
 
-// Per-row demo-ingest actions for the admin jobs dashboard (#136 / #145): confirm / re-parse /
+// Per-row demo-ingest actions for the admin jobs dashboard: confirm / re-parse /
 // dismiss over the shared `useDemoIngestActions` hook. The dashboard page stays a server component;
 // this is the interactive bit for demo rows (replay/radar rows use `JobRetryButton`).
 

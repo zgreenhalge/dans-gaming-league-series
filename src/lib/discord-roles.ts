@@ -6,7 +6,7 @@
 // tailing; cleared automatically the next sync that succeeds for that player. Two independent pieces
 // live here:
 //
-// - @Participants (#397): grants/revokes a single shared guild role (PUT/DELETE guild member role),
+// - @Participants: grants/revokes a single shared guild role (PUT/DELETE guild member role),
 //   tracking active-season roster membership.
 // - Name-color roles: a per-player cosmetic role named after the player's DGLS name, created at link
 //   time and positioned directly below the bot's own top role (so its color actually shows), kept in

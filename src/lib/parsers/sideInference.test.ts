@@ -1,5 +1,5 @@
 /**
- * Unit tests for demo-based starting-side inference (#137). Synthetic inputs only —
+ * Unit tests for demo-based starting-side inference. Synthetic inputs only —
  * proves the round-1 team → skins-side decision and the stored-wins precedence without
  * needing a real demo. Real demos are validated separately via the parity harness (the
  * inferred side must equal each stored `skins_starting_side`).

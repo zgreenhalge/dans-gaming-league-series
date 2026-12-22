@@ -1,6 +1,6 @@
 /**
  * Unit tests for discordLinkState.ts — the signed state param protecting the Discord
- * account-linking OAuth2 flow (#394).
+ * account-linking OAuth2 flow.
  *
  * Run:  npx tsx src/lib/discordLinkState.test.ts
  */
@@ -8,7 +8,7 @@
 import assert from 'node:assert/strict';
 import { test, report } from './test-support/miniTest';
 import { signDiscordLinkState, verifyDiscordLinkState } from './discordLinkState';
-import { hmacSign } from './hmacSign';
+import { signPayload } from './payloadSignature';
 
 process.env.NEXTAUTH_SECRET = 'test-secret-do-not-use-in-prod';
 
@@ -34,7 +34,7 @@ test('verifyDiscordLinkState: rejects a state with a tampered playerId', () => {
 test('verifyDiscordLinkState: rejects an expired state even with a validly re-signed expiry', () => {
   const payload = decodePayload(signDiscordLinkState(42));
   payload.expires = Date.now() - 1000; // 1s in the past
-  payload.sig = hmacSign(`${payload.playerId}:${payload.expires}`);
+  payload.sig = signPayload(`${payload.playerId}:${payload.expires}`);
   assert.equal(verifyDiscordLinkState(encodePayload(payload)), null);
 });
 

@@ -1,6 +1,5 @@
 /**
- * Unit tests for discordInteractions.ts's Ed25519 signature verification and response helpers
- * (#396).
+ * Unit tests for discordInteractions.ts's Ed25519 signature verification and response helpers.
  *
  * Run:  npx vitest run src/lib/discordInteractions.test.ts
  */

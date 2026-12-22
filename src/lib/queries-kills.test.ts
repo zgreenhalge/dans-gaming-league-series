@@ -1,5 +1,5 @@
 /**
- * Unit tests for queries/kills.ts's pure aggregation helpers (#452, #474) —
+ * Unit tests for queries/kills.ts's pure aggregation helpers —
  * aggregateWeaponKillStats, favoriteWeapon, allWeaponsWithKills, resolveWeaponFilterStat
  * (`resolveWeaponStat()` is an unexported internal the `weapon`/`favorite` branches of
  * `resolveWeaponFilterStat()` delegate to, so it's covered indirectly rather than tested on its
@@ -130,7 +130,7 @@ test('allWeaponsWithKills: distinct credited-kill weapons, sorted by total kills
   assert.deepEqual(allWeaponsWithKills(kills), ['ak47', 'usp_silencer']);
 });
 
-test('aggregateWeaponKillStats/allWeaponsWithKills: every knife/bayonet variant merges into one "knife" bucket (#474)', () => {
+test('aggregateWeaponKillStats/allWeaponsWithKills: every knife/bayonet variant merges into one "knife" bucket', () => {
   const kills = [
     kill({ attacker: 1, victim: 2, weapon: 'knife_karambit' }),
     kill({ attacker: 1, victim: 3, weapon: 'bayonet', headshot: false }),

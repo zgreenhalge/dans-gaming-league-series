@@ -183,7 +183,7 @@ async function main() {
     assert.equal(db.live_match_score!.length, 0);
   });
 
-  await test('putLiveScoreEvent: a failed upsert throws instead of silently dropping the write (#576)', async () => {
+  await test('putLiveScoreEvent: a failed upsert throws instead of silently dropping the write', async () => {
     const db: FakeDb = { live_match_score: [] };
     const failing = clientFailingOn(createFakeSupabaseClient(db), 'live_match_score', 'upsert', {
       code: 'TEST', message: 'simulated upsert failure',

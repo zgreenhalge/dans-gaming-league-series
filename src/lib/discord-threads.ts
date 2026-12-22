@@ -1,4 +1,4 @@
-// Best-effort Discord forum-thread automation for weekly matches (#398) and gauntlet pods. One
+// Best-effort Discord forum-thread automation for weekly matches and gauntlet pods. One
 // thread per match in a regular season's `season-{N}` forum channel (`extractSeasonNumber()`'s
 // convention), opening post tagging the four rostered players — `publishWeekThreads()`. A gauntlet
 // pod's two games share the same 4 players and are always played sequentially, so they get one

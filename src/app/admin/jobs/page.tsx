@@ -1,6 +1,6 @@
 import { redirect } from 'next/navigation';
 
-// Folded into the unified admin console's Activity tab (issue #262).
+// Redirects to the unified admin console's Activity tab.
 export default function BackgroundJobsRedirect() {
   redirect('/admin?section=activity');
 }

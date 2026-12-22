@@ -1,5 +1,5 @@
 /**
- * Route-handler tests for GET /api/auth/discord/callback (#394), focused on the ops_errors
+ * Route-handler tests for GET /api/auth/discord/callback, focused on the ops_errors
  * observability retrofit — a genuine failure (misconfiguration, a bad response from Discord, an
  * unhandled exception) must land in ops_errors so it's visible in the admin console, not just the
  * expected "denied"/"taken" outcomes or a Vercel log.

@@ -1,5 +1,5 @@
 /**
- * Regression harness for matchScore.ts: the gauntlet-completion pipeline (#334) — asserts
+ * Regression harness for matchScore.ts: the gauntlet-completion pipeline — asserts
  * runGauntletCompletionPipeline always finishes propagation before starting the completion check,
  * since checking completion first can see an incomplete round as "everything played" and archive a
  * gauntlet season early (see docs/architecture.md) — and writeMatchScore(): a scrim match, which

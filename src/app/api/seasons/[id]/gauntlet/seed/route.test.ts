@@ -1,5 +1,5 @@
 /**
- * Route-handler harness for POST /api/seasons/[id]/gauntlet/seed (#379) — exercises
+ * Route-handler harness for POST /api/seasons/[id]/gauntlet/seed — exercises
  * requireAdminAccess()'s 401/403 branches and trySeedGauntlet()'s no-shape/already-seeded/drift/
  * seeded outcomes through the exported handler directly.
  *

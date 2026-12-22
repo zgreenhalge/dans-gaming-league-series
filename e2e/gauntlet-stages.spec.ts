@@ -1,5 +1,5 @@
 /**
- * E2E coverage for issue #654: the week, round and group pages (`/seasons/[id]/weeks/[weekId]`,
+ * E2E coverage for the week, round and group pages (`/seasons/[id]/weeks/[weekId]`,
  * `/rounds/[round]`, `/groups/[podId]`) against a seeded gauntlet — a paired regular season and
  * gauntlet whose round 1 has two played groups (an elimination pod and a wildcard pod) and whose
  * round 2 is an unscheduled final (`seedGauntletWithPods()`). Walks week → Gauntlet chip → round →

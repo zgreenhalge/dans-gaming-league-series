@@ -59,7 +59,7 @@ export default async function PlayerPage({
   // getPlayer()/getPlayersById()/getAllMatchKills()/getAllWeaponClassStats()/getAllEconomyStats()
   // (and, via resolveMatchSeasons(), getAllMatchRounds()/getSabremetricSeasonTotals()) all read
   // `players`/`player_match_stats`/`matches`/`weeks` independently, but are each wrapped in React's
-  // `cache()` (#507), so calling them plainly here still collapses to one read per table across
+  // `cache()`, so calling them plainly here still collapses to one read per table across
   // this whole render pass rather than one per caller.
   const [session, detail, careerLeaderboard, playersById, ehog, leagueSabremetrics, nameHistory, playerMeta, matchRounds, matchKills, matchWeaponClassStats, economyStats, adrTotals] = await Promise.all([
     getServerSession(authOptions),

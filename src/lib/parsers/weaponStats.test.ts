@@ -1,5 +1,5 @@
 /**
- * Unit tests for collectWeaponClassStats and collectEconomyStats — per-weapon (#279, #474) and
+ * Unit tests for collectWeaponClassStats and collectEconomyStats — per-weapon and
  * per-round-economy shot/accuracy/damage/rounds breakdowns.
  *
  * Run:  npx vitest run src/lib/parsers/weaponStats.test.ts

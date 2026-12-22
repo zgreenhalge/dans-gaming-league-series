@@ -6,7 +6,7 @@ import { getMapHeatmapPoints, getPlayersById } from '@/lib/queries';
 // query — the map page knows every match id and passes them straight through. This runs
 // only when the Heatmap tab opens.
 //
-// Precomputed rollup first (issue #127): `getMapHeatmapPoints()` reads the map's
+// Precomputed rollup first: `getMapHeatmapPoints()` reads the map's
 // merged rollup and falls back to a direct per-match fetch only for whatever match
 // ids it doesn't (yet) cover, so the route itself does no merging.
 

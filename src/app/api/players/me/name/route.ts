@@ -8,7 +8,7 @@ import { renameNameRole } from '@/lib/discord-roles';
 import { afterBestEffort } from '@/lib/after';
 import { internalError } from '@/lib/route-errors';
 
-// Self-service rename (issue #268): a player changes their own display name, in place on their
+// Self-service rename: a player changes their own display name, in place on their
 // profile page. Distinct from the admin-only `PATCH /api/players/[id]` — that route can rename any
 // player at any time; this one is scoped to the caller's own row and rate-limited to once every
 // RENAME_COOLDOWN_MS. Both, and registration, apply the same name rule (`parsePlayerName()`).

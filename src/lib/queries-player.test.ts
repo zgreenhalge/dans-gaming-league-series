@@ -1,5 +1,5 @@
 /**
- * Regression harness for queries.ts's player-core functions (#63) — getPlayer, getPlayersById.
+ * Regression harness for queries.ts's player-core functions — getPlayer, getPlayersById.
  * (fetchAllPages()'s real >1000-row pagination boundary is exercised in queries-maps.test.ts via
  * getAllPlayedMatchIds()/getMatchIdsForMap(), which share the same helper — the fixture's
  * pagination filler lives on the `matches` table, not `player_match_stats`.)

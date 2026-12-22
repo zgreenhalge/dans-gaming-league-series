@@ -1,5 +1,5 @@
 /**
- * Regression harness for queries/weaponStats.ts (#279, #474, #481) — getAllWeaponClassStats,
+ * Regression harness for queries/weaponStats.ts — getAllWeaponClassStats,
  * getAllEconomyStats, getMatchWeaponClassStats, getMatchEconomyStats, groupWeaponAccuracyByPlayer,
  * aggregateEconomyStats, resolveEconomyStat. Exercises the player_match_stats -> matches ->
  * weeks -> seasons join and the season_id filter against the fixture DB's match-100 rows
@@ -47,7 +47,7 @@ async function main() {
     assert.equal(rows.length, 0);
   });
 
-  await test('getMatchWeaponClassStats: resolves one match\'s rows without a season_id (#474)', async () => {
+  await test('getMatchWeaponClassStats: resolves one match\'s rows without a season_id', async () => {
     const rows = await getMatchWeaponClassStats(100);
     const alice = rows.filter((r) => r.player_id === 1);
     assert.equal(alice.length, 2);
@@ -70,7 +70,7 @@ async function main() {
     assert.equal(carolFullBuy?.rounds_won, 0);
   });
 
-  await test('groupWeaponAccuracyByPlayer: sums every player\'s rows by weapon and by category in one pass (#474)', async () => {
+  await test('groupWeaponAccuracyByPlayer: sums every player\'s rows by weapon and by category in one pass', async () => {
     const rows = await getAllWeaponClassStats();
     const grouped = groupWeaponAccuracyByPlayer(rows);
 
@@ -111,7 +111,7 @@ async function main() {
     assert.equal(carolFullBuy?.rounds_won, 0);
   });
 
-  // --- aggregateEconomyStats/resolveEconomyStat (#481) ---
+  // --- aggregateEconomyStats/resolveEconomyStat ---
   await test('aggregateEconomyStats: sums per-tier totals across matches, ignores other players', () => {
     const rows: EconomyMatchRow[] = [
       economyRow({ player_id: 1, match_id: 100, economy_type: 'eco', shots_fired: 5, shots_hit: 2, rounds_played: 2 }),

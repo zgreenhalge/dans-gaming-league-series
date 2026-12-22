@@ -10,7 +10,7 @@ import { parsePlayerName, parseRouteId } from '@/lib/util';
 import { accessDenied } from '@/lib/access-control';
 import { internalError } from '@/lib/route-errors';
 
-// Admin player management (#144): edit a player's display name, toggle their `is_admin` flag, or
+// Admin player management: edit a player's display name, toggle their `is_admin` flag, or
 // change their Steam link (unlink, or set a SteamID64 by hand). Admin-only. A new name follows the
 // same rule as registration and the self-service rename (`parsePlayerName()`). All three edits go
 // through this one route with a whitelisted body — there are no side effects to isolate the way the
@@ -126,7 +126,7 @@ export async function PATCH(
     }
   }
 
-  // Discord link (#394). `null` unlinks; a snowflake id links by hand — the same admin-override
+  // Discord link. `null` unlinks; a snowflake id links by hand — the same admin-override
   // path steam_id above has, for a player who can't complete the self-service OAuth flow
   // themselves. No cached nickname/avatar to clear here (unlike Steam), since none is stored.
   // Unlinking never touches @Participants -- see players/me/discord/route.ts's comment -- but it

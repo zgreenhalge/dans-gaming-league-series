@@ -90,7 +90,7 @@ function resolveWeaponAndCategory(raw: PlayerMatchWeaponStat): { weapon: string;
   return { weapon: raw.weapon, weapon_category: WEAPON_CATEGORY[raw.weapon] };
 }
 
-/** Per-weapon shot/accuracy/damage/rounds breakdown (#279, #474), one row per (player, match,
+/** Per-weapon shot/accuracy/damage/rounds breakdown, one row per (player, match,
  *  weapon). Pass `playersById`/`pmsRows` when the caller already fetched them (e.g. shared with an
  *  adjacent `getAllMatchKills()` call) to skip a redundant full `players`/`player_match_stats`
  *  table read. */
@@ -150,7 +150,7 @@ async function getEconomyRoundWins(
   return out;
 }
 
-/** Per-round-economy shot/accuracy/damage/rounds breakdown (#279), one row per (player, match,
+/** Per-round-economy shot/accuracy/damage/rounds breakdown, one row per (player, match,
  *  economy_type). Pass `playersById`/`pmsRows` when the caller already fetched them (e.g. shared
  *  with an adjacent `getAllMatchKills()` call) to skip a redundant full `players`/`player_match_stats`
  *  table read. */
@@ -179,7 +179,7 @@ export const getAllEconomyStats = persistentQuery('getAllEconomyStats', async (
  *  counterpart to `getAllWeaponClassStats()` (avoids a full-table fetch for one match's box score,
  *  same reasoning as `getMatchKills()` vs `getAllMatchKills()` — `kills.ts`). `season_id` is left
  *  unresolved (`-1`) since a match-page caller already knows its own season and doesn't need it,
- *  matching `getMatchKills()`'s own convention for the identical reason (#474). */
+ *  matching `getMatchKills()`'s own convention for the identical reason. */
 export const getMatchWeaponClassStats = persistentQuery('getMatchWeaponClassStats', async (
   matchId: number,
   playersById?: Map<number, Player> | Promise<Map<number, Player>>,
@@ -221,7 +221,7 @@ export const getMatchEconomyStats = persistentQuery('getMatchEconomyStats', asyn
   matchId: number,
   playersById?: Map<number, Player> | Promise<Map<number, Player>>,
 ): Promise<EconomyMatchRow[]> => {
-  // `fetchPmsFactionLookup()` is `cache()`-wrapped and keyed by `matchId` (#507), so this function's
+  // `fetchPmsFactionLookup()` is `cache()`-wrapped and keyed by `matchId`, so this function's
   // own row-resolution call and `getEconomyRoundWins(matchId)`'s internal one already collapse to
   // one `player_match_stats` read without a local promise to thread between them.
   const [rows, pmsLookup, resolvedPlayersById, roundWins] = await Promise.all([
@@ -291,7 +291,7 @@ function addWeaponClassStat<K>(map: Map<K, WeaponClassAggregateStat>, key: K, r:
 /** Sums every player's `WeaponClassMatchRow`s into per-player `PlayerWeaponAccuracy` — both by
  *  exact weapon and by whole category — across every match in whatever scope the caller already
  *  fetched `rows` for (a season, career), in a single pass over `rows` regardless of how many
- *  players or weapons/categories end up queried against the result (#474). A multi-player table
+ *  players or weapons/categories end up queried against the result. A multi-player table
  *  calls this once per render and looks each row up in O(1), rather than rescanning `rows` once per
  *  player. */
 export function groupWeaponAccuracyByPlayer(rows: WeaponClassMatchRow[]): Map<number, PlayerWeaponAccuracy> {
@@ -339,7 +339,7 @@ function addEconomyStat(acc: EconomyTierStat, s: EconomyTierStat): void {
  *  `EconomyMatchRow` in scope, for every player in `rows` in one pass — the Economy sub-tab's
  *  multi-player table (`EconomyTable`, `SabremetricsLeaderboardView.tsx`) calls this once per render
  *  and looks each row up in O(1), rather than rescanning `rows` once per player, matching the same
- *  one-pass pattern `groupWeaponAccuracyByPlayer()` establishes for the Weapons sub-tab (#502);
+ *  one-pass pattern `groupWeaponAccuracyByPlayer()` establishes for the Weapons sub-tab;
  *  `aggregateEconomyStats()` below is a one-player lookup on this same grouping, so there's one
  *  accumulation pass, not two. Reuses `player_match_economy_stats`' own bucketed totals rather than
  *  re-deriving them from raw events. A player with no rows in scope is simply absent from the map. */

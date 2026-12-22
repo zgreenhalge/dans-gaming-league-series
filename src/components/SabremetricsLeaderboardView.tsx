@@ -66,7 +66,7 @@ export interface TeamGroup {
   side: Side;
 }
 
-/** The Economy sub-tab's round-by-round chart inputs (#519), grouped into one prop since both
+/** The Economy sub-tab's round-by-round chart inputs, grouped into one prop since both
  *  arrays exist solely to feed `RoundEconomyChart` — see `roundEconomyData` below. */
 interface RoundEconomyData {
   rows: MatchRoundEconomyRow[];
@@ -295,12 +295,12 @@ function MechanicsTable({ aggregated, singlePlayer, showHeading = true }: { aggr
 }
 
 
-// --- Weapon Stats (#452, #474) ---
+// --- Weapon Stats ---
 //
 // Unlike every table above, per-player weapon breakdown isn't part of `AggregatedSab`/`SabFields`
 // — it's derived from raw `match_kills` rows (`aggregateWeaponKillStats()`/`resolveWeaponFilterStat()`,
-// `src/lib/queries/kills.ts`) instead. `kills` may be empty (no demo reparsed since #452 added
-// this table) — the row/tile values just come back honestly zeroed rather than hiding the tab.
+// `src/lib/queries/kills.ts`) instead. `kills` may be empty (no demo parsed into
+// that table yet) — the row/tile values just come back honestly zeroed rather than hiding the tab.
 //
 // The table shows one filter selection's stats per player at a time, picked by `selectedFilter` —
 // each player's own favorite weapon (`null`), one weapon applied to every row, or a whole category
@@ -334,8 +334,7 @@ function optionValueToFilter(value: string): WeaponFilter {
 
 /** The weapon-picker shared by the multi-player table and the single-player tile view — one
  *  control per Weapons sub-tab render, not per team-group table, so a match page with two teams
- *  shows one dropdown that both tables honor. Lists whole categories (#474's "options for the
- *  categories" ask) ahead of individual weapons, both with their display names rather than raw
+ *  shows one dropdown that both tables honor. Lists whole categories ahead of individual weapons, both with their display names rather than raw
  *  backend classnames — `allWeaponsWithKills()` already groups every knife/bayonet skin into one
  *  `knife` option. */
 // The filter dropdown never gives `melee` its own <optgroup> — every knife/bayonet skin already
@@ -456,7 +455,7 @@ function WeaponsTable({ aggregated, kills, weaponClassStats, selectedFilter, sin
   const accuracyByPlayer = useMemo(() => groupWeaponAccuracyByPlayer(weaponClassStats), [weaponClassStats]);
 
   // One grouping pass over `kills`, not a per-player rescan — see `groupWeaponKillStatsByPlayer()`'s
-  // own reasoning (queries/kills.ts, #502).
+  // own reasoning (queries/kills.ts).
   const weaponStatsByPlayer = useMemo(() => groupWeaponKillStatsByPlayer(kills), [kills]);
 
   const rows = useMemo(
@@ -541,7 +540,7 @@ function WeaponsTable({ aggregated, kills, weaponClassStats, selectedFilter, sin
   );
 }
 
-// --- Economy (#481) ---
+// --- Economy ---
 //
 // Same per-player breakdown pattern as Weapons above, one economy tier's stats per player at a
 // time, picked by `selectedTier` — but sourced from `player_match_economy_stats`
@@ -641,7 +640,7 @@ function EconomyTable({ aggregated, economyRows, selectedTier, singlePlayer, sho
   const [sort, toggleSort] = useSortState('rounds_played');
 
   // One grouping pass over `economyRows`, not a per-player rescan — see
-  // `groupEconomyStatsByPlayer()`'s own reasoning (queries/weaponStats.ts, #502).
+  // `groupEconomyStatsByPlayer()`'s own reasoning (queries/weaponStats.ts).
   const economyStatsByPlayer = useMemo(() => groupEconomyStatsByPlayer(economyRows), [economyRows]);
 
   const rows = useMemo(
@@ -707,7 +706,7 @@ function EconomyTable({ aggregated, economyRows, selectedTier, singlePlayer, sho
 // Off-meta kill counts worth showing off on their own — no-scope/wallbang/blind/knife kills,
 // totaled across every weapon (`aggregateFlairKillStats()`) rather than broken out per-weapon
 // like the Weapons sub-tab above. Also home to the two uncredited-death counts (fall damage, C4)
-// that the Weapons sub-tab's Kills-shaped filter can't show (#498) — `HIDDEN_CATEGORY_FILTERS`
+// that the Weapons sub-tab's Kills-shaped filter can't show — `HIDDEN_CATEGORY_FILTERS`
 // above has the full story on why `other` is hidden from that filter.
 
 interface PlayerFlairRow {
@@ -959,7 +958,7 @@ function UtilityTable({ aggregated, singlePlayer, teamGroups }: { aggregated: Ag
   );
 }
 
-// --- Sides (#506) ---
+// --- Sides ---
 
 interface SideSplitRow {
   player_id: number;
@@ -1302,7 +1301,7 @@ function buildSinglePlayerTiles(agg: AggregatedSab, leagueAggregated: Aggregated
 /** The single-player counterpart of `resolvePlayerWeaponRow()`'s table cells — same resolved
  *  `WeaponFilterStat` (favorite, the filter's selected weapon, or a whole category), as a
  *  `StatTile[]`. The five accuracy tiles are omitted entirely (rather than shown as dashes) when
- *  `stat.accuracy` is `null` — this selection has no such concept at all (#474). */
+ *  `stat.accuracy` is `null` — this selection has no such concept at all. */
 function buildWeaponTiles(weaponStats: WeaponKillStat[], selectedFilter: WeaponFilter, accuracy: PlayerWeaponAccuracy | undefined): StatTile[] {
   const stat: WeaponFilterStat = resolveWeaponFilterStat(weaponStats, selectedFilter, accuracy);
   const titleSuffix = selectedFilter.kind === 'favorite' ? "this player's favorite weapon" : stat.label;
@@ -1353,18 +1352,18 @@ function buildEconomyTiles(economyStats: EconomyTierStat[], selectedTier: string
 type SubTab = 'impact' | 'duels' | 'mechanics' | 'weapons' | 'economy' | 'flair' | 'trades' | 'utility' | 'plus' | 'sides';
 
 // Ordered to roughly match Leetify's match-page grouping (Aim, then situational Duels/Trades,
-// then Impact, then Utility) — see #173's Leetify-parity discussion. Weapons sits right after Aim
-// (#452) since both are gun-choice/precision stats; Economy sits right after Weapons (#481) since
+// then Impact, then Utility). Weapons sits right after Aim
+// since both are gun-choice/precision stats; Economy sits right after Weapons since
 // it's the same per-player shot/accuracy/damage breakdown pattern, just bucketed by round-buy tier
-// instead of gun; Flair sits right after Economy (#465) since it's the same per-weapon kill data
+// instead of gun; Flair sits right after Economy since it's the same per-weapon kill data
 // rolled up into all-weapons totals instead of broken out by gun. Sides and Stats Plus have no
 // Leetify analog (they're DGLS's own), so they stay last.
 //
 // Sides is a single filterable table (CT/T checkboxes above one K/D/A/Damage/ADR/RW-RL/RWR% row
-// set, gated on the unscoped `hasSideData` prop — see its doc comment below), not the wide
-// CT|T-paired-column layout #482 originally shipped — that reiterated Stats > Basic Stats' own
-// K/D/A columns under a more confusing layout. It lives in Advanced Stats rather than on Basic
-// Stats (#506) because Advanced Stats already means "demo-backed" to users, so a CT/T filter here
+// set, gated on the unscoped `hasSideData` prop — see its doc comment below), not a wide
+// CT|T-paired-column layout, which would reiterate Stats > Basic Stats' own
+// K/D/A columns in a more confusing shape. It lives in Advanced Stats rather than on Basic
+// Stats because Advanced Stats already means "demo-backed" to users, so a CT/T filter here
 // needs no coverage caveat the way bolting one onto Basic Stats' always-accurate all-time total
 // would. `AggregatedSab` carries the raw `_ct`/`_t` fields (including `rounds_played_ct`/`_t` and
 // `rounds_won_ct`/`_t`) this reads directly (`aggregateRows()`, `src/lib/queries/sabremetrics.ts`),
@@ -1447,14 +1446,14 @@ export default function SabremetricsLeaderboardView({
   /** Plus stats compare a player to a league-wide baseline — not meaningful over just the
    *  handful of players in one match, so match-page callers should pass `false`. */
   showPlusStats?: boolean;
-  /** Kill rows behind the Weapons sub-tab (#452) — same scope as `rows` (one match, one player,
+  /** Kill rows behind the Weapons sub-tab — same scope as `rows` (one match, one player,
    *  or league-wide). Empty is fine; the tab still renders, just with zeroed/dash values, until a
    *  demo is (re)parsed with `match_kills` populated. */
   kills?: MatchKillRow[];
-  /** `player_match_weapon_stats` rows (#279/#474) behind the Weapons sub-tab's category accuracy
+  /** `player_match_weapon_stats` rows behind the Weapons sub-tab's category accuracy
    *  breakdown — same scope as `kills`. Empty is fine, same honesty rule as `kills`. */
   weaponClassStats?: WeaponClassMatchRow[];
-  /** Rows behind the Economy sub-tab (#481) — same scope as `rows` (season-filtered, in
+  /** Rows behind the Economy sub-tab — same scope as `rows` (season-filtered, in
    *  particular), so this alone isn't a safe tab-gating signal (see `hasEconomyData` below). */
   economyRows?: EconomyMatchRow[];
   /** Gates the Economy sub-tab. Unlike `kills` (always shown, zeroed until a demo is parsed), an
@@ -1469,7 +1468,7 @@ export default function SabremetricsLeaderboardView({
    *  `economyRows.length` would reintroduce exactly that bug for any future caller who forgets to
    *  override it, so the unsafe inference isn't offered as a default at all. */
   hasEconomyData?: boolean;
-  /** This match's `match_round_economy`/`match_damage_events`/`round_history` data (#519), grouped
+  /** This match's `match_round_economy`/`match_damage_events`/`round_history` data, grouped
    *  into one prop since all three exist solely to feed the Economy sub-tab's round-by-round
    *  money/kills/damage chart and are never read elsewhere in this file. Only ever populated by
    *  the match page — `roundEconomyData.rows` being non-empty (and `teamGroups` being set) is
@@ -1477,7 +1476,7 @@ export default function SabremetricsLeaderboardView({
    *  separate `hasRoundEconomyData`-style boolean the way `economyRows`/`matches` do: unlike those,
    *  this data is never season-filtered down to empty — it's simply absent outside the match page. */
   roundEconomyData?: RoundEconomyData;
-  /** Match veto/side data behind the Sides sub-tab (#506) — same shape `BasicStatsView`'s own
+  /** Match veto/side data behind the Sides sub-tab — same shape `BasicStatsView`'s own
    *  `matches` prop takes, and typically the exact same array a caller already passes there.
    *  Defaults to `[]` (the match page, which filters CT/T per-team via `Scoreboard` instead, never
    *  wires this); tab visibility is driven by `hasSideData` below, not by this array's contents. */
@@ -1513,7 +1512,7 @@ export default function SabremetricsLeaderboardView({
     [sub, matches, rounds],
   );
   /** Favorite weapon by default; a `WeaponFilter` selects one specific weapon or a whole category
-   *  instead (#474). Lives here, not inside `WeaponsTable`, so a match page's two team tables (and
+   *  instead. Lives here, not inside `WeaponsTable`, so a match page's two team tables (and
    *  the single-player tile view) share one selection and one dropdown. */
   const [weaponFilter, setWeaponFilter] = useState<WeaponFilter>(FAVORITE_WEAPON_FILTER);
   // Single-player mode only ever needs one player's accuracy, but grouping is a single O(rows)

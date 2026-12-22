@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /**
- * Unit tests for `useUrlState.ts` — the shared URL-backed state primitive behind issue #90's
- * navigation work. Covers default-value fallback, the `parse` option, the "writing the default
+ * Unit tests for `useUrlState.ts` — the shared URL-backed state primitive behind URL
+ * navigation. Covers default-value fallback, the `parse` option, the "writing the default
  * removes the param" behavior, push-vs-replace, `useSetUrlParams`'s atomic multi-key writes, and the
  * returned setters' stable identity across unrelated URL changes.
  *

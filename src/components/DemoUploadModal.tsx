@@ -675,7 +675,7 @@ export default function DemoUploadModal({
                   // headshot_kills_ct/_t/flash_assists/teamflash_duration/enemies_flashed/
                   // flashes_leading_to_kill/effective_flashes/blind_duration_dealt/
                   // blind_duration_max_sum aren't part of the parsed sabremetrics payload anymore
-                  // (all derived at query time once confirmed, #457/#488/#489) — derived here the
+                  // (all derived at query time once confirmed) — derived here the
                   // same way from this preview's own parsed.matchKills/weaponStats/matchRounds/
                   // matchUtilityThrows, using match_id 0 since there's only one match in scope, so
                   // the preview shows the same numbers confirming will persist.

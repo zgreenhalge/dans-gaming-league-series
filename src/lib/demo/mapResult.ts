@@ -1,5 +1,5 @@
 // Shape + R2 read/write for MatchZy's `map_result` remote-log event — the independent cross-check
-// trusted auto-commit (#138) uses to corroborate the demo-derived score. Written by
+// trusted auto-commit uses to corroborate the demo-derived score. Written by
 // `POST /api/ingest/matchzy-log` (the `matchzy_remote_log_url` target), read by the demo-ingest
 // Action. Every other MatchZy remote-log event type is ignored at the route — this is the only shape
 // that ever reaches R2.

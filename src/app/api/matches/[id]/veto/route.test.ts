@@ -1,5 +1,5 @@
 /**
- * Route-handler harness for PATCH /api/matches/[id]/veto (#379) — exercises the route's own inline
+ * Route-handler harness for PATCH /api/matches/[id]/veto — exercises the route's own inline
  * admin-or-in-match access gate, the already-played/scheduling-window checks, gauntlet (simultaneous,
  * shared-per-faction-slot) vs. regular (sequential, turn-based) pick/ban rules, map-pool/side
  * validation, the gauntlet auto-pick-remaining-map step, and the auto-provision-on-veto-complete side

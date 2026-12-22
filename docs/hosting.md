@@ -31,7 +31,7 @@ diff/apply tooling that keeps the `golden` set in sync with the live server.
 Persisted on `match_server_state` — one row per match (`match_id` FK to `matches`, PK), created on
 first provision; no row means `idle`. Kept off the core `matches` row since this is transient
 per-match orchestration state (populated for the ~20 minutes a match is actually being provisioned/
-played, meaningless once scored), not match data — see issue #288.
+played, meaningless once scored), not match data.
 
 | Column | Meaning |
 |---|---|
@@ -69,14 +69,14 @@ Orchestration lives in **`src/lib/dathost-lifecycle.ts`** over the typed client 
 - **`provisionMatchServer`** — `findServerOccupant` guard → `provisioning` → `launchServer` (resolves
   the `golden` config set, PUTs it + the picked workshop map, reasserts its cfg files since they're
   `exec`'d at boot / go-live, `startServer`, `waitUntilReady`) → `loadMatch` (`matchzy_loadmatch_url`)
-  → `live` + `connect_string` → best-effort `notifyMatchServerLive()` (`src/lib/discord-notify.ts`,
-  #395), a `#announcements` Discord webhook post naming the two rosters (never the connect
+  → `live` + `connect_string` → best-effort `notifyMatchServerLive()` (`src/lib/discord-notify.ts`),
+  a `#announcements` Discord webhook post naming the two rosters (never the connect
   string — that's per-player, not broadcast). A real webhook failure is recorded to `ops_errors`
   (`discord_notify_server_live`, entity `match`) — see [`architecture.md`](./architecture.md)'s
   "Surfacing best-effort failures". Marks `failed` and rethrows on any error. A per-file
   cfg-push failure is logged, not fatal. `launchServer` is the same shared orchestration the admin
   console's Start uses (with a different `configSetKey`/`extraCvars`, no `loadMatch` after), so the
-  two can't disagree on what "apply + push + boot" means (#315) — only `provisionMatchServer` itself
+  two can't disagree on what "apply + push + boot" means — only `provisionMatchServer` itself
   triggers the live notification, since admin-console starts don't go through it.
 - **`teardownMatchServer`** — `stop` (never delete) → `done`, or, given `delayMs`, schedules the stop
   instead of running it inline (`tearing_down` + `teardown_at`, see Reconciliation below).
@@ -84,7 +84,7 @@ Orchestration lives in **`src/lib/dathost-lifecycle.ts`** over the typed client 
   stops another's server.
 - **`getReconciledServerState`** — reconciles `tearing_down`/`live` against reality (see below).
 
-### Reconciliation (#135)
+### Reconciliation
 
 `getReconciledServerState` (used by the match page's status route and the admin server console's
 `getActiveServerMatch`) does two things on every read, not just a status check:
@@ -102,11 +102,11 @@ Orchestration lives in **`src/lib/dathost-lifecycle.ts`** over the typed client 
   idle) while the row can stay `live` if nothing scheduled a teardown — the panel would keep offering a
   dead connect link. When DatHost reports the server stopped, this flips `live → done`.
 
-Both are **downgrade-only** (a running server is left alone — concurrent-occupancy is #134's problem,
+Both are **downgrade-only** (a running server is left alone — concurrent occupancy is the concurrency guard's job,
 not this one) and best-effort (a DatHost/DB error leaves the row at `tearing_down`/`live` for the next
 read to retry; DatHost's own autostop is the ultimate backstop either way).
 
-### Concurrency guard (#134)
+### Concurrency guard
 
 All matches share one server, and provisioning is automatic on veto completion, so two matches
 finishing pick/ban close together would both grab it. `findServerOccupant` + `ServerBusyError` refuse
@@ -210,7 +210,7 @@ MatchZy (map_result event) ──POST /api/ingest/matchzy-log──▶ R2 (mapRe
 - The Action mirrors the replay pipeline (`scripts/replay-extract.ts`): heavy parsing (and the demo
   pull itself) runs in CI, not in a Vercel request.
 
-### Trusted auto-commit (#138)
+### Trusted auto-commit
 
 A clean, corroborated parse skips the human Confirm. `evaluateAutoCommit()`
 (`src/lib/demo/autoCommit.ts`) is the **auto-commit predicate** — a pure decision over: the match has no
@@ -330,13 +330,13 @@ line at or before the *last* occurrence of that marker (`linesSinceMarker`) befo
 
 ## Admin surfaces
 
-**`/admin`** is the unified admin console (issue #262), linked from the Topbar (visible only when
+**`/admin`** is the unified admin console, linked from the Topbar (visible only when
 `session.user.isAdmin`). A standalone Server panel and a Quick actions panel sit above the tabs, always
 visible regardless of which tab is open (neither is scoped to any one tab); below them, Activity and
 Manage:
 
 - **Activity feed** (`AdminActivityFeed.tsx`) — every `background_jobs` row across all four pipelines
-  (`demo_ingest`, `replay_extract`, `radar_build`, `ehog_recompute`; #145) merged with live `ops_errors`
+  (`demo_ingest`, `replay_extract`, `radar_build`, `ehog_recompute`) merged with live `ops_errors`
   into one newest-first list. Each row carries a status tag — Errored / In Progress / Completed — and a
   row of filter chips narrows the list by tag, job type, and time range in any combination, rather than
   splitting the tag into separate tabs; a **History** view sits alongside it for the week-grouped
@@ -386,7 +386,7 @@ Manage:
   pickers would be (Start and Apply config set go with them), and a failed occupant read is an inline
   error, never an idle server. Kept live by polling
   `GET /api/admin/server/status` while the tab is visible — every 2s while a Start/Stop is settling,
-  every 15s otherwise. Also hosts the **disk cleanup** controls (issue #132, see `infra/matchzy/README.md`, its own collapsed-by-
+  every 15s otherwise. Also hosts the **disk cleanup** controls (see `infra/matchzy/README.md`; its own collapsed-by-
   default panel) — enable/disable the `dathost-cleanup` workflow, set its interval, and a **Run now**
   button, all through `src/lib/gh-dispatch.ts`'s GitHub Actions helpers rather than `background_jobs`
   (there's no per-match/per-map target for this job).
@@ -407,7 +407,7 @@ re-checks `isPlayerAdmin` server-side — the Topbar link is visibility only, no
 ## Config sets
 
 **Config sets** — a named `server` + `cs2_settings` baseline plus its own set of cfg files — are
-Supabase rows (`config_sets`, `config_set_files`), not the fixed single-file registry this used to be.
+Supabase rows (`config_sets`, `config_set_files`).
 `golden` (the production baseline every real match provisions with) is one row among however many
 exist; new sets are added via `scripts/seed-config-set.ts` or (once built) the admin config-set CRUD
 UI. `infra/matchzy/` (`golden-server-settings.json` + `cfg/`) is the seed input for `golden` and a
@@ -476,7 +476,7 @@ The demo-ingest and replay-extract Actions need their own copies of `DATHOST_EMA
 `DATHOST_PASSWORD`/`DATHOST_SERVER_ID` (to pull the demo), `APP_BASE_URL` (repo Actions **variable** —
 it's public, unlike the rest of this list), and `RECOMPUTE_SECRET` (repo **secret**), since they run
 outside Vercel and have no other way to reach the app's recompute endpoint. `AUTO_COMMIT_ENABLED` (repo
-variable) gates trusted auto-commit (#138) — unset (or anything but `false`) writes an eligible
+variable) gates trusted auto-commit — unset (or anything but `false`) writes an eligible
 verdict directly; `false` is the manual override (evaluated + logged, still staged for manual
 confirm). demo-ingest additionally needs its own copies of `DISCORD_BOT_TOKEN` (repo **secret**) and
 `DISCORD_MATCH_NOTIFICATIONS_WEBHOOK_URL` (repo **variable**) — an auto-commit fires the same Discord
@@ -493,7 +493,7 @@ a `DathostServer`, client or server, goes through instead of reading `.on`/`.boo
 + `pugModeCvarLine` + `getReconciledServerState` + `getActiveServerMatch` + `findServerOccupant`) · `src/lib/server-players.ts` (`getConnectedPlayers` — fetches + parses the
 connected roster from the raw console log, no stored state; `parseConnectedPlayers` is the pure parse
 step) · `src/lib/matchzy.ts` · `src/lib/server-schedule-collision.ts` · `src/lib/matchScore.ts` (`writeMatchScore()` —
-shared score-write + hooks, #138) · `src/lib/demo/mapResult.ts` (`map_result` parse/R2 read-write) ·
+shared score-write + hooks) · `src/lib/demo/mapResult.ts` (`map_result` parse/R2 read-write) ·
 `src/components/MatchServerPanel.tsx` · `src/components/MatchDemoReviewBlock.tsx` ·
 `src/components/useDemoIngestActions.ts` (shared confirm/dismiss/re-parse) ·
 `src/components/IngestJobActions.tsx` · `src/components/JobActions.tsx` (generic retry + live refresh) ·
@@ -510,7 +510,7 @@ connect string + copy button — and `ConnectedRoster`) ·
 `scripts/inspect-demo.ts` · `scripts/dathost-golden-diff.ts` · `scripts/dathost-golden-apply.ts`
 (config-set diff/capture/reassert — see [`infra/matchzy/README.md`](../infra/matchzy/README.md)) ·
 `scripts/seed-config-set.ts` (seed/add a config set from local files) ·
-`scripts/dathost-cleanup.ts` (disk cleanup, issue #132) · `src/lib/gh-dispatch.ts` (workflow
+`scripts/dathost-cleanup.ts` (disk cleanup) · `src/lib/gh-dispatch.ts` (workflow
 dispatch + enable/disable/runs/variables helpers) · `infra/matchzy/` (config-set seed / DR snapshot) ·
 `src/lib/demo/fetchFromDathost.ts` (the demo pull) · `src/lib/demo/liveScore.ts` (writes/reads the
 `live_match_score` table, and `pullDemoAndClearLiveScore` which the demo's arrival in R2 clears it
@@ -533,7 +533,7 @@ through) · `src/components/MatchScoreHero.tsx` (per-match live score) +
   intentionally skipped as more machinery than this warranted.
 - **Concurrency guard has a tiny check-then-claim window** (above) — a fully atomic claim would need a
   Postgres advisory-lock RPC, judged not worth it for the rarity.
-- **Nightly reset (#132)** is DatHost-panel config, not code: a daily `css_endmatch` scheduled command
+- **Nightly reset** is DatHost-panel config, not code: a daily `css_endmatch` scheduled command
   + `autostop_minutes: 3` as the idle/billing backstop. Disk cleanup is a separate, code-side piece
   of the same issue — see [`infra/matchzy/README.md`](../infra/matchzy/README.md) for
   `scripts/dathost-cleanup.ts`, which the DatHost panel's command scheduler can't do since it only

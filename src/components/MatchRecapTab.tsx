@@ -439,7 +439,7 @@ export default function MatchRecapTab({
   canEditRecording: boolean;
 }) {
   const [sub, setSub] = useState<RecapSubTab>('replay');
-  // This match's own heatmap (#128) — scoped to the single match.
+  // This match's own heatmap — scoped to the single match.
   const thisMatch = useMemo(() => [matchId], [matchId]);
   const visibleMatchIds = useMemo(() => new Set([matchId]), [matchId]);
   // Clicking a round header or an event in the synced panel seeks the replay. The

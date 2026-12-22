@@ -1,4 +1,4 @@
-// Client-safe domain logic for the admin background-jobs dashboard (#145): the shared job types, the
+// Client-safe domain logic for the admin background-jobs dashboard: the shared job types, the
 // "needs attention" predicate, and subject-grouping/ordering. Kept out of queries.ts (which pulls the
 // server-only Supabase client) so client components can import it. queries.ts owns only the data
 // fetch (`getBackgroundJobs`) and imports these types back.

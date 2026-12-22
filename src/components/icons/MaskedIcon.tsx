@@ -9,7 +9,7 @@ import type { CSSProperties } from 'react';
  * or `style` on this element or an ancestor.
  *
  * `size` sets the box height and, by default, its width too (square — right for the near-square
- * icons this was originally built for). Pass `width` explicitly to fit a landscape icon — e.g.
+ * icons). Pass `width` explicitly to fit a landscape icon — e.g.
  * `WeaponIcon` derives it from the source SVG's own aspect ratio — so `mask-size: contain` has a
  * correctly-proportioned box to fill instead of letterboxing the icon down to fit a square one.
  */

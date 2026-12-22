@@ -193,7 +193,7 @@ async function main() {
 
   // Sabremetrics: compact per-player line; full detail via --json. headshot_kills/opening_kills/
   // opening_deaths/two_k_rounds aren't part of the parsed sabremetrics payload anymore (all
-  // derived at query time once confirmed, #457) — derived here the same way from this run's own
+  // derived at query time once confirmed) — derived here the same way from this run's own
   // matchKills.
   const nameOf = new Map(roster.map((r) => [r.player_id, r.name]));
   const killFlags: KillCreditFlags[] = sabre.matchKills.map((k) => ({

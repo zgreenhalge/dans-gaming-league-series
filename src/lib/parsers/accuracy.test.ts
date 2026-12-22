@@ -1,7 +1,7 @@
 /**
  * Unit tests for collectAccuracy — AWP-excluded head accuracy. The plain
  * shots_fired/shots_hit/headshot_hits totals are derived at
- * query time instead (deriveAccuracyTotals() in queries/weaponStats.ts, #457) — see
+ * query time instead (deriveAccuracyTotals() in queries/weaponStats.ts) — see
  * queries-weaponStats.test.ts for that coverage.
  *
  * Run:  npx vitest run src/lib/parsers/accuracy.test.ts

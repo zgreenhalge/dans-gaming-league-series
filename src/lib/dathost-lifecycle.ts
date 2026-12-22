@@ -1,7 +1,7 @@
 // Per-match DatHost server lifecycle orchestration. Composes the `dathost.ts` client with
 // the match's data and persists a small server-state machine on the `match_server_state` table (one
 // row per match, `match_id` FK to `matches`) — kept off the core `matches` row since this is
-// transient orchestration state, not match data (#288).
+// transient orchestration state, not match data.
 //
 //   provision: provisioning → apply golden settings → start → wait ready → loadmatch → live
 //   teardown:  stop → idle
@@ -131,7 +131,7 @@ export type ServerState = 'idle' | 'provisioning' | 'live' | 'tearing_down' | 'd
 const OCCUPYING_STATES: readonly ServerState[] = ['provisioning', 'live', 'tearing_down'];
 
 /** Thrown when a provision is refused because the shared server is already in use — either another
- *  match holds it (#134, `occupantMatchId` set) or it's genuinely live with no `match_server_state`
+ *  match holds it (`occupantMatchId` set) or it's genuinely live with no `match_server_state`
  *  row to explain it (a manual admin-console launch — `occupantMatchId: null`). */
 export class ServerBusyError extends Error {
   constructor(readonly occupantMatchId: number | null) {
@@ -145,7 +145,7 @@ export class ServerBusyError extends Error {
 }
 
 /**
- * The id of another match currently occupying the shared server, or `null` if it's free (#134).
+ * The id of another match currently occupying the shared server, or `null` if it's free.
  * Since all matches reuse ONE server, any *other* match in an occupying state holds it. Returns
  * `null` when hosting isn't configured (no server to contend for). Rejects when the
  * `match_server_state` read fails — `null` means "free", never "unreadable".
@@ -276,7 +276,7 @@ export async function provisionMatchServer(
 ): Promise<ProvisionResult> {
   const serverId = dathostServerId();
 
-  // Hard safety (#134): never clobber a server another match is already using. Checked BEFORE we
+  // Hard safety: never clobber a server another match is already using. Checked BEFORE we
   // claim (set `provisioning`), so a refusal doesn't mark THIS match failed. There's a tiny
   // check-then-claim window, but veto completions are seconds+ apart in practice and this turns the
   // common overlap from a silent mid-game clobber into a clean refusal.
@@ -444,7 +444,7 @@ async function runDueTeardown(
 }
 
 /**
- * Read a match's server-state, reconciling it against real DatHost state (#135). Two cases:
+ * Read a match's server-state, reconciling it against real DatHost state. Two cases:
  *
  * - `tearing_down`: `runDueTeardown` above executes the scheduled stop once `teardown_at` has passed
  *   — see its own doc comment for what "due" means and why this stays cheap while it isn't.
@@ -454,8 +454,8 @@ async function runDueTeardown(
  *   as joinable.
  *
  * `provisioning` is never reconciled here — it's legitimately `on:false/booting` mid-boot — and this
- * only ever *downgrades* toward `done`, never the reverse (concurrent-occupancy is #134's problem, not
- * this one). Best-effort throughout: hosting-unconfigured or a DatHost error returns the DB value
+ * only ever *downgrades* toward `done`, never the reverse (concurrent occupancy is the provisioning guard's job,
+ * not this one). Best-effort throughout: hosting-unconfigured or a DatHost error returns the DB value
  * unchanged so the panel never breaks, and a due teardown that fails to actually stop stays
  * `tearing_down` for the next read to retry (DatHost's own autostop is the ultimate backstop).
  *
@@ -513,7 +513,7 @@ export interface ActiveServerMatch {
 
 /**
  * The match currently holding the shared server (reconciled against real DatHost state), or `null` if
- * it's idle. For the admin server console (#134/#135) — the single-server model means at most
+ * it's idle. For the admin server console — the single-server model means at most
  * one occupant. Returns `null` when hosting isn't configured. Rejects when the `match_server_state`
  * read fails — `null` means "idle", never "unreadable". `preFetchedServer` is passed through to
  * `getReconciledServerState()`.

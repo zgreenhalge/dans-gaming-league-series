@@ -1,6 +1,6 @@
 'use client';
 
-// Admin match-management console (#144): search for a match, expand it, and reschedule / clear-redo
+// Admin match-management console: search for a match, expand it, and reschedule / clear-redo
 // the pick-ban / toggle feature — all reusing the same editors and routes as the match page (no
 // duplicate mutation logic). Score + stats editing intentionally stays on the match page (it's one
 // coupled operation via /score).

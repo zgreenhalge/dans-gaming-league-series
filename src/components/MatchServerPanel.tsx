@@ -120,7 +120,7 @@ export default function MatchServerPanel({
         setCanForce(body.forceable === true);
         // Someone changed the scrim match since this page loaded: reload it to show what they did.
         if (body.code === SCRIM_MATCH_CHANGED_CODE) router.refresh();
-        // 409 = another match holds the shared server (#134). Not a failure — revert to idle so the
+        // 409 = another match holds the shared server. Not a failure — revert to idle so the
         // manager can retry once it frees up, instead of showing the "failed / Retry" state.
         setState(res.status === 409 ? 'idle' : 'failed');
       }

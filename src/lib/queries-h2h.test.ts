@@ -1,7 +1,7 @@
 /**
- * Regression harness for queries.ts's H2H functions (#63) — getH2HData, and the four scorer
+ * Regression harness for queries.ts's H2H functions — getH2HData, and the four scorer
  * closures (duoBlendedScorer, rivalBlendedScorer, duoBreakdownScorer, rivalBreakdownScorer), which
- * are pure (no Supabase) but live in queries.ts and move in the #63 split — exercised here against
+ * are pure (no Supabase) but live in queries.ts — exercised here against
  * getH2HData()'s real output rather than hand-built DuoStats/H2HStats fixtures.
  *
  * Run:  npx vitest run src/lib/queries-h2h.test.ts

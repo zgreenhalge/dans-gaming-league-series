@@ -1,5 +1,5 @@
 /**
- * Route-handler harness for PATCH /api/matches/[id]/score (#379) — exercises the route's own inline
+ * Route-handler harness for PATCH /api/matches/[id]/score — exercises the route's own inline
  * admin-or-in-match access gate, its already-played/veto-complete checks, and writeMatchScore()'s
  * validation + persisted score/stats through the exported handler directly.
  *

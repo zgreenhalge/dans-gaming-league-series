@@ -14,7 +14,7 @@ export function makeContext(opts: {
     endTick?: number;
     /** Defaults to `endTick` (no trailing post-round action). Set higher than `endTick` to model a
      *  round with a real settle window, for tests exercising `roundOf()`'s trailing-action
-     *  correction (#518). */
+     *  correction. */
     settleTick?: number;
   }[];
   sides: Record<string, 'CT' | 'T'>;

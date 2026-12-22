@@ -1,6 +1,6 @@
 'use client';
 
-// Self-service rename (issue #268), shown only on a player's own profile page. Mirrors the
+// Self-service rename, shown only on a player's own profile page. Mirrors the
 // pencil-in-place pattern `PlayerRow.tsx` uses for the admin console — a small ✎ affordance next to
 // the name that swaps in an input + Save/✕ — sized up for the hero heading instead of a table cell.
 // Backed by `PATCH /api/players/me/name`, which enforces the letters-only rule and the once-a-week

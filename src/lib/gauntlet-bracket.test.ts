@@ -1,5 +1,5 @@
 /**
- * Oracle test for buildGauntletBracket(N) — locks the generator to the handoff's reference table
+ * Oracle test for buildGauntletBracket(N) — locks the generator to a reference table
  * (games/drops/rest-bye/wildcard-pod counts for N=6-20) and a handful of literal worked-shape seed
  * assignments. Assertions are plain node:assert, no matcher library — matching util.test.ts.
  *
@@ -85,7 +85,7 @@ for (const row of oracle) {
   });
 }
 
-test('N=13 worked shape matches the handoff example exactly', () => {
+test('N=13 worked shape matches the reference example exactly', () => {
   const plan = buildGauntletBracket(13);
   const round1 = plan.pods.filter((p) => p.round_number === 1);
   const groups = round1.map(seedsInPod);
@@ -107,7 +107,7 @@ test('N=9 round 1 tiers wildcard on high seeds, single on low seeds', () => {
   assert.deepEqual(seedsInPod(single), [6, 7, 8, 9]);
 });
 
-test('N=12 round 1 snake pairs match the handoff example', () => {
+test('N=12 round 1 snake pairs match the reference example', () => {
   const plan = buildGauntletBracket(12);
   const round1 = plan.pods.filter((p) => p.round_number === 1);
   const groups = round1.map(seedsInPod);

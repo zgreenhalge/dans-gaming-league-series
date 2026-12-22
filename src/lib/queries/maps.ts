@@ -664,7 +664,7 @@ export interface MapHeatmapPoint {
 }
 
 /**
- * A map's merged heatmap rollup (issue #127) — every `MapHeatmapPoint` across every
+ * A map's merged heatmap rollup — every `MapHeatmapPoint` across every
  * match played on the map, precomputed by the `replay-extract` Action instead of
  * fanned out live on each tab open. `matchIds` records which matches are currently
  * folded in, so a reader can tell "covered, no points" apart from "not ingested yet".
@@ -706,7 +706,7 @@ export async function getMapHeatmap(matchIds: number[]): Promise<MapHeatmapPoint
 }
 
 /**
- * Read a map's precomputed heatmap rollup (issue #127), or `null` if none exists for
+ * Read a map's precomputed heatmap rollup, or `null` if none exists for
  * this map yet, or its version doesn't match the current shape. Callers treat a miss
  * the same as an empty/stale rollup — fetch whatever matches it doesn't cover via
  * `getMapHeatmap()` instead of failing.
