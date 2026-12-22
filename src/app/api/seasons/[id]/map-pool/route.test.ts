@@ -13,6 +13,7 @@ import { clientFailingOn, createFakeSupabaseClient, type FakeDb } from '@/lib/te
 import { jsonRequest, sessionFor } from '@/lib/test-support/nextRequest';
 import { test, report } from '@/lib/test-support/miniTest';
 import { PATCH } from './route';
+import { seasonTables } from '@/lib/test-support/seasonRows';
 
 // Steam is not reached: a new map's preview image lookup finds nothing.
 vi.mock('@/lib/workshop', async (importOriginal) => ({
@@ -25,7 +26,6 @@ const ADMIN_ID = 1;
 const PLAYER_ID = 2;
 const UPCOMING_ID = 10;
 const ACTIVE_ID = 11;
-const GAUNTLET_ID = 12;
 const FIVE = ['a', 'b', 'c', 'd', 'e'];
 
 function installFixture(failOn?: { table: string; method: 'update' | 'upsert' }): FakeDb {
@@ -34,11 +34,10 @@ function installFixture(failOn?: { table: string; method: 'update' | 'upsert' })
       { id: ADMIN_ID, is_admin: true },
       { id: PLAYER_ID, is_admin: false },
     ],
-    seasons: [
-      { id: UPCOMING_ID, name: 'Season 1', status: 'UPCOMING', is_gauntlet: false, map_pool: null, target_win_rounds: 13 },
-      { id: ACTIVE_ID, name: 'Season 2', status: 'ACTIVE', is_gauntlet: false, map_pool: FIVE, target_win_rounds: 13 },
-      { id: GAUNTLET_ID, name: 'Season 3 Gauntlet', status: 'ACTIVE', is_gauntlet: true, map_pool: null, target_win_rounds: 13 },
-    ],
+    ...seasonTables(
+      { id: UPCOMING_ID, name: 'Season 1', map_pool: null, regular: { status: 'UPCOMING' } },
+      { id: ACTIVE_ID, name: 'Season 2', map_pool: FIVE, regular: { status: 'ACTIVE' } },
+    ),
     maps: [],
   };
   const client = createFakeSupabaseClient(db);
@@ -101,11 +100,6 @@ async function main() {
   await test('PATCH — a non-UPCOMING season is rejected (400)', async () => {
     installFixture();
     assert.equal((await call(ACTIVE_ID, ADMIN_ID, { map_pool: FIVE })).status, 400);
-  });
-
-  await test('PATCH — a gauntlet season is not found (404)', async () => {
-    installFixture();
-    assert.equal((await call(GAUNTLET_ID, ADMIN_ID, { map_pool: FIVE })).status, 404);
   });
 
   await test('PATCH — a failed new-map write is a 500 with its message, and the pool is unchanged', async () => {

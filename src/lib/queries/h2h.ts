@@ -1,11 +1,11 @@
 import {
   extractSeasonNumber,
-  buildRegularToGauntletMap,
+  includesSeasonKind,
   isPlayedScore,
 } from '../util';
 import { computeH2H, resolveH2HPickedBy, type H2HData, type H2HMatchInput } from '../h2h';
 import { mapSlug } from '../maps';
-import type { Season, Faction } from '../types';
+import type { Faction } from '../types';
 import { getSeasons } from './seasons';
 import { getPlayersById } from './player';
 import { batchedIn, getWeekLookup } from './_shared';
@@ -43,43 +43,16 @@ import { persistentQuery } from './_persistentCache';
 
 /**
  * Resolved season selection for H2H — mirrors how `CareerStatsView` resolves
- * `useSeasonFilter()` state, including the regular↔gauntlet career pairing,
- * so H2H's "career" mode stays consistent with the leaderboard's. Pass
- * `filter: 'career'` for the merged career view, or a regular season ID for a
- * single-season view (its paired gauntlet season is pulled in automatically
- * when `includeGauntlet` is set — same behavior as the leaderboard's season
- * dropdown).
- *
- * Note this is a flatter shape than `CareerStatsView`'s internal state: H2H
- * reads raw `player_match_stats`/`matches` rows (joined through `weeks.season_id`)
- * rather than the pre-aggregated `player_season_leaderboard` view, so it never
- * needs to merge separate regular/gauntlet aggregates — it just needs the final
- * set of season IDs to include.
+ * `useSeasonFilter()` state, so H2H's "career" mode stays consistent with the
+ * leaderboard's. Pass `filter: 'career'` for every season, or a season ID for
+ * that season alone; `includeRegular`/`includeGauntlet` pick which of a
+ * season's matches count.
  */
 export interface H2HSeasonSelection {
   filter: 'career' | number;
   includeRegular: boolean;
   includeGauntlet: boolean;
   map?: string;
-}
-
-function resolveH2HSeasonIds(
-  selection: H2HSeasonSelection,
-  regularSeasons: Season[],
-  gauntletSeasons: Season[],
-  regularToGauntlet: Map<number, number>,
-): Set<number> {
-  const ids = new Set<number>();
-  if (selection.filter === 'career') {
-    if (selection.includeRegular) for (const s of regularSeasons) ids.add(s.id);
-    if (selection.includeGauntlet) for (const s of gauntletSeasons) ids.add(s.id);
-    return ids;
-  }
-  if (selection.includeRegular) ids.add(selection.filter);
-  if (selection.includeGauntlet) {
-    ids.add(regularToGauntlet.get(selection.filter) ?? selection.filter);
-  }
-  return ids;
 }
 
 /**
@@ -90,19 +63,15 @@ function resolveH2HSeasonIds(
  */
 export async function getH2HData(selection: H2HSeasonSelection): Promise<H2HData> {
   const seasons = await getSeasons();
-  const regularSeasons = seasons.filter((s) => !s.is_gauntlet);
-  const gauntletSeasons = seasons.filter((s) => s.is_gauntlet);
-  const regularToGauntlet = buildRegularToGauntletMap(regularSeasons, gauntletSeasons);
-  const seasonIds = resolveH2HSeasonIds(selection, regularSeasons, gauntletSeasons, regularToGauntlet);
-  if (seasonIds.size === 0) return { duos: [], rivals: [], players: [] };
+  const seasonIds = selection.filter === 'career' ? seasons.map((s) => s.id) : [selection.filter];
+  if (seasonIds.length === 0) return { duos: [], rivals: [], players: [] };
 
   const [weekLookup, players] = await Promise.all([
-    getWeekLookup([...seasonIds]),
+    getWeekLookup(seasonIds),
     getPlayersById(),
   ]);
   if (weekLookup.size === 0) return { duos: [], rivals: [], players: [] };
-  const allSeasons = [...regularSeasons, ...gauntletSeasons];
-  const seasonNumberById = new Map(allSeasons.map((s) => [s.id, extractSeasonNumber(s.name)]));
+  const seasonNumberById = new Map(seasons.map((s) => [s.id, extractSeasonNumber(s.name)]));
 
   type MatchRow = {
     id: number;
@@ -121,7 +90,9 @@ export async function getH2HData(selection: H2HSeasonSelection): Promise<H2HData
     [...weekLookup.keys()],
     'id, week_id, match_number, is_playoff_game, final_score, pre_match_win_prob, shirts_pick, skins_pick, skins_starting_side',
   );
-  const playedMatches = matches.filter((m) => isPlayedScore(m.final_score));
+  const playedMatches = matches.filter(
+    (m) => isPlayedScore(m.final_score) && includesSeasonKind(m.is_playoff_game, selection.includeRegular, selection.includeGauntlet),
+  );
   if (playedMatches.length === 0) return { duos: [], rivals: [], players: [] };
 
   const mapFilter = selection.map ? mapSlug(selection.map) : null;

@@ -3,7 +3,7 @@
  * admin UPCOMING -> ACTIVE, plus its best-effort gauntlet-build), checkSeasonCompletion() (auto
  * ACTIVE -> ARCHIVED once every match is played, plus its best-effort gauntlet auto-seed), and
  * checkGauntletCompletion() (auto -> ARCHIVED once the gauntlet's Final pod is decided, archiving
- * both the gauntlet and its paired regular season).
+ * both of the season's phases).
  *
  * Both this file's functions (via their `supabaseAdmin` parameter) and the `./queries`/
  * `gauntlet-engine.ts` helpers they call into (many built on the `getAdminClient()` singleton,
@@ -20,6 +20,7 @@ import { makeReplaceGauntletShapeRpc } from './test-support/replaceGauntletShape
 import { setDiscordEnv, clearDiscordEnv, stubFetch } from './test-support/discordFetchStub';
 import { test, report } from './test-support/miniTest';
 import { activateSeason, checkSeasonCompletion, checkGauntletCompletion } from './season-lifecycle';
+import { findPhase, seasonTables } from './test-support/seasonRows';
 
 function makePlayers(ids: number[]): FakeDb['players'] {
   return ids.map((id) => ({ id, name: `Player ${id}`, is_admin: false }));
@@ -45,7 +46,7 @@ async function testActivateSeason() {
   await test('activateSeason: transitions UPCOMING -> ACTIVE and builds an eligible gauntlet bracket', async () => {
     const db: FakeDb = {
       players: makePlayers([1, 2, 3, 4]),
-      seasons: [{ id: 10, name: 'Season 70', status: 'UPCOMING', is_gauntlet: false, target_win_rounds: 13 }],
+      ...seasonTables({ id: 10, name: 'Season 70', regular: { status: 'UPCOMING' } }),
       player_season_leaderboard: leaderboardFor(10, [1, 2, 3, 4]),
       gauntlet_pods: [],
       gauntlet_pod_slots: [],
@@ -54,14 +55,14 @@ async function testActivateSeason() {
     const client = installFixture(db);
     const result = await activateSeason(client as never, 10);
     assert.deepEqual(result, { gauntletBuilt: true, gauntletBuildError: null });
-    assert.equal(db.seasons.find((s) => s.id === 10)!.status, 'ACTIVE');
-    assert.ok(db.seasons.some((s) => s.is_gauntlet && s.name === 'Season 70 Gauntlet'));
+    assert.equal(findPhase(db, 10, 'regular')!.status, 'ACTIVE');
+    assert.ok(findPhase(db, 10, 'playoffs'));
   });
 
   await test('activateSeason: still activates when the gauntlet build isn\'t eligible, and records an ops-error', async () => {
     const db: FakeDb = {
       players: [],
-      seasons: [{ id: 11, name: 'Season 71', status: 'UPCOMING', is_gauntlet: false, target_win_rounds: 13 }],
+      ...seasonTables({ id: 11, name: 'Season 71', regular: { status: 'UPCOMING' } }),
       player_season_leaderboard: [], // N=0 -> buildGauntletBracket throws -> not-eligible
       gauntlet_pods: [],
       gauntlet_pod_slots: [],
@@ -71,17 +72,14 @@ async function testActivateSeason() {
     const result = await activateSeason(client as never, 11);
     assert.equal(result.gauntletBuilt, false);
     assert.ok(result.gauntletBuildError);
-    assert.equal(db.seasons.find((s) => s.id === 11)!.status, 'ACTIVE');
+    assert.equal(findPhase(db, 11, 'regular')!.status, 'ACTIVE');
     assert.equal(opsErrorFor(db, 11, 'gauntlet_build').length, 1);
   });
 
-  await test('activateSeason: reports "already exists" when the season already has a paired gauntlet', async () => {
+  await test('activateSeason: reports "already exists" when the season already has a gauntlet', async () => {
     const db: FakeDb = {
       players: [],
-      seasons: [
-        { id: 12, name: 'Season 72', status: 'UPCOMING', is_gauntlet: false, target_win_rounds: 13 },
-        { id: 13, name: 'Season 72 Gauntlet', status: 'ACTIVE', is_gauntlet: true, target_win_rounds: 13 },
-      ],
+      ...seasonTables({ id: 12, name: 'Season 72', regular: { status: 'UPCOMING' }, playoffs: { status: 'ACTIVE' } }),
       player_season_leaderboard: [],
       gauntlet_pods: [],
       gauntlet_pod_slots: [],
@@ -91,17 +89,18 @@ async function testActivateSeason() {
     const result = await activateSeason(client as never, 12);
     assert.equal(result.gauntletBuilt, false);
     assert.equal(result.gauntletBuildError, 'A gauntlet already exists for this season');
-    assert.equal(db.seasons.find((s) => s.id === 12)!.status, 'ACTIVE');
+    assert.equal(findPhase(db, 12, 'regular')!.status, 'ACTIVE');
   });
 }
 
 // ─── checkSeasonCompletion ───────────────────────────────────────────────────
 
-function playedSeasonFixture(overrides: Partial<FakeDb['seasons'][number]> = {}): FakeDb {
+function playedSeasonFixture(phases: { status?: string; playoffs?: string } = {}): FakeDb {
+  const { status = 'ACTIVE', playoffs } = phases;
   return {
     players: makePlayers([1, 2, 3, 4]),
-    seasons: [{ id: 20, name: 'Season 80', status: 'ACTIVE', is_gauntlet: false, target_win_rounds: 13, ...overrides }],
-    weeks: [{ id: 1, season_id: 20, week_number: 1 }],
+    ...seasonTables({ id: 20, name: 'Season 80', regular: { status }, ...(playoffs ? { playoffs: { status: playoffs } } : {}) }),
+    weeks: [{ id: 1, season_id: 20, phase: 'regular', week_number: 1 }],
     matches: [{ id: 100, week_id: 1, match_number: 1, final_score: '13-9' }],
     player_season_leaderboard: leaderboardFor(20, [1, 2, 3, 4]),
     gauntlet_pods: [],
@@ -115,21 +114,14 @@ async function testCheckSeasonCompletion() {
     const db = playedSeasonFixture();
     const client = installFixture(db);
     await checkSeasonCompletion(client as never, 99999);
-    assert.equal(db.seasons[0].status, 'ACTIVE');
-  });
-
-  await test('checkSeasonCompletion: no-op for a gauntlet season', async () => {
-    const db = playedSeasonFixture({ is_gauntlet: true });
-    const client = installFixture(db);
-    await checkSeasonCompletion(client as never, 20);
-    assert.equal(db.seasons[0].status, 'ACTIVE');
+    assert.equal(findPhase(db, 20, 'regular')!.status, 'ACTIVE');
   });
 
   await test('checkSeasonCompletion: no-op for a season that isn\'t ACTIVE', async () => {
     const db = playedSeasonFixture({ status: 'UPCOMING' });
     const client = installFixture(db);
     await checkSeasonCompletion(client as never, 20);
-    assert.equal(db.seasons[0].status, 'UPCOMING');
+    assert.equal(findPhase(db, 20, 'regular')!.status, 'UPCOMING');
   });
 
   await test('checkSeasonCompletion: no-op while a match is still unplayed', async () => {
@@ -137,13 +129,12 @@ async function testCheckSeasonCompletion() {
     db.matches.push({ id: 101, week_id: 1, match_number: 2, final_score: null });
     const client = installFixture(db);
     await checkSeasonCompletion(client as never, 20);
-    assert.equal(db.seasons[0].status, 'ACTIVE');
+    assert.equal(findPhase(db, 20, 'regular')!.status, 'ACTIVE');
   });
 
-  await test('checkSeasonCompletion: marks ARCHIVED and seeds an already-built paired gauntlet', async () => {
-    const db = playedSeasonFixture();
-    db.seasons.push({ id: 21, name: 'Season 80 Gauntlet', status: 'ACTIVE', is_gauntlet: true, target_win_rounds: 13 });
-    db.gauntlet_pods!.push({ id: 500, season_id: 21, round_number: 1, pod_index: 0, advance_rule: 'single', is_final: true, week_id: null, match1_id: null, match2_id: null });
+  await test('checkSeasonCompletion: marks ARCHIVED and seeds an already-built gauntlet', async () => {
+    const db = playedSeasonFixture({ playoffs: 'ACTIVE' });
+    db.gauntlet_pods!.push({ id: 500, season_id: 20, round_number: 1, pod_index: 0, advance_rule: 'single', is_final: true, week_id: null, match1_id: null, match2_id: null });
     db.gauntlet_pod_slots!.push(
       { id: 1, pod_id: 500, slot_index: 0, source_kind: 'seed', source_seed: 1, source_pod_id: null, player_id: null },
       { id: 2, pod_id: 500, slot_index: 1, source_kind: 'seed', source_seed: 2, source_pod_id: null, player_id: null },
@@ -153,16 +144,15 @@ async function testCheckSeasonCompletion() {
     const client = installFixture(db);
     await checkSeasonCompletion(client as never, 20);
 
-    assert.equal(db.seasons.find((s) => s.id === 20)!.status, 'ARCHIVED');
+    assert.equal(findPhase(db, 20, 'regular')!.status, 'ARCHIVED');
     const slots = db.gauntlet_pod_slots!.filter((s) => s.pod_id === 500).sort((a, b) => (a.slot_index as number) - (b.slot_index as number));
     assert.deepEqual(slots.map((s) => s.player_id), [1, 2, 3, 4]);
   });
 
   await test('checkSeasonCompletion: still completes the season, but records drift when the roster no longer matches the built shape', async () => {
-    const db = playedSeasonFixture();
-    db.seasons.push({ id: 22, name: 'Season 80 Gauntlet', status: 'ACTIVE', is_gauntlet: true, target_win_rounds: 13 });
+    const db = playedSeasonFixture({ playoffs: 'ACTIVE' });
     // Shape only expects 2 qualifiers; the season now has 4.
-    db.gauntlet_pods!.push({ id: 501, season_id: 22, round_number: 1, pod_index: 0, advance_rule: 'single', is_final: true, week_id: null, match1_id: null, match2_id: null });
+    db.gauntlet_pods!.push({ id: 501, season_id: 20, round_number: 1, pod_index: 0, advance_rule: 'single', is_final: true, week_id: null, match1_id: null, match2_id: null });
     db.gauntlet_pod_slots!.push(
       { id: 5, pod_id: 501, slot_index: 0, source_kind: 'seed', source_seed: 1, source_pod_id: null, player_id: null },
       { id: 6, pod_id: 501, slot_index: 1, source_kind: 'seed', source_seed: 2, source_pod_id: null, player_id: null },
@@ -170,7 +160,7 @@ async function testCheckSeasonCompletion() {
     const client = installFixture(db);
     await checkSeasonCompletion(client as never, 20);
 
-    assert.equal(db.seasons.find((s) => s.id === 20)!.status, 'ARCHIVED');
+    assert.equal(findPhase(db, 20, 'regular')!.status, 'ARCHIVED');
     assert.equal(opsErrorFor(db, 20, 'gauntlet_seed').length, 1);
     assert.ok((opsErrorFor(db, 20, 'gauntlet_seed')[0].message as string).includes('drifted'));
   });
@@ -181,45 +171,41 @@ async function testCheckSeasonCompletion() {
 function decidedGauntletFixture(): FakeDb {
   return {
     players: makePlayers([1, 2]),
-    seasons: [
-      { id: 30, name: 'Season 90', status: 'ACTIVE', is_gauntlet: false, target_win_rounds: 13 },
-      { id: 31, name: 'Season 90 Gauntlet', status: 'ACTIVE', is_gauntlet: true, target_win_rounds: 13 },
-    ],
-    weeks: [{ id: 1, season_id: 31, week_number: 1 }],
+    ...seasonTables({ id: 30, name: 'Season 90', regular: { status: 'ACTIVE' }, playoffs: { status: 'ACTIVE' } }),
+    weeks: [{ id: 1, season_id: 30, phase: 'playoffs', week_number: 1 }],
     matches: [
       { id: 100, week_id: 1, match_number: 1, final_score: '13-9' },
       { id: 101, week_id: 1, match_number: 2, final_score: '13-11' },
     ],
-    gauntlet_pods: [{ id: 600, season_id: 31, round_number: 1, pod_index: 0, advance_rule: 'single', is_final: true, week_id: 1, match1_id: 100, match2_id: 101 }],
+    gauntlet_pods: [{ id: 600, season_id: 30, round_number: 1, pod_index: 0, advance_rule: 'single', is_final: true, week_id: 1, match1_id: 100, match2_id: 101 }],
     gauntlet_pod_slots: [],
     ops_errors: [],
   };
 }
 
-// ─── @Participants deferral around a paired gauntlet ────────────────────────
+// ─── @Participants deferral around a gauntlet ────────────────────────
 
 function withDiscordIds(players: FakeDb['players']): FakeDb['players'] {
   return players.map((p) => ({ ...p, discord_id: `user-${p.id}` }));
 }
 
 async function testParticipantRoleDeferral() {
-  await test('checkSeasonCompletion: defers the @Participants revoke while a paired gauntlet is still active', async () => {
+  await test('checkSeasonCompletion: defers the @Participants revoke while a gauntlet is still active', async () => {
     setDiscordEnv();
-    const db = playedSeasonFixture();
+    const db = playedSeasonFixture({ playoffs: 'ACTIVE' });
     db.players = withDiscordIds(db.players);
-    db.seasons.push({ id: 21, name: 'Season 80 Gauntlet', status: 'ACTIVE', is_gauntlet: true, target_win_rounds: 13 });
     db.season_players = [1, 2, 3, 4].map((id, i) => ({ id: i + 1, season_id: 20, player_id: id }));
     const client = installFixture(db);
     const { calls } = stubFetch();
 
     await checkSeasonCompletion(client as never, 20);
 
-    assert.equal(db.seasons.find((s) => s.id === 20)!.status, 'ARCHIVED');
+    assert.equal(findPhase(db, 20, 'regular')!.status, 'ARCHIVED');
     assert.equal(calls.filter((c) => c.method === 'DELETE').length, 0, 'the gauntlet is still active -- nothing should be revoked yet');
     clearDiscordEnv();
   });
 
-  await test('checkSeasonCompletion: revokes immediately when the season has no paired gauntlet', async () => {
+  await test('checkSeasonCompletion: revokes immediately when the season has no gauntlet', async () => {
     setDiscordEnv();
     const db = playedSeasonFixture();
     db.players = withDiscordIds(db.players);
@@ -229,16 +215,15 @@ async function testParticipantRoleDeferral() {
 
     await checkSeasonCompletion(client as never, 20);
 
-    assert.equal(db.seasons.find((s) => s.id === 20)!.status, 'ARCHIVED');
+    assert.equal(findPhase(db, 20, 'regular')!.status, 'ARCHIVED');
     assert.equal(calls.filter((c) => c.method === 'DELETE').length, 4, 'no gauntlet to defer to -- revoke the whole roster now');
     clearDiscordEnv();
   });
 
-  await test('checkSeasonCompletion: revokes immediately when the paired gauntlet is already archived', async () => {
+  await test('checkSeasonCompletion: revokes immediately when the gauntlet is already archived', async () => {
     setDiscordEnv();
-    const db = playedSeasonFixture();
+    const db = playedSeasonFixture({ playoffs: 'ARCHIVED' });
     db.players = withDiscordIds(db.players);
-    db.seasons.push({ id: 21, name: 'Season 80 Gauntlet', status: 'ARCHIVED', is_gauntlet: true, target_win_rounds: 13 });
     db.season_players = [1, 2, 3, 4].map((id, i) => ({ id: i + 1, season_id: 20, player_id: id }));
     const client = installFixture(db);
     const { calls } = stubFetch();
@@ -249,7 +234,7 @@ async function testParticipantRoleDeferral() {
     clearDiscordEnv();
   });
 
-  await test("checkGauntletCompletion: revokes @Participants from the paired regular season's roster once the gauntlet archives", async () => {
+  await test("checkGauntletCompletion: revokes @Participants from the season's roster once the gauntlet archives", async () => {
     setDiscordEnv();
     const db = decidedGauntletFixture();
     db.players = withDiscordIds(db.players);
@@ -257,10 +242,10 @@ async function testParticipantRoleDeferral() {
     const client = installFixture(db);
     const { calls } = stubFetch();
 
-    await checkGauntletCompletion(client as never, 31);
+    await checkGauntletCompletion(client as never, 30);
 
-    assert.equal(db.seasons.find((s) => s.id === 31)!.status, 'ARCHIVED');
-    assert.equal(db.seasons.find((s) => s.id === 30)!.status, 'ARCHIVED');
+    assert.equal(findPhase(db, 30, 'playoffs')!.status, 'ARCHIVED');
+    assert.equal(findPhase(db, 30, 'regular')!.status, 'ARCHIVED');
     assert.equal(calls.filter((c) => c.method === 'DELETE').length, 2);
     clearDiscordEnv();
   });
@@ -270,12 +255,12 @@ async function testParticipantRoleDeferral() {
     const db = decidedGauntletFixture();
     db.players = withDiscordIds(db.players);
     db.season_players = [1, 2].map((id, i) => ({ id: i + 1, season_id: 30, player_id: id }));
-    db.seasons.find((s) => s.id === 30)!.status = 'ARCHIVED';
-    db.seasons.find((s) => s.id === 31)!.status = 'ARCHIVED';
+    findPhase(db, 30, 'regular')!.status = 'ARCHIVED';
+    findPhase(db, 30, 'playoffs')!.status = 'ARCHIVED';
     const client = installFixture(db);
     const { calls } = stubFetch();
 
-    await checkGauntletCompletion(client as never, 31); // must not throw or re-revoke
+    await checkGauntletCompletion(client as never, 30); // must not throw or re-revoke
 
     assert.equal(calls.length, 0);
     clearDiscordEnv();
@@ -283,53 +268,54 @@ async function testParticipantRoleDeferral() {
 }
 
 async function testCheckGauntletCompletion() {
-  await test('checkGauntletCompletion: no-op for a missing or non-gauntlet season', async () => {
+  await test('checkGauntletCompletion: no-op for a season with no gauntlet', async () => {
     const db = decidedGauntletFixture();
+    db.season_phases = db.season_phases.filter((p) => p.phase !== 'playoffs');
     const client = installFixture(db);
-    await checkGauntletCompletion(client as never, 30); // 30 is the regular season, not a gauntlet
-    assert.equal(db.seasons.find((s) => s.id === 30)!.status, 'ACTIVE');
+    await checkGauntletCompletion(client as never, 30);
+    assert.equal(findPhase(db, 30, 'regular')!.status, 'ACTIVE');
   });
 
   await test('checkGauntletCompletion: no-op while a gauntlet match is still unplayed', async () => {
     const db = decidedGauntletFixture();
     db.matches.find((m) => m.id === 101)!.final_score = null;
     const client = installFixture(db);
-    await checkGauntletCompletion(client as never, 31);
-    assert.equal(db.seasons.find((s) => s.id === 31)!.status, 'ACTIVE');
+    await checkGauntletCompletion(client as never, 30);
+    assert.equal(findPhase(db, 30, 'playoffs')!.status, 'ACTIVE');
   });
 
   await test('checkGauntletCompletion: no-op while the Final pod itself isn\'t decided', async () => {
     const db = decidedGauntletFixture();
     db.gauntlet_pods.find((p) => p.id === 600)!.match2_id = null; // Final not fully materialized
     const client = installFixture(db);
-    await checkGauntletCompletion(client as never, 31);
-    assert.equal(db.seasons.find((s) => s.id === 31)!.status, 'ACTIVE');
+    await checkGauntletCompletion(client as never, 30);
+    assert.equal(findPhase(db, 30, 'playoffs')!.status, 'ACTIVE');
   });
 
-  await test('checkGauntletCompletion: archives both the gauntlet and its paired regular season', async () => {
+  await test('checkGauntletCompletion: archives both the gauntlet and both phases', async () => {
     const db = decidedGauntletFixture();
     const client = installFixture(db);
-    await checkGauntletCompletion(client as never, 31);
-    assert.equal(db.seasons.find((s) => s.id === 31)!.status, 'ARCHIVED');
-    assert.equal(db.seasons.find((s) => s.id === 30)!.status, 'ARCHIVED');
+    await checkGauntletCompletion(client as never, 30);
+    assert.equal(findPhase(db, 30, 'playoffs')!.status, 'ARCHIVED');
+    assert.equal(findPhase(db, 30, 'regular')!.status, 'ARCHIVED');
   });
 
   await test('checkGauntletCompletion: idempotent once both are already archived', async () => {
     const db = decidedGauntletFixture();
-    db.seasons.find((s) => s.id === 30)!.status = 'ARCHIVED';
-    db.seasons.find((s) => s.id === 31)!.status = 'ARCHIVED';
+    findPhase(db, 30, 'regular')!.status = 'ARCHIVED';
+    findPhase(db, 30, 'playoffs')!.status = 'ARCHIVED';
     const client = installFixture(db);
-    await checkGauntletCompletion(client as never, 31); // must not throw
-    assert.equal(db.seasons.find((s) => s.id === 30)!.status, 'ARCHIVED');
+    await checkGauntletCompletion(client as never, 30); // must not throw
+    assert.equal(findPhase(db, 30, 'regular')!.status, 'ARCHIVED');
   });
 
   await test('checkGauntletCompletion: a partial prior archive only redoes the outstanding half', async () => {
     const db = decidedGauntletFixture();
-    db.seasons.find((s) => s.id === 31)!.status = 'ARCHIVED'; // gauntlet already archived last time
+    findPhase(db, 30, 'playoffs')!.status = 'ARCHIVED'; // gauntlet already archived last time
     // regular season (30) still ACTIVE — as if archiving it failed on a previous attempt
     const client = installFixture(db);
-    await checkGauntletCompletion(client as never, 31);
-    assert.equal(db.seasons.find((s) => s.id === 30)!.status, 'ARCHIVED');
+    await checkGauntletCompletion(client as never, 30);
+    assert.equal(findPhase(db, 30, 'regular')!.status, 'ARCHIVED');
   });
 }
 

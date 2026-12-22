@@ -30,10 +30,11 @@ export async function PATCH(
   }
 
   const { data, error } = await supabaseAdmin
-    .from('seasons')
+    .from('season_phases')
     .update({ start_date })
-    .eq('id', seasonId)
-    .select('id');
+    .eq('season_id', seasonId)
+    .eq('phase', 'regular')
+    .select('season_id');
 
   if (error) {
     return NextResponse.json({ error: error.message }, { status: 500 });

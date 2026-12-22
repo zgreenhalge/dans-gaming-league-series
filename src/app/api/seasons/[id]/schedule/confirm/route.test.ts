@@ -16,6 +16,7 @@ import { jsonRequest, MALFORMED_ROUTE_IDS, sessionFor } from '@/lib/test-support
 import { test, report } from '@/lib/test-support/miniTest';
 import { buildRosterSchedule } from '@/lib/season-schedule-engine';
 import { POST } from './route';
+import { findPhase, seasonTables } from '@/lib/test-support/seasonRows';
 
 const ADMIN_ID = 1;
 const PLAYER_ID = 2;
@@ -68,14 +69,14 @@ function makeDb(): FakeDb {
       { id: PLAYER_ID, is_admin: false, name: `Player ${PLAYER_ID}` },
       ...ROSTER.filter((id) => id !== ADMIN_ID && id !== PLAYER_ID).map((id) => ({ id, is_admin: false, name: `Player ${id}` })),
     ],
-    seasons: [
-      { id: NO_DRAFT_SEASON_ID, name: 'Season 20', status: 'UPCOMING', is_gauntlet: false, map_pool: ['a', 'b', 'c', 'd', 'e'], target_win_rounds: 13 },
-      { id: READY_DRAFT_SEASON_ID, name: 'Season 21', status: 'UPCOMING', is_gauntlet: false, map_pool: ['a', 'b', 'c', 'd', 'e'], target_win_rounds: 13 },
-      { id: INCOMPLETE_DRAFT_SEASON_ID, name: 'Season 22', status: 'UPCOMING', is_gauntlet: false, map_pool: ['a', 'b', 'c', 'd', 'e'], target_win_rounds: 13 },
-      { id: ALREADY_MATERIALIZED_SEASON_ID, name: 'Season 23', status: 'UPCOMING', is_gauntlet: false, map_pool: ['a', 'b', 'c', 'd', 'e'], target_win_rounds: 13 },
-      { id: NO_POOL_SEASON_ID, name: 'Season 25', status: 'UPCOMING', is_gauntlet: false, map_pool: null, target_win_rounds: 13 },
-      { id: ACTIVE_SEASON_ID, name: 'Season 24', status: 'ACTIVE', is_gauntlet: false, target_win_rounds: 13 },
-    ],
+    ...seasonTables(
+      { id: NO_DRAFT_SEASON_ID, name: 'Season 20', map_pool: ['a', 'b', 'c', 'd', 'e'], regular: { status: 'UPCOMING' } },
+      { id: READY_DRAFT_SEASON_ID, name: 'Season 21', map_pool: ['a', 'b', 'c', 'd', 'e'], regular: { status: 'UPCOMING' } },
+      { id: INCOMPLETE_DRAFT_SEASON_ID, name: 'Season 22', map_pool: ['a', 'b', 'c', 'd', 'e'], regular: { status: 'UPCOMING' } },
+      { id: ALREADY_MATERIALIZED_SEASON_ID, name: 'Season 23', map_pool: ['a', 'b', 'c', 'd', 'e'], regular: { status: 'UPCOMING' } },
+      { id: NO_POOL_SEASON_ID, name: 'Season 25', map_pool: null, regular: { status: 'UPCOMING' } },
+      { id: ACTIVE_SEASON_ID, name: 'Season 24', regular: { status: 'ACTIVE' } },
+    ),
     season_players: [
       ...ROSTER.map((id, i) => ({ id: i + 1, season_id: READY_DRAFT_SEASON_ID, player_id: id })),
       ...ROSTER.map((id, i) => ({ id: 100 + i, season_id: INCOMPLETE_DRAFT_SEASON_ID, player_id: id })),
@@ -85,7 +86,7 @@ function makeDb(): FakeDb {
     season_schedule_draft_byes: [...ready.byes, ...incomplete.byes, ...alreadyMaterialized.byes],
     week_byes: [],
     season_schedule_draft_matches: [...ready.matches, ...incomplete.matches, ...alreadyMaterialized.matches],
-    weeks: [{ id: 999, season_id: ALREADY_MATERIALIZED_SEASON_ID, week_number: 1 }],
+    weeks: [{ id: 999, season_id: ALREADY_MATERIALIZED_SEASON_ID, phase: 'regular', week_number: 1 }],
     matches: [],
     player_match_stats: [],
     ops_errors: [],
@@ -181,7 +182,7 @@ async function main() {
     // Confirming the schedule is also what flips the season live now — deferred past the response
     // via after(), so it only shows up once that queued work is flushed.
     await __flushTestAfter();
-    assert.equal(db.seasons.find((s) => s.id === READY_DRAFT_SEASON_ID)!.status, 'ACTIVE');
+    assert.equal(findPhase(db, READY_DRAFT_SEASON_ID, 'regular')!.status, 'ACTIVE');
     __setTestAfterMode(false);
   });
 

@@ -1,3 +1,4 @@
+import type { PhaseName } from '../types';
 import { getAdminClient } from '../supabase-admin';
 import { extractSeasonNumber } from '../util';
 import { MU_DEFAULT, SIGMA_DEFAULT, DEFAULT_EHOG, fromEhog } from '../ehog';
@@ -154,13 +155,12 @@ export const getAllEhogSnapshots = persistentQuery('getAllEhogSnapshots', async 
   return Array.from(latest.values());
 });
 
-export const getSeasonEhogRatings = persistentQuery('getSeasonEhogRatings', async (seasonId: number): Promise<Record<number, number>> => {
-  // matchIdsForSeasons() reuses resolveMatchSeasons()'s already-cached map (`_shared.ts`) — every
+export const getSeasonEhogRatings = persistentQuery('getSeasonEhogRatings', async (seasonId: number, phase?: PhaseName): Promise<Record<number, number>> => {
+  // matchIdsForSeasons() reuses resolveAllMatches()'s already-cached rows (`_shared.ts`) — every
   // caller of this function also calls getAllSabremetrics()/getAllMatchRounds()/etc. in the same
   // render pass, which already fetch it, so this reuses that read instead of its own `weeks`/
-  // `matches` round trip. An unplayed match id here would be harmless anyway (it never has
-  // `player_rating_history` rows), but resolveMatchSeasons() already excludes those.
-  const matchIds = await matchIdsForSeasons([seasonId]);
+  // `matches` round trip.
+  const matchIds = await matchIdsForSeasons([seasonId], phase);
   if (matchIds.length === 0) return {};
 
   // Chunks are independent requests — run them together rather than waiting on one before the next.

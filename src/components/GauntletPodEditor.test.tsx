@@ -39,14 +39,14 @@ function postedBody() {
 
 describe('GauntletPodEditor', () => {
   test('a draft that skips a seed cannot be locked in', async () => {
-    render(<GauntletPodEditor regularSeasonId={10} players={players} initialPods={finalOf([1, 2, 3, 5])} mode="lock-in" />);
+    render(<GauntletPodEditor seasonId={10} players={players} initialPods={finalOf([1, 2, 3, 5])} mode="lock-in" />);
     await userEvent.click(screen.getByRole('button', { name: 'Review Bracket' }));
     expect(screen.getByText(/missing 4/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Lock In Bracket' })).toBeDisabled();
   });
 
   test('a complete draft placing the top seeds locks in with the draft alone', async () => {
-    render(<GauntletPodEditor regularSeasonId={10} players={players} initialPods={finalOf([1, 2, 3, 4])} mode="lock-in" />);
+    render(<GauntletPodEditor seasonId={10} players={players} initialPods={finalOf([1, 2, 3, 4])} mode="lock-in" />);
     expect(screen.getByText(/the top 4 seeds placed qualify/)).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Review Bracket' }));
     await userEvent.click(screen.getByRole('button', { name: 'Lock In Bracket' }));
@@ -56,7 +56,7 @@ describe('GauntletPodEditor', () => {
   });
 
   test('a repair is sent only after its confirmation, with repair: true', async () => {
-    render(<GauntletPodEditor regularSeasonId={10} players={players} initialPods={finalOf([1, 2, 3, 4])} mode="repair" />);
+    render(<GauntletPodEditor seasonId={10} players={players} initialPods={finalOf([1, 2, 3, 4])} mode="repair" />);
     expect(screen.getByText(/already seeded/)).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Review Bracket' }));
     await userEvent.click(screen.getByRole('button', { name: 'Repair Bracket' }));

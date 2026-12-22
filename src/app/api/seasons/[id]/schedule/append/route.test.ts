@@ -13,6 +13,7 @@ import { jsonRequest, sessionFor } from '@/lib/test-support/nextRequest';
 import { BASE_FORMAT_SETTINGS } from '@/lib/test-support/formatPlanFixtures';
 import { test, report } from '@/lib/test-support/miniTest';
 import { POST } from './route';
+import { seasonTables } from '@/lib/test-support/seasonRows';
 
 const ADMIN_ID = 1;
 const SEASON_ID = 10;
@@ -23,7 +24,7 @@ const STAGE_ONE = [2];
 function installFixture(season: Record<string, unknown>): FakeDb {
   const db: FakeDb = {
     players: ROSTER.map((id) => ({ id, is_admin: id === ADMIN_ID, name: `Player ${id}` })),
-    seasons: [{ id: SEASON_ID, name: 'Season 20', status: 'ACTIVE', is_gauntlet: false, target_win_rounds: 13, ...season }],
+    ...seasonTables({ id: SEASON_ID, name: 'Season 20', regular: { status: 'ACTIVE', ...season } }),
     season_players: ROSTER.map((id, i) => ({ id: i + 1, season_id: SEASON_ID, player_id: id })),
     weeks: [],
     week_byes: [],
@@ -72,7 +73,7 @@ async function main() {
 
   await test('stores reviewed weeks without planning again (201)', async () => {
     const db = installFixture({ format_settings: TWO_STAGES, format_stage_weeks: STAGE_ONE });
-    db.weeks.push({ id: 1, season_id: SEASON_ID, week_number: 1 }, { id: 2, season_id: SEASON_ID, week_number: 2 });
+    db.weeks.push({ id: 1, season_id: SEASON_ID, phase: 'regular', week_number: 1 }, { id: 2, season_id: SEASON_ID, phase: 'regular', week_number: 2 });
     const rpcCalls: unknown[] = [];
     __setTestAdminClient(
       createFakeSupabaseClient(db, {

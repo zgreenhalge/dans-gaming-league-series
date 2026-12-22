@@ -34,28 +34,27 @@ export interface HomeGames {
 
 /** `HomeGames` for an active regular season, with its current week as of `now` (epoch ms, the
  *  current time by default). */
-export function buildRegularHomeGames(season: Pick<Season, 'id' | 'start_date'>, schedule: WeekWithMatches[], now: number = Date.now()): HomeGames {
-  const { scheduled, unscheduled } = getUpcomingGames(schedule, season.start_date, now);
-  const week = findCurrentWeek(schedule, season.start_date, now);
+export function buildRegularHomeGames(season: Pick<Season, 'id' | 'regular'>, schedule: WeekWithMatches[], now: number = Date.now()): HomeGames {
+  const { scheduled, unscheduled } = getUpcomingGames(schedule, season.regular.start_date, now);
+  const week = findCurrentWeek(schedule, season.regular.start_date, now);
   return {
     scheduled,
     unscheduled,
     headingHref: week ? weekHref(season.id, week.id) : seasonHref(season.id),
     scheduleHref: seasonScheduleHref(season.id),
-    boundaries: currentWeekBoundaries(schedule, season.start_date),
+    boundaries: currentWeekBoundaries(schedule, season.regular.start_date),
   };
 }
 
-/** `HomeGames` for an active gauntlet, whose pages hang off its paired regular season
- *  (`hubSeasonId`). A gauntlet has no weekly structure, so every unplayed bracket match counts. */
-export function buildGauntletHomeGames(hubSeasonId: number, rounds: GauntletRound[]): HomeGames {
+/** `HomeGames` for an active gauntlet of season `seasonId`. A gauntlet has no weekly structure, so every unplayed bracket match counts. */
+export function buildGauntletHomeGames(seasonId: number, rounds: GauntletRound[]): HomeGames {
   const { scheduled, unscheduled } = getUpcomingGauntletGames(rounds);
   const round = findCurrentGauntletRound(rounds);
   return {
     scheduled: scheduled.map(gauntletMatchToUpcomingGameRow),
     unscheduled: unscheduled.map(gauntletMatchToUpcomingGameRow),
-    headingHref: round ? roundHref(hubSeasonId, round.round_number) : gauntletHref(hubSeasonId),
-    scheduleHref: gauntletScheduleHref(hubSeasonId),
+    headingHref: round ? roundHref(seasonId, round.round_number) : gauntletHref(seasonId),
+    scheduleHref: gauntletScheduleHref(seasonId),
     boundaries: [],
   };
 }
@@ -66,5 +65,5 @@ export function buildGauntletHomeGames(hubSeasonId: number, rounds: GauntletRoun
 export async function getHomeGames(home: HomeSeasons, now: number = Date.now()): Promise<HomeGames | null> {
   if (home.regular) return buildRegularHomeGames(home.regular, await getSeasonSchedule(home.regular.id), now);
   if (!home.gauntlet) return null;
-  return buildGauntletHomeGames(home.gauntlet.hubId, await getGauntletRounds(home.gauntlet.season.id));
+  return buildGauntletHomeGames(home.gauntlet.id, await getGauntletRounds(home.gauntlet.id));
 }

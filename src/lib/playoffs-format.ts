@@ -19,7 +19,7 @@
  *   `seed-advantage` (the best seed partners the second seed, then the third) or `balanced` (the
  *   schedule engine picks the two splits with the most even games, `pod-games.ts`).
  * - `veto` — the pick/ban format of every match in the gauntlet: a `VETO_FORMATS` name (`veto.ts`),
- *   which `replace_gauntlet_shape()` also stores in the gauntlet's `seasons.veto_format`.
+ *   which `replace_gauntlet_shape()` also stores in the playoffs phase's `veto_format`.
  *
  * `defaultPlayoffsSettings()` gives the standard gauntlet for a field size: the shapes listed in
  * docs/architecture.md's gauntlet table, which `buildGauntletBracket()` builds.
@@ -164,7 +164,7 @@ export function buildPlayoffsBracket(fieldSize: number, settings: PlayoffsSettin
   return { pods, games: pods.length * 2, drops };
 }
 
-/** The playoffs phase as a gauntlet season stores it (`seasons.format_settings`): its settings and the
+/** The playoffs settings as the playoffs phase stores them (`season_phases.format_settings`): its settings and the
  * regular-season field size its bracket was built for. A bracket planned from its settings is refused
  * seeding once the field has changed size (`trySeedGauntlet()`), since the settings were chosen for the
  * field they were built from.
@@ -242,7 +242,7 @@ export function isPlayoffsSettings(value: unknown): value is PlayoffsSettings {
   );
 }
 
-/** The playoffs phase a gauntlet season stores, or null when it stores none (a hand-built bracket). */
+/** The settings a playoffs phase stores, or null when it stores none (a hand-built bracket). */
 export function storedPlayoffsPhase(season: { format_settings: unknown }): PlayoffsPhase | null {
   const v = season.format_settings;
   if (typeof v !== 'object' || v === null) return null;

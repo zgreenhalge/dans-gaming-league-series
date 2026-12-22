@@ -1,6 +1,6 @@
 /**
  * Gauntlet bracket plans, on abstract seed numbers (1..N, seed 1 = canonical-sort leader) — the caller
- * maps seeds to player_ids from the paired regular season's leaderboard order. A plan comes from
+ * maps seeds to player_ids from the regular season's leaderboard order. A plan comes from
  * playoffs settings (`buildPlayoffsBracket()`, `playoffs-format.ts`); `buildGauntletBracket()` is the
  * standard gauntlet, from `defaultPlayoffsSettings()`. See docs/calculations.md#canonical-gauntlet-ranking
  * and `canonicalGauntletRankMap` in gauntlet-ranking.ts for the read-path contract a bracket must

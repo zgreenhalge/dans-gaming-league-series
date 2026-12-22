@@ -51,7 +51,7 @@ export class ScheduleAlreadyMaterializedError extends Error {
  * comment) — never relied on as the actual guard against a race, since every write path's own RPC
  * re-checks this atomically under its row lock regardless. */
 async function hasMaterializedSchedule(supabaseAdmin: SupabaseClient, seasonId: number): Promise<boolean> {
-  const { data, error } = await supabaseAdmin.from('weeks').select('id').eq('season_id', seasonId).limit(1);
+  const { data, error } = await supabaseAdmin.from('weeks').select('id').eq('season_id', seasonId).eq('phase', 'regular').limit(1);
   if (error) throw error;
   return (data ?? []).length > 0;
 }

@@ -1,7 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { getAdminClient } from '../supabase-admin';
 import type { Player, Season, Match, PlayerMatchStat, ReplayStatus } from '../types';
-import { extractSeasonNumber, compareMatchRefDesc, isPlayedScore } from '../util';
+import { extractSeasonNumber, compareMatchRefDesc, isPlayedScore, seasonPhase, seasonPhaseName } from '../util';
 import type { RosterStat } from './schedule';
 import { getAllSeasonMedalists, type TrophyEntry } from './trophies';
 import { asPage, batchedIn, fetchAllPages, getWeekLookup, resolveAllMatches, resolveMatchSeasons } from './_shared';
@@ -19,7 +19,7 @@ export interface PlayerHistoryRow extends PlayerMatchStat {
   season_number: number | null;
   season_name: string;
   is_gauntlet: boolean;
-  /** The season's pick/ban format (`seasons.veto_format`). */
+  /** The season's pick/ban format (`season_phases.veto_format`). */
   veto_format: string;
   map: string | null;
   final_score: string | null;
@@ -36,7 +36,7 @@ export interface PlayerHistoryRow extends PlayerMatchStat {
   shirts_ban2: string | null;
   skins_ban1: string | null;
   skins_ban2: string | null;
-  /** This match's season's regular-season map pool. `null` for gauntlet seasons. */
+  /** This match's season's regular-season map pool. `null` for playoffs matches. */
   map_pool: string[] | null;
   /** `'ready'` once this match has a generated 2D replay — gates the Pathing tab. */
   replay_status: ReplayStatus | null;
@@ -254,9 +254,9 @@ function toHistory(
       week_number: placed.week_number,
       season_id: se.id,
       season_number: extractSeasonNumber(se.name),
-      season_name: se.name,
+      season_name: seasonPhaseName(se.name, m.is_playoff_game),
       is_gauntlet: m.is_playoff_game,
-      veto_format: se.veto_format,
+      veto_format: seasonPhase(se, m.is_playoff_game ? 'playoffs' : 'regular').veto_format,
       map: effectivePickedMap(m),
       final_score: m.final_score,
       pre_match_win_prob: m.pre_match_win_prob,
@@ -268,7 +268,7 @@ function toHistory(
       shirts_ban2: m.shirts_ban2,
       skins_ban1: m.skins_ban1,
       skins_ban2: m.skins_ban2,
-      map_pool: noPickPool(se),
+      map_pool: noPickPool(se.map_pool, m.is_playoff_game),
       replay_status: m.replay_status ?? null,
     });
   }
@@ -323,7 +323,7 @@ async function loadPlayerRecentHistory(playerId: number, recentLimit: number): P
         final_score: m.final_score,
         match_number: m.match_number,
         week_number: placed.week_number,
-        season_name: placed.season.name,
+        season_name: seasonPhaseName(placed.season.name, m.is_playoff_game),
         is_gauntlet: m.is_playoff_game,
       }];
     }),

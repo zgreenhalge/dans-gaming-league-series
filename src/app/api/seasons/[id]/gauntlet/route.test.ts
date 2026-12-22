@@ -14,6 +14,7 @@ import { jsonRequest, sessionFor } from '@/lib/test-support/nextRequest';
 import { test, report } from '@/lib/test-support/miniTest';
 import type { PlayoffsSettings } from '@/lib/playoffs-format';
 import { POST, PUT } from './route';
+import { findPhase, seasonTables } from '@/lib/test-support/seasonRows';
 
 const ADMIN_ID = 1;
 const PLAYER_ID = 2;
@@ -22,9 +23,7 @@ const SEASON_ID = 10;
 function makeDb(): FakeDb {
   return {
     players: [{ id: ADMIN_ID, is_admin: true }, ...[2, 3, 4, 5, 6, 7, 8, 9].map((id) => ({ id, is_admin: false }))],
-    seasons: [
-      { id: SEASON_ID, name: 'Season 9', status: 'ACTIVE', is_gauntlet: false, map_pool: ['a', 'b', 'c', 'd', 'e'], target_win_rounds: 13 },
-    ],
+    ...seasonTables({ id: SEASON_ID, name: 'Season 9', map_pool: ['a', 'b', 'c', 'd', 'e'], regular: { status: 'ACTIVE' } }),
     player_season_leaderboard: [2, 3, 4, 5, 6, 7, 8, 9].map((id, i) => ({
       season_id: SEASON_ID, player_id: id, player_name: `Player ${id}`, win_rate_percentage: 100 - i * 10,
     })),
@@ -63,8 +62,8 @@ const CUSTOM: PlayoffsSettings = {
   rounds: [{ pods: ['single', 'wildcard'], seating: 'snake' }],
 };
 
-const gauntletOf = (db: FakeDb) => db.seasons.find((s) => s.is_gauntlet);
-const podCount = (db: FakeDb) => db.gauntlet_pods.filter((p) => p.season_id === gauntletOf(db)?.id).length;
+const gauntletOf = (db: FakeDb) => findPhase(db, SEASON_ID, 'playoffs');
+const podCount = (db: FakeDb) => db.gauntlet_pods.filter((p) => p.season_id === SEASON_ID).length;
 
 async function main() {
   await test('PUT — non-admin is rejected (403)', async () => {
@@ -92,7 +91,7 @@ async function main() {
     const res = await put(ADMIN_ID, { settings: CUSTOM });
     assert.equal(res.status, 200);
     assert.equal(podCount(db), 3, 'two round-1 pods and the final');
-    const round1 = db.gauntlet_pods.filter((p) => p.season_id === gauntletOf(db)!.id && p.round_number === 1);
+    const round1 = db.gauntlet_pods.filter((p) => p.season_id === SEASON_ID && p.round_number === 1);
     assert.deepEqual(round1.sort((a, b) => (a.pod_index as number) - (b.pod_index as number)).map((p) => p.advance_rule), ['single', 'wildcard']);
     assert.deepEqual(gauntletOf(db)!.format_settings, { kind: 'playoffs', fieldSize: 8, settings: CUSTOM });
   });

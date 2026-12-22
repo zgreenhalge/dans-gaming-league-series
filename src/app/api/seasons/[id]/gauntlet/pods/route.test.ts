@@ -21,6 +21,7 @@ import { makeReplaceGauntletShapeRpc } from '@/lib/test-support/replaceGauntletS
 import { jsonRequest, MALFORMED_ROUTE_IDS, sessionFor } from '@/lib/test-support/nextRequest';
 import { test, report } from '@/lib/test-support/miniTest';
 import { POST } from './route';
+import { phaseRow, findPhase, seasonTables } from '@/lib/test-support/seasonRows';
 
 const ADMIN_ID = 1;
 const PLAYER_ID = 2;
@@ -34,10 +35,10 @@ function makeDb(): FakeDb {
       { id: 3, is_admin: false, name: 'Player 3' },
       { id: 4, is_admin: false, name: 'Player 4' },
     ],
-    seasons: [{ id: SEASON_ID, name: 'Season 40', status: 'ARCHIVED', is_gauntlet: false, target_win_rounds: 13 }],
+    ...seasonTables({ id: SEASON_ID, name: 'Season 40', regular: { status: 'ARCHIVED' } }),
     // A played week/match so isSeasonFullyPlayed() (the materialization gate) sees this regular
     // season as actually done, matching its ARCHIVED status above.
-    weeks: [{ id: 1, season_id: SEASON_ID, week_number: 1 }],
+    weeks: [{ id: 1, season_id: SEASON_ID, phase: 'regular', week_number: 1 }],
     matches: [{ id: 1, week_id: 1, match_number: 1, final_score: '13-9' }],
     player_season_leaderboard: [1, 2, 3, 4].map((id, i) => ({ season_id: SEASON_ID, player_id: id, player_name: `Player ${id}`, win_rate_percentage: 100 - i * 10 })),
     gauntlet_pods: [],
@@ -129,17 +130,16 @@ async function main() {
     assert.equal(res.status, 400);
   });
 
-  await test('POST — admin locks in a whole bracket, creating the gauntlet season and seeding it once the regular season is done (200)', async () => {
+  await test('POST — admin locks in a whole bracket, adding the playoffs phase and seeding it once the regular season is done (200)', async () => {
     const db = installFixture();
     const res = await call(SEASON_ID, ADMIN_ID, { pods: [validPod()], start_date: '2026-05-01' });
     assert.equal(res.status, 200);
     const body = await res.json();
-    assert.deepEqual(Object.keys(body), ['gauntletSeasonId']);
+    assert.deepEqual(body, {});
 
-    const gauntletSeason = db.seasons.find((s) => s.id === body.gauntletSeasonId)!;
-    assert.equal(gauntletSeason.name, 'Season 40 Gauntlet');
-    assert.equal(gauntletSeason.start_date, '2026-05-01');
-    assert.equal((gauntletSeason.format_settings as { shape?: string }).shape, 'custom');
+    const playoffs = findPhase(db, SEASON_ID, 'playoffs')!;
+    assert.equal(playoffs.start_date, '2026-05-01');
+    assert.equal((playoffs.format_settings as { shape?: string }).shape, 'custom');
 
     const final = db.gauntlet_pods.find((p) => p.is_final)!;
     assert.ok(final.match1_id != null, 'the final should have materialized once seeded');
@@ -165,7 +165,7 @@ async function main() {
 
   await test('POST — a confirmed repair reconciles the draft, resolving seeds to players at save (200)', async () => {
     const db = installFixture();
-    db.seasons.push({ id: 11, name: 'Season 40 Gauntlet', status: 'ACTIVE', is_gauntlet: true, target_win_rounds: 13 });
+    db.season_phases.push(phaseRow(SEASON_ID, 'playoffs', { status: 'ACTIVE' }));
     const res = await call(SEASON_ID, ADMIN_ID, { pods: [validPod()], repair: true });
     assert.equal(res.status, 200);
     const final = db.gauntlet_pods.find((p) => p.is_final)!;
@@ -173,7 +173,7 @@ async function main() {
       db.gauntlet_pod_slots.filter((s) => s.pod_id === final.id).map((s) => s.player_id),
       [1, 2, 3, 4],
     );
-    assert.equal(db.seasons.find((s) => s.is_gauntlet)!.format_settings ?? null, null, 'a repair stores no playoffs phase');
+    assert.equal(findPhase(db, SEASON_ID, 'playoffs')!.format_settings, null, 'a repair stores no playoffs settings');
   });
 
   await test('POST — a season not found is rejected (404)', async () => {

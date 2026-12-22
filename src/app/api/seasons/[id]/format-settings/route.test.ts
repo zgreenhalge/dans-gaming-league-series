@@ -14,6 +14,7 @@ import { makeSeasonScheduleDraftRpcHandlers } from '@/lib/test-support/seasonSch
 import { BASE_FORMAT_SETTINGS } from '@/lib/test-support/formatPlanFixtures';
 import { test, report } from '@/lib/test-support/miniTest';
 import { PATCH } from './route';
+import { findPhase, seasonTables } from '@/lib/test-support/seasonRows';
 
 const ADMIN_ID = 1;
 const SEASON_ID = 10;
@@ -23,7 +24,7 @@ const STORED = { ...BASE_FORMAT_SETTINGS, weeks: 8, stages: 2 };
 function installFixture(season: Record<string, unknown> = {}, rpc = makeSeasonScheduleDraftRpcHandlers()): FakeDb {
   const db: FakeDb = {
     players: ROSTER.map((id) => ({ id, is_admin: id === ADMIN_ID, name: `Player ${id}` })),
-    seasons: [{ id: SEASON_ID, name: 'Season 20', status: 'ACTIVE', is_gauntlet: false, target_win_rounds: 13, format_settings: STORED, format_stage_weeks: [4], ...season }],
+    ...seasonTables({ id: SEASON_ID, name: 'Season 20', regular: { status: 'ACTIVE', format_settings: STORED, format_stage_weeks: [4], ...season } }),
     season_players: ROSTER.map((id, i) => ({ id: i + 1, season_id: SEASON_ID, player_id: id })),
     ops_errors: [],
   };
@@ -34,7 +35,7 @@ function installFixture(season: Record<string, unknown> = {}, rpc = makeSeasonSc
 
 const patch = (body: unknown) =>
   PATCH(jsonRequest(`http://localhost/api/seasons/${SEASON_ID}/format-settings`, 'PATCH', body), { params: Promise.resolve({ id: String(SEASON_ID) }) });
-const stored = (db: FakeDb) => db.seasons.find((s) => s.id === SEASON_ID)!;
+const stored = (db: FakeDb) => findPhase(db, SEASON_ID, 'regular')!;
 
 async function main() {
   await test('stores settings that split the weeks the planned stages leave (200)', async () => {

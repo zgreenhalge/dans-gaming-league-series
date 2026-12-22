@@ -14,7 +14,6 @@ import {
 } from '@/lib/dathost-lifecycle';
 import { afterBestEffort } from '@/lib/after';
 import { clearOpsError } from '@/lib/ops-errors';
-import { getSeasonMapPool } from '@/lib/queries/seasons';
 import { VetoStepChangedError, setAutoPick, setVetoFields } from '@/lib/match-day';
 
 type MatchRow = {
@@ -28,12 +27,8 @@ type MatchRow = {
   shirts_pick: string | null;
   skins_starting_side: string | null;
   weeks: {
-    seasons: {
-      name: string;
-      is_gauntlet: boolean;
-      veto_format: string;
-      map_pool: string[] | null;
-    };
+    seasons: { map_pool: string[] | null } | null;
+    season_phases: { veto_format: string } | null;
   };
 };
 
@@ -56,7 +51,7 @@ export async function PATCH(
     supabaseAdmin
       .from('matches')
       .select(
-        'id, final_score, scheduled_at, shirts_ban, shirts_ban2, skins_ban1, skins_ban2, shirts_pick, skins_starting_side, weeks(seasons(name, is_gauntlet, veto_format, map_pool))',
+        'id, final_score, scheduled_at, shirts_ban, shirts_ban2, skins_ban1, skins_ban2, shirts_pick, skins_starting_side, weeks(seasons(map_pool), season_phases(veto_format))',
       )
       .eq('id', matchId)
       .maybeSingle(),
@@ -74,7 +69,6 @@ export async function PATCH(
   const myFaction = allStats.find((s) => s.player_id === playerId)?.faction ?? null;
 
   const m = matchRow as unknown as MatchRow;
-  const season = m.weeks?.seasons;
 
   if (isPlayedScore(m.final_score)) {
     return NextResponse.json({ error: 'Match already played' }, { status: 403 });
@@ -115,7 +109,7 @@ export async function PATCH(
     return NextResponse.json({ ok: true });
   }
 
-  const mapPool: string[] = (season ? await getSeasonMapPool(season, supabaseAdmin) : null) ?? [];
+  const mapPool: string[] = m.weeks?.seasons?.map_pool ?? [];
 
   const currentValues: Record<VetoField, string | null> = {
     shirts_ban: m.shirts_ban,
@@ -128,7 +122,7 @@ export async function PATCH(
 
   // The season's format (`VETO_FORMATS`) decides which fields are steps, who fills each, and in what
   // order. A player may always overwrite a filled step of their own faction.
-  const format = vetoFormat(season?.veto_format ?? DEFAULT_VETO_FORMAT);
+  const format = vetoFormat(m.weeks?.season_phases?.veto_format ?? DEFAULT_VETO_FORMAT);
   const step = vetoStep(format, field);
   if (!step) {
     return NextResponse.json({ error: 'Invalid field for this match type' }, { status: 400 });

@@ -25,7 +25,7 @@ export async function handleLeaderboardCommand(interaction: DiscordInteraction) 
   const seasonNumber = optionValue(interaction, 'season');
 
   const season = seasonNumber != null
-    ? (await getSeasons()).find((s) => !s.is_gauntlet && extractSeasonNumber(s.name) === Number(seasonNumber)) ?? null
+    ? (await getSeasons()).find((s) => extractSeasonNumber(s.name) === Number(seasonNumber)) ?? null
     : await getActiveRegularSeason();
 
   if (!season) {
@@ -55,7 +55,7 @@ export async function handleScheduledCommand() {
   if (!season) return messageResponse('No season is currently active.');
 
   const schedule = await getSeasonSchedule(season.id);
-  const week = findCurrentWeek(schedule, season.start_date);
+  const week = findCurrentWeek(schedule, season.regular.start_date);
   if (!week || week.matches.length === 0) {
     return messageResponse(`**${season.name}** has no scheduled matches right now.\n${SITE_URL}/seasons/${season.id}`);
   }
@@ -67,7 +67,7 @@ export async function handleScheduledCommand() {
         seasonName: season.name,
         weekNumber: week.week_number,
         matchNumber: m.match_number,
-        isGauntlet: season.is_gauntlet,
+        isGauntlet: false,
       });
       const shirts = m.shirts.map((p) => p.player_name).join(' & ') || 'TBD';
       const skins = m.skins.map((p) => p.player_name).join(' & ') || 'TBD';

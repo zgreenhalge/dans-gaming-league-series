@@ -116,10 +116,11 @@ export default function MapDetailView({
   matchRounds?: MatchRoundRow[];
 }) {
   const uniqueSeasons = useMemo(() => {
-    const seen = new Map<number, { id: number; name: string; is_gauntlet: boolean }>();
+    // One entry per season and phase: a season played in both is in both lists below.
+    const seen = new Map<string, { id: number; name: string; is_gauntlet: boolean }>();
     for (const m of detail.matches) {
-      if (!seen.has(m.season_id))
-        seen.set(m.season_id, { id: m.season_id, name: m.season_name, is_gauntlet: m.is_gauntlet });
+      const key = `${m.season_id}:${m.is_gauntlet}`;
+      if (!seen.has(key)) seen.set(key, { id: m.season_id, name: m.season_name, is_gauntlet: m.is_gauntlet });
     }
     return Array.from(seen.values()).sort((a, b) => a.id - b.id);
   }, [detail.matches]);

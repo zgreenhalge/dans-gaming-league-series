@@ -12,6 +12,7 @@
  * shape the real cascade would produce.
  */
 
+import { findPhase } from './seasonRows';
 import { nextId, type FakeDb, type Row, type RpcHandler } from './fakeSupabase';
 import { isPlayedScore } from '../util';
 
@@ -41,7 +42,7 @@ const ZERO_MATCH_STATS = {
 };
 
 export function isMaterialized(db: FakeDb, seasonId: number): boolean {
-  return (db.weeks ?? []).some((w) => w.season_id === seasonId);
+  return (db.weeks ?? []).some((w) => w.season_id === seasonId && w.phase === 'regular');
 }
 
 export function draftWeeksOf(db: FakeDb, seasonId: number): Row[] {
@@ -99,7 +100,7 @@ function storeRequirement(db: FakeDb, seasonId: number, requirement: unknown): v
 /** Mirrors the real functions' format columns: generate stores the settings and the draft's weeks as
  * the one planned stage, and null settings clear both. */
 function storeFormat(db: FakeDb, seasonId: number, settings: unknown, weekCount: number): void {
-  const season = (db.seasons ?? []).find((s) => s.id === seasonId);
+  const season = findPhase(db, seasonId, 'regular');
   if (!season) return;
   season.format_settings = settings ?? null;
   season.format_stage_weeks = settings == null ? null : [weekCount];
@@ -182,7 +183,7 @@ function makeConfirm(): RpcHandler {
 
     for (const week of args.p_weeks as RpcWeek[]) {
       const weekId = nextId(db.weeks);
-      db.weeks.push({ id: weekId, season_id: seasonId, week_number: week.week_number });
+      db.weeks.push({ id: weekId, season_id: seasonId, phase: 'regular', week_number: week.week_number });
       weeksCreated++;
       db.week_byes ??= [];
       for (const playerId of week.bye_player_ids) db.week_byes.push({ week_id: weekId, player_id: playerId });
@@ -223,7 +224,7 @@ function makeConfirm(): RpcHandler {
 function makeRollback(): RpcHandler {
   return (args, db) => {
     const seasonId = args.p_season_id as number;
-    const seasonWeeks = (db.weeks ?? []).filter((w) => w.season_id === seasonId);
+    const seasonWeeks = (db.weeks ?? []).filter((w) => w.season_id === seasonId && w.phase === 'regular');
     if (seasonWeeks.length === 0) return { status: 'not-materialized' };
 
     const isWeekPlayed = (weekId: unknown) =>
@@ -243,10 +244,10 @@ function makeRollback(): RpcHandler {
 
     // A stage stays planned while all its weeks survive, from week 1 with no gap; with none whole,
     // the first stage (the draft's) stays.
-    const season = (db.seasons ?? []).find((s) => s.id === seasonId);
+    const season = findPhase(db, seasonId, 'regular');
     const planned = season?.format_stage_weeks as number[] | null | undefined;
     if (season && planned) {
-      const remaining = new Set(db.weeks.filter((w) => w.season_id === seasonId).map((w) => w.week_number as number));
+      const remaining = new Set(db.weeks.filter((w) => w.season_id === seasonId && w.phase === 'regular').map((w) => w.week_number as number));
       let intact = 0;
       while (remaining.has(intact + 1)) intact++;
       const kept: number[] = [];
@@ -267,7 +268,7 @@ function makeRollback(): RpcHandler {
  * the caller expected. */
 function makeSetFormatSettings(): RpcHandler {
   return (args, db) => {
-    const season = (db.seasons ?? []).find((s) => s.id === args.p_season_id);
+    const season = findPhase(db, args.p_season_id as number, 'regular');
     if (!season) throw new Error(`set_season_format_settings: no season ${args.p_season_id}`);
     const planned = season.format_stage_weeks as number[] | null;
     if (!planned) throw new Error(`set_season_format_settings: season ${args.p_season_id} has no stored format`);

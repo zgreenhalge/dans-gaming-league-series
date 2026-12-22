@@ -17,6 +17,7 @@ import { __setTestAdminClient } from './supabase-admin';
 import { createFakeSupabaseClient, type FakeDb } from './test-support/fakeSupabase';
 import { scrimNightStartingIn } from './test-support/scrimFixtures';
 import { clientWithNightMessageRpcs, scrimNightMessageTables, watchNightMessageEdits } from './test-support/scrimNightMessageProbe';
+import { seasonTables } from './test-support/seasonRows';
 
 /** One scrim match (900) and one league match (100), each a 2v2 with zeroed stat rows. */
 function scoringDb(): FakeDb {
@@ -26,8 +27,8 @@ function scoringDb(): FakeDb {
       kills: 0, assists: 0, deaths: 0, adr: 0, damage: 0, rounds_played: 0, rounds_won: 0, is_win: false,
     }));
   return {
-    seasons: [{ id: 1, name: 'Season 5', status: 'ACTIVE', is_gauntlet: false }],
-    weeks: [{ id: 10, season_id: 1, week_number: 1 }],
+    ...seasonTables({ id: 1, name: 'Season 5', regular: { status: 'ACTIVE' } }),
+    weeks: [{ id: 10, season_id: 1, phase: 'regular', week_number: 1 }],
     matches: [
       { id: 100, week_id: 10, scrim_night_id: null, match_number: 1, final_score: null, is_playoff_game: false },
       { id: 900, week_id: null, scrim_night_id: 5, match_number: 1, final_score: null, is_playoff_game: false },

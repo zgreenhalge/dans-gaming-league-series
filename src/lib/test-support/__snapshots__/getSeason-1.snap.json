@@ -1,15 +1,31 @@
 {
-  "id": 1,
-  "name": "Season 5",
-  "status": "ARCHIVED",
-  "target_win_rounds": 13,
   "buy_in_amount": 20,
-  "is_gauntlet": false,
-  "veto_format": "regular",
-  "start_date": "2026-01-01",
   "map_pool": [
     "Foroglio",
     "Cobblestone",
     "Vertigo"
-  ]
+  ],
+  "schedule_requirement": "round-robin",
+  "id": 1,
+  "name": "Season 5",
+  "regular": {
+    "season_id": 1,
+    "phase": "regular",
+    "status": "ARCHIVED",
+    "start_date": "2026-01-01",
+    "target_win_rounds": 13,
+    "veto_format": "regular",
+    "format_settings": null,
+    "format_stage_weeks": null
+  },
+  "playoffs": {
+    "season_id": 1,
+    "phase": "playoffs",
+    "status": "ARCHIVED",
+    "start_date": "2026-03-01",
+    "target_win_rounds": 13,
+    "veto_format": "gauntlet",
+    "format_settings": null,
+    "format_stage_weeks": null
+  }
 }

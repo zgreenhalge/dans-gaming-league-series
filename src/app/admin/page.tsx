@@ -15,7 +15,7 @@ import {
 import { getActiveServerMatch } from '@/lib/dathost-lifecycle';
 import { listConfigSets } from '@/lib/dathost-config';
 import { getAdminClient } from '@/lib/supabase-admin';
-import { buildRegularToGauntletMap, nextRegularSeasonName } from '@/lib/util';
+import { nextRegularSeasonName, seasonPhaseName } from '@/lib/util';
 import { storedPlayoffsPhase } from '@/lib/playoffs-format';
 import { loadPanel, mapPanel, type PanelData } from '@/lib/panel-load';
 import type { OpsErrorItem } from '@/components/OpsErrorList';
@@ -29,46 +29,33 @@ export const metadata = {
 // Live operational surface — don't cache.
 export const dynamic = 'force-dynamic';
 
-/** The Season panel's data: season lifecycle + gauntlet pairing, plus the season-scoped ops errors,
+/** The Season panel's data: season and gauntlet lifecycle, plus the season-scoped ops errors,
  *  which are their own `PanelData` so a failed ops-errors read leaves the seasons rendering. */
 async function loadSeasonPanel(opsErrorsPanel: Promise<PanelData<OpsErrorItem[]>>) {
   const seasons = await getSeasons();
-  // Season lifecycle + gauntlet pairing — same derivation the old /admin/seasons/gauntlet page used.
-  const regularSeasons = seasons.filter((s) => !s.is_gauntlet);
-  const gauntletSeasons = seasons.filter((s) => s.is_gauntlet);
-  const paired = buildRegularToGauntletMap(regularSeasons, gauntletSeasons);
-  const gauntletById = new Map(gauntletSeasons.map((g) => [g.id, g]));
   const seasonOpsErrors = mapPanel(await opsErrorsPanel, 'season ops errors', (errors) =>
     errors.filter((e) => e.entityType === 'season'),
   );
-  // A paired gauntlet stays "in progress" for the admin console until it archives — a regular season
-  // itself archives the moment its last match is played, typically before its gauntlet has even
-  // started, so gating this on the regular season's own status would strand its build/seed/reset and
-  // pod-thread controls right when they're needed.
+  // A gauntlet stays "in progress" for the admin console until it archives — the regular phase
+  // archives the moment its last match is played, typically before the gauntlet has even started, so
+  // gating this on the regular phase's status would strand its build/seed/reset and pod-thread
+  // controls right when they're needed.
   const gauntletsInProgress: GauntletRow[] = await Promise.all(
-    regularSeasons
-      .filter((s) => {
-        const gauntletId = paired.get(s.id);
-        return gauntletId !== undefined && gauntletById.get(gauntletId)?.status !== 'ARCHIVED';
-      })
-      .map(async (s) => {
-        const gauntletId = paired.get(s.id)!;
-        const gauntlet = gauntletById.get(gauntletId);
-        const [{ seeded, started }, leaderboard] = await Promise.all([
-          getGauntletSeasonProgress(gauntletId),
-          getSeasonLeaderboard(s.id),
-        ]);
-        return {
-          regularSeasonId: s.id,
-          regularSeasonName: s.name,
-          gauntletSeasonId: gauntletId,
-          gauntletName: gauntlet?.name ?? `Season ${gauntletId} Gauntlet`,
+    seasons.flatMap((s) => {
+      const { playoffs } = s;
+      if (!playoffs || playoffs.status === 'ARCHIVED') return [];
+      return Promise.all([getGauntletSeasonProgress(s.id), getSeasonLeaderboard(s.id)]).then(
+        ([{ seeded, started }, leaderboard]) => ({
+          seasonId: s.id,
+          seasonName: s.name,
+          gauntletName: seasonPhaseName(s.name, true),
           seeded,
           started,
           rosterSize: leaderboard.length,
-          phase: gauntlet ? storedPlayoffsPhase(gauntlet) : null,
-        };
-      }),
+          phase: storedPlayoffsPhase(playoffs),
+        }),
+      );
+    }),
   );
 
   // Next season's default name — shown on the "+ New Season" link, which now points at its own page
@@ -76,23 +63,14 @@ async function loadSeasonPanel(opsErrorsPanel: Promise<PanelData<OpsErrorItem[]>
   // there.
   const nextSeasonName = nextRegularSeasonName(seasons);
 
-  // One row per regular season, carrying its paired gauntlet's status; a gauntlet with no paired
-  // regular season keeps its own row.
-  const pairedGauntletIds = new Set(paired.values());
-  const allSeasons = seasons
-    .filter((s) => !pairedGauntletIds.has(s.id))
+  const allSeasons = [...seasons]
     .sort((a, b) => b.id - a.id)
-    .map((s) => {
-      const gauntletId = paired.get(s.id);
-      const gauntlet = gauntletId === undefined ? undefined : gauntletById.get(gauntletId);
-      return {
-        id: s.id,
-        name: s.name,
-        status: s.status,
-        isGauntlet: s.is_gauntlet,
-        gauntletStatus: gauntlet?.status ?? null,
-      };
-    });
+    .map((s) => ({
+      id: s.id,
+      name: s.name,
+      status: s.regular.status,
+      gauntletStatus: s.playoffs?.status ?? null,
+    }));
 
   return { allSeasons, gauntletsInProgress, seasonOpsErrors, nextSeasonName };
 }

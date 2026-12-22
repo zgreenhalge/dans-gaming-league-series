@@ -18,7 +18,7 @@ export interface VetoFields {
   shirts_ban2?: string | null;
   skins_ban1?: string | null;
   skins_ban2?: string | null;
-  /** The match's season's regular-season map pool. Pass `null` for gauntlet seasons (no no-pick there). */
+  /** The match's season's regular-season map pool. Pass `null` for playoffs matches (no no-pick there). */
   map_pool?: string[] | null;
 }
 
@@ -31,10 +31,10 @@ export interface MapVetoOutcome {
   noPicked: string[];
 }
 
-/** The `map_pool` to pass `classifyMatchVeto()` for a match in `season`: the pool for a regular
- *  season, `null` for a gauntlet season (no no-pick there) or an unknown one. */
-export function noPickPool(season: { is_gauntlet: boolean; map_pool: string[] | null } | undefined): string[] | null {
-  return season && !season.is_gauntlet ? season.map_pool : null;
+/** The `map_pool` to pass `classifyMatchVeto()` for a match: its season's pool for a regular-season
+ *  match, `null` for a playoffs one (no no-pick there) or an unknown season. */
+export function noPickPool(mapPool: string[] | null | undefined, isPlayoffs: boolean): string[] | null {
+  return isPlayoffs ? null : (mapPool ?? null);
 }
 
 /** Classifies a single match's maps into picked/banned/no-picked. Unplayed matches classify as

@@ -37,7 +37,7 @@ export function GauntletBracketDiagram({
   pods: BracketPod[];
   currentPlayerId: number | null;
   rankMap?: Map<number, number>;
-  /** Seed number → player name from the paired regular season's current standings — labels an
+  /** Seed number → player name from the regular season's current standings — labels an
    *  unseeded seed slot with who currently holds it (e.g. "Seed 3 (PlayerName)"). Omit once the
    *  bracket is actually seeded; seeded slots already carry their own `player_name`. */
   seedNames?: Map<number, string>;

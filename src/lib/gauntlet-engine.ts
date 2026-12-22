@@ -9,15 +9,13 @@
  */
 
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { allMatchesPlayed, extractSeasonNumber } from './util';
+import { allMatchesPlayed } from './util';
 import { GAUNTLET_MAX_QUALIFIERS, GAUNTLET_MIN_QUALIFIERS, type AdvanceRule, type BracketPlan } from './gauntlet-bracket';
 import { STANDARD_PAIRING_AND_VETO, bracketDrifted, buildPlayoffsBracket, customPlayoffsPhase, pairingAndVeto, defaultPlayoffsSettings, playoffsIssues, storedPlayoffsPhase, type PlayoffsPhase, type PlayoffsSettings, type PodPairing } from './playoffs-format';
 import { balancedGames, seedAdvantageGames, type PodGame } from './pod-games';
 import {
   getSeason,
   getSeasonLeaderboard,
-  getLinkedGauntlet,
-  getLinkedRegularSeason,
   getGauntletRounds,
   getGauntletBracketShape,
   getSideBalance,
@@ -25,6 +23,7 @@ import {
   isSeasonFullyPlayed,
 } from './queries';
 import { clearOpsError, recordOpsError } from './ops-errors';
+import type { Season } from './types';
 import { draftIssues, lockInIssues, placedSeeds, groupLabel, seedByPlayerId, assignSurvivorsToSlots, type DraftPod } from './gauntlet-draft';
 
 export interface GauntletPodRow {
@@ -81,6 +80,7 @@ async function resolveWeekAndNextMatchNumber(
     .from('weeks')
     .select('id')
     .eq('season_id', pod.season_id)
+    .eq('phase', 'playoffs')
     .eq('week_number', pod.round_number)
     .maybeSingle();
   if (weekSelErr) throw weekSelErr;
@@ -89,7 +89,7 @@ async function resolveWeekAndNextMatchNumber(
   if (weekId == null) {
     const { data: newWeek, error: weekInsErr } = await supabaseAdmin
       .from('weeks')
-      .insert({ season_id: pod.season_id, week_number: pod.round_number })
+      .insert({ season_id: pod.season_id, phase: 'playoffs', week_number: pod.round_number })
       .select('id')
       .single();
     if (weekInsErr) throw weekInsErr;
@@ -107,9 +107,14 @@ async function resolveWeekAndNextMatchNumber(
   return { weekId, nextMatchNumber };
 }
 
-/** The gauntlet season's stored `podPairing`, the standard gauntlet's when it has no playoffs phase. */
+/** The `podPairing` stored on a season's playoffs phase, the standard gauntlet's when it stores none. */
 async function readPodPairing(supabaseAdmin: SupabaseClient, seasonId: number): Promise<PodPairing> {
-  const { data, error } = await supabaseAdmin.from('seasons').select('format_settings').eq('id', seasonId).single();
+  const { data, error } = await supabaseAdmin
+    .from('season_phases')
+    .select('format_settings')
+    .eq('season_id', seasonId)
+    .eq('phase', 'playoffs')
+    .single();
   if (error) throw error;
   return storedPlayoffsPhase(data as { format_settings: unknown })?.settings.podPairing ?? STANDARD_PAIRING_AND_VETO.podPairing;
 }
@@ -264,7 +269,7 @@ function draftToShapePods(pods: DraftPod[]): ShapePod[] {
   });
 }
 
-/** Stores a gauntlet season's playoffs phase and its unseeded bracket shape together, replacing any
+/** Stores a season's playoffs settings and its unseeded bracket shape together, replacing any
  * shape it has, in one transaction (`replace_gauntlet_shape()`). Null `pods` keeps the shape it has
  * and stores only the phase. Every slot's `player_id` is left null, including 'seed' slots — the
  * shape only encodes the field, not who qualified, so it can be built as soon as the regular season's
@@ -304,11 +309,11 @@ async function getPodIds(supabaseAdmin: SupabaseClient, seasonId: number): Promi
  * whether to archive a gauntlet should treat this as a precondition alongside "no match anywhere in
  * the season is still outstanding", not a replacement for it — a gauntlet can have its Final decided
  * while an unrelated earlier-round game is still unplayed. */
-export async function isGauntletBracketDecided(supabaseAdmin: SupabaseClient, gauntletSeasonId: number): Promise<boolean> {
+export async function isGauntletBracketDecided(supabaseAdmin: SupabaseClient, seasonId: number): Promise<boolean> {
   const { data: finalPod, error: finalErr } = await supabaseAdmin
     .from('gauntlet_pods')
     .select('match1_id, match2_id')
-    .eq('season_id', gauntletSeasonId)
+    .eq('season_id', seasonId)
     .eq('is_final', true)
     .maybeSingle();
   if (finalErr) throw finalErr;
@@ -386,22 +391,16 @@ async function getSeedBands(
   };
 }
 
-/** True once every match in the gauntlet's paired regular season has been played — or once there's
- * no paired regular season to check at all (an orphan gauntlet has no still-moving standings to
- * protect against). Gates every materialization path uniformly (`materializeIfReady()`, below) so a
- * pod can never go live with real matches while the regular season its seed numbers are resolved
- * from could still change who holds which seed. Deliberately checks match completion
- * (`isSeasonFullyPlayed()`) rather than `regularSeason.status`: the status is the admin-visible
- * lifecycle stage and can move independently of the season's own match history (a reset gauntlet
- * reverts its paired regular season from `ARCHIVED` back to `ACTIVE` via `deleteGauntletSeason()`,
- * even though every match is still played), so tying this gate to status would deadlock a
- * rebuilt bracket. */
-async function regularSeasonIsDone(supabaseAdmin: SupabaseClient, gauntletSeasonId: number): Promise<boolean> {
-  const gauntletSeason = await getSeason(gauntletSeasonId);
-  if (!gauntletSeason) return true;
-  const regularSeason = await getLinkedRegularSeason(gauntletSeason.name);
-  if (!regularSeason) return true;
-  return isSeasonFullyPlayed(regularSeason.id, supabaseAdmin);
+/** True once every match of the season's regular phase has been played. Gates every materialization
+ * path uniformly (`materializeIfReady()`, below) so a pod can never go live with real matches while
+ * the standings its seed numbers are resolved from could still change who holds which seed.
+ * Deliberately checks match completion (`isSeasonFullyPlayed()`) rather than the regular phase's
+ * status: the status is the admin-visible lifecycle stage and can move independently of the match
+ * history (a reset gauntlet reverts the regular phase from `ARCHIVED` back to `ACTIVE` via
+ * `deleteGauntlet()`, even though every match is still played), so tying this gate to status would
+ * deadlock a rebuilt bracket. */
+async function regularSeasonIsDone(supabaseAdmin: SupabaseClient, seasonId: number): Promise<boolean> {
+  return isSeasonFullyPlayed(seasonId, 'regular', supabaseAdmin);
 }
 
 export type MaterializeOutcome = 'materialized' | 'not-ready' | 'already-materialized' | 'regular-season-not-done';
@@ -413,7 +412,7 @@ export type MaterializeOutcome = 'materialized' | 'not-ready' | 'already-materia
  * happened (see `regularSeasonIsDone()`) well enough to tell the admin.
  *
  * `seasonDone`, if passed, skips the `regularSeasonIsDone()` lookup — every current caller loops
- * over multiple pods from the *same* gauntlet season in one call, so the answer doesn't change
+ * over multiple pods from the *same* gauntlet in one call, so the answer doesn't change
  * pod-to-pod and each loop computes it once up front instead of re-querying per pod. Omit it (the
  * default) for a one-off call, which still gets the same guard, just computed fresh. */
 async function materializeIfReady(supabaseAdmin: SupabaseClient, podId: number, seasonDone?: boolean): Promise<MaterializeOutcome> {
@@ -489,45 +488,36 @@ async function seedBracket(
   }
 }
 
-/** Deletes a gauntlet season and everything materialized under it: pod slots, pods,
- * player_match_stats, matches, weeks, and the season row itself. Slots are deleted before pods
+/** Deletes a season's gauntlet — everything materialized under its playoffs phase (pod slots, pods,
+ * player_match_stats, matches, weeks) and the phase itself. Slots are deleted before pods
  * since `gauntlet_pod_slots` has two FKs into `gauntlet_pods` (`pod_id` and `source_pod_id`) and
- * there's no ON DELETE CASCADE on either. If its paired regular season was
- * ARCHIVED (i.e. this gauntlet had already completed and archived it via `checkGauntletCompletion`),
- * reverts that season back to ACTIVE — an archived season with no gauntlet behind it is a confusing
- * dead end, and ACTIVE is what makes it manageable again (rebuild-eligible) in the admin console.
- * Also clears any stale build/seed `ops_errors` on the regular season, and any
- * stale archive `ops_errors` on the gauntlet season itself (otherwise it'd outlive the row it
- * references and show up as a phantom "Season #N" entry) — resetting the gauntlet is the recovery
- * action for a roster-drift seed failure, so a fresh start shouldn't carry the old failure forward.
+ * there's no ON DELETE CASCADE on either. If the regular phase was ARCHIVED (i.e. this gauntlet had
+ * already completed and archived it via `checkGauntletCompletion`), reverts it to ACTIVE — an
+ * archived season with no gauntlet behind it is a confusing dead end, and ACTIVE is what makes it
+ * manageable again (rebuild-eligible) in the admin console. Also clears the season's stale gauntlet
+ * `ops_errors` — resetting the gauntlet is the recovery action for a roster-drift seed failure, so a
+ * fresh start shouldn't carry the old failure forward.
  * Used both to clean up a failed bracket build and to let an admin reset a gauntlet — callers are
  * responsible for deciding whether it's safe to delete (e.g. force-clearing one that has already
  * started play) before calling this. A mid-sequence failure is recorded via `recordOpsError()`
- * (`season`/`gauntlet_delete`, keyed on the gauntlet season) rather than thrown bare — every step
- * is a no-op against an already-empty target, so the recorded error is safe to retry, and is
- * cleared on the next successful delete. */
-export async function deleteGauntletSeason(supabaseAdmin: SupabaseClient, gauntletSeasonId: number): Promise<void> {
+ * (`season`/`gauntlet_delete`) rather than thrown bare — every step is a no-op against an
+ * already-empty target, so the recorded error is safe to retry, and is cleared on the next
+ * successful delete. */
+export async function deleteGauntlet(supabaseAdmin: SupabaseClient, seasonId: number): Promise<void> {
   try {
-    const { data: gauntletRow, error: gauntletSelErr } = await supabaseAdmin
-      .from('seasons')
-      .select('name')
-      .eq('id', gauntletSeasonId)
-      .maybeSingle();
-    if (gauntletSelErr) throw gauntletSelErr;
-    const gauntletName = (gauntletRow as { name: string } | null)?.name ?? null;
-
-    const podIds = await getPodIds(supabaseAdmin, gauntletSeasonId);
+    const podIds = await getPodIds(supabaseAdmin, seasonId);
     if (podIds.length > 0) {
       const { error: slotsErr } = await supabaseAdmin.from('gauntlet_pod_slots').delete().in('pod_id', podIds);
       if (slotsErr) throw slotsErr;
     }
-    const { error: podsErr } = await supabaseAdmin.from('gauntlet_pods').delete().eq('season_id', gauntletSeasonId);
+    const { error: podsErr } = await supabaseAdmin.from('gauntlet_pods').delete().eq('season_id', seasonId);
     if (podsErr) throw podsErr;
 
     const { data: weekRows, error: weekSelErr } = await supabaseAdmin
       .from('weeks')
       .select('id')
-      .eq('season_id', gauntletSeasonId);
+      .eq('season_id', seasonId)
+      .eq('phase', 'playoffs');
     if (weekSelErr) throw weekSelErr;
     const weekIds = ((weekRows ?? []) as { id: number }[]).map((w) => w.id);
 
@@ -550,40 +540,34 @@ export async function deleteGauntletSeason(supabaseAdmin: SupabaseClient, gauntl
       if (weekDelErr) throw weekDelErr;
     }
 
-    // Revert the paired regular season (and clear its stale ops-errors) BEFORE deleting the
-    // gauntlet season row below — `gauntletName` is only resolvable while that row still exists, so
-    // a retry after a failure in this block must still find the row to redo it. Ordering the season
-    // row delete last means it's the one step ever retried in isolation once this one has landed,
-    // which is what makes every step here genuinely a no-op on retry rather than silently skipped.
-    if (gauntletName) {
-      const regularSeason = await getLinkedRegularSeason(gauntletName);
-      if (regularSeason) {
-        if (regularSeason.status === 'ARCHIVED') {
-          const { error: revertErr } = await supabaseAdmin
-            .from('seasons')
-            .update({ status: 'ACTIVE' })
-            .eq('id', regularSeason.id);
-          if (revertErr) throw revertErr;
-        }
-        await clearOpsError(supabaseAdmin, 'season', regularSeason.id, 'gauntlet_build');
-        await clearOpsError(supabaseAdmin, 'season', regularSeason.id, 'gauntlet_seed');
-      }
-    }
+    const { error: revertErr } = await supabaseAdmin
+      .from('season_phases')
+      .update({ status: 'ACTIVE' })
+      .eq('season_id', seasonId)
+      .eq('phase', 'regular')
+      .eq('status', 'ARCHIVED');
+    if (revertErr) throw revertErr;
 
-    const { error: seasonDelErr } = await supabaseAdmin.from('seasons').delete().eq('id', gauntletSeasonId);
-    if (seasonDelErr) throw seasonDelErr;
+    const { error: phaseDelErr } = await supabaseAdmin
+      .from('season_phases')
+      .delete()
+      .eq('season_id', seasonId)
+      .eq('phase', 'playoffs');
+    if (phaseDelErr) throw phaseDelErr;
 
-    await clearOpsError(supabaseAdmin, 'season', gauntletSeasonId, 'gauntlet_archive');
+    await clearOpsError(supabaseAdmin, 'season', seasonId, 'gauntlet_build');
+    await clearOpsError(supabaseAdmin, 'season', seasonId, 'gauntlet_seed');
+    await clearOpsError(supabaseAdmin, 'season', seasonId, 'gauntlet_archive');
   } catch (err) {
     // Mid-sequence failure leaves the gauntlet partially deleted — safe to retry (each step is a
     // no-op against an already-empty target), but worth a persistent trace so an admin isn't left
     // guessing why a reset silently stalled.
     const message = (err as Error).message;
-    await recordOpsError(supabaseAdmin, 'season', gauntletSeasonId, 'gauntlet_delete', `Gauntlet delete failed: ${message}. Retry the reset.`);
+    await recordOpsError(supabaseAdmin, 'season', seasonId, 'gauntlet_delete', `Gauntlet delete failed: ${message}. Retry the reset.`);
     throw err;
   }
 
-  await clearOpsError(supabaseAdmin, 'season', gauntletSeasonId, 'gauntlet_delete');
+  await clearOpsError(supabaseAdmin, 'season', seasonId, 'gauntlet_delete');
 }
 
 /** Called from the score route's post-commit hook for every gauntlet match. No-op if the match
@@ -660,71 +644,47 @@ export async function resolveAndPropagate(supabaseAdmin: SupabaseClient, matchId
   }
 }
 
-type CreateSeasonRowResult =
-  | { status: 'created'; gauntletSeasonId: number }
-  | { status: 'already-exists' }
-  | { status: 'not-eligible'; reason: string };
-
-/** Parses the gauntlet name from an already-validated regular season and inserts its paired
- * "Season N Gauntlet" row. Callers own the "regular season exists" / "not already linked" checks —
- * this only does the name-parse + insert, so `tryBuildGauntletShape` and `saveManualDraft` can
- * order those checks around their own extra validation (bracket-plan computation, for the
- * automated path) without duplicating them here. */
-async function createGauntletSeasonRow(
+/** Adds the playoffs phase to a season: live at once, playing to the regular phase's
+ * `target_win_rounds` under the gauntlet pick/ban format. `'already-exists'` when it has one. */
+async function createPlayoffsPhase(
   supabaseAdmin: SupabaseClient,
-  regularSeason: { name: string; target_win_rounds: number; map_pool: string[] | null },
+  season: Season,
   opts: { startDate?: string | null } = {},
-): Promise<CreateSeasonRowResult> {
-  const seasonNumber = extractSeasonNumber(regularSeason.name);
-  if (seasonNumber == null) {
-    return { status: 'not-eligible', reason: `Could not parse a season number from "${regularSeason.name}"` };
-  }
-  const gauntletName = `Season ${seasonNumber} Gauntlet`;
-
-  // Bans draw from the paired regular season's pool (`docs/glossary.md`'s Gauntlet entry) — carried
-  // over here so nothing downstream ever needs to resolve it at read time.
-  const { data: gauntletSeason, error: insertErr } = await supabaseAdmin
-    .from('seasons')
-    .insert({
-      name: gauntletName,
-      is_gauntlet: true,
-      veto_format: 'gauntlet',
-      status: 'ACTIVE',
-      start_date: opts.startDate ?? null,
-      target_win_rounds: regularSeason.target_win_rounds,
-      map_pool: regularSeason.map_pool,
-    })
-    .select('id')
-    .single();
-  if (insertErr) throw insertErr;
-
-  return { status: 'created', gauntletSeasonId: (gauntletSeason as { id: number }).id };
+): Promise<'created' | 'already-exists'> {
+  const { error } = await supabaseAdmin.from('season_phases').insert({
+    season_id: season.id,
+    phase: 'playoffs',
+    veto_format: 'gauntlet',
+    status: 'ACTIVE',
+    start_date: opts.startDate ?? null,
+    target_win_rounds: season.regular.target_win_rounds,
+  });
+  // 23505: unique_violation on (season_id, phase).
+  if (error?.code === '23505') return 'already-exists';
+  if (error) throw error;
+  return 'created';
 }
 
 export type BuildShapeResult =
-  | { status: 'built'; gauntletSeasonId: number; qualifiers: number; games: number; rounds: number }
+  | { status: 'built'; qualifiers: number; games: number; rounds: number }
   | { status: 'already-exists' }
   | { status: 'not-eligible'; reason: string };
 
-/** Creates the paired "Season N Gauntlet" season row and persists an unseeded bracket shape for the
- * regular season's current roster, planned from `opts.settings` or, by default, the standard
- * gauntlet for that field (`defaultPlayoffsSettings()`). The settings and the field size are stored on
- * the gauntlet row as its playoffs phase (`PlayoffsPhase`). Shared by the admin creation route and
- * `activateSeason()`'s auto-build — both just need to interpret the result differently. */
+/** Adds a season's playoffs phase and persists an unseeded bracket shape for the regular season's
+ * current roster, planned from `opts.settings` or, by default, the standard gauntlet for that field
+ * (`defaultPlayoffsSettings()`). The settings and the field size are stored on the phase
+ * (`PlayoffsPhase`). Shared by the admin creation route and `activateSeason()`'s auto-build — both
+ * just need to interpret the result differently. */
 export async function tryBuildGauntletShape(
   supabaseAdmin: SupabaseClient,
-  regularSeasonId: number,
+  seasonId: number,
   opts: { startDate?: string | null; settings?: PlayoffsSettings } = {},
 ): Promise<BuildShapeResult> {
-  const regularSeason = await getSeason(regularSeasonId);
-  if (!regularSeason || regularSeason.is_gauntlet) {
-    return { status: 'not-eligible', reason: 'Regular season not found' };
-  }
+  const season = await getSeason(seasonId);
+  if (!season) return { status: 'not-eligible', reason: 'Season not found' };
+  if (season.playoffs) return { status: 'already-exists' };
 
-  const existingGauntlet = await getLinkedGauntlet(regularSeason.name);
-  if (existingGauntlet) return { status: 'already-exists' };
-
-  const leaderboard = await getSeasonLeaderboard(regularSeasonId);
+  const leaderboard = await getSeasonLeaderboard(seasonId);
   const N = leaderboard.length;
 
   const settings = opts.settings ?? defaultPlayoffsSettings(N);
@@ -736,28 +696,26 @@ export async function tryBuildGauntletShape(
   const plan = buildPlayoffsBracket(N, settings);
 
   const phase: PlayoffsPhase = { kind: 'playoffs', fieldSize: N, settings };
-  const created = await createGauntletSeasonRow(supabaseAdmin, regularSeason, { startDate: opts.startDate });
-  if (created.status !== 'created') return created;
-  const { gauntletSeasonId } = created;
+  const created = await createPlayoffsPhase(supabaseAdmin, season, { startDate: opts.startDate });
+  if (created === 'already-exists') return { status: 'already-exists' };
 
   try {
-    const written = await replaceGauntletShape(supabaseAdmin, gauntletSeasonId, phase, planToShapePods(plan));
-    // A season row created a moment ago holds no pods, so it can't be seeded yet.
-    if (written !== 'replaced') throw new Error(`The new gauntlet season ${gauntletSeasonId} read as already seeded`);
+    const written = await replaceGauntletShape(supabaseAdmin, seasonId, phase, planToShapePods(plan));
+    // A playoffs phase created a moment ago holds no pods, so it can't be seeded yet.
+    if (written !== 'replaced') throw new Error(`The new gauntlet of season ${seasonId} read as already seeded`);
   } catch (err) {
     // Best-effort cleanup so a retry isn't permanently blocked by the "already has a gauntlet"
     // check above.
-    await deleteGauntletSeason(supabaseAdmin, gauntletSeasonId).catch((cleanupErr) => {
-      console.error(`gauntlet build cleanup(${gauntletSeasonId}) failed:`, cleanupErr);
+    await deleteGauntlet(supabaseAdmin, seasonId).catch((cleanupErr) => {
+      console.error(`gauntlet build cleanup(${seasonId}) failed:`, cleanupErr);
     });
     throw err;
   }
 
-  await clearOpsError(supabaseAdmin, 'season', regularSeasonId, 'gauntlet_build');
+  await clearOpsError(supabaseAdmin, 'season', seasonId, 'gauntlet_build');
 
   return {
     status: 'built',
-    gauntletSeasonId,
     qualifiers: settings.qualifiers,
     games: plan.games,
     rounds: Math.max(...plan.pods.map((p) => p.round_number)),
@@ -765,7 +723,7 @@ export async function tryBuildGauntletShape(
 }
 
 export type ReplaceSettingsResult =
-  | { status: 'replaced'; gauntletSeasonId: number }
+  | { status: 'replaced' }
   | { status: 'no-gauntlet' }
   | { status: 'seeded' }
   | { status: 'not-eligible'; reason: string };
@@ -777,24 +735,21 @@ export type ReplaceSettingsResult =
  * (`trySeedGauntlet()`'s `'drift'`). */
 export async function tryReplaceGauntletSettings(
   supabaseAdmin: SupabaseClient,
-  regularSeasonId: number,
+  seasonId: number,
   settings: PlayoffsSettings,
 ): Promise<ReplaceSettingsResult> {
-  const regularSeason = await getSeason(regularSeasonId);
-  if (!regularSeason || regularSeason.is_gauntlet) {
-    return { status: 'not-eligible', reason: 'Regular season not found' };
-  }
-  const gauntlet = await getLinkedGauntlet(regularSeason.name);
-  if (!gauntlet) return { status: 'no-gauntlet' };
+  const season = await getSeason(seasonId);
+  if (!season) return { status: 'not-eligible', reason: 'Season not found' };
+  if (!season.playoffs) return { status: 'no-gauntlet' };
 
-  const N = (await getSeasonLeaderboard(regularSeasonId)).length;
+  const N = (await getSeasonLeaderboard(seasonId)).length;
   const issues = playoffsIssues(N, settings);
   if (issues.length > 0) return { status: 'not-eligible', reason: issues.join(' ') };
   const plan = buildPlayoffsBracket(N, settings);
 
-  const written = await replaceGauntletShape(supabaseAdmin, gauntlet.id, { kind: 'playoffs', fieldSize: N, settings }, planToShapePods(plan));
+  const written = await replaceGauntletShape(supabaseAdmin, seasonId, { kind: 'playoffs', fieldSize: N, settings }, planToShapePods(plan));
   if (written === 'seeded') return { status: 'seeded' };
-  return { status: 'replaced', gauntletSeasonId: gauntlet.id };
+  return { status: 'replaced' };
 }
 
 /** Stores new pod pairing and pick/ban format on a regular season's gauntlet, keeping its unseeded
@@ -803,33 +758,30 @@ export async function tryReplaceGauntletSettings(
  * gauntlet plays the same format; `'not-eligible'` when the gauntlet stores no playoffs phase. */
 export async function tryReplacePairingAndVeto(
   supabaseAdmin: SupabaseClient,
-  regularSeasonId: number,
+  seasonId: number,
   choice: Pick<PlayoffsSettings, 'podPairing' | 'veto'>,
 ): Promise<ReplaceSettingsResult> {
-  const regularSeason = await getSeason(regularSeasonId);
-  if (!regularSeason || regularSeason.is_gauntlet) {
-    return { status: 'not-eligible', reason: 'Regular season not found' };
-  }
-  const gauntlet = await getLinkedGauntlet(regularSeason.name);
-  if (!gauntlet) return { status: 'no-gauntlet' };
-  const phase = storedPlayoffsPhase(gauntlet);
+  const season = await getSeason(seasonId);
+  if (!season) return { status: 'not-eligible', reason: 'Season not found' };
+  if (!season.playoffs) return { status: 'no-gauntlet' };
+  const phase = storedPlayoffsPhase(season.playoffs);
   if (!phase) return { status: 'not-eligible', reason: 'This gauntlet stores no playoffs settings to change.' };
 
   const next: PlayoffsPhase = { ...phase, settings: { ...phase.settings, ...pairingAndVeto(choice) } };
-  const written = await replaceGauntletShape(supabaseAdmin, gauntlet.id, next, null);
+  const written = await replaceGauntletShape(supabaseAdmin, seasonId, next, null);
   if (written === 'seeded') return { status: 'seeded' };
-  return { status: 'replaced', gauntletSeasonId: gauntlet.id };
+  return { status: 'replaced' };
 }
 
 export type LockInResult =
-  | { status: 'locked'; gauntletSeasonId: number; warnings?: string[] }
+  | { status: 'locked'; warnings?: string[] }
   | { status: 'invalid'; errors: string[] }
   | { status: 'seeded' }
   | { status: 'not-eligible'; reason: string };
 
 /** Writes the pod editor's whole draft as a regular season's unseeded gauntlet bracket, every round at
- * once, replacing any unseeded shape it has (`replaceGauntletShape()`) and creating the paired
- * "Season N Gauntlet" row when there is none. The draft must pass `lockInIssues()` for the current
+ * once, replacing any unseeded shape it has (`replaceGauntletShape()`) and adding the playoffs
+ * phase when there is none. The draft must pass `lockInIssues()` for the current
  * roster: complete, and placing exactly the top Q seeds. Its phase is stored as a custom shape
  * (`customPlayoffsPhase()`), keeping the gauntlet's pod pairing and pick/ban format. Seed slots are
  * written as seed numbers only, so the bracket is seeded from the final standings like a generated
@@ -838,64 +790,57 @@ export type LockInResult =
  * only through `saveManualDraft()`'s repair. */
 export async function lockInCustomBracket(
   supabaseAdmin: SupabaseClient,
-  regularSeasonId: number,
+  seasonId: number,
   draftPods: DraftPod[],
   opts: { startDate?: string | null } = {},
 ): Promise<LockInResult> {
-  const regularSeason = await getSeason(regularSeasonId);
-  if (!regularSeason || regularSeason.is_gauntlet) {
-    return { status: 'not-eligible', reason: 'Regular season not found' };
-  }
+  const season = await getSeason(seasonId);
+  if (!season) return { status: 'not-eligible', reason: 'Season not found' };
+  const existing = season.playoffs;
 
-  const [leaderboard, existing] = await Promise.all([getSeasonLeaderboard(regularSeasonId), getLinkedGauntlet(regularSeason.name)]);
+  const leaderboard = await getSeasonLeaderboard(seasonId);
   const N = leaderboard.length;
   const issues = lockInIssues(draftPods, N);
   if (issues.length > 0) return { status: 'invalid', errors: issues };
   const qualifiers = placedSeeds(draftPods).length;
 
-  let gauntletSeasonId: number;
-  if (existing) {
-    gauntletSeasonId = existing.id;
-  } else {
-    const created = await createGauntletSeasonRow(supabaseAdmin, regularSeason, opts);
-    if (created.status === 'already-exists') return { status: 'invalid', errors: ['This season already has a gauntlet — reload and try again.'] };
-    if (created.status !== 'created') return created;
-    gauntletSeasonId = created.gauntletSeasonId;
+  if (!existing && (await createPlayoffsPhase(supabaseAdmin, season, opts)) === 'already-exists') {
+    return { status: 'invalid', errors: ['This season already has a gauntlet — reload and try again.'] };
   }
 
   const phase = customPlayoffsPhase(N, qualifiers, existing ? (storedPlayoffsPhase(existing)?.settings ?? null) : null);
   try {
-    const written = await replaceGauntletShape(supabaseAdmin, gauntletSeasonId, phase, draftToShapePods(draftPods));
+    const written = await replaceGauntletShape(supabaseAdmin, seasonId, phase, draftToShapePods(draftPods));
     if (written === 'seeded') return { status: 'seeded' };
   } catch (err) {
     if (!existing) {
       // Same cleanup as `tryBuildGauntletShape()`: a retry mustn't find a gauntlet with no bracket.
-      await deleteGauntletSeason(supabaseAdmin, gauntletSeasonId).catch((cleanupErr) => {
-        console.error(`gauntlet lock-in cleanup(${gauntletSeasonId}) failed:`, cleanupErr);
+      await deleteGauntlet(supabaseAdmin, seasonId).catch((cleanupErr) => {
+        console.error(`gauntlet lock-in cleanup(${seasonId}) failed:`, cleanupErr);
       });
     }
     throw err;
   }
 
-  await clearOpsError(supabaseAdmin, 'season', regularSeasonId, 'gauntlet_manual_save');
+  await clearOpsError(supabaseAdmin, 'season', seasonId, 'gauntlet_manual_save');
 
   // The bracket is locked in from here on, so seeding it is best-effort: a failure is recorded for the
   // admin console's seed fallback and reported as a warning, not as a failed lock-in.
-  if (await isSeasonFullyPlayed(regularSeasonId, supabaseAdmin)) {
+  if (await isSeasonFullyPlayed(seasonId, 'regular', supabaseAdmin)) {
     try {
-      await trySeedGauntlet(supabaseAdmin, regularSeasonId);
+      await trySeedGauntlet(supabaseAdmin, seasonId);
     } catch (err) {
       const message = `The bracket is locked in, but seeding it failed: ${(err as Error).message}. Seed it from the admin gauntlet list.`;
-      await recordOpsError(supabaseAdmin, 'season', regularSeasonId, 'gauntlet_seed', message);
-      return { status: 'locked', gauntletSeasonId, warnings: [message] };
+      await recordOpsError(supabaseAdmin, 'season', seasonId, 'gauntlet_seed', message);
+      return { status: 'locked', warnings: [message] };
     }
   }
 
-  return { status: 'locked', gauntletSeasonId };
+  return { status: 'locked' };
 }
 
 export type SaveDraftResult =
-  | { status: 'saved'; gauntletSeasonId: number; warnings?: string[] }
+  | { status: 'saved'; warnings?: string[] }
   | { status: 'invalid'; errors: string[] }
   | { status: 'not-eligible'; reason: string };
 
@@ -909,35 +854,30 @@ export type SaveDraftResult =
  * only re-validates defensively, and, like a lock-in, takes only a whole bracket (`draftIssues()`). The pod/slot shape diff itself is
  * applied atomically via the `reconcile_gauntlet_draft()` DB function (one Postgres transaction) —
  * see the comment above that RPC call below for why materialization afterward is a separate step.
- * A pod that becomes fully seeded while the paired regular season still has matches unplayed is
+ * A pod that becomes fully seeded while the season’s regular phase still has matches unplayed is
  * saved but deliberately *not* materialized into real matches yet (`regularSeasonIsDone()`) — the
  * standings its seed numbers resolve against could still change who holds which seed, so nothing
  * should go live until they're final. Each seed slot it writes holds the seed's current player,
  * resolved at save. */
 export async function saveManualDraft(
   supabaseAdmin: SupabaseClient,
-  regularSeasonId: number,
+  seasonId: number,
   draftPods: DraftPod[],
 ): Promise<SaveDraftResult> {
   const issues = draftIssues(draftPods);
   if (issues.length > 0) return { status: 'invalid', errors: issues };
 
-  const regularSeason = await getSeason(regularSeasonId);
-  if (!regularSeason || regularSeason.is_gauntlet) {
-    return { status: 'not-eligible', reason: 'Regular season not found' };
-  }
-
-  const existingGauntlet = await getLinkedGauntlet(regularSeason.name);
-  if (!existingGauntlet) return { status: 'not-eligible', reason: 'This season has no gauntlet to repair' };
-  const gauntletSeasonId = existingGauntlet.id;
+  const season = await getSeason(seasonId);
+  if (!season) return { status: 'not-eligible', reason: 'Season not found' };
+  if (!season.playoffs) return { status: 'not-eligible', reason: 'This season has no gauntlet to repair' };
 
   // A `seed`-kind slot's driving data is the seed number the admin picked, not a player — resolved
   // to a real player from the regular season's *current* standings every save, the same mapping
   // `trySeedGauntlet()` uses at real seed time. This is what makes a not-yet-materialized slot track
   // whoever currently holds that seed rather than freezing in whoever held it at pick time.
   const [leaderboard, currentPods] = await Promise.all([
-    getSeasonLeaderboard(regularSeasonId),
-    getGauntletBracketShape(gauntletSeasonId),
+    getSeasonLeaderboard(seasonId),
+    getGauntletBracketShape(seasonId),
   ]);
   const playerBySeed = playerBySeedFromLeaderboard(leaderboard);
   const currentById = new Map(currentPods.map((p) => [p.id, p]));
@@ -1056,7 +996,7 @@ export async function saveManualDraft(
         p_delete_pod_ids: toDelete,
         p_new_pods: newPods.map((pod) => ({
           temp_key: pod.key,
-          season_id: gauntletSeasonId,
+          season_id: seasonId,
           round_number: pod.round_number,
           pod_index: pod.pod_index,
           advance_rule: pod.advance_rule,
@@ -1095,7 +1035,7 @@ export async function saveManualDraft(
       .sort((a, b) => a.round_number - b.round_number);
     // Computed once here rather than letting materializeIfReady() re-derive it via
     // regularSeasonIsDone() on every pod in the loop.
-    const seasonDone = await isSeasonFullyPlayed(regularSeason.id, supabaseAdmin);
+    const seasonDone = await isSeasonFullyPlayed(seasonId, 'regular', supabaseAdmin);
     let blockedByRegularSeason = false;
     for (const { id } of touched) {
       const outcome = await materializeIfReady(supabaseAdmin, id, seasonDone);
@@ -1103,7 +1043,7 @@ export async function saveManualDraft(
     }
     if (blockedByRegularSeason) {
       warnings.push(
-        `${regularSeason.name} isn't complete yet, so fully-seeded pods are saved but not yet turned into real matches — they'll go live automatically once it is.`,
+        `${season.name} isn't complete yet, so fully-seeded pods are saved but not yet turned into real matches — they'll go live automatically once it is.`,
       );
     }
   } catch (err) {
@@ -1115,16 +1055,16 @@ export async function saveManualDraft(
     await recordOpsError(
       supabaseAdmin,
       'season',
-      regularSeasonId,
+      seasonId,
       'gauntlet_manual_save',
       `Manual bracket save failed: ${message}. Reload and check the bracket before editing further.`,
     );
     throw err;
   }
 
-  await clearOpsError(supabaseAdmin, 'season', regularSeasonId, 'gauntlet_manual_save');
+  await clearOpsError(supabaseAdmin, 'season', seasonId, 'gauntlet_manual_save');
 
-  return { status: 'saved', gauntletSeasonId, warnings: warnings.length > 0 ? warnings : undefined };
+  return { status: 'saved', warnings: warnings.length > 0 ? warnings : undefined };
 }
 
 export type SeedBandNames = { byes: string[]; playing: string[]; relegated: string[] };
@@ -1144,33 +1084,30 @@ export function seedDriftMessage(result: { shapeSeedCount: number; currentCount:
 /** Seeds an already-built (but unseeded) gauntlet bracket from the regular season's *current*
  * leaderboard order and materializes round 1. Shared by the admin seed route and
  * `checkSeasonCompletion()`'s auto-seed — both just need to interpret the result differently. */
-export async function trySeedGauntlet(supabaseAdmin: SupabaseClient, regularSeasonId: number): Promise<SeedResult> {
-  const regularSeason = await getSeason(regularSeasonId);
-  if (!regularSeason || regularSeason.is_gauntlet) return { status: 'no-shape' };
+export async function trySeedGauntlet(supabaseAdmin: SupabaseClient, seasonId: number): Promise<SeedResult> {
+  const season = await getSeason(seasonId);
+  if (!season?.playoffs) return { status: 'no-shape' };
 
-  const gauntletSeason = await getLinkedGauntlet(regularSeason.name);
-  if (!gauntletSeason) return { status: 'no-shape' };
-
-  const existingRounds = await getGauntletRounds(gauntletSeason.id);
+  const existingRounds = await getGauntletRounds(seasonId);
   if (existingRounds.length > 0) return { status: 'already-seeded' };
 
-  const leaderboard = await getSeasonLeaderboard(regularSeasonId);
+  const leaderboard = await getSeasonLeaderboard(seasonId);
   const N = leaderboard.length;
 
   // round1.length + byes.length is the shape's persisted seed count: the qualifiers it seats.
-  const bands = await getSeedBands(supabaseAdmin, gauntletSeason.id, N);
+  const bands = await getSeedBands(supabaseAdmin, seasonId, N);
   const shapeSeedCount = bands.round1.length + bands.byes.length;
   if (shapeSeedCount === 0) return { status: 'no-shape' };
-  if (bracketDrifted(storedPlayoffsPhase(gauntletSeason), N, shapeSeedCount)) {
+  if (bracketDrifted(storedPlayoffsPhase(season.playoffs), N, shapeSeedCount)) {
     return { status: 'drift', shapeSeedCount, currentCount: N };
   }
 
-  await seedBracket(supabaseAdmin, gauntletSeason.id, playerBySeedFromLeaderboard(leaderboard));
+  await seedBracket(supabaseAdmin, seasonId, playerBySeedFromLeaderboard(leaderboard));
 
   const nameBySeed = new Map(leaderboard.map((row, i) => [i + 1, row.player_name]));
   const toNames = (seeds: number[]) => seeds.map((seed) => nameBySeed.get(seed)!);
 
-  await clearOpsError(supabaseAdmin, 'season', regularSeasonId, 'gauntlet_seed');
+  await clearOpsError(supabaseAdmin, 'season', seasonId, 'gauntlet_seed');
 
   return {
     status: 'seeded',

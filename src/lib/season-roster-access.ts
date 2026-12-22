@@ -25,7 +25,7 @@ export async function requireSeasonRosterAccess(req: NextRequest, seasonId: numb
   // Independent reads — none depends on another's result — so they run concurrently rather than
   // paying three sequential round trips on every roster add/remove.
   const [{ data: season, error: seasonErr }, body, admin] = await Promise.all([
-    supabaseAdmin.from('seasons').select('status').eq('id', seasonId).maybeSingle(),
+    supabaseAdmin.from('season_phases').select('status').eq('season_id', seasonId).eq('phase', 'regular').maybeSingle(),
     req.json().catch(() => null),
     isPlayerAdmin(requestingPlayerId),
   ]);

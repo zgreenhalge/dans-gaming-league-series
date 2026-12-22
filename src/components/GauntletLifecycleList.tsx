@@ -13,13 +13,12 @@ import { routeError } from '@/lib/util';
 import { defaultPlayoffsSettings, pairingAndVeto, playoffsIssues, type PlayoffsPhase, type PlayoffsSettings } from '@/lib/playoffs-format';
 
 export interface GauntletRow {
-  regularSeasonId: number;
-  regularSeasonName: string;
-  gauntletSeasonId: number;
+  seasonId: number;
+  seasonName: string;
   gauntletName: string;
   seeded: boolean;
   started: boolean;
-  /** The regular season's current roster: the field a replaced bracket is planned for. */
+  /** The season's current roster: the field a replaced bracket is planned for. */
   rosterSize: number;
   /** The gauntlet's stored playoffs phase (`storedPlayoffsPhase()`), null when it stores none. */
   phase: PlayoffsPhase | null;
@@ -56,7 +55,7 @@ function GauntletSettingsPanel({ season, onClose }: { season: GauntletRow; onClo
 
   function save(keepShape: boolean) {
     return run(async () => {
-      const res = await fetch(`/api/seasons/${season.regularSeasonId}/gauntlet`, {
+      const res = await fetch(`/api/seasons/${season.seasonId}/gauntlet`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(keepShape ? { settings, keepShape } : { settings }),
@@ -138,7 +137,7 @@ function GauntletLifecycleRow({ season }: { season: GauntletRow }) {
 
   function seed() {
     return run(async () => {
-      const res = await fetch(`/api/seasons/${season.regularSeasonId}/gauntlet/seed`, { method: 'POST' });
+      const res = await fetch(`/api/seasons/${season.seasonId}/gauntlet/seed`, { method: 'POST' });
       if (!res.ok) throw new Error(await routeError(res, 'Failed to seed gauntlet.'));
       const body = await res.json().catch(() => ({}));
       setSeededResult(body.seed_bands as SeedBands);
@@ -148,7 +147,7 @@ function GauntletLifecycleRow({ season }: { season: GauntletRow }) {
 
   function reset(force: boolean) {
     return run(async () => {
-      const res = await fetch(`/api/seasons/${season.regularSeasonId}/gauntlet`, {
+      const res = await fetch(`/api/seasons/${season.seasonId}/gauntlet`, {
         method: 'DELETE',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ force }),
@@ -167,7 +166,7 @@ function GauntletLifecycleRow({ season }: { season: GauntletRow }) {
         <div>
           <div className="font-display text-[14px] font-semibold">{season.gauntletName}</div>
           <div className="font-mono text-[11px] text-[var(--color-text-secondary)]">
-            {season.regularSeasonName} —{' '}
+            {season.seasonName} —{' '}
             {season.started
               ? 'in progress'
               : season.seeded
@@ -179,7 +178,7 @@ function GauntletLifecycleRow({ season }: { season: GauntletRow }) {
 
         <div className="flex items-center gap-2 shrink-0">
           <Link
-            href={`/admin/seasons/gauntlet/manual/${season.regularSeasonId}`}
+            href={`/admin/seasons/gauntlet/manual/${season.seasonId}`}
             className="tracked text-[10px] font-semibold px-2 py-1 border border-[var(--color-border-primary)] text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] hover:border-[var(--color-border-secondary)] transition-colors"
           >
             Manage Bracket
@@ -291,7 +290,7 @@ function GauntletLifecycleRow({ season }: { season: GauntletRow }) {
 
       {season.seeded && (
         <div className="mt-3 pt-3 border-t border-[var(--color-border-tertiary)]">
-          <DiscordThreadPublisher seasonId={season.gauntletSeasonId} periodLabel="Round" />
+          <DiscordThreadPublisher seasonId={season.seasonId} periodLabel="Round" />
         </div>
       )}
     </div>
@@ -306,7 +305,7 @@ export function GauntletLifecycleList({ seasons }: { seasons: GauntletRow[] }) {
   return (
     <div className="border border-[var(--color-border-primary)] bg-[var(--color-bg-primary)]">
       {seasons.map((s) => (
-        <GauntletLifecycleRow key={s.regularSeasonId} season={s} />
+        <GauntletLifecycleRow key={s.seasonId} season={s} />
       ))}
     </div>
   );

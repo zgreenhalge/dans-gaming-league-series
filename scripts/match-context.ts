@@ -8,12 +8,13 @@
 
 import { getAdminClient } from '../src/lib/supabase-admin';
 import {
-  getAllSabremetrics, getPlayerRatings, getH2HData, getAllSeasonMedalists,
+  getAllSabremetrics, getSeason, getPlayerRatings, getH2HData, getAllSeasonMedalists,
   aggregateRows, computeLeagueAverages, computePlusStats,
   type TrophyEntry, type AggregatedSab, type LeagueAverages,
 } from '../src/lib/queries';
 import { projectRatingDeltas, type PlayerRating, type RatingProjection } from '../src/lib/ehog';
 import { findDuo, findRival } from '../src/lib/h2h';
+import type { PhaseName } from '../src/lib/types';
 
 interface MatchRow {
   id: number;
@@ -128,15 +129,15 @@ async function buildContext(matchId: number, trophiesByPlayer: Map<number, Troph
   if (!match) return { matchId, error: 'not found' };
   const m = match as MatchRow;
 
-  const { data: week } = await getAdminClient().from('weeks').select('season_id, week_number').eq('id', m.week_id).maybeSingle();
+  const { data: week } = await getAdminClient().from('weeks').select('season_id, week_number, phase').eq('id', m.week_id).maybeSingle();
   const seasonId = (week as { season_id: number } | null)?.season_id;
+  const phase = (week as { phase: PhaseName } | null)?.phase ?? 'regular';
   if (seasonId == null) return { matchId, error: 'no season resolved' };
-  const { data: season } = await getAdminClient().from('seasons').select('name, is_gauntlet, target_win_rounds').eq('id', seasonId).maybeSingle();
-  const seasonRow = season as { name: string; is_gauntlet: boolean; target_win_rounds: number } | null;
-  if (seasonRow?.is_gauntlet) {
+  if (phase === 'playoffs') {
     return { matchId, error: 'gauntlet match — sabremetrics/EHOG projection/H2H career stats are season-scoped and not wired up for gauntlet play yet' };
   }
-  const targetWinRounds = seasonRow?.target_win_rounds ?? 13;
+  const season = await getSeason(seasonId);
+  const targetWinRounds = season?.regular.target_win_rounds ?? 13;
 
   const { data: pms } = await getAdminClient()
     .from('player_match_stats')

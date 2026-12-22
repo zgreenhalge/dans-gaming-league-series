@@ -15,12 +15,12 @@ import { MALFORMED_ROUTE_IDS, sessionFor } from '@/lib/test-support/nextRequest'
 import { test, report } from '@/lib/test-support/miniTest';
 import { NextRequest } from 'next/server';
 import { DELETE } from './route';
+import { seasonTables } from '@/lib/test-support/seasonRows';
 
 const ADMIN_ID = 1;
 const PLAYER_ID = 2;
 const UPCOMING_ID = 10;
 const ACTIVE_ID = 11;
-const GAUNTLET_ID = 12;
 const SCHEDULED_ID = 13;
 const OTHER_UPCOMING_ID = 14;
 
@@ -30,13 +30,12 @@ function installFixture(rpcs = seasonDeleteRpcs): FakeDb {
       { id: ADMIN_ID, is_admin: true },
       { id: PLAYER_ID, is_admin: false },
     ],
-    seasons: [
-      { id: UPCOMING_ID, name: 'Season 1', status: 'UPCOMING', is_gauntlet: false },
-      { id: ACTIVE_ID, name: 'Season 2', status: 'ACTIVE', is_gauntlet: false },
-      { id: GAUNTLET_ID, name: 'Season 2 Gauntlet', status: 'UPCOMING', is_gauntlet: true },
-      { id: SCHEDULED_ID, name: 'Season 3', status: 'UPCOMING', is_gauntlet: false },
-      { id: OTHER_UPCOMING_ID, name: 'Season 4', status: 'UPCOMING', is_gauntlet: false },
-    ],
+    ...seasonTables(
+      { id: UPCOMING_ID, name: 'Season 1', regular: { status: 'UPCOMING' } },
+      { id: ACTIVE_ID, name: 'Season 2', regular: { status: 'ACTIVE' }, playoffs: { status: 'UPCOMING' } },
+      { id: SCHEDULED_ID, name: 'Season 3', regular: { status: 'UPCOMING' } },
+      { id: OTHER_UPCOMING_ID, name: 'Season 4', regular: { status: 'UPCOMING' } },
+    ),
     season_players: [
       { id: 1, season_id: UPCOMING_ID, player_id: PLAYER_ID },
       { id: 2, season_id: UPCOMING_ID, player_id: ADMIN_ID },
@@ -51,7 +50,7 @@ function installFixture(rpcs = seasonDeleteRpcs): FakeDb {
       { id: 1, draft_week_id: 1, match_number: 1 },
       { id: 2, draft_week_id: 2, match_number: 1 },
     ],
-    weeks: [{ id: 1, season_id: SCHEDULED_ID, week_number: 1 }],
+    weeks: [{ id: 1, season_id: SCHEDULED_ID, phase: 'regular', week_number: 1 }],
   };
   __setTestAdminClient(createFakeSupabaseClient(db, rpcs));
   return db;
@@ -89,17 +88,15 @@ async function main() {
     const res = await call(999, ADMIN_ID);
     assert.equal(res.status, 404);
     assert.equal((await res.json()).error, 'Season not found');
-    assert.equal(db.seasons.length, 5);
+    assert.equal(db.seasons.length, 4);
   });
 
-  await test('DELETE — an ACTIVE season and a gauntlet season are a 400 and stay', async () => {
+  await test('DELETE — an ACTIVE season is a 400 and stays', async () => {
     const db = installFixture();
     const before = touched(db);
-    for (const id of [ACTIVE_ID, GAUNTLET_ID]) {
-      const res = await call(id, ADMIN_ID);
-      assert.equal(res.status, 400);
-      assert.equal((await res.json()).error, 'Only an upcoming season can be deleted');
-    }
+    const res = await call(ACTIVE_ID, ADMIN_ID);
+    assert.equal(res.status, 400);
+    assert.equal((await res.json()).error, 'Only an upcoming season can be deleted');
     assert.equal(touched(db), before);
   });
 
@@ -116,7 +113,7 @@ async function main() {
     const db = installFixture();
     assert.equal((await call(UPCOMING_ID, ADMIN_ID)).status, 200);
 
-    assert.deepEqual(seasonIds(db), [ACTIVE_ID, GAUNTLET_ID, SCHEDULED_ID, OTHER_UPCOMING_ID]);
+    assert.deepEqual(seasonIds(db), [ACTIVE_ID, SCHEDULED_ID, OTHER_UPCOMING_ID]);
     assert.ok(db.season_players.every((p) => p.season_id !== UPCOMING_ID));
     assert.equal(db.season_players.length, 2);
     assert.deepEqual(db.season_schedule_draft_weeks.map((w) => w.season_id), [OTHER_UPCOMING_ID]);

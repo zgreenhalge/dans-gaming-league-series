@@ -14,8 +14,6 @@ import { getWeekView, getWeekSummary, resolveWeekOgData, getFirstGauntletRound, 
 import { deriveGroupPageView, deriveRoundView, deriveWeekView, stageStatus, type GauntletStageData } from './stage-views';
 import { getSeasonSchedule, getSeasonWeekNav } from './queries';
 import type { WeekWithMatches } from './queries';
-import { hubIdsBySeason } from './queries';
-import type { Season } from './types';
 import type { BracketPod, GauntletMatch } from './queries/gauntlet';
 import { test } from './test-support/miniTest';
 
@@ -96,7 +94,7 @@ test('deriveWeekView: movement reads only the weeks through this one, and is abs
 });
 
 test('getFirstGauntletRound: the lowest round of the bracket, or null without one', async () => {
-  assert.equal(await getFirstGauntletRound(2), 1);
+  assert.equal(await getFirstGauntletRound(1), 1);
   assert.equal(await getFirstGauntletRound(3), null);
 });
 
@@ -128,14 +126,14 @@ test("deriveWeekView: the week's bye player is on the scorecard with nothing pla
 });
 
 test('getWeekRow / getPodSeasonId resolve ids to their season', async () => {
-  assert.deepEqual(await getWeekRow(11), { id: 11, season_id: 1, week_number: 2 });
+  assert.deepEqual(await getWeekRow(11), { id: 11, season_id: 1, phase: 'regular', week_number: 2 });
   assert.equal(await getWeekRow(9999), null);
-  assert.equal(await getPodSeasonId(1000), 2);
+  assert.equal(await getPodSeasonId(1000), 1);
   assert.equal(await getPodSeasonId(9999), null);
 });
 
-test('getGauntletStageData: rounds, bracket shape and week ids for the paired gauntlet', async () => {
-  const data = await getGauntletStageData(2);
+test('getGauntletStageData: rounds, bracket shape and week ids for a season’s gauntlet', async () => {
+  const data = await getGauntletStageData(1);
   assert.equal(data.rounds[0].round_number, 1);
   assert.deepEqual(data.bracketShape.map((p) => p.id), [1000]);
   const round = deriveRoundView(1, data, 1)!;
@@ -143,26 +141,12 @@ test('getGauntletStageData: rounds, bracket shape and week ids for the paired ga
   assert.equal(round.groups[0].label, 'Final');
 });
 
-test('hubIdsBySeason: regular seasons are their own hub, a gauntlet maps to the first regular season with its number', () => {
-  const season = (id: number, name: string, is_gauntlet: boolean) => ({ id, name, is_gauntlet }) as Season;
-  const hubs = hubIdsBySeason([
-    season(1, 'Season 5', false),
-    season(2, 'Season 5 Gauntlet', true),
-    season(3, 'Season 4 Gauntlet', true),
-    season(4, 'Season 5', false),
-  ]);
-  assert.equal(hubs.get(1), 1);
-  assert.equal(hubs.get(2), 1, 'paired by season number');
-  assert.equal(hubs.get(3), 3, 'an unpaired gauntlet is its own hub');
-  assert.equal(hubs.get(4), 4);
-});
-
-test('getStagePagePaths: weeks, rounds and groups, with gauntlets filed under their paired regular season', async () => {
+test('getStagePagePaths: weeks, rounds and groups, gauntlet rounds and groups under their season', async () => {
   const paths = await getStagePagePaths();
   assert.ok(paths.includes('/seasons/1/weeks/10'));
-  assert.ok(paths.includes('/seasons/1/rounds/1'), 'gauntlet 2 pairs with regular season 1');
+  assert.ok(paths.includes('/seasons/1/rounds/1'), 'season 1 has a gauntlet');
   assert.ok(paths.includes('/seasons/1/groups/1000'));
-  assert.ok(paths.includes('/seasons/4/rounds/1'), 'an unpaired gauntlet is its own hub');
+  assert.ok(paths.includes('/seasons/4/rounds/1'), 'so does a season with no regular-phase weeks');
 });
 
 // ── Synthetic two-round gauntlet ─────────────────────────────────────────────────────────────────

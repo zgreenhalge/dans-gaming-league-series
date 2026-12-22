@@ -39,7 +39,7 @@ function parseRequirement(body: unknown): { ok: true; requirement: CompletenessR
  * (`round-robin`, `every-pair-meets` or `none`) is stored with the draft. Always a full regenerate.
  * Refuses with 409 once the season's schedule has already been confirmed
  * (generateSeasonScheduleDraft()'s ScheduleAlreadyMaterializedError) — the UPCOMING check above
- * doesn't catch this, since confirming deliberately leaves season.status alone.
+ * doesn't catch this, since confirming deliberately leaves the season's status alone.
  */
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const access = await requireAdminAccess();
@@ -60,10 +60,10 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     req.json().catch(() => ({})),
   ]);
 
-  if (!season || season.is_gauntlet) {
+  if (!season) {
     return NextResponse.json({ error: 'Regular season not found' }, { status: 404 });
   }
-  if (season.status !== 'UPCOMING') {
+  if (season.regular.status !== 'UPCOMING') {
     return NextResponse.json({ error: 'Season must be UPCOMING to generate its matchup draft' }, { status: 400 });
   }
 
@@ -146,10 +146,10 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   }
 
   const [season, body] = await Promise.all([getSeason(seasonId), req.json().catch(() => null)]);
-  if (!season || season.is_gauntlet) {
+  if (!season) {
     return NextResponse.json({ error: 'Regular season not found' }, { status: 404 });
   }
-  if (season.status !== 'UPCOMING') {
+  if (season.regular.status !== 'UPCOMING') {
     return NextResponse.json({ error: 'Season must be UPCOMING to edit its matchup draft' }, { status: 400 });
   }
 
@@ -193,7 +193,7 @@ export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ 
   }
 
   const season = await getSeason(seasonId);
-  if (!season || season.is_gauntlet) {
+  if (!season) {
     return NextResponse.json({ error: 'Regular season not found' }, { status: 404 });
   }
 

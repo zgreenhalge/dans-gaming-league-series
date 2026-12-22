@@ -12,6 +12,7 @@ import { clientFailingOn, createFakeSupabaseClient, type FakeDb } from '@/lib/te
 import { MALFORMED_ROUTE_IDS, jsonRequest, sessionFor } from '@/lib/test-support/nextRequest';
 import { test, report } from '@/lib/test-support/miniTest';
 import { PATCH } from './route';
+import { findPhase, seasonTables } from '@/lib/test-support/seasonRows';
 
 const ADMIN_ID = 1;
 const PLAYER_ID = 2;
@@ -24,13 +25,13 @@ function installFixture(failUpdate = false): FakeDb {
       { id: ADMIN_ID, is_admin: true },
       { id: PLAYER_ID, is_admin: false },
     ],
-    seasons: [
-      { id: SEASON_ID, name: 'Season 1', status: 'UPCOMING', is_gauntlet: false, start_date: '2026-11-01' },
-      { id: OTHER_SEASON_ID, name: 'Season 2', status: 'UPCOMING', is_gauntlet: false, start_date: '2026-12-01' },
-    ],
+    ...seasonTables(
+      { id: SEASON_ID, name: 'Season 1', regular: { status: 'UPCOMING', start_date: '2026-11-01' } },
+      { id: OTHER_SEASON_ID, name: 'Season 2', regular: { status: 'UPCOMING', start_date: '2026-12-01' } },
+    ),
   };
   const client = createFakeSupabaseClient(db);
-  __setTestAdminClient(failUpdate ? clientFailingOn(client, 'seasons', 'update', { code: 'TEST', message: 'connection reset' }) : client);
+  __setTestAdminClient(failUpdate ? clientFailingOn(client, 'season_phases', 'update', { code: 'TEST', message: 'connection reset' }) : client);
   return db;
 }
 
@@ -41,7 +42,7 @@ function call(id: string | number, sessionPlayerId: number | null, body: unknown
   });
 }
 
-const startDateOf = (db: FakeDb, id: number) => db.seasons.find((s) => s.id === id)!.start_date;
+const startDateOf = (db: FakeDb, id: number) => findPhase(db, id, 'regular')!.start_date;
 
 async function main() {
   await test('PATCH — unauthenticated (401) and non-admin (403) are rejected and change nothing', async () => {

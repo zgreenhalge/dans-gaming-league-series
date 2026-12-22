@@ -9,6 +9,7 @@ import assert from 'node:assert/strict';
 import { __setTestAdminClient } from './supabase-admin';
 import { createFakeSupabaseClient } from './test-support/fakeSupabase';
 import { buildFakeDb } from './test-support/fixtures';
+import { phaseRow } from './test-support/seasonRows';
 import { matchesSnapshot } from './test-support/snapshot';
 import { canonicalSort, deriveRates } from './util';
 import type { LeaderboardRowWithId } from './types';
@@ -66,8 +67,8 @@ async function main() {
     matchesSnapshot('getSeasonLeaderboard-3', rows);
   });
 
-  await test('getSeasonLeaderboard(2) — gauntlet season has no player_season_leaderboard rows', async () => {
-    assert.deepEqual(await getSeasonLeaderboard(2), []);
+  await test('getSeasonLeaderboard(4) — a season with only gauntlet matches has no player_season_leaderboard rows', async () => {
+    assert.deepEqual(await getSeasonLeaderboard(4), []);
   });
 
   await test('getCareerLeaderboard() — sums across seasons, canonically sorted, snapshot', async () => {
@@ -94,12 +95,24 @@ async function main() {
     );
   });
 
-  await test('getSideBalance({ includeUnplayedInSeasonId }) — also counts that season\'s already-decided-but-unplayed rows', async () => {
-    // Match 400 (unplayed, Season 6 / id 3) has real faction-assigned player_match_stats rows —
-    // opting that season in counts them on top of career-played history; a different season's
-    // unplayed rows (match 101, Season 5 / id 1) stay excluded either way.
+  await test('getSideBalance({ includeUnplayedInSeasonId }) — also counts that season\'s already-decided-but-unplayed playoffs rows', async () => {
+    // Match 400 (unplayed, Season 6 / id 3) has faction-assigned player_match_stats rows. As a
+    // playoffs match, opting its season in counts them on top of career-played history; a different
+    // season's unplayed rows (match 101, Season 5 / id 1) stay excluded.
+    const db = buildFakeDb();
+    db.season_phases = [...db.season_phases, phaseRow(3, 'playoffs', { status: 'ACTIVE' })];
+    db.weeks = db.weeks.map((w) => (w.id === 13 ? { ...w, phase: 'playoffs' } : w));
+    __setTestAdminClient(createFakeSupabaseClient(db));
     const balance = await getSideBalance([1, 5, 6, 7], { includeUnplayedInSeasonId: 3 });
     assert.deepEqual(Object.fromEntries(balance), { 1: 3, 5: 0, 6: -2, 7: -2 });
+    __setTestAdminClient(createFakeSupabaseClient(buildFakeDb()));
+  });
+
+  await test('getSideBalance({ includeUnplayedInSeasonId }) — a season\'s unplayed regular-phase rows are not counted', async () => {
+    assert.deepEqual(
+      await getSideBalance([1, 5, 6, 7], { includeUnplayedInSeasonId: 3 }),
+      await getSideBalance([1, 5, 6, 7]),
+    );
   });
 
   await test('getSideBalance([]) — empty input short-circuits to an empty map', async () => {

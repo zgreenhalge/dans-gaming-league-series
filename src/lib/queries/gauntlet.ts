@@ -7,7 +7,7 @@ import { seedByPlayerId, slotRank } from '../gauntlet-draft';
 import { computeH2H, gauntletRoundsToH2HInput, type H2HData } from '../h2h';
 import type { GauntletPlayerStat, GauntletMatch, GauntletRound, BracketSlot, BracketPod } from '../stage-types';
 import { getPlayersById } from './player';
-import { batchedIn, getWeekLookup, weekRowsFromLookup, resolveAllMatches, resolveMatchSeasons } from './_shared';
+import { batchedIn, getWeekLookup, weekRowsFromLookup, resolveAllMatches } from './_shared';
 import type { UpcomingGameRow, UpcomingGamesOf } from './schedule';
 import { getSeasonEhogRatings } from './ehog';
 import { getAllSabremetrics, hasSeasonSabremetrics } from './sabremetrics';
@@ -66,21 +66,18 @@ function aggToRow(
 }
 
 /**
- * Aggregates stats from all gauntlet seasons (is_gauntlet = true), over their played matches from
- * `resolveMatchSeasons()`. The leaderboard view excludes `is_playoff_game` matches, which every
- * gauntlet match is, so we compute directly from player_match_stats.
+ * Aggregates stats from every season's playoffs: its played `is_playoff_game` matches, from
+ * `resolveAllMatches()`. The leaderboard view excludes those, so we compute directly from
+ * player_match_stats.
  * Persisted by `persistentQuery()`, so every page reading it shares one read per data version.
  */
 export const getGauntletStats = persistentQuery('getGauntletStats', async (): Promise<{
   career: LeaderboardRowWithId[];
   bySeason: Record<number, LeaderboardRowWithId[]>;
 }> => {
-  const [seasons, playedMatchSeasons] = await Promise.all([getSeasons(), resolveMatchSeasons()]);
-  const gauntletSeasonIds = new Set(seasons.filter((s) => s.is_gauntlet).map((s) => s.id));
-
   const matchToSeason = new Map<number, number>();
-  for (const [matchId, sid] of playedMatchSeasons) {
-    if (gauntletSeasonIds.has(sid)) matchToSeason.set(matchId, sid);
+  for (const m of await resolveAllMatches()) {
+    if (m.played && m.is_playoff_game) matchToSeason.set(m.id, m.season_id);
   }
   if (matchToSeason.size === 0) return { career: [], bySeason: {} };
 
@@ -436,8 +433,8 @@ export const getGauntletSeasonLightView = persistentQuery('getGauntletSeasonLigh
 ): Promise<GauntletSeasonLightView> => {
   const [rounds, ehogRatings, hasAdvancedStats, playersById] = await Promise.all([
     getGauntletRounds(seasonId),
-    getSeasonEhogRatings(seasonId),
-    hasSeasonSabremetrics(seasonId),
+    getSeasonEhogRatings(seasonId, 'playoffs'),
+    hasSeasonSabremetrics(seasonId, 'playoffs'),
     getPlayersById(),
   ]);
   const leaderboard = deriveGauntletSeasonLeaderboard(rounds, seasonId, playersById);
@@ -451,11 +448,11 @@ export const getGauntletSeasonLightView = persistentQuery('getGauntletSeasonLigh
  *  doc comment for why these are split out and fetched separately, lazily. */
 export const getGauntletSeasonStatsView = persistentQuery('getGauntletSeasonStatsView', async (seasonId: number): Promise<SeasonStatsView> => {
   const [sabremetrics, matchRounds, matchKills, matchWeaponClassStats, matchEconomyStats] = await Promise.all([
-    getAllSabremetrics(seasonId),
-    getAllMatchRounds(seasonId),
-    getAllMatchKills(seasonId),
-    getAllWeaponClassStats(seasonId),
-    getAllEconomyStats(seasonId),
+    getAllSabremetrics(seasonId, 'playoffs'),
+    getAllMatchRounds(seasonId, 'playoffs'),
+    getAllMatchKills(seasonId, undefined, undefined, 'playoffs'),
+    getAllWeaponClassStats(seasonId, undefined, undefined, 'playoffs'),
+    getAllEconomyStats(seasonId, undefined, undefined, 'playoffs'),
   ]);
   return { sabremetrics, matchRounds, matchKills, matchWeaponClassStats, matchEconomyStats };
 });
@@ -522,7 +519,7 @@ export async function getGauntletPodSibling(
   };
 }
 
-/** The full bracket shape — every pod and slot for a gauntlet season, whether or not it's been
+/** The full bracket shape — every pod and slot for a season’s gauntlet, whether or not it's been
  * seeded or played yet. Unlike `getGauntletRounds()` (which reads matches, and so returns nothing
  * until a pod materializes), this reads `gauntlet_pods`/`gauntlet_pod_slots` directly, so it also
  * covers the persisted-but-unseeded shape (`GauntletBracketDiagram`'s empty-state preview) and lets
@@ -611,21 +608,21 @@ export const getGauntletBracketShape = persistentQuery('getGauntletBracketShape'
   });
 });
 
-/** Whether a gauntlet season has any materialized matches yet ("seeded") and whether any of them has
+/** Whether a season’s gauntlet has any materialized matches yet ("seeded") and whether any of them has
  *  a played score ("started") — the admin console's gauntlet-lifecycle list needs only these two
  *  booleans per season, not the full per-player payload `getGauntletRounds()` builds (which joins
  *  `player_match_stats`/`players` to get there). Reads from `resolveAllMatches()` (`_shared.ts`,
  *  `persistentQuery()`-wrapped) rather than its own scoped `weeks`/`matches` query, so every season this is
  *  called for in one render pass (the admin console lists every gauntlet) shares that one read. */
 export const getGauntletSeasonProgress = persistentQuery('getGauntletSeasonProgress', async (seasonId: number): Promise<{ seeded: boolean; started: boolean }> => {
-  const rows = (await resolveAllMatches()).filter((m) => m.season_id === seasonId);
+  const rows = (await resolveAllMatches()).filter((m) => m.season_id === seasonId && m.is_playoff_game);
   return {
     seeded: rows.length > 0,
     started: rows.some((m) => m.played),
   };
 });
 
-/** Fetches all matches for a gauntlet season and groups them into rounds by week_number.
+/** Fetches all matches of a season's gauntlet and groups them into rounds by week_number.
  *  Optional `client` per docs/recipes.md's query-helper recipe. */
 export const getGauntletRounds = persistentQuery('getGauntletRounds', async (seasonId: number, client?: SupabaseClient): Promise<GauntletRound[]> => {
   const db = client ?? getAdminClient();
@@ -633,6 +630,7 @@ export const getGauntletRounds = persistentQuery('getGauntletRounds', async (sea
   // is assigned in weekRows iteration order.
   const weekLookup = await getWeekLookup([seasonId], client);
   const weekRows = weekRowsFromLookup(weekLookup)
+    .filter((w) => w.phase === 'playoffs')
     .sort((a, b) => a.week_number - b.week_number);
   if (weekRows.length === 0) return [];
 
@@ -768,7 +766,7 @@ export const getGauntletRounds = persistentQuery('getGauntletRounds', async (sea
   return rounds;
 });
 
-/** Powers the home page's Upcoming Games panel for a gauntlet season — the gauntlet-shaped
+/** Powers the home page's Upcoming Games panel for a gauntlet — the gauntlet-shaped
  *  counterpart to `getUpcomingGames()` (`schedule.ts`), which relies on regular-season weeks. A
  *  gauntlet has no weekly structure to anchor a "current week" window on the way a regular season
  *  does — bracket matches only exist as rows once their pod is materialized, so every unplayed,
@@ -814,18 +812,18 @@ export type GauntletSummary = {
 };
 
 /**
- * Returns a lightweight summary for every gauntlet season in one bulk fetch.
+ * Returns a lightweight summary for every season's gauntlet in one bulk fetch, keyed by season id.
  * Champion = the player who won both matches in the final round.
  */
 export const getAllGauntletSummaries = persistentQuery('getAllGauntletSummaries', async (): Promise<Map<number, GauntletSummary>> => {
-  const seasonIds = (await getSeasons()).filter((s) => s.is_gauntlet).map((s) => s.id);
+  const seasonIds = (await getSeasons()).filter((s) => s.playoffs).map((s) => s.id);
   if (seasonIds.length === 0) return new Map();
 
   const [weekLookup, players] = await Promise.all([
     getWeekLookup(seasonIds),
     getPlayersById(),
   ]);
-  const weekRows = weekRowsFromLookup(weekLookup);
+  const weekRows = weekRowsFromLookup(weekLookup).filter((w) => w.phase === 'playoffs');
   if (weekRows.length === 0) return new Map();
 
   const weekIds = weekRows.map((w) => w.id);

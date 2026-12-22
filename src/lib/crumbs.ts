@@ -12,8 +12,7 @@ export interface Crumb {
 
 // Every public URL for a season's sub-pages is assembled here, so a link and the breadcrumb that
 // points back at it can't drift apart. Segments are readable, the ids in them are real: `seasonId`
-// is always the season *hub* (the regular season; a gauntlet is reached through its paired regular
-// season), `weekId` is `weeks.id` of a regular week, a round is identified by its number within the
+// is `seasons.id` (the *hub* both of a season's phases hang off), `weekId` is `weeks.id` of a regular week, a round is identified by its number within the
 // gauntlet (it has no row of its own, and exists in the bracket before any game is scheduled), and
 // `podId` is `gauntlet_pods.id`.
 
@@ -94,9 +93,9 @@ export function groupName(podIndex: number, isFinal: boolean): string {
 }
 
 export interface CrumbTrail {
-  /** The season hub: the regular season (or an orphan gauntlet standing alone). */
+  /** The season the trail hangs off. */
   season: { id: number; name: string };
-  /** The trail runs through the paired gauntlet — adds a "Gauntlet" level. */
+  /** The trail runs through the gauntlet — adds a "Gauntlet" level. */
   gauntlet?: boolean;
   /** A regular-season week. */
   week?: { id: number; number: number };
@@ -172,10 +171,9 @@ export interface StageNavLink {
   direction: 'back' | 'forward';
 }
 
-/** The gauntlet page's way back to the regular season; none for a gauntlet with no regular season of
- *  its own to go back to (`hub` is itself the gauntlet). */
-export function regularSeasonLink(hub: { id: number; is_gauntlet: boolean }): StageNavLink | undefined {
-  return hub.is_gauntlet ? undefined : { label: '← Regular season', href: seasonHref(hub.id), direction: 'back' };
+/** The gauntlet page's way back to the regular season. */
+export function regularSeasonLink(seasonId: number): StageNavLink {
+  return { label: '← Regular season', href: seasonHref(seasonId), direction: 'back' };
 }
 
 /** The week page's way into the gauntlet, at its first round; none while the season has no gauntlet

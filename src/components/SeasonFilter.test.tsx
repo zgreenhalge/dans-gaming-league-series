@@ -111,25 +111,23 @@ describe('useSeasonFilter', () => {
     expect(result.current.includesKind(true)).toBe(false);
   });
 
-  test('inSelection pairs a selected season with its gauntlet from the seasons passed in', () => {
+  test('inSelection covers both phases of the selected season and no other', () => {
     nextNavigationMock.setSearchParams('season=3');
     const regularSeasons = [{ id: 3, name: 'Season 3' }, { id: 4, name: 'Season 4' }];
-    const gauntletSeasons = [{ id: 16, name: 'Season 3 Gauntlet' }];
+    const gauntletSeasons = [{ id: 3, name: 'Season 3 Gauntlet' }];
     const { result } = renderHook(() => useSeasonFilter({ regularSeasons, gauntletSeasons }), { wrapper: UrlStateProvider });
-    expect(result.current.regularToGauntlet.get(3)).toBe(16);
     expect(result.current.inSelection(3, false)).toBe(true);
-    expect(result.current.inSelection(16, true)).toBe(true);
+    expect(result.current.inSelection(3, true)).toBe(true);
     expect(result.current.inSelection(4, false)).toBe(false);
     expect(result.current.selectedSeasonNumber).toBe(3);
   });
 
-  test('selectedSeasonNumber resolves a gauntlet-id selection too', () => {
+  test('an aliased season id in the URL selects the season it stands for', () => {
     nextNavigationMock.setSearchParams('season=16');
-    const regularSeasons = [{ id: 3, name: 'Season 3' }];
-    const gauntletSeasons = [{ id: 16, name: 'Season 3 Gauntlet' }];
-    const { result } = renderHook(() => useSeasonFilter({ regularSeasons, gauntletSeasons }), { wrapper: UrlStateProvider });
+    const seasons = [{ id: 3, name: 'Season 3' }];
+    const { result } = renderHook(() => useSeasonFilter({ regularSeasons: seasons, gauntletSeasons: seasons }), { wrapper: UrlStateProvider });
+    expect(result.current.selectedSeason).toBe(3);
     expect(result.current.selectedSeasonNumber).toBe(3);
-    expect(result.current.inSelection(3, false)).toBe(true);
   });
 
   test('toggleRegular writes `reg=0` and replaces (not pushes)', () => {

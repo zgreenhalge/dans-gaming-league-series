@@ -1,6 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { getAdminClient } from '../supabase-admin';
-import type { Week, Match, Faction } from '../types';
+import type { Week, Match, Faction, PhaseName } from '../types';
 import { allMatchesPlayed, isPlayedScore, weekWindow, upcomingScheduledMatches, upcomingUnscheduledMatches } from '../util';
 import type { RosterStat, MatchWithRoster, WeekWithMatches, SeasonWeekNavEntry } from '../stage-types';
 import { getPlayersById } from './player';
@@ -40,13 +40,14 @@ function buildRosterStats(roster: RosterStatRow[], faction: Faction, players: Ma
 export const getSeasonSchedule = persistentQuery('getSeasonSchedule', async (
   seasonId: number,
   client?: SupabaseClient,
-  opts?: { throughWeek?: number; onlyWeek?: number },
+  opts?: { throughWeek?: number; onlyWeek?: number; phase?: PhaseName },
 ): Promise<WeekWithMatches[]> => {
   const db = client ?? getAdminClient();
   let weeksQuery = db
     .from('weeks')
     .select('*, week_byes(player_id), matches(*, player_match_stats(*))')
-    .eq('season_id', seasonId);
+    .eq('season_id', seasonId)
+    .eq('phase', opts?.phase ?? 'regular');
   // Only the weeks up to `throughWeek` — a page that needs everything *so far* (a week's standings
   // movement) skips the rest.
   if (opts?.throughWeek != null) weeksQuery = weeksQuery.lte('week_number', opts.throughWeek);
@@ -87,12 +88,13 @@ export const getSeasonSchedule = persistentQuery('getSeasonSchedule', async (
 
 /** Every week of a season with just its match results (`final_score`) — enough to tell played from
  *  upcoming weeks for navigation, without `getSeasonSchedule()`'s per-match roster embed. */
-export async function getSeasonWeekNav(seasonId: number, client?: SupabaseClient): Promise<SeasonWeekNavEntry[]> {
+export async function getSeasonWeekNav(seasonId: number, client?: SupabaseClient, phase: PhaseName = 'regular'): Promise<SeasonWeekNavEntry[]> {
   const db = client ?? getAdminClient();
   const { data, error } = await db
     .from('weeks')
     .select('id, week_number, matches(final_score)')
     .eq('season_id', seasonId)
+    .eq('phase', phase)
     .order('week_number');
   if (error) throw error;
   return (data ?? []) as unknown as SeasonWeekNavEntry[];
@@ -120,12 +122,14 @@ export interface SeasonMatchSummaries {
 export const getSeasonMatchSummaries = persistentQuery('getSeasonMatchSummaries', async (
   seasonId: number,
   client?: SupabaseClient,
+  phase: PhaseName = 'regular',
 ): Promise<SeasonMatchSummaries> => {
   const db = client ?? getAdminClient();
   const { data: weeks, error: wErr } = await db
     .from('weeks')
     .select('week_number, matches(id, match_number, scheduled_at)')
-    .eq('season_id', seasonId);
+    .eq('season_id', seasonId)
+    .eq('phase', phase);
   if (wErr) throw wErr;
   // Supabase types embedded to-many relations as arrays already, so no unwrap needed at that level —
   // still cast through unknown since the generated Database type doesn't model this nested select
@@ -144,7 +148,7 @@ export const getSeasonMatchSummaries = persistentQuery('getSeasonMatchSummaries'
 
 /** The Realtime row filter on `matches` (`RefreshOnServerState`) covering every match in the given
  *  seasons' weeks, or `null` when they have none. Realtime takes up to 100 values in an `in` filter,
- *  far more weeks than a season and its gauntlet hold. */
+ *  far more weeks than a season's two phases hold. */
 export async function getSeasonMatchesRealtimeFilter(seasonIds: number[]): Promise<string | null> {
   if (seasonIds.length === 0) return null;
   const weekIds = [...(await getWeekLookup(seasonIds)).keys()];
@@ -259,7 +263,7 @@ export type UpcomingGames = UpcomingGamesOf<MatchWithRoster>;
 
 /** Powers the home page's Upcoming Games panel for a regular season: every unplayed match that
  *  already has a time (regardless of which week it falls in), plus the unplayed matches in the
- *  current/next week (`findCurrentWeek()`) that still don't — a gauntlet season has no weekly
+ *  current/next week (`findCurrentWeek()`) that still don't — a gauntlet has no weekly
  *  structure to anchor that second bucket on, so it uses `getUpcomingGauntletGames()` (`gauntlet.ts`)
  *  instead. `now` (epoch ms) is the current time by default. */
 export function getUpcomingGames(schedule: WeekWithMatches[], startDate: string | null, now: number = Date.now()): UpcomingGames {
@@ -276,11 +280,13 @@ export function getUpcomingGames(schedule: WeekWithMatches[], startDate: string 
 export const isWeekComplete = persistentQuery('isWeekComplete', async (
   seasonId: number,
   weekNumber: number,
+  phase: PhaseName,
 ): Promise<boolean> => {
   const { data, error } = await getAdminClient()
     .from('matches')
-    .select('final_score, weeks!inner(season_id, week_number)')
+    .select('final_score, weeks!inner(season_id, week_number, phase)')
     .eq('weeks.season_id', seasonId)
+    .eq('weeks.phase', phase)
     .eq('weeks.week_number', weekNumber);
   if (error) throw error;
   return allMatchesPlayed((data ?? []) as { final_score: string | null }[]);

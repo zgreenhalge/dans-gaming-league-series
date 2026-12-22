@@ -402,7 +402,7 @@ export async function syncSeasonScheduledEvents(
   // (see publishPodThreads()), and its own scheduled_at is always derived from whatever Game 1
   // resolves to (syncMatchScheduledEvent()'s podPartnerId parameter).
   const podPartnerByAnchorId = new Map<number, number>();
-  if (season.is_gauntlet) {
+  if (season.playoffs) {
     const rounds = await getGauntletRounds(seasonId, supabaseAdmin);
     for (const round of rounds) {
       for (const { podIndex, game1, game2 } of podGamePairs(round)) {
@@ -414,13 +414,12 @@ export async function syncSeasonScheduledEvents(
         if (!isPlayedScore(game2.final_score)) podPartnerByAnchorId.set(game1.id, game2.id);
       }
     }
-  } else {
-    const schedule = await getSeasonSchedule(seasonId, supabaseAdmin);
-    for (const week of schedule) {
-      for (const match of week.matches) {
-        if (isPlayedScore(match.final_score)) continue;
-        unplayedByTitle.set(threadTitle(week.week_number, match.match_number), match);
-      }
+  }
+  const schedule = await getSeasonSchedule(seasonId, supabaseAdmin);
+  for (const week of schedule) {
+    for (const match of week.matches) {
+      if (isPlayedScore(match.final_score)) continue;
+      unplayedByTitle.set(threadTitle(week.week_number, match.match_number), match);
     }
   }
   if (unplayedByTitle.size === 0) return { seasonName: season.name, matches: [] };

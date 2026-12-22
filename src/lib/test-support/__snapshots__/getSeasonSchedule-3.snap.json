@@ -2,6 +2,7 @@
   {
     "id": 13,
     "season_id": 3,
+    "phase": "regular",
     "week_number": 1,
     "byes": [],
     "matches": [

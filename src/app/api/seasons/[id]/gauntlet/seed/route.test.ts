@@ -13,6 +13,7 @@ import { createFakeSupabaseClient, type FakeDb } from '@/lib/test-support/fakeSu
 import { jsonRequest, MALFORMED_ROUTE_IDS, sessionFor } from '@/lib/test-support/nextRequest';
 import { test, report } from '@/lib/test-support/miniTest';
 import { POST } from './route';
+import { seasonTables } from '@/lib/test-support/seasonRows';
 
 const ADMIN_ID = 1;
 const PLAYER_ID = 2;
@@ -30,17 +31,12 @@ function makeDb(): FakeDb {
 
   return {
     players,
-    seasons: [
-      { id: NO_SHAPE_SEASON_ID, name: 'Season 30', status: 'ARCHIVED', is_gauntlet: false, target_win_rounds: 13 },
-      // Seeding materializes round 1 immediately once the regular season is done — ARCHIVED here
-      // matches the real trigger condition (regularSeasonIsDone() in gauntlet-engine.ts).
-      { id: READY_SEASON_ID, name: 'Season 31', status: 'ARCHIVED', is_gauntlet: false, target_win_rounds: 13 },
-      { id: 111, name: 'Season 31 Gauntlet', status: 'ACTIVE', is_gauntlet: true, target_win_rounds: 13 },
-      { id: ALREADY_SEEDED_SEASON_ID, name: 'Season 32', status: 'ARCHIVED', is_gauntlet: false, target_win_rounds: 13 },
-      { id: 121, name: 'Season 32 Gauntlet', status: 'ACTIVE', is_gauntlet: true, target_win_rounds: 13 },
-      { id: DRIFTED_SEASON_ID, name: 'Season 33', status: 'ARCHIVED', is_gauntlet: false, target_win_rounds: 13 },
-      { id: 131, name: 'Season 33 Gauntlet', status: 'ACTIVE', is_gauntlet: true, target_win_rounds: 13 },
-    ],
+    ...seasonTables(
+      { id: NO_SHAPE_SEASON_ID, name: 'Season 30', regular: { status: 'ARCHIVED' } },
+      { id: READY_SEASON_ID, name: 'Season 31', regular: { status: 'ARCHIVED' }, playoffs: { status: 'ACTIVE' } },
+      { id: ALREADY_SEEDED_SEASON_ID, name: 'Season 32', regular: { status: 'ARCHIVED' }, playoffs: { status: 'ACTIVE' } },
+      { id: DRIFTED_SEASON_ID, name: 'Season 33', regular: { status: 'ARCHIVED' }, playoffs: { status: 'ACTIVE' } },
+    ),
     // READY_SEASON_ID: 4-player leaderboard, gauntlet shape built for 4 (round1 seeds 1-4, unseeded).
     // ALREADY_SEEDED_SEASON_ID: shape already seeded (a real gauntlet round exists — via a played
     // match — so getGauntletRounds() returns something).
@@ -51,9 +47,9 @@ function makeDb(): FakeDb {
       ...leaderboardFor(DRIFTED_SEASON_ID, [1, 2, 3, 4, 5, 6]),
     ],
     gauntlet_pods: [
-      { id: 1000, season_id: 111, round_number: 1, pod_index: 0, advance_rule: 'single', is_final: true, week_id: null, match1_id: null, match2_id: null },
-      { id: 1001, season_id: 121, round_number: 1, pod_index: 0, advance_rule: 'single', is_final: true, week_id: 500, match1_id: 5000, match2_id: null },
-      { id: 1002, season_id: 131, round_number: 1, pod_index: 0, advance_rule: 'single', is_final: true, week_id: null, match1_id: null, match2_id: null },
+      { id: 1000, season_id: READY_SEASON_ID, round_number: 1, pod_index: 0, advance_rule: 'single', is_final: true, week_id: null, match1_id: null, match2_id: null },
+      { id: 1001, season_id: ALREADY_SEEDED_SEASON_ID, round_number: 1, pod_index: 0, advance_rule: 'single', is_final: true, week_id: 500, match1_id: 5000, match2_id: null },
+      { id: 1002, season_id: DRIFTED_SEASON_ID, round_number: 1, pod_index: 0, advance_rule: 'single', is_final: true, week_id: null, match1_id: null, match2_id: null },
     ],
     gauntlet_pod_slots: [
       { id: 1, pod_id: 1000, slot_index: 0, source_kind: 'seed', source_seed: 1, source_pod_id: null, player_id: null },
@@ -72,11 +68,11 @@ function makeDb(): FakeDb {
     // A played week/match for each regular season so isSeasonFullyPlayed() (the materialization
     // gate) sees them as actually done, matching their ARCHIVED status above.
     weeks: [
-      { id: 10, season_id: NO_SHAPE_SEASON_ID, week_number: 1 },
-      { id: 11, season_id: READY_SEASON_ID, week_number: 1 },
-      { id: 12, season_id: ALREADY_SEEDED_SEASON_ID, week_number: 1 },
-      { id: 13, season_id: DRIFTED_SEASON_ID, week_number: 1 },
-      { id: 500, season_id: 121, week_number: 1 },
+      { id: 10, season_id: NO_SHAPE_SEASON_ID, phase: 'regular', week_number: 1 },
+      { id: 11, season_id: READY_SEASON_ID, phase: 'regular', week_number: 1 },
+      { id: 12, season_id: ALREADY_SEEDED_SEASON_ID, phase: 'regular', week_number: 1 },
+      { id: 13, season_id: DRIFTED_SEASON_ID, phase: 'regular', week_number: 1 },
+      { id: 500, season_id: ALREADY_SEEDED_SEASON_ID, phase: 'playoffs', week_number: 1 },
     ],
     matches: [
       { id: 10, week_id: 10, match_number: 1, final_score: '13-9' },

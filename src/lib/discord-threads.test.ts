@@ -32,7 +32,7 @@ __setTestAdminClient(adminClient);
 import { publishWeekThreads, publishPodThreads, closeMatchThread, closeGauntletPodThreadIfDone } from './discord-threads';
 import { test, report } from './test-support/miniTest';
 
-// Season 2 ("Season 5 Gauntlet")'s pod 1000 only carries match1_id (200) in the shared fixture — a
+// Season 1's gauntlet pod 1000 only carries match1_id (200) in the shared fixture — a
 // transient state elsewhere in this test suite. The pod tests below need a real two-game pod, built
 // on its own db/client instance (never mutating the shared fixture's row objects, only replacing
 // them) so it doesn't leak into publishWeekThreads()'s own tests above, which read the same season 1
@@ -62,7 +62,7 @@ function podFakeDb() {
 // stays in the mix for the cross-round sweep test below.
 function splitRoundFakeDb() {
   const db = podFakeDb();
-  db.weeks = [...db.weeks, { id: 15, season_id: 2, week_number: 2 }];
+  db.weeks = [...db.weeks, { id: 15, season_id: 1, phase: 'playoffs', week_number: 2 }];
   db.matches = [
     ...db.matches,
     { ...db.matches.find((m) => m.id === 200)!, id: 210, week_id: 15, match_number: 1, final_score: null },
@@ -81,8 +81,8 @@ function splitRoundFakeDb() {
   ];
   db.gauntlet_pods = [
     ...db.gauntlet_pods,
-    { id: 1002, season_id: 2, round_number: 2, pod_index: 0, advance_rule: 'single', is_final: false, week_id: 15, match1_id: 210, match2_id: 211 },
-    { id: 1003, season_id: 2, round_number: 2, pod_index: 1, advance_rule: 'single', is_final: false, week_id: 15, match1_id: null, match2_id: null },
+    { id: 1002, season_id: 1, round_number: 2, pod_index: 0, advance_rule: 'single', is_final: false, week_id: 15, match1_id: 210, match2_id: 211 },
+    { id: 1003, season_id: 1, round_number: 2, pod_index: 1, advance_rule: 'single', is_final: false, week_id: 15, match1_id: null, match2_id: null },
   ];
   return db;
 }
@@ -174,15 +174,6 @@ async function main() {
     const result = await publishWeekThreads(adminClient, 1, 1);
     assert.ok('error' in result);
     assert.match((result as { error: string }).error, /not configured/);
-  });
-
-  await test('publishWeekThreads: refuses a gauntlet season', async () => {
-    process.env.DISCORD_BOT_TOKEN = 'bot-token';
-    process.env.DISCORD_GUILD_ID = 'guild-1';
-    // Season 2 ("Season 5 Gauntlet") is_gauntlet=true.
-    const result = await publishWeekThreads(adminClient, 2, 1);
-    assert.ok('error' in result);
-    assert.match((result as { error: string }).error, /Gauntlet/);
   });
 
   await test('publishWeekThreads: errors for a nonexistent season', async () => {
@@ -499,12 +490,12 @@ async function main() {
     assert.match(rows[0].message as string, /network down/);
   });
 
-  await test('publishPodThreads: refuses a non-gauntlet season', async () => {
+  await test('publishPodThreads: refuses a season with no gauntlet', async () => {
     process.env.DISCORD_BOT_TOKEN = 'bot-token';
     process.env.DISCORD_GUILD_ID = 'guild-1';
-    const result = await publishPodThreads(adminClient, 1, 1);
+    const result = await publishPodThreads(adminClient, 3, 1);
     assert.ok('error' in result);
-    assert.match((result as { error: string }).error, /Not a gauntlet season/);
+    assert.match((result as { error: string }).error, /This season has no gauntlet/);
   });
 
   await test('publishPodThreads: one thread per pod, mentioning all 4 players across both games', async () => {
@@ -515,7 +506,7 @@ async function main() {
     __setTestAdminClient(client);
     const { calls } = stubDiscord();
 
-    const result = await publishPodThreads(client, 2, 1);
+    const result = await publishPodThreads(client, 1, 1);
     assert.ok(!('error' in result));
     const ok = result as Exclude<typeof result, { error: string }>;
     assert.equal(ok.seasonName, 'Season 5 Gauntlet');
@@ -574,7 +565,7 @@ async function main() {
       existingThreads: [{ id: 'thread-renamed', name: 'Some Other Name', parent_id: 'channel-season-5' }],
     });
 
-    const result = await publishPodThreads(client, 2, 1);
+    const result = await publishPodThreads(client, 1, 1);
     assert.ok(!('error' in result));
     const ok = result as Exclude<typeof result, { error: string }>;
     assert.equal(ok.pods[0].title, 'GAUNTLET: Round 1 Group 1', 'the title in the result is the current format');
@@ -602,7 +593,7 @@ async function main() {
     __setTestAdminClient(client);
     const { calls } = stubDiscord(); // no existing threads at all
 
-    const result = await publishPodThreads(client, 2, 1);
+    const result = await publishPodThreads(client, 1, 1);
     assert.ok(!('error' in result));
     const ok = result as Exclude<typeof result, { error: string }>;
     assert.equal(ok.pods[0].status, 'created', 'falls through to creating a real thread rather than trusting the dead id');
@@ -623,7 +614,7 @@ async function main() {
     // Round 1 Pod 1 and Round 2 Pod 1 are both fully materialized and unpublished; Round 2 Pod 2 has
     // no matches yet — 'next' publishes both ready pods across the two different rounds in one call
     // and never mentions the unready one at all.
-    const result = await publishPodThreads(client, 2, 'next');
+    const result = await publishPodThreads(client, 1, 'next');
     assert.ok(!('error' in result));
     const ok = result as Exclude<typeof result, { error: string }>;
     assert.equal(ok.roundNumber, null, 'no single round header — this swept across rounds');
@@ -646,7 +637,7 @@ async function main() {
     // is actually new.
     stubDiscord({ existingThreads: [{ id: 'thread-existing', name: 'GAUNTLET: Round 1 Group 1', parent_id: 'channel-season-5' }] });
 
-    const result = await publishPodThreads(client, 2, 'next');
+    const result = await publishPodThreads(client, 1, 'next');
     assert.ok(!('error' in result));
     const ok = result as Exclude<typeof result, { error: string }>;
     assert.deepEqual(ok.pods.map((p) => p.title), ['GAUNTLET: Round 2 Group 1']);
@@ -663,7 +654,7 @@ async function main() {
     __setTestAdminClient(client);
     stubDiscord({ existingThreads: [{ id: 'thread-existing', name: 'GAUNTLET: Round 1 Group 1', parent_id: 'channel-season-5' }] });
 
-    const result = await publishPodThreads(client, 2, 'next');
+    const result = await publishPodThreads(client, 1, 'next');
     assert.deepEqual(result, { error: 'No newly finalized pods to publish' });
 
     __setTestAdminClient(adminClient);
@@ -677,7 +668,7 @@ async function main() {
     __setTestAdminClient(client);
     stubDiscord();
 
-    const result = await publishPodThreads(client, 2, 2);
+    const result = await publishPodThreads(client, 1, 2);
     assert.ok(!('error' in result));
     const ok = result as Exclude<typeof result, { error: string }>;
     assert.equal(ok.roundNumber, 2);
@@ -702,7 +693,7 @@ async function main() {
     __setTestAdminClient(client);
     stubDiscord();
 
-    const result = await publishPodThreads(client, 2, 2);
+    const result = await publishPodThreads(client, 1, 2);
     assert.ok(!('error' in result));
     const ok = result as Exclude<typeof result, { error: string }>;
     assert.deepEqual(
@@ -721,7 +712,7 @@ async function main() {
     const client = createFakeSupabaseClient(db);
     __setTestAdminClient(client);
     stubDiscord();
-    await publishPodThreads(client, 2, 1);
+    await publishPodThreads(client, 1, 1);
 
     // Game 1 (200) is already played ('13-11') in the fixture; Game 2 (201) stays unplayed.
     const { calls } = stubDiscordClose();
@@ -739,7 +730,7 @@ async function main() {
     const client = createFakeSupabaseClient(db);
     __setTestAdminClient(client);
     stubDiscord();
-    await publishPodThreads(client, 2, 1);
+    await publishPodThreads(client, 1, 1);
     const { data } = await client.from('match_discord_state').select('thread_id').eq('match_id', 200).maybeSingle();
     const threadId = (data as { thread_id: string }).thread_id;
 

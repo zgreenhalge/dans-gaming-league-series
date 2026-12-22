@@ -31,10 +31,12 @@ export default function MapIndexView({ maps }: { maps: MapIndexEntry[] }) {
   const [sortKey, setSortKey] = useState<SortKey>('pickCount');
   const [sortDir, setSortDir] = useState<SortDir>('desc');
   const allSeasons = useMemo(() => {
-    const seen = new Map<number, { id: number; name: string; is_gauntlet: boolean }>();
+    // One entry per season and phase: a season played in both is in both lists below.
+    const seen = new Map<string, { id: number; name: string; is_gauntlet: boolean }>();
     for (const map of maps) {
       for (const s of map.seasons) {
-        if (!seen.has(s.id)) seen.set(s.id, s);
+        const key = `${s.id}:${s.is_gauntlet}`;
+        if (!seen.has(key)) seen.set(key, s);
       }
     }
     return Array.from(seen.values()).sort((a, b) => a.id - b.id);

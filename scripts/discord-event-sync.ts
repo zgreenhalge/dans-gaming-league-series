@@ -24,7 +24,7 @@ function report(result: SyncSeasonEventsResult | { error: string }): boolean {
 
 async function main() {
   const admin = getAdminClient();
-  const activeSeasons = (await getSeasons(admin)).filter((s) => s.status === 'ACTIVE');
+  const activeSeasons = (await getSeasons(admin)).filter((s) => s.regular.status === 'ACTIVE' || s.playoffs?.status === 'ACTIVE');
   if (activeSeasons.length === 0) {
     console.log('No ACTIVE seasons — nothing to sync.');
     return;

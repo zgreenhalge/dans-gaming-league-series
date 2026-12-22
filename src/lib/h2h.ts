@@ -765,7 +765,7 @@ export function scheduleToH2HInput(
 }
 
 /** The gauntlet-rounds counterpart of `scheduleToH2HInput` — adapts `GauntletRound[]`
- *  (queries/gauntlet.ts) for a gauntlet season's own H2H tab. */
+ *  (queries/gauntlet.ts) for the Gauntlet view's H2H tab. */
 export function gauntletRoundsToH2HInput(
   rounds: { round_number: number; matches: _SeasonSourceMatch[] }[],
   seasonNumber: number | null,

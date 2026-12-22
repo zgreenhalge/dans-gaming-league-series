@@ -233,7 +233,7 @@ async function main() {
     const db = installFixture();
     const soon = new Date(Date.now() + 20 * 60 * 1000).toISOString();
     db.seasons = [{ id: 4, name: 'Season 4' }];
-    db.weeks = [{ id: 40, season_id: 4, week_number: 3 }];
+    db.weeks = [{ id: 40, season_id: 4, phase: 'regular', week_number: 3 }];
     db.matches = [
       { id: MATCH_ID, scrim_night_id: 5, week_id: null, match_number: 1, final_score: null, scrim_side_choice: 'knife', skins_starting_side: null, scheduled_at: null },
       { id: 500, scrim_night_id: null, week_id: 40, match_number: 2, final_score: null, scheduled_at: soon },

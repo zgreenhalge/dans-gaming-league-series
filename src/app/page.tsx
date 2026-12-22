@@ -60,7 +60,7 @@ function UpcomingSeasonRow({
         <div className="font-mono text-[11px] text-[var(--color-text-secondary)] mt-1">
           {[
             leaderboard.length > 0 && `${leaderboard.length} players`,
-            season.start_date && fmtDateOnly(season.start_date),
+            season.regular.start_date && fmtDateOnly(season.regular.start_date),
           ].filter(Boolean).join(' · ')}
         </div>
       </div>
@@ -83,7 +83,7 @@ export default async function Home() {
   ]);
 
   const upcoming = seasons
-    .filter((s) => !s.is_gauntlet && s.status === 'UPCOMING')
+    .filter((s) => s.regular.status === 'UPCOMING')
     .sort((a, b) => a.id - b.id);
 
   // Games (Upcoming Games + To Be Scheduled) come from the active regular season, else the active
@@ -94,7 +94,7 @@ export default async function Home() {
   // Survey / superlatives banners for the signed-in player: only seasons with something open, and
   // only those the player played (the views are null otherwise).
   const feedbackSeasons = seasons
-    .filter((s) => !s.is_gauntlet && openFeedbackIds.has(s.id))
+    .filter((s) => openFeedbackIds.has(s.id))
     .sort((a, b) => b.id - a.id);
 
   const [myStats, games, form, rankChanges, feedbackViews] = await Promise.all([
@@ -169,7 +169,7 @@ export default async function Home() {
                 title={seasonTitle(standings.season.name)}
                 seasonHref={seasonHref(standings.season.id)}
                 live={standings.live}
-                gauntletHref={standings.gauntlet ? gauntletHref(standings.season.id) : undefined}
+                gauntletHref={standings.gauntletLive ? gauntletHref(standings.season.id) : undefined}
                 rows={leaderboards.get(standings.season.id) ?? []}
                 form={form}
                 rankChanges={rankChanges}

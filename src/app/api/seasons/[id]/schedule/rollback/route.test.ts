@@ -15,6 +15,7 @@ import { makeSeasonScheduleDraftRpcHandlers } from '@/lib/test-support/seasonSch
 import { jsonRequest, MALFORMED_ROUTE_IDS, sessionFor } from '@/lib/test-support/nextRequest';
 import { test, report } from '@/lib/test-support/miniTest';
 import { POST } from './route';
+import { findPhase, seasonTables } from '@/lib/test-support/seasonRows';
 
 const ADMIN_ID = 1;
 const PLAYER_ID = 2;
@@ -27,13 +28,13 @@ function makeDb(): FakeDb {
       { id: ADMIN_ID, is_admin: true, name: `Player ${ADMIN_ID}` },
       { id: PLAYER_ID, is_admin: false, name: `Player ${PLAYER_ID}` },
     ],
-    seasons: [
-      { id: NO_SCHEDULE_SEASON_ID, name: 'Season 20', status: 'UPCOMING', is_gauntlet: false, target_win_rounds: 13 },
-      { id: MATERIALIZED_SEASON_ID, name: 'Season 21', status: 'UPCOMING', is_gauntlet: false, target_win_rounds: 13 },
-    ],
+    ...seasonTables(
+      { id: NO_SCHEDULE_SEASON_ID, name: 'Season 20', regular: { status: 'UPCOMING' } },
+      { id: MATERIALIZED_SEASON_ID, name: 'Season 21', regular: { status: 'UPCOMING' } },
+    ),
     weeks: [
-      { id: 1, season_id: MATERIALIZED_SEASON_ID, week_number: 1 },
-      { id: 2, season_id: MATERIALIZED_SEASON_ID, week_number: 2 },
+      { id: 1, season_id: MATERIALIZED_SEASON_ID, phase: 'regular', week_number: 1 },
+      { id: 2, season_id: MATERIALIZED_SEASON_ID, phase: 'regular', week_number: 2 },
     ],
     matches: [
       { id: 1, week_id: 1, match_number: 1, is_playoff_game: false, final_score: '13-9' },
@@ -104,7 +105,7 @@ async function main() {
 
   await test('POST — a staged season keeps only the stages whose weeks all survive', async () => {
     const db = installFixture();
-    const season = db.seasons.find((s) => s.id === MATERIALIZED_SEASON_ID)!;
+    const season = findPhase(db, MATERIALIZED_SEASON_ID, 'regular')!;
     season.format_stage_weeks = [1, 1];
     assert.equal((await call(MATERIALIZED_SEASON_ID, ADMIN_ID)).status, 200);
     assert.deepEqual(season.format_stage_weeks, [1]);

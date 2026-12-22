@@ -29,7 +29,7 @@ export async function POST(_req: NextRequest, { params }: { params: Promise<{ id
   }
 
   const season = await getSeason(seasonId);
-  if (!season || season.is_gauntlet) {
+  if (!season) {
     return NextResponse.json({ error: 'Regular season not found' }, { status: 404 });
   }
 

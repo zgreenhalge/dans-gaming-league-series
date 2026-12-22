@@ -8,7 +8,7 @@
   },
   {
     "player_id": 1,
-    "season_id": 2,
+    "season_id": 1,
     "is_gauntlet": true,
     "games": 1,
     "adr_sum": 88
@@ -22,7 +22,7 @@
   },
   {
     "player_id": 2,
-    "season_id": 2,
+    "season_id": 1,
     "is_gauntlet": true,
     "games": 1,
     "adr_sum": 80
@@ -57,14 +57,14 @@
   },
   {
     "player_id": 5,
-    "season_id": 2,
+    "season_id": 1,
     "is_gauntlet": true,
     "games": 1,
     "adr_sum": 70
   },
   {
     "player_id": 6,
-    "season_id": 2,
+    "season_id": 1,
     "is_gauntlet": true,
     "games": 1,
     "adr_sum": 65

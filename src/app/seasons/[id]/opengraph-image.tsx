@@ -30,8 +30,8 @@ export default async function Image({
   }
 
   const title = seasonTitle(season.name);
-  const isLive = season.status === 'ACTIVE';
-  const isUpcoming = season.status === 'UPCOMING';
+  const isLive = season.regular.status === 'ACTIVE';
+  const isUpcoming = season.regular.status === 'UPCOMING';
 
   const cols = [
     { key: 'WR%', width: '120px' },

@@ -2,13 +2,13 @@ import { Suspense } from 'react';
 import { notFound, redirect } from 'next/navigation';
 import { getServerSession } from 'next-auth';
 import type { Metadata } from 'next';
-import { getMatch, getMatchScoutingData, getCareerH2HDataCached, getMatchRatingDeltas, getPlayerRatings, getMatchIdsForMap, getMatchServerState, getOtherScheduledMatches, getGauntletPodForMatch, getGauntletPodSibling, getSeasonScope, isWeekComplete, isMatchCurrentlyLive, weekWindowBoundaries, weekWindowMs } from '@/lib/queries';
+import { getMatch, getMatchScoutingData, getCareerH2HDataCached, getMatchRatingDeltas, getPlayerRatings, getMatchIdsForMap, getMatchServerState, getOtherScheduledMatches, getGauntletPodForMatch, getGauntletPodSibling, isWeekComplete, isMatchCurrentlyLive, weekWindowBoundaries, weekWindowMs } from '@/lib/queries';
 import { loadMatchPageFacts, matchMvpPlayerId, shirtsFaction } from '@/lib/match-page-data';
 import { getMatchMeta } from '@/lib/seo/og';
 import { buildMatchJsonLd } from '@/lib/seo/structured-data';
 import { JsonLd } from '@/components/JsonLd';
 import { projectRatingDeltas, predictWinProbability, isProvisional, type RatingProjection } from '@/lib/ehog';
-import { isPlayedScore, nextRefreshInstant, parseRouteId, parseScore } from '@/lib/util';
+import { isPlayedScore, nextRefreshInstant, parseRouteId, parseScore, seasonPhaseName } from '@/lib/util';
 import { mapImageFor, mapSidesHref } from '@/lib/maps';
 import { getMapLookup } from '@/lib/queries';
 import { TopbarShell } from '@/components/TopbarShell';
@@ -83,10 +83,10 @@ export default async function MatchPage({
     notFound();
   }
 
-  const { match, week, season, stats } = detail;
+  const { match, week, season, phase, stats } = detail;
   const played = isPlayedScore(match.final_score);
 
-  const vetoComplete = isVetoComplete(match, vetoFormat(season.veto_format));
+  const vetoComplete = isVetoComplete(match, vetoFormat(phase.veto_format));
   const score = played ? parseScore(match.final_score) : null;
   const map = effectivePickedMap(match);
   const mapImg = mapImageFor(map, mapLookup);
@@ -104,7 +104,7 @@ export default async function MatchPage({
   // window, or — if that window hasn't opened yet — once the previous week is fully scored (a
   // league that wraps a week up early shouldn't have to wait on the calendar for predictions).
   const now = new Date().getTime();
-  const matchWindow = season.start_date ? weekWindowMs(season.start_date, week.week_number) : null;
+  const matchWindow = phase.start_date ? weekWindowMs(phase.start_date, week.week_number) : null;
   const isCurrentWeek = matchWindow != null && now >= matchWindow.start && now <= matchWindow.end;
   const needsPreviousWeekCheck =
     showPreMatchScouting && week.week_number > 1 && matchWindow != null && now < matchWindow.start;
@@ -130,8 +130,7 @@ export default async function MatchPage({
   // The match server panel shows once the veto is done (always in dev) and the match is unplayed.
   const showServerPanel = !played && (vetoComplete || process.env.NODE_ENV === 'development');
 
-  const [scope, pod, scoutingData, scoutingH2H, facts, ratingDeltaMap, mapMatchIds, podSibling, otherScheduledRaw, previousWeekComplete, isLiveNow, playerRatingsRows, serverState] = await Promise.all([
-    getSeasonScope(season),
+  const [pod, scoutingData, scoutingH2H, facts, ratingDeltaMap, mapMatchIds, podSibling, otherScheduledRaw, previousWeekComplete, isLiveNow, playerRatingsRows, serverState] = await Promise.all([
     podPromise,
     showPreMatchScouting ? getMatchScoutingData(matchId) : Promise.resolve(null),
     // Cached and shared across every match page rather than a fresh
@@ -143,7 +142,7 @@ export default async function MatchPage({
     showPreMatchScouting && map ? getMatchIdsForMap(map) : Promise.resolve<number[]>([]),
     podSiblingPromise,
     otherScheduledPromise,
-    needsPreviousWeekCheck ? isWeekComplete(season.id, week.week_number - 1) : Promise.resolve(false),
+    needsPreviousWeekCheck ? isWeekComplete(season.id, week.week_number - 1, week.phase) : Promise.resolve(false),
     // Drives the `--ticker-h` override below — only an unplayed match can ever be the live one.
     played ? Promise.resolve(false) : isMatchCurrentlyLive(matchId),
     playerRatingsPromise,
@@ -161,7 +160,7 @@ export default async function MatchPage({
     const byId = new Map(playerRatingsRows.map((r) => [r.playerId, r]));
     const shirtRatings = shirts.map((s) => byId.get(s.player_id)!);
     const skinRatings = skins.map((s) => byId.get(s.player_id)!);
-    ratingProjections = projectRatingDeltas(shirtRatings, skinRatings, season.target_win_rounds);
+    ratingProjections = projectRatingDeltas(shirtRatings, skinRatings, phase.target_win_rounds);
     for (const r of playerRatingsRows) ratingCurrent[r.playerId] = r.ehogRating;
     winProbability = {
       pShirtsWin: predictWinProbability(shirtRatings, skinRatings),
@@ -188,7 +187,7 @@ export default async function MatchPage({
     : nextRefreshInstant(
         [
           ...(match.scheduled_at ? [vetoWindowOpensAt(match.scheduled_at)] : []),
-          ...(showPreMatchScouting && season.start_date ? weekWindowBoundaries(season.start_date, week.week_number) : []),
+          ...(showPreMatchScouting && phase.start_date ? weekWindowBoundaries(phase.start_date, week.week_number) : []),
         ],
         now,
       );
@@ -231,7 +230,7 @@ export default async function MatchPage({
   }
 
   const crumbs = buildCrumbs({
-    season: scope.hub,
+    season,
     gauntlet: match.is_playoff_game,
     week: match.is_playoff_game ? undefined : { id: week.id, number: week.week_number },
     round: match.is_playoff_game ? week.week_number : undefined,
@@ -254,7 +253,7 @@ export default async function MatchPage({
 
   const matchJsonLd = buildMatchJsonLd({
     matchId: match.id,
-    seasonName: season.name,
+    seasonName: seasonPhaseName(season.name, match.is_playoff_game),
     weekNumber: week.week_number,
     isGauntlet: match.is_playoff_game,
     matchNumber: match.match_number,
@@ -330,7 +329,7 @@ export default async function MatchPage({
                   match={match}
                   mapPool={season.map_pool}
                   canVeto={canVeto}
-                  vetoFormatName={season.veto_format}
+                  vetoFormatName={phase.veto_format}
                   playerFaction={playerFaction}
                   isAdmin={vetoIsAdmin}
                 />
@@ -359,7 +358,7 @@ export default async function MatchPage({
         {played && match.round_history && (
           <RoundHistoryStrip
             rounds={match.round_history}
-            targetWinRounds={season.target_win_rounds}
+            targetWinRounds={phase.target_win_rounds}
             otRoundsPerHalf={match.ot_rounds_per_half}
           />
         )}
@@ -384,7 +383,7 @@ export default async function MatchPage({
                 player_name: s.player_name,
                 faction: s.faction as 'SHIRTS' | 'SKINS',
               }))}
-              targetWinRounds={season.target_win_rounds}
+              targetWinRounds={phase.target_win_rounds}
               otRoundsPerHalf={match.ot_rounds_per_half}
               skinsSide={skinsStartingSide}
               sabremetrics={sabremetrics}

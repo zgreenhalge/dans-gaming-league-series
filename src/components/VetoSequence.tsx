@@ -30,7 +30,7 @@ interface Props {
   match: Match;
   mapPool: string[] | null;
   canVeto: boolean;
-  /** The season's pick/ban format (`seasons.veto_format`, a `VETO_FORMATS` name). */
+  /** The phase's pick/ban format (`season_phases.veto_format`, a `VETO_FORMATS` name). */
   vetoFormatName: string;
   playerFaction: 'SHIRTS' | 'SKINS' | null;
   isAdmin: boolean;

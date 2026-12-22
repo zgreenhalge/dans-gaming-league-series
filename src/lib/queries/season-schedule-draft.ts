@@ -37,7 +37,7 @@ export async function hasSeasonScheduleDraft(seasonId: number): Promise<boolean>
 export async function isSeasonScheduleGenerated(seasonId: number): Promise<boolean> {
   const [hasDraft, { data, error }] = await Promise.all([
     hasSeasonScheduleDraft(seasonId),
-    getAdminClient().from('weeks').select('id').eq('season_id', seasonId).limit(1),
+    getAdminClient().from('weeks').select('id').eq('season_id', seasonId).eq('phase', 'regular').limit(1),
   ]);
   if (error) throw error;
   return hasDraft || (data ?? []).length > 0;

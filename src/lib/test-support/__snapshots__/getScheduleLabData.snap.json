@@ -59,6 +59,13 @@
   ],
   "rosters": [
     {
+      "seasonId": 4,
+      "label": "Season 4",
+      "playerIds": [],
+      "records": {},
+      "formatSettings": null
+    },
+    {
       "seasonId": 3,
       "label": "Season 6",
       "playerIds": [

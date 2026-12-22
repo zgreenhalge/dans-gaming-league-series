@@ -17,7 +17,7 @@ export interface ScheduleLabRoster {
   label: string;
   playerIds: number[];
   records: Record<number, FormatRecord>;
-  /** The stored JSON of the settings the season was planned with (`seasons.format_settings`), null when
+  /** The stored JSON of the settings the season was planned with (`season_phases.format_settings`), null when
    *  it has none. Unchecked: the Lab validates it with `isFormatSettings()` (this module stays free of
    *  the planner, which the queries barrel would otherwise carry into every route). */
   formatSettings: unknown;
@@ -46,7 +46,7 @@ export interface ScheduleLabData {
 export async function getScheduleLabData(fixedRoster?: number[]): Promise<ScheduleLabData> {
   const [allPlayers, seasons, leaderboardRows] = await Promise.all([getPlayersById(), getSeasons(), getRawSeasonLeaderboardRows()]);
   const playersById = fixedRoster ? pickPlayers(allPlayers, fixedRoster) : allPlayers;
-  const regular = seasons.filter((s) => !s.is_gauntlet).sort((a, b) => b.id - a.id);
+  const regular = [...seasons].sort((a, b) => b.id - a.id);
   const [players, participants, sideBalance] = await Promise.all([
     getRatedPlayers(playersById),
     fixedRoster ? regular.map(() => []) : Promise.all(regular.map((s) => getSeasonParticipants(s.id, allPlayers))),
@@ -69,7 +69,7 @@ export async function getScheduleLabData(fixedRoster?: number[]): Promise<Schedu
     label: seasonTitle(s.name),
     playerIds: participants[i].map((p) => p.player_id),
     records: recordsBySeason.get(s.id) ?? {},
-    formatSettings: s.format_settings ?? null,
+    formatSettings: s.regular.format_settings ?? null,
   }));
   return { players, rosters, careerRecords, sideBalance: Object.fromEntries(sideBalance) };
 }

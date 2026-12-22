@@ -14,13 +14,14 @@ import { test, report } from './test-support/miniTest';
 import { isFormatSettings } from './season-format';
 import { appendSeasonWeeks, planNextStage } from './season-stage-engine';
 import type { DraftScheduleWeek } from './season-schedule-validation';
+import { seasonTables } from './test-support/seasonRows';
 
 const SEASON_ID = 1;
 const ROSTER = [1, 2, 3, 4];
 
 function makeDb(): FakeDb {
   return {
-    seasons: [{ id: SEASON_ID, name: 'Season 20', status: 'ACTIVE', is_gauntlet: false, target_win_rounds: 13 }],
+    ...seasonTables({ id: SEASON_ID, name: 'Season 20', regular: { status: 'ACTIVE' } }),
     weeks: [],
     matches: [],
     player_match_stats: [],
@@ -55,7 +56,7 @@ async function main() {
   /** A season with weeks 1-2 numbered as `numbers`, each holding one match scored unless `unscoredWeek` is its number. */
   const seasonWithWeeks = (numbers: number[], unscoredWeek?: number): FakeDb => {
     const db = makeDb();
-    db.weeks = numbers.map((week_number, i) => ({ id: i + 1, season_id: SEASON_ID, week_number }));
+    db.weeks = numbers.map((week_number, i) => ({ id: i + 1, season_id: SEASON_ID, phase: 'regular', week_number }));
     db.week_byes = [];
     db.matches = numbers.map((week_number, i) => ({ id: i + 1, week_id: i + 1, match_number: 1, final_score: week_number === unscoredWeek ? null : '13-5' }));
     db.player_match_stats = [];

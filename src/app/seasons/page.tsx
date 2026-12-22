@@ -90,7 +90,7 @@ function ActiveSeasonRow({ season, leaderboard }: { season: Season; leaderboard:
 function UpcomingSeasonRow({ season, leaderboard, needsSignup }: { season: Season; leaderboard: LeaderboardRowWithId[]; needsSignup: boolean }) {
   const meta = [
     leaderboard.length > 0 && `${leaderboard.length} players`,
-    season.start_date && fmtDateOnly(season.start_date),
+    season.regular.start_date && fmtDateOnly(season.regular.start_date),
   ].filter(Boolean).join(' · ');
 
   return (
@@ -115,28 +115,23 @@ function UpcomingSeasonRow({ season, leaderboard, needsSignup }: { season: Seaso
 }
 
 function PastSeasonRow({
-  num,
-  regular,
+  season,
   regularLeaderboard,
-  gauntlet,
   gauntletSummary,
   gauntletLeaderboard,
 }: {
-  num: number;
-  regular: Season | null;
+  season: Season;
   regularLeaderboard: LeaderboardRowWithId[];
-  gauntlet: Season | null;
+  /** Undefined until the season's gauntlet is over. */
   gauntletSummary: GauntletSummary | undefined;
   gauntletLeaderboard: LeaderboardRowWithId[];
 }) {
-  const href = `/seasons/${(regular ?? gauntlet)!.id}`;
-  const regWinner = regular ? (podiumSort(regularLeaderboard)[0] ?? null) : null;
+  const href = `/seasons/${season.id}`;
+  const regWinner = podiumSort(regularLeaderboard)[0] ?? null;
   const gauntletChamp = gauntletSummary?.champion ?? null;
   const gauntletChampStats = gauntletChamp
     ? (gauntletLeaderboard.find((r) => r.player_id === gauntletChamp.player_id) ?? null)
     : null;
-
-  const subtitle = regular ? `${regularLeaderboard.length} players` : '';
 
   return (
     <Link
@@ -145,11 +140,9 @@ function PastSeasonRow({
     >
       <div className="min-w-0">
         <div className="font-display text-[18px] font-semibold leading-tight truncate">
-          Season {num}
+          Season {extractSeasonNumber(season.name) ?? season.id}
         </div>
-        {subtitle && (
-          <div className="font-mono text-[11px] text-[var(--color-text-secondary)] mt-1">{subtitle}</div>
-        )}
+        <div className="font-mono text-[11px] text-[var(--color-text-secondary)] mt-1">{regularLeaderboard.length} players</div>
       </div>
       <div className="flex flex-wrap sm:flex-nowrap items-start sm:items-center gap-4 sm:gap-8">
         {regWinner ? (
@@ -210,19 +203,11 @@ export default async function SeasonsPage() {
     playerId != null ? getPlayerRosterSeasonIds(playerId) : new Set<number>(),
   ]);
 
-  const active = seasons.filter((s) => !s.is_gauntlet && s.status === 'ACTIVE');
-  const upcoming = seasons.filter((s) => !s.is_gauntlet && s.status === 'UPCOMING');
-
-  // Group all past seasons (regular + gauntlet) by season number
-  type PastGroup = { num: number; regular: Season | null; gauntlet: Season | null };
-  const pastGroupMap = new Map<number, PastGroup>();
-  for (const s of seasons.filter((s) => s.status === 'ARCHIVED')) {
-    const num = extractSeasonNumber(s.name) ?? s.id;
-    const g = pastGroupMap.get(num) ?? { num, regular: null, gauntlet: null };
-    if (s.is_gauntlet) g.gauntlet = s; else g.regular = s;
-    pastGroupMap.set(num, g);
-  }
-  const pastGroups = Array.from(pastGroupMap.values()).sort((a, b) => b.num - a.num);
+  const active = seasons.filter((s) => s.regular.status === 'ACTIVE');
+  const upcoming = seasons.filter((s) => s.regular.status === 'UPCOMING');
+  const past = seasons
+    .filter((s) => s.regular.status === 'ARCHIVED')
+    .sort((a, b) => (extractSeasonNumber(b.name) ?? b.id) - (extractSeasonNumber(a.name) ?? a.id));
 
   return (
     <div className="min-h-screen">
@@ -276,21 +261,22 @@ export default async function SeasonsPage() {
           </>
         )}
 
-        {pastGroups.length > 0 && (
+        {past.length > 0 && (
           <>
             <SectionLabel className="mb-3">Past</SectionLabel>
             <div className="border border-[var(--color-border-primary)] bg-[var(--color-bg-primary)]">
-              {pastGroups.map(({ num, regular, gauntlet }) => (
-                <PastSeasonRow
-                  key={num}
-                  num={num}
-                  regular={regular}
-                  regularLeaderboard={regular ? (allLeaderboards.get(regular.id) ?? []) : []}
-                  gauntlet={gauntlet}
-                  gauntletSummary={gauntlet ? gauntletSummaries.get(gauntlet.id) : undefined}
-                  gauntletLeaderboard={gauntlet ? (gauntletStats.bySeason[gauntlet.id] ?? []) : []}
-                />
-              ))}
+              {past.map((s) => {
+                const gauntletOver = s.playoffs?.status === 'ARCHIVED';
+                return (
+                  <PastSeasonRow
+                    key={s.id}
+                    season={s}
+                    regularLeaderboard={allLeaderboards.get(s.id) ?? []}
+                    gauntletSummary={gauntletOver ? gauntletSummaries.get(s.id) : undefined}
+                    gauntletLeaderboard={gauntletStats.bySeason[s.id] ?? []}
+                  />
+                );
+              })}
             </div>
           </>
         )}

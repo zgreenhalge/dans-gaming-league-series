@@ -1,10 +1,7 @@
 import { getAdminClient } from '../supabase-admin';
-import type { PlayerMatchWeaponStat, PlayerMatchEconomyStat, WeaponStatFields, Player } from '../types';
+import type { PlayerMatchWeaponStat, PlayerMatchEconomyStat, WeaponStatFields, Player, PhaseName } from '../types';
 import { getPlayersById } from './player';
-import {
-  resolveMatchSeasons, fetchAllPages, fetchPmsLookup, fetchPmsFactionLookup, getRoundSides, asPage,
-  type PmsRow, type PmsFactionRow,
-} from './_shared';
+import { resolveMatchSeasons, fetchAllPages, fetchPmsLookup, fetchPmsFactionLookup, getRoundSides, asPage, type PmsRow, type PmsFactionRow, phaseMatchIds } from './_shared';
 import { WEAPON_CATEGORY, type WeaponCategory } from '../parsers/weaponClasses';
 import { resolveSide } from '../parsers/roundSides';
 import { persistentQuery } from './_persistentCache';
@@ -53,8 +50,9 @@ async function getAllJoinedStats<Raw extends { player_match_stats_id: number }>(
   seasonId: number | undefined,
   playersById: Map<number, Player> | Promise<Map<number, Player>> | undefined,
   pmsRows?: PmsRow[] | Promise<PmsRow[]>,
+  phase?: PhaseName,
 ): Promise<(JoinedFields & { raw: Raw })[]> {
-  const [rows, pmsLookup, matchSeason, resolvedPlayersById] = await Promise.all([
+  const [rows, pmsLookup, matchSeason, resolvedPlayersById, inScope] = await Promise.all([
     // `asPage()` erases the union `table` string can't otherwise resolve `Raw` against (same
     // reasoning `replaceMatchRows()` in `demo/factTables.ts` gives for its own untyped view) —
     // callers stay fully typed since `Raw` is always a fixed type argument, not inferred here.
@@ -62,6 +60,7 @@ async function getAllJoinedStats<Raw extends { player_match_stats_id: number }>(
     fetchPmsLookup(undefined, pmsRows),
     resolveMatchSeasons(),
     playersById ? Promise.resolve(playersById) : getPlayersById(),
+    phaseMatchIds(seasonId, phase),
   ]);
 
   const result: (JoinedFields & { raw: Raw })[] = [];
@@ -71,6 +70,7 @@ async function getAllJoinedStats<Raw extends { player_match_stats_id: number }>(
     const sid = matchSeason.get(pms.match_id);
     if (sid == null) continue;
     if (seasonId != null && sid !== seasonId) continue;
+    if (inScope && !inScope.has(pms.match_id)) continue;
     const player = resolvedPlayersById.get(pms.player_id);
     result.push({
       player_id: pms.player_id,
@@ -98,8 +98,9 @@ export const getAllWeaponClassStats = persistentQuery('getAllWeaponClassStats', 
   seasonId?: number,
   playersById?: Map<number, Player> | Promise<Map<number, Player>>,
   pmsRows?: PmsRow[] | Promise<PmsRow[]>,
+  phase?: PhaseName,
 ): Promise<WeaponClassMatchRow[]> => {
-  const rows = await getAllJoinedStats<PlayerMatchWeaponStat>('player_match_weapon_stats', seasonId, playersById, pmsRows);
+  const rows = await getAllJoinedStats<PlayerMatchWeaponStat>('player_match_weapon_stats', seasonId, playersById, pmsRows, phase);
   return rows.map(({ raw, ...join }) => ({
     ...join,
     ...resolveWeaponAndCategory(raw),
@@ -158,9 +159,10 @@ export const getAllEconomyStats = persistentQuery('getAllEconomyStats', async (
   seasonId?: number,
   playersById?: Map<number, Player> | Promise<Map<number, Player>>,
   pmsRows?: PmsRow[] | Promise<PmsRow[]>,
+  phase?: PhaseName,
 ): Promise<EconomyMatchRow[]> => {
   const [rows, roundWins] = await Promise.all([
-    getAllJoinedStats<PlayerMatchEconomyStat>('player_match_economy_stats', seasonId, playersById, pmsRows),
+    getAllJoinedStats<PlayerMatchEconomyStat>('player_match_economy_stats', seasonId, playersById, pmsRows, phase),
     getEconomyRoundWins(),
   ]);
   return rows.map(({ raw, ...join }) => ({

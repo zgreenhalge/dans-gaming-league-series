@@ -30,7 +30,7 @@ export async function requireSeasonFeedbackAccess(rawSeasonId: string): Promise<
   if (!playerId) return { ok: false, status: 401, error: 'Unauthorized' };
 
   const season = await getSeason(seasonId);
-  if (!season || season.is_gauntlet) return { ok: false, status: 404, error: 'Regular season not found' };
+  if (!season) return { ok: false, status: 404, error: 'Season not found' };
 
   const eligible = await getSeasonPlayedPlayers(seasonId);
   if (!hasPlayedSeason(eligible, playerId)) {
@@ -50,6 +50,6 @@ export async function requireSeasonFeedbackAdmin(rawSeasonId: string): Promise<S
   const access = await requireAdminAccess();
   if (!access.ok) return access;
   const season = await getSeason(seasonId);
-  if (!season || season.is_gauntlet) return { ok: false, status: 404, error: 'Regular season not found' };
+  if (!season) return { ok: false, status: 404, error: 'Season not found' };
   return { ok: true, seasonId };
 }

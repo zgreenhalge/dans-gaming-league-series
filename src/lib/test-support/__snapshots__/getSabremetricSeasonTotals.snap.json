@@ -278,8 +278,8 @@
   {
     "player_id": 1,
     "player_name": "Alice",
-    "match_id": 2,
-    "season_id": 2,
+    "match_id": -1,
+    "season_id": 1,
     "is_gauntlet": true,
     "rounds_played": 24,
     "sab": {
@@ -347,8 +347,8 @@
   {
     "player_id": 2,
     "player_name": "Bob",
-    "match_id": 2,
-    "season_id": 2,
+    "match_id": -1,
+    "season_id": 1,
     "is_gauntlet": true,
     "rounds_played": 24,
     "sab": {
@@ -416,8 +416,8 @@
   {
     "player_id": 5,
     "player_name": "Erin",
-    "match_id": 2,
-    "season_id": 2,
+    "match_id": -1,
+    "season_id": 1,
     "is_gauntlet": true,
     "rounds_played": 24,
     "sab": {
@@ -485,8 +485,8 @@
   {
     "player_id": 6,
     "player_name": "Frank",
-    "match_id": 2,
-    "season_id": 2,
+    "match_id": -1,
+    "season_id": 1,
     "is_gauntlet": true,
     "rounds_played": 24,
     "sab": {
@@ -554,7 +554,7 @@
   {
     "player_id": 3,
     "player_name": "Carol",
-    "match_id": 4,
+    "match_id": -4,
     "season_id": 4,
     "is_gauntlet": true,
     "rounds_played": 18,
@@ -623,7 +623,7 @@
   {
     "player_id": 4,
     "player_name": "Dave",
-    "match_id": 4,
+    "match_id": -4,
     "season_id": 4,
     "is_gauntlet": true,
     "rounds_played": 18,
@@ -692,7 +692,7 @@
   {
     "player_id": 7,
     "player_name": "Grace",
-    "match_id": 4,
+    "match_id": -4,
     "season_id": 4,
     "is_gauntlet": true,
     "rounds_played": 18,
@@ -761,7 +761,7 @@
   {
     "player_id": 8,
     "player_name": "Heidi",
-    "match_id": 4,
+    "match_id": -4,
     "season_id": 4,
     "is_gauntlet": true,
     "rounds_played": 18,

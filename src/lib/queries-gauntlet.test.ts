@@ -70,16 +70,16 @@ async function main() {
     matchesSnapshot('getGauntletStats', stats);
   });
 
-  await test('getGauntletSeasonLeaderboard(2) — paired gauntlet, snapshot', async () => {
-    matchesSnapshot('getGauntletSeasonLeaderboard-2', await getGauntletSeasonLeaderboard(2));
+  await test('getGauntletSeasonLeaderboard(1) — a season that also has a regular phase, snapshot', async () => {
+    matchesSnapshot('getGauntletSeasonLeaderboard-1', await getGauntletSeasonLeaderboard(1));
   });
 
-  await test('getGauntletSeasonLeaderboard(4) — orphan gauntlet, snapshot', async () => {
+  await test('getGauntletSeasonLeaderboard(4) — a gauntlet-only season, snapshot', async () => {
     matchesSnapshot('getGauntletSeasonLeaderboard-4', await getGauntletSeasonLeaderboard(4));
   });
 
-  await test('getGauntletSeasonLeaderboard(1) — non-gauntlet season has no playoff matches', async () => {
-    assert.deepEqual(await getGauntletSeasonLeaderboard(1), []);
+  await test('getGauntletSeasonLeaderboard(3) — a season with no gauntlet has no playoff matches', async () => {
+    assert.deepEqual(await getGauntletSeasonLeaderboard(3), []);
   });
 
   await test('getGauntletPodForMatch(200) — pod 1000 has no match2_id yet, so it\'s not fully materialized', async () => {
@@ -88,7 +88,7 @@ async function main() {
     assert.equal(await getGauntletPodForMatch(200), null);
   });
 
-  await test('getGauntletPodForMatch(100) — non-gauntlet match has no pod', async () => {
+  await test('getGauntletPodForMatch(100) — regular match has no pod', async () => {
     assert.equal(await getGauntletPodForMatch(100), null);
   });
 
@@ -107,16 +107,16 @@ async function main() {
     __setTestAdminClient(createFakeSupabaseClient(buildFakeDb())); // restore the module-shared fixture for later tests
   });
 
-  await test('getGauntletBracketShape(2) — one materialized, played, final pod, snapshot', async () => {
-    const shape = await getGauntletBracketShape(2);
+  await test('getGauntletBracketShape(1) — one materialized, played, final pod, snapshot', async () => {
+    const shape = await getGauntletBracketShape(1);
     assert.equal(shape.length, 1);
     assert.equal(shape[0].played, true);
     assert.equal(shape[0].materialized, true);
-    matchesSnapshot('getGauntletBracketShape-2', shape);
+    matchesSnapshot('getGauntletBracketShape-1', shape);
   });
 
-  await test('getGauntletBracketShape(1) — regular season has no pods', async () => {
-    assert.deepEqual(await getGauntletBracketShape(1), []);
+  await test('getGauntletBracketShape(3) — a season with no gauntlet has no pods', async () => {
+    assert.deepEqual(await getGauntletBracketShape(3), []);
   });
 
   await test('getGauntletBracketShape() orders a pod\'s slots by seed rank, not raw slot_index', async () => {
@@ -147,16 +147,16 @@ async function main() {
     __setTestAdminClient(createFakeSupabaseClient(buildFakeDb())); // restore the module-shared fixture for later tests
   });
 
-  await test('getGauntletRounds(2) — one round, one match, snapshot', async () => {
-    const rounds = await getGauntletRounds(2);
+  await test('getGauntletRounds(1) — one round, one match, snapshot', async () => {
+    const rounds = await getGauntletRounds(1);
     assert.equal(rounds.length, 1);
-    matchesSnapshot('getGauntletRounds-2', rounds);
+    matchesSnapshot('getGauntletRounds-1', rounds);
   });
 
   await test('deriveGauntletSeasonLeaderboard() — same result as getGauntletSeasonLeaderboard() from already-fetched rounds', async () => {
-    const [rounds, playersById] = await Promise.all([getGauntletRounds(2), getPlayersById()]);
-    const derived = deriveGauntletSeasonLeaderboard(rounds, 2, playersById);
-    assert.deepEqual(derived, await getGauntletSeasonLeaderboard(2));
+    const [rounds, playersById] = await Promise.all([getGauntletRounds(1), getPlayersById()]);
+    const derived = deriveGauntletSeasonLeaderboard(rounds, 1, playersById);
+    assert.deepEqual(derived, await getGauntletSeasonLeaderboard(1));
   });
 
   await test('deriveGauntletSeasonLeaderboard() — excludes a stat row with an unresolved player_id, same as getGauntletSeasonLeaderboard()', async () => {
@@ -170,10 +170,10 @@ async function main() {
     ];
     __setTestAdminClient(createFakeSupabaseClient(db));
 
-    const [rounds, playersById] = await Promise.all([getGauntletRounds(2), getPlayersById()]);
-    const derived = deriveGauntletSeasonLeaderboard(rounds, 2, playersById);
+    const [rounds, playersById] = await Promise.all([getGauntletRounds(1), getPlayersById()]);
+    const derived = deriveGauntletSeasonLeaderboard(rounds, 1, playersById);
     assert.ok(!derived.some((r) => r.player_id === 999));
-    assert.deepEqual(derived, await getGauntletSeasonLeaderboard(2));
+    assert.deepEqual(derived, await getGauntletSeasonLeaderboard(1));
 
     __setTestAdminClient(createFakeSupabaseClient(buildFakeDb())); // restore the module-shared fixture for later tests
   });

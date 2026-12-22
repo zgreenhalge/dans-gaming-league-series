@@ -1,5 +1,5 @@
 import { getAdminClient } from '../supabase-admin';
-import type { SabFieldsWithDerived, PlayerMatchSabremetrics, Faction } from '../types';
+import type { SabFieldsWithDerived, PlayerMatchSabremetrics, Faction, PhaseName } from '../types';
 import { addNumericFields } from '../util';
 import { getPlayersById } from './player';
 import { resolveAllMatches, resolveMatchSeasons, matchIdsForSeasons, fetchAllPages, asPage, batchedIn } from './_shared';
@@ -37,7 +37,7 @@ export interface SabremetricMatchRow {
  *  from `match_rounds` via `deriveRoundsBySide()` — but are never a stored column, so
  *  there's nothing to overwrite; they are the ADR- and round-win-rate-by-side
  *  denominators behind Advanced Stats' Sides sub-tab. */
-export const getAllSabremetrics = persistentQuery('getAllSabremetrics', async (seasonId?: number): Promise<SabremetricMatchRow[]> => {
+export const getAllSabremetrics = persistentQuery('getAllSabremetrics', async (seasonId?: number, phase?: PhaseName): Promise<SabremetricMatchRow[]> => {
   // pmsRows shared as one promise (not fetched again per consumer) so deriveAccuracyTotals()'s and
   // getAllKillCreditFlags()'s own internal `player_match_stats` reads don't duplicate the fetch
   // below already needs — `cache()` can't collapse this into those functions' own
@@ -97,6 +97,7 @@ export const getAllSabremetrics = persistentQuery('getAllSabremetrics', async (s
     const sid = matchSeason.get(pms.match_id);
     if (sid == null) continue;
     if (seasonId != null && sid !== seasonId) continue;
+    if (phase !== undefined && playoffMatchIds.has(pms.match_id) !== (phase === 'playoffs')) continue;
     const player = playersById.get(pms.player_id);
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
     const { player_match_stats_id: _, ...rest } = raw;
@@ -125,8 +126,8 @@ export const getAllSabremetrics = persistentQuery('getAllSabremetrics', async (s
  *  non-empty. `matchIdsForSeasons()` reuses `resolveMatchSeasons()`'s already-cached map
  *  (`_shared.ts`) rather than a season-scoped query of its own — every caller of this function also
  *  calls `getSeasonEhogRatings()` in the same render pass, which already fetches it. */
-export const hasSeasonSabremetrics = persistentQuery('hasSeasonSabremetrics', async (seasonId: number): Promise<boolean> => {
-  const matchIds = await matchIdsForSeasons([seasonId]);
+export const hasSeasonSabremetrics = persistentQuery('hasSeasonSabremetrics', async (seasonId: number, phase?: PhaseName): Promise<boolean> => {
+  const matchIds = await matchIdsForSeasons([seasonId], phase);
   if (matchIds.length === 0) return false;
 
   // A single embedded-join query (`.select('player_match_stats_id, player_match_stats!inner(match_id)')`
@@ -180,10 +181,10 @@ function sumSabFields(a: SabFieldsWithDerived, b: SabFieldsWithDerived): SabFiel
 }
 
 /**
- * Per-season sabremetric totals — one row per (player, season), with `sab` fields and
+ * Per-season sabremetric totals — one row per (player, season, phase), with `sab` fields and
  * `rounds_played` summed across all of that player's matches in the season. Same shape as
- * `SabremetricMatchRow` (`match_id` is set to `season_id`, since there's exactly one row per
- * player per season and no real match_id exists at this grain) so it's a drop-in replacement
+ * `SabremetricMatchRow` (no real match_id exists at this grain, so `match_id` is a stand-in
+ * unique per season and phase: the season id, negated for the gauntlet) so it's a drop-in replacement
  * anywhere a caller only needs per-player totals — the Plus-stat league baseline or a
  * season-filtered leaderboard — rather than true per-match rows. `SabremetricsLeaderboardView`
  * (the only consumer) never reads `match_id` for anything but a distinct-match count that isn't
@@ -196,10 +197,10 @@ export const getSabremetricSeasonTotals = persistentQuery('getSabremetricSeasonT
   const perMatch = await getAllSabremetrics(seasonId);
   const byPlayerSeason = new Map<string, SabremetricMatchRow>();
   for (const row of perMatch) {
-    const key = `${row.player_id}:${row.season_id}`;
+    const key = `${row.player_id}:${row.season_id}:${row.is_gauntlet}`;
     const existing = byPlayerSeason.get(key);
     if (!existing) {
-      byPlayerSeason.set(key, { ...row, match_id: row.season_id, sab: { ...row.sab } });
+      byPlayerSeason.set(key, { ...row, match_id: row.is_gauntlet ? -row.season_id : row.season_id, sab: { ...row.sab } });
       continue;
     }
     existing.rounds_played += row.rounds_played;

@@ -150,7 +150,7 @@ export default function PlayerView({
     return { regularSeasons: reg, gauntletSeasons: gnt };
   }, [history]);
 
-  const { includeRegular, includeGauntlet, includesKind, inSelection, regularToGauntlet, selectedSeason, selectedSeasonNumber, toggleRegular, toggleGauntlet, setSelectedSeason } = useSeasonFilter({ regularSeasons, gauntletSeasons });
+  const { includeRegular, includeGauntlet, includesKind, inSelection, selectedSeason, selectedSeasonNumber, toggleRegular, toggleGauntlet, setSelectedSeason } = useSeasonFilter({ regularSeasons, gauntletSeasons });
 
   const [rawTab, setTab] = useTabState(PLAYER_TABS, 'stats');
   const [rawMatchesSubTab, setMatchesSubTab] = useTabState(MATCHES_SUB_TABS, 'history', 'msub');
@@ -181,7 +181,7 @@ export default function PlayerView({
   const seasonHistoryRows = useMemo(
     () =>
       activeSeasons.map((s): LeaderboardRowWithId => {
-        const inSeason = seasonSelectionPredicate(s.id, regularToGauntlet, includeRegular, includeGauntlet);
+        const inSeason = seasonSelectionPredicate(s.id, includeRegular, includeGauntlet);
         const a = aggregatePlayerStats(history.filter((r) => inSeason(r.season_id, r.is_gauntlet)));
         return {
           season_id: s.id,
@@ -206,7 +206,7 @@ export default function PlayerView({
           deaths_in_losses: a.deaths_in_losses,
         };
       }),
-    [activeSeasons, history, regularToGauntlet, includeRegular, includeGauntlet],
+    [activeSeasons, history, includeRegular, includeGauntlet],
   );
 
   const filtered = useMemo(() => history.filter(inSeasonSelection), [history, inSeasonSelection]);

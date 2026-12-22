@@ -10,8 +10,8 @@ import { internalError } from '@/lib/route-errors';
  * Deletes an UPCOMING regular season outright (`deleteUpcomingSeason()`: its schedule draft, roster and
  * the season, in one transaction). UPCOMING is the one stage a season has no schedule or results yet —
  * nothing in this app ever writes `weeks` rows for a season before it goes live, so there's nothing to
- * lose. Refuses anything else: gauntlet seasons are never UPCOMING (born ACTIVE) and have their own
- * reset route (`DELETE /api/seasons/[id]/gauntlet`); ACTIVE/ARCHIVED seasons always carry real history,
+ * lose. Refuses anything else: a season with a gauntlet has it cleared
+ * through its own route (`DELETE /api/seasons/[id]/gauntlet`); ACTIVE/ARCHIVED seasons always carry real history,
  * with no force override here; a season with `weeks` already has a schedule. Admin only.
  */
 export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {

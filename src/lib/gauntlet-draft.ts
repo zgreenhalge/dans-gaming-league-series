@@ -199,7 +199,7 @@ export function isBracketSeeded(pods: BracketPod[]): boolean {
  * slot names the seed, and a pod-sourced slot names the pod it comes from plus, for a pod that sends
  * more than one survivor onward, which of those survivors ("First"/"Second"/...) this slot expects.
  * `ordinal` is this slot's 0-based position among every slot fed by the same source pod, from
- * `computeAdvanceOrdinals()`. `seedNames` (seed number → player name, from the paired regular
+ * `computeAdvanceOrdinals()`. `seedNames` (seed number → player name, from the regular
  * season's *current* standings) fills in who that seed would be today — only ever shown before the
  * bracket is actually seeded, since a seeded slot already has its own `player_name` and never reaches
  * this function. Shared by `GauntletBracketDiagram` (the Groups tab) and `GauntletRoundsList` (the

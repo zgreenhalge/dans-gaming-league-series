@@ -13,6 +13,7 @@ import { clientFailingOn, createFakeSupabaseClient, type FakeDb } from '@/lib/te
 import { jsonRequest, sessionFor } from '@/lib/test-support/nextRequest';
 import { test, report } from '@/lib/test-support/miniTest';
 import { POST } from './route';
+import { seasonTables } from '@/lib/test-support/seasonRows';
 
 // Steam is not reached: a new map's preview image lookup finds nothing.
 vi.mock('@/lib/workshop', async (importOriginal) => ({
@@ -27,7 +28,7 @@ const NEW_SEASON_NAME = 'Season 2 Regular Season';
 function installFixture(failOn?: { table: string; method: 'insert' | 'upsert' }): FakeDb {
   const db: FakeDb = {
     players: [{ id: ADMIN_ID, is_admin: true }],
-    seasons: [{ id: 1, name: 'Season 1 Regular Season', status: 'ARCHIVED', is_gauntlet: false }],
+    ...seasonTables({ id: 1, name: 'Season 1 Regular Season', regular: { status: 'ARCHIVED' } }),
     maps: [],
   };
   const client = createFakeSupabaseClient(db);

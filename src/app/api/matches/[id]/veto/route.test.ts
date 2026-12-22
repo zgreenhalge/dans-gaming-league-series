@@ -16,6 +16,7 @@ import { clientFailingOn, createFakeSupabaseClient, type FakeDb } from '@/lib/te
 import { jsonRequest, sessionFor } from '@/lib/test-support/nextRequest';
 import { test, report } from '@/lib/test-support/miniTest';
 import { PATCH } from './route';
+import { seasonTables } from '@/lib/test-support/seasonRows';
 
 const ADMIN_ID = 1;
 const OUT_OF_MATCH_ID = 9;
@@ -53,13 +54,10 @@ function makeDb(): FakeDb {
     ],
     // The gauntlet season's own map_pool is always null (never written at creation) — its bans come
     // from the paired regular season's pool, so only "Season 60" carries one here.
-    seasons: [
-      { id: 1, name: 'Season 60 Gauntlet', is_gauntlet: true, veto_format: 'gauntlet', map_pool: null, status: 'ACTIVE' },
-      { id: 2, name: 'Season 60', is_gauntlet: false, veto_format: 'regular', map_pool: MAP_POOL, status: 'ACTIVE' },
-    ],
+    ...seasonTables({ id: 2, name: 'Season 60', map_pool: MAP_POOL, regular: { veto_format: 'regular', status: 'ACTIVE' }, playoffs: { veto_format: 'gauntlet', status: 'ACTIVE' } }),
     weeks: [
-      { id: 1, season_id: 1, week_number: 1 },
-      { id: 2, season_id: 2, week_number: 1 },
+      { id: 1, season_id: 2, phase: 'playoffs', week_number: 1 },
+      { id: 2, season_id: 2, phase: 'regular', week_number: 1 },
     ],
     matches: [
       { id: GAUNTLET_MATCH_ID, week_id: 1, match_number: 1, final_score: null, scheduled_at: '2026-01-01T00:00:00.000Z', shirts_ban: null, shirts_ban2: null, skins_ban1: null, skins_ban2: null, shirts_pick: null, skins_starting_side: null },

@@ -7,11 +7,11 @@
 // `/scheduled` calendar-current week, since out-of-order match entry can put those on a different
 // week than the one that still needs threads. A gauntlet's pods don't share that single-target
 // shape — a bracket's parallel groups within the same round can finalize at different times — so for
-// a gauntlet season (`periodLabel="Round"`), "Publish Ready Pods" instead sweeps every round for
+// a gauntlet (`periodLabel="Round"`), "Publish Ready Pods" instead sweeps every round for
 // every fully-materialized pod with no thread yet and publishes all of them at once
 // (`publishPodThreads()`'s `round: 'next'`), which is why its result list has no single period number
-// header. The number field, for either season type, covers publishing an arbitrary past/future
-// period by hand. A regular season publishes one thread per match; a gauntlet season publishes one
+// header. The number field, for either phase, covers publishing an arbitrary past/future
+// period by hand. A regular season publishes one thread per match; a gauntlet publishes one
 // per pod, covering both its games. Results render immediately — a channel permission overwrite is
 // the likeliest first-attempt failure and needs to be visible right here, not only in the Activity
 // feed on a later page load. Closing a thread once its match(es) are played happens separately, from
@@ -50,7 +50,7 @@ export function DiscordThreadPublisher({ seasonId, periodLabel = 'Week' }: { sea
       const res = await fetch(`/api/seasons/${seasonId}/discord-threads`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ week }),
+        body: JSON.stringify({ week, phase: periodLabel === 'Round' ? 'playoffs' : 'regular' }),
       });
       if (!res.ok) {
         setError(await routeError(res, 'Could not publish threads'));

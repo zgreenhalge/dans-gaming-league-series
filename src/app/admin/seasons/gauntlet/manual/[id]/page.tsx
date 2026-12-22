@@ -1,7 +1,7 @@
 import { notFound } from 'next/navigation';
 import { TopbarShell } from '@/components/TopbarShell';
 import { GauntletPodEditor } from '@/components/GauntletPodEditor';
-import { getSeason, getSeasonLeaderboard, getLinkedGauntlet, getGauntletBracketShape } from '@/lib/queries';
+import { getSeason, getSeasonLeaderboard, getGauntletBracketShape } from '@/lib/queries';
 import { parseRouteId } from '@/lib/util';
 import { buildPlayoffsBracket, defaultPlayoffsSettings } from '@/lib/playoffs-format';
 import { fromPersistedShape, fromGeneratedPlan, emptyDraftPod, isBracketSeeded, type DraftPod } from '@/lib/gauntlet-draft';
@@ -15,19 +15,15 @@ export const metadata = {
 // itself.
 export default async function ManualGauntletPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const regularSeasonId = parseRouteId(id);
-  if (regularSeasonId === null) notFound();
+  const seasonId = parseRouteId(id);
+  if (seasonId === null) notFound();
 
-  // getSeasonLeaderboard() depends only on regularSeasonId, not on getSeason()'s result, so it
-  // runs alongside it instead of waiting for it. getLinkedGauntlet() genuinely needs
-  // regularSeason.name, so it still has to wait.
-  const [regularSeason, leaderboard] = await Promise.all([
-    getSeason(regularSeasonId),
-    getSeasonLeaderboard(regularSeasonId),
+  const [season, leaderboard] = await Promise.all([
+    getSeason(seasonId),
+    getSeasonLeaderboard(seasonId),
   ]);
-  if (!regularSeason || regularSeason.is_gauntlet) notFound();
+  if (!season) notFound();
 
-  const gauntletSeason = await getLinkedGauntlet(regularSeason.name);
   const players = leaderboard.map((r) => ({ id: r.player_id, name: r.player_name }));
 
   // Loading the initial draft: an already-persisted shape (generated or locked in here) always wins;
@@ -36,8 +32,8 @@ export default async function ManualGauntletPage({ params }: { params: Promise<{
   // repair mode.
   let initialDraft: DraftPod[];
   let seeded = false;
-  if (gauntletSeason) {
-    const shape = await getGauntletBracketShape(gauntletSeason.id);
+  if (season.playoffs) {
+    const shape = await getGauntletBracketShape(seasonId);
     initialDraft = fromPersistedShape(shape);
     seeded = isBracketSeeded(shape);
   } else {
@@ -61,12 +57,12 @@ export default async function ManualGauntletPage({ params }: { params: Promise<{
           <div className="font-mono text-[12px] text-[var(--color-text-secondary)] mt-2">
             {seeded ? (
               <>
-                {regularSeason.name} — this bracket is seeded. Pods with matches are locked; a repair
+                {season.name} — this bracket is seeded. Pods with matches are locked; a repair
                 changes the rest in place, and needs a confirmation.
               </>
             ) : (
               <>
-                {regularSeason.name} — design every round, then lock the whole bracket in at once. The
+                {season.name} — design every round, then lock the whole bracket in at once. The
                 top seeds you place qualify, and the bracket is seeded from the final standings when the
                 regular season ends. Nothing is saved until you review and lock it in.
               </>
@@ -78,7 +74,7 @@ export default async function ManualGauntletPage({ params }: { params: Promise<{
           // changes underneath it — e.g. right after this same editor's own save, via
           // `router.refresh()`. A plain prop change wouldn't reset `useState(initialPods)`.
           key={initialDraft.map((p) => p.key).join(',')}
-          regularSeasonId={regularSeasonId}
+          seasonId={seasonId}
           players={players}
           initialPods={initialDraft}
           mode={seeded ? 'repair' : 'lock-in'}

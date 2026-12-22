@@ -19,6 +19,7 @@ import { createFakeSupabaseClient, type FakeDb, type Row } from '@/lib/test-supp
 import { jsonRequest, MALFORMED_ROUTE_IDS, sessionFor } from '@/lib/test-support/nextRequest';
 import { test, report } from '@/lib/test-support/miniTest';
 import { POST, DELETE } from './route';
+import { seasonTables } from '@/lib/test-support/seasonRows';
 
 const ADMIN_ID = 1;
 const PLAYER_ID = 2;
@@ -33,10 +34,10 @@ function makeDb(): FakeDb {
       { id: PLAYER_ID, is_admin: false },
       { id: OTHER_PLAYER_ID, is_admin: false },
     ],
-    seasons: [
-      { id: UPCOMING_SEASON_ID, status: 'UPCOMING' },
-      { id: ACTIVE_SEASON_ID, status: 'ACTIVE' },
-    ],
+    ...seasonTables(
+      { id: UPCOMING_SEASON_ID, name: 'Season 1', regular: { status: 'UPCOMING' } },
+      { id: ACTIVE_SEASON_ID, name: 'Season 2', regular: { status: 'ACTIVE' } },
+    ),
     season_players: [{ season_id: UPCOMING_SEASON_ID, player_id: PLAYER_ID }],
   };
 }

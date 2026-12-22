@@ -35,14 +35,11 @@ function sides(firstId: number, match_id: number, shirts: [number, number], skin
 
 __setTestAdminClient(
   createFakeSupabaseClient({
-    seasons: [
-      { id: 1, name: 'Season 1', status: 'ARCHIVED', is_gauntlet: false },
-      { id: 2, name: 'Season 1 Gauntlet', status: 'ARCHIVED', is_gauntlet: true },
-    ],
+    ...seasonTables({ id: 1, name: 'Season 1', regular: { status: 'ARCHIVED' }, playoffs: { status: 'ARCHIVED' } }),
     weeks: [
-      { id: 10, season_id: 1, week_number: 1 },
-      { id: 11, season_id: 1, week_number: 2 },
-      { id: 20, season_id: 2, week_number: 1 },
+      { id: 10, season_id: 1, phase: 'regular', week_number: 1 },
+      { id: 11, season_id: 1, phase: 'regular', week_number: 2 },
+      { id: 20, season_id: 1, phase: 'playoffs', week_number: 1 },
     ],
     matches: [
       { id: 1, week_id: 10, match_number: 1, final_score: '13-9', is_playoff_game: false },
@@ -69,6 +66,7 @@ __setTestAdminClient(
 );
 
 import { getLedgerSeed } from './queries';
+import { seasonTables } from './test-support/seasonRows';
 
 /** The worst career Shirts/Skins imbalance once `games` are added to `career`. */
 function worstCareerImbalance(games: MatchPlan[], career: Map<number, number>): number {

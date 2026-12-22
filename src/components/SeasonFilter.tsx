@@ -1,7 +1,8 @@
 'use client';
 
 import { useCallback, useMemo } from 'react';
-import { buildRegularToGauntletMap, dedupeVisibleSeasons, extractSeasonNumber, includesSeasonKind, seasonSelectionPredicate, seasonTitle, seasonsInScope } from '@/lib/util';
+import { dedupeVisibleSeasons, extractSeasonNumber, includesSeasonKind, seasonSelectionPredicate, seasonTitle, seasonsInScope } from '@/lib/util';
+import { SEASON_ID_ALIASES } from '@/lib/season-id-aliases';
 import { useUrlState } from './useUrlState';
 
 // ─── Checkbox ────────────────────────────────────────────────────────────────
@@ -58,19 +59,23 @@ export function Checkbox({
 
 const NO_SEASONS: { id: number; name: string }[] = [];
 
+/** The season a `season` URL value names: an aliased id (`SEASON_ID_ALIASES`) reads as its season
+ *  unless one of `seasons` has that id itself. */
+function resolveSeasonId(id: number, seasons: { id: number }[]): number {
+  return seasons.some((s) => s.id === id) ? id : (SEASON_ID_ALIASES[id] ?? id);
+}
+
 export interface SeasonFilterState {
   includeRegular: boolean;
   includeGauntlet: boolean;
   /** `includesSeasonKind()` bound to this filter's include flags. */
   includesKind: (isGauntlet: boolean) => boolean;
   /** `seasonSelectionPredicate()` bound to this filter: whether a row of `seasonId` is in the
-   *  current selection (the selected season or its pair) and include flags. */
+   *  current selection and include flags. */
   inSelection: (seasonId: number, isGauntlet: boolean) => boolean;
-  /** Regular season id → its paired gauntlet's id, from the seasons passed in. */
-  regularToGauntlet: Map<number, number>;
   selectedSeason: number | 'all';
-  /** The selected season's number (`extractSeasonNumber()`), shared by both halves of its pair;
-   *  `null` for `'all'` or a season without one — for data keyed by number rather than id. */
+  /** The selected season's number (`extractSeasonNumber()`); `null` for `'all'` or a season without
+   *  one — for data keyed by number rather than id. */
   selectedSeasonNumber: number | null;
   toggleRegular: () => void;
   toggleGauntlet: () => void;
@@ -83,10 +88,9 @@ export interface SeasonFilterState {
  * (`CareerStatsView`, `PlayerView`, `MapDetailView`, `MapIndexView`), so `reg`/`gnt` are URL-backed
  * for all of them through this one hook rather than a separate migration per view.
  *
- * `regularSeasons`/`gauntletSeasons` — a caller's full season lists (unfiltered by `reg`/`gnt`),
- * memoized by the caller. The hook pairs each regular season with its gauntlet from them
- * (`regularToGauntlet`, `inSelection`). When given, `selectedSeason` also clamps to `'all'` on
- * every read whenever the raw URL value doesn't name an id currently `seasonsInScope()` of this hook's own `includeRegular`/`includeGauntlet`
+ * `regularSeasons`/`gauntletSeasons` — a caller's lists of the seasons with regular-season and with
+ * gauntlet data (unfiltered by `reg`/`gnt`), memoized by the caller. A season with both is in each
+ * under the same id. When given, `selectedSeason` also clamps to `'all'` on every read whenever the raw URL value doesn't name an id currently `seasonsInScope()` of this hook's own `includeRegular`/`includeGauntlet`
  * flags — a pure derive-at-read fallback, the same shape as `resolveTab()` (`useTabState.ts`).
  * Toggling `reg`/`gnt` needs no special-casing of `season`: the very next render's include-flags
  * already reflect the toggle, so a selection that's no longer in scope self-corrects with no effect
@@ -104,14 +108,15 @@ export function useSeasonFilter(options?: {
 
   const includeRegular = regRaw !== '0';
   const includeGauntlet = gntRaw !== '0';
-  const rawSelectedSeason: number | 'all' = seasonRaw === 'all' ? 'all' : Number(seasonRaw);
+  const regularSeasons = options?.regularSeasons ?? NO_SEASONS;
+  const gauntletSeasons = options?.gauntletSeasons ?? NO_SEASONS;
+  const rawSelectedSeason: number | 'all' =
+    seasonRaw === 'all' ? 'all' : resolveSeasonId(Number(seasonRaw), [...regularSeasons, ...gauntletSeasons]);
   const includesKind = useCallback(
     (isGauntlet: boolean) => includesSeasonKind(isGauntlet, includeRegular, includeGauntlet),
     [includeRegular, includeGauntlet],
   );
 
-  const regularSeasons = options?.regularSeasons ?? NO_SEASONS;
-  const gauntletSeasons = options?.gauntletSeasons ?? NO_SEASONS;
   const hasValidityInput = options?.regularSeasons !== undefined || options?.gauntletSeasons !== undefined;
   const inScope = seasonsInScope(regularSeasons, gauntletSeasons, includeRegular, includeGauntlet);
   const selectedSeason: number | 'all' =
@@ -119,13 +124,9 @@ export function useSeasonFilter(options?: {
       ? 'all'
       : rawSelectedSeason;
 
-  const regularToGauntlet = useMemo(
-    () => buildRegularToGauntletMap(regularSeasons, gauntletSeasons),
-    [regularSeasons, gauntletSeasons],
-  );
   const inSelection = useMemo(
-    () => seasonSelectionPredicate(selectedSeason, regularToGauntlet, includeRegular, includeGauntlet),
-    [selectedSeason, regularToGauntlet, includeRegular, includeGauntlet],
+    () => seasonSelectionPredicate(selectedSeason, includeRegular, includeGauntlet),
+    [selectedSeason, includeRegular, includeGauntlet],
   );
   const selectedSeasonNumber = useMemo(() => {
     if (selectedSeason === 'all') return null;
@@ -147,7 +148,7 @@ export function useSeasonFilter(options?: {
     setSeasonRaw(s === 'all' ? 'all' : String(s));
   }
 
-  return { includeRegular, includeGauntlet, includesKind, inSelection, regularToGauntlet, selectedSeason, selectedSeasonNumber, toggleRegular, toggleGauntlet, setSelectedSeason };
+  return { includeRegular, includeGauntlet, includesKind, inSelection, selectedSeason, selectedSeasonNumber, toggleRegular, toggleGauntlet, setSelectedSeason };
 }
 
 // ─── Component ────────────────────────────────────────────────────────────────
@@ -175,7 +176,7 @@ export function SeasonFilter({
     [seasons, includeRegular, includeGauntlet],
   );
 
-  // Deduplicate by season title so regular+gauntlet pairs appear as one entry
+  // Deduplicate by season title: a season's two phases appear as one entry
   const uniqueSeasons = useMemo(() => {
     if (!visibleSeasons) return undefined;
     const seen = new Set<string>();

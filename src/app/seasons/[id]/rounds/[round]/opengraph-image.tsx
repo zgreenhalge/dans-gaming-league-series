@@ -18,7 +18,7 @@ export default async function Image({ params }: { params: Promise<{ id: string; 
   return renderStageOg(
     found
       ? {
-          title: roundTitle(found.scope.hub.name, found.view.roundNumber),
+          title: roundTitle(found.season.name, found.view.roundNumber),
           status: found.view.status,
           matches: found.view.groups.flatMap((g) => g.matches),
           standings: [],

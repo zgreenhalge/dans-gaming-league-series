@@ -1,6 +1,6 @@
 /**
  * A test-local fake for the `replace_gauntlet_shape` Postgres RPC
- * (supabase/migrations/20261224120000_replace_gauntlet_shape.sql) — see fakeSupabase.ts's header
+ * (supabase/migrations/20261225120000_add_season_phases.sql) — see fakeSupabase.ts's header
  * on why `.rpc()` needs a per-name fake. Shared by every test that builds or replaces a gauntlet's
  * bracket shape (`tryBuildGauntletShape()`, `tryReplaceGauntletSettings()`, `lockInCustomBracket()` in
  * `gauntlet-engine.ts`).
@@ -8,6 +8,7 @@
  */
 
 import type { FakeDb, RpcHandler, Row } from './fakeSupabase';
+import { findPhase } from './seasonRows';
 
 type RpcPod = {
   key: string;
@@ -18,14 +19,15 @@ type RpcPod = {
   slots: { slot_index: number; source_kind: 'seed' | 'pod'; source_seed: number | null; source_key: string | null }[];
 };
 
-/** Mirrors the real function: refuses a non-gauntlet season (`'not-gauntlet'`) or a seeded bracket
- *  (`'seeded'`), otherwise replaces the season's pods and slots and its phase — or, for null pods, its
- *  phase alone. Storing the phase sets `format_settings`, and `veto_format` to the phase's `veto`. */
+/** Mirrors the real function: refuses a season with no playoffs phase (`'no-playoffs'`) or a seeded
+ *  bracket (`'seeded'`), otherwise replaces the season's pods and slots and its playoffs settings — or,
+ *  for null pods, the settings alone. Storing them sets `format_settings`, and `veto_format` to the
+ *  settings' `veto`. */
 export function makeReplaceGauntletShapeRpc(): RpcHandler {
   return (args, db: FakeDb) => {
     const seasonId = args.p_season_id as number;
-    const season = (db.seasons ?? []).find((s) => s.id === seasonId && s.is_gauntlet);
-    if (!season) return 'not-gauntlet';
+    const playoffs = findPhase(db, seasonId, 'playoffs');
+    if (!playoffs) return 'no-playoffs';
 
     const pods = (db.gauntlet_pods ??= []);
     const slots = (db.gauntlet_pod_slots ??= []);
@@ -36,8 +38,8 @@ export function makeReplaceGauntletShapeRpc(): RpcHandler {
     if (seeded) return 'seeded';
     const veto = (args.p_phase as { settings?: { veto?: string } } | null)?.settings?.veto;
     const storePhase = () => {
-      season.format_settings = args.p_phase;
-      if (veto != null) season.veto_format = veto;
+      playoffs.format_settings = args.p_phase;
+      if (veto != null) playoffs.veto_format = veto;
     };
     if (args.p_pods == null) {
       storePhase();

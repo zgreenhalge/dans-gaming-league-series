@@ -230,22 +230,22 @@ async function main() {
     matchesSnapshot('getAllSabremetrics-all', rows);
   });
 
-  await test('getAllSabremetrics(1) — scoped to season 1, only match 100\'s 4 rows', async () => {
-    const rows = await getAllSabremetrics(1);
+  await test('getAllSabremetrics(1) — scoped to season 1\'s regular phase, only match 100\'s 4 rows', async () => {
+    const rows = await getAllSabremetrics(1, 'regular');
     assert.equal(rows.length, 4);
     matchesSnapshot('getAllSabremetrics-season1', rows);
   });
 
   await test('hasSeasonSabremetrics() — true for a season with a played, parsed match', async () => {
-    assert.equal(await hasSeasonSabremetrics(1), true);
+    assert.equal(await hasSeasonSabremetrics(1, 'regular'), true);
   });
 
   await test('hasSeasonSabremetrics() — false for a season with only an unplayed match (season 3, match 400)', async () => {
-    assert.equal(await hasSeasonSabremetrics(3), false);
+    assert.equal(await hasSeasonSabremetrics(3, 'regular'), false);
   });
 
   await test('hasSeasonSabremetrics() — false for a season with no matches at all', async () => {
-    assert.equal(await hasSeasonSabremetrics(999), false);
+    assert.equal(await hasSeasonSabremetrics(999, 'regular'), false);
   });
 
   await test('getSabremetricSeasonTotals() — one row per (player, season), snapshot', async () => {

@@ -11,7 +11,7 @@ import { SeasonManager, type SeasonSummary } from './SeasonManager';
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 
-const seasons: SeasonSummary[] = [{ id: 5, name: 'Season 5', status: 'UPCOMING', isGauntlet: false, gauntletStatus: null }];
+const seasons: SeasonSummary[] = [{ id: 5, name: 'Season 5', status: 'UPCOMING', gauntletStatus: null }];
 
 describe('SeasonManager', () => {
   test('a failed season ops-errors read shows an inline error and still renders the seasons', () => {

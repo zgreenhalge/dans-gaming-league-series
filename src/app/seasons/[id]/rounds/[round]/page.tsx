@@ -1,5 +1,5 @@
 import { cache } from 'react';
-import { notFound, redirect } from 'next/navigation';
+import { notFound, permanentRedirect } from 'next/navigation';
 import { getServerSession } from 'next-auth';
 import type { Metadata } from 'next';
 import { TopbarShell } from '@/components/TopbarShell';
@@ -13,36 +13,40 @@ import { authOptions } from '@/lib/authOptions';
 import { buildCrumbs, regularSeasonLink, roundHref, stageHeading } from '@/lib/crumbs';
 import { describeMatchups, roundTitle } from '@/lib/seo/stage-meta';
 import { parseRouteId } from '@/lib/util';
+import { SEASON_ID_ALIASES } from '@/lib/season-id-aliases';
 
 type Params = { id: string; round: string };
 
 /** Resolves the URL to its gauntlet round. A round is identified by its number within the gauntlet,
- *  so it has a page as soon as the bracket does — scheduled or not. A gauntlet's or an unrelated
- *  season's id in the path redirects to the round's real hub. */
+ *  so it has a page as soon as the bracket does — scheduled or not. An aliased season id in the path
+ *  redirects to the round's page under the season it names. */
 const loadRound = cache(async (idParam: string, roundParam: string) => {
   const seasonId = parseRouteId(idParam);
   const roundNumber = parseRouteId(roundParam);
   if (seasonId === null || roundNumber === null) notFound();
   const found = await resolveRoundPage(seasonId, roundNumber);
-  if (!found) notFound();
-  if (found.scope.hub.id !== seasonId) redirect(roundHref(found.scope.hub.id, roundNumber));
+  if (!found) {
+    const alias = SEASON_ID_ALIASES[seasonId];
+    if (alias !== undefined) permanentRedirect(roundHref(alias, roundNumber));
+    notFound();
+  }
   const [seedNames, matchesFilter] = await Promise.all([
-    found.view.groups.some((g) => g.matches.length === 0) ? getSeedNames(found.scope.hub.id) : undefined,
-    getSeasonMatchesRealtimeFilter(found.scope.gauntlet ? [found.scope.gauntlet.id] : []),
+    found.view.groups.some((g) => g.matches.length === 0) ? getSeedNames(found.season.id) : undefined,
+    getSeasonMatchesRealtimeFilter([found.season.id]),
   ]);
-  return { hub: found.scope.hub, data: found.data, view: found.view, seedNames, matchesFilter, gauntletId: found.scope.gauntlet?.id ?? null };
+  return { season: found.season, data: found.data, view: found.view, seedNames, matchesFilter };
 });
 
 export async function generateMetadata({ params }: { params: Promise<Params> }): Promise<Metadata> {
   const { id, round } = await params;
-  const { hub, view } = await loadRound(id, round);
-  const title = roundTitle(hub.name, view.roundNumber);
+  const { season, view } = await loadRound(id, round);
+  const title = roundTitle(season.name, view.roundNumber);
   const matchups = describeMatchups(view.groups.flatMap((g) => g.matches));
   const description = matchups ? `${title} — ${matchups}` : `${title} — groups and results in DGLS.`;
   return {
     title,
     description,
-    alternates: { canonical: roundHref(hub.id, view.roundNumber) },
+    alternates: { canonical: roundHref(season.id, view.roundNumber) },
     openGraph: { title: `DGLS · ${title}`, description },
     twitter: { card: 'summary_large_image', title: `DGLS · ${title}`, description },
   };
@@ -50,10 +54,10 @@ export async function generateMetadata({ params }: { params: Promise<Params> }):
 
 export default async function RoundPage({ params }: { params: Promise<Params> }) {
   const { id, round } = await params;
-  const [{ hub, data, view, seedNames, matchesFilter, gauntletId }, session] = await Promise.all([loadRound(id, round), getServerSession(authOptions)]);
+  const [{ season, data, view, seedNames, matchesFilter }, session] = await Promise.all([loadRound(id, round), getServerSession(authOptions)]);
   const currentPlayerId = session?.user?.playerId ?? null;
 
-  const trail = { season: hub, gauntlet: true, round: view.roundNumber };
+  const trail = { season, gauntlet: true, round: view.roundNumber };
 
   return (
     <div className="min-h-screen">
@@ -61,18 +65,18 @@ export default async function RoundPage({ params }: { params: Promise<Params> })
       {/* A result anywhere in the gauntlet can fill this round's groups, so the page follows every
           gauntlet match, and its pods for a group scheduled into a round's new week. */}
       {matchesFilter && <RefreshOnServerState table="matches" filter={matchesFilter} />}
-      {gauntletId !== null && <RefreshOnServerState table="gauntlet_pods" filter={`season_id=eq.${gauntletId}`} />}
+      <RefreshOnServerState table="gauntlet_pods" filter={`season_id=eq.${season.id}`} />
       <main className="max-w-[1080px] mx-auto px-6 pb-16">
         <StageHeader heading={stageHeading(trail)} status={view.status} details={[view.isFinal && 'Final round']} />
         <div className="mb-6">
-          <StageNavStrip items={view.nav} label="Rounds" meta={regularSeasonLink(hub)} />
+          <StageNavStrip items={view.nav} label="Rounds" meta={regularSeasonLink(season.id)} />
         </div>
         {view.groups.length > 0 ? (
           view.groups.map((g, i) => (
             <GroupPanel
               key={g.pod?.id ?? `solo-${i}`}
               group={g}
-              hubSeasonId={hub.id}
+              hubSeasonId={season.id}
               bracketShape={data.bracketShape}
               seedNames={seedNames}
               currentPlayerId={currentPlayerId}

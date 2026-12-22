@@ -1,5 +1,5 @@
 import { Suspense } from 'react';
-import { notFound, redirect } from 'next/navigation';
+import { notFound, permanentRedirect } from 'next/navigation';
 import { getServerSession } from 'next-auth';
 import type { Metadata } from 'next';
 import { TopbarShell } from '@/components/TopbarShell';
@@ -15,8 +15,6 @@ import {
   isSeasonScheduleGenerated,
   getGauntletBracketShape,
   getGauntletSeasonProgress,
-  getLinkedGauntlet,
-  getLinkedRegularSeason,
   getRegularSeasonLightView,
   getGauntletSeasonLightView,
   getSeasonSurveyView,
@@ -25,13 +23,13 @@ import {
   getStatsVersion,
   type RegularSeasonLightView,
   type GauntletSeasonLightView,
-  type GauntletRound,
 } from '@/lib/queries';
 import { StatusPill } from '@/components/StatusPill';
 import SeasonTabView from '@/components/SeasonTabView';
 import CombinedSeasonTabView from '@/components/CombinedSeasonTabView';
 import { UrlStateProvider } from '@/components/UrlStateProvider';
-import type { Season } from '@/lib/types';
+import type { Season, SeasonPhase } from '@/lib/types';
+import { SEASON_ID_ALIASES } from '@/lib/season-id-aliases';
 import { SeasonSetupDetails } from '@/components/SeasonSetupDetails';
 import { UpcomingSeasonTag } from '@/components/UpcomingSeasonTag';
 import { SeasonRosterPanel } from '@/components/SeasonRosterPanel';
@@ -59,7 +57,7 @@ export async function generateMetadata({
   if (!season) return { title: 'Season' };
 
   const title = seasonTitle(season.name);
-  const statusLabel = season.status === 'ACTIVE' ? ' · Live' : season.status === 'UPCOMING' ? ' · Soon' : '';
+  const statusLabel = season.regular.status === 'ACTIVE' ? ' · Live' : season.regular.status === 'UPCOMING' ? ' · Soon' : '';
   const description = `${title}${statusLabel} — standings, schedule, and match results in DGLS.`;
 
   return {
@@ -78,10 +76,6 @@ export async function generateMetadata({
   };
 }
 
-function countGauntletMatches(rounds: GauntletRound[]) {
-  return rounds.reduce((sum, r) => sum + r.matches.length, 0);
-}
-
 /** The last calendar day of a season's final week/round, derived from its week-numbering scheme. */
 function seasonEndDate(startDate: string | null, finalWeekNumber: number | null): string | null {
   if (finalWeekNumber == null) return null;
@@ -93,7 +87,7 @@ function Topbar({ season }: { season: Season }) {
   return <TopbarShell crumbs={buildCrumbs({ season })} />;
 }
 
-function SeasonStatusTag({ status, needsSignup }: { status: Season['status']; needsSignup: boolean }) {
+function SeasonStatusTag({ status, needsSignup }: { status: SeasonPhase['status']; needsSignup: boolean }) {
   if (status === 'ACTIVE') {
     return <StatusPill variant="live">Live</StatusPill>;
   }
@@ -128,99 +122,20 @@ export default async function SeasonPage({
     getSeason(seasonId),
     getServerSession(authOptions),
   ]);
-  if (!season) notFound();
+  if (!season) {
+    const alias = SEASON_ID_ALIASES[seasonId];
+    if (alias !== undefined) permanentRedirect(`/seasons/${alias}`);
+    notFound();
+  }
 
   const currentPlayerId = session?.user?.playerId ?? null;
 
-  if (season.is_gauntlet) {
-    const linked = await getLinkedRegularSeason(season.name);
-    if (linked) redirect(`/seasons/${linked.id}`);
-
-    // Orphan gauntlet with no paired regular season — render standalone, reusing the same
-    // getGauntletSeasonLightView() the paired-season path below fetches for its own Gauntlet tab
-    // instead of duplicating its fetch/derive logic. `getPlayersById()` is `cache()`-wrapped
-    // (fetched here rather than earlier so a season that redirects above never pays for it at all);
-    // it's needed as a value (not just a promise) to build the light-view call, so it's resolved
-    // before that fetch starts rather than folded into the same Promise.all — a real but small cost
-    // on this rare path (a gauntlet predating bracket-scheduling, or never paired). The Stats/
-    // Advanced Stats sub-tabs' own heavier data is a separate lazy fetch — see SeasonTabView.
-    const playersById = await getPlayersById();
-    const isAdmin = currentPlayerId != null ? !!playersById.get(currentPlayerId)?.is_admin : false;
-    const [light, bracketShape, matchesFilter, statsVersion] = await Promise.all([
-      getGauntletSeasonLightView(seasonId, extractSeasonNumber(season.name)),
-      getGauntletBracketShape(seasonId),
-      getSeasonMatchesRealtimeFilter([seasonId]),
-      getStatsVersion(),
-    ]);
-    const { rounds, leaderboard, h2hData, ehogRatings, hasAdvancedStats } = light;
-    const matchCount = countGauntletMatches(rounds);
-    const finalRound = rounds.length > 0 ? rounds[rounds.length - 1].round_number : null;
-    const seasonJsonLd = buildSeasonJsonLd({
-      seasonId: season.id,
-      seasonTitle: seasonTitle(season.name),
-      startDate: season.start_date,
-      endDate: seasonEndDate(season.start_date, finalRound),
-      matches: rounds.flatMap((r) =>
-        r.matches.map((m) => ({
-          id: m.id,
-          name: matchTitle({ seasonName: season.name, weekNumber: r.round_number, matchNumber: m.match_number, isGauntlet: true }),
-          startDate: null,
-        })),
-      ),
-    });
-
-    return (
-      <div className="min-h-screen">
-        <JsonLd data={seasonJsonLd} />
-        <Topbar season={season} />
-        {matchesFilter && <RefreshOnServerState table="matches" filter={matchesFilter} onlyPlayed />}
-        <main className="max-w-[1080px] mx-auto px-6 pb-16">
-          <div className="mt-8 mb-6">
-            <div className="flex items-center gap-3">
-              <SeasonStatusTag status={season.status} needsSignup={false} />
-              <div className="font-display text-[36px] font-semibold leading-tight">
-                {seasonTitle(season.name)}
-              </div>
-            </div>
-            <div className="font-mono text-[12px] text-[var(--color-text-secondary)] mt-1.5">
-              {matchCount} matches · {rounds.length} rounds
-            </div>
-            <SeasonSetupDetails
-              seasonId={season.id}
-              seasonStatus={season.status}
-              isAdmin={isAdmin}
-              startDate={season.start_date}
-            />
-          </div>
-          <Suspense>
-            <UrlStateProvider>
-              <SeasonTabView
-                kind="gauntlet"
-                seasonId={seasonId}
-                rounds={rounds}
-                bracketShape={bracketShape}
-                leaderboard={leaderboard}
-                seasonStatus={season.status}
-                vetoFormat={season.veto_format}
-                currentPlayerId={currentPlayerId}
-                h2hData={h2hData}
-                ehogRatings={ehogRatings}
-                hasAdvancedStats={hasAdvancedStats}
-                statsVersion={statsVersion}
-              />
-            </UrlStateProvider>
-          </Suspense>
-        </main>
-      </div>
-    );
-  }
-
-  // Regular season — check for paired gauntlet. `leaderboard` and `matchSummaries` are both light
-  // (the latter deliberately so — see getSeasonMatchSummaries()'s own doc comment) and needed
-  // regardless of which tab ends up showing, but nothing below this point depends on their *values*
-  // — only on `linkedGauntlet`/`playersById`. Started here (not awaited yet) so they run alongside
-  // everything below instead of gating it: awaiting all four together would make the light-view wave
-  // below wait on whichever of these two happens to be slowest, for no reason.
+  // `leaderboard` and `matchSummaries` are both light (the latter deliberately so — see
+  // getSeasonMatchSummaries()'s own doc comment) and needed regardless of which tab ends up showing,
+  // but nothing before the big Promise.all below depends on their *values*. Started here (not awaited
+  // yet) so they run alongside everything below instead of gating it: awaiting them together with
+  // `playersById` would make the light-view wave below wait on whichever happens to be slowest, for
+  // no reason.
   const leaderboardPromise = getSeasonLeaderboard(seasonId);
   const matchSummariesPromise = getSeasonMatchSummaries(seasonId);
   // Marks both promises "handled" immediately, before the `await` below gives Node a chance to flag
@@ -231,57 +146,55 @@ export default async function SeasonPage({
   leaderboardPromise.catch(() => {});
   matchSummariesPromise.catch(() => {});
 
-  const [linkedGauntlet, playersById] = await Promise.all([
-    getLinkedGauntlet(season.name),
-    getPlayersById(),
-  ]);
+  const playersById = await getPlayersById();
+  const { regular, playoffs } = season;
   const isAdmin = currentPlayerId != null ? !!playersById.get(currentPlayerId)?.is_admin : false;
-  const isUpcoming = season.status === 'UPCOMING';
+  const isUpcoming = regular.status === 'UPCOMING';
   // An admin of a season planned from stored format settings can change them and plan the next stage
   // while stages remain.
-  const format = isAdmin && (season.status === 'ACTIVE' || isUpcoming) ? storedFormat(season) : null;
+  const format = isAdmin && (regular.status === 'ACTIVE' || isUpcoming) ? storedFormat(regular) : null;
   const seasonNumber = extractSeasonNumber(season.name);
 
-  // The paired gauntlet's light cross-link data (bracket shape, seeded/started) plus this page's
+  // The gauntlet's light cross-link data (bracket shape, seeded/started) plus this page's
   // other light reads, all independent of each other — together with the light view for whichever
   // tab `initialView` names (the other tab's light view is fetched lazily, client-side, once it's
   // actually opened — see CombinedSeasonTabView; either tab's own Stats/Advanced Stats data is a
   // further lazy fetch on top of that, owned by SeasonTabView itself).
   const [gauntletBracketShape, gauntletSeasonProgress, hasSchedule, scheduleGenerated, roster, formatRosterSize, knownMaps, initialLight, leaderboard, matchSummaries, surveyView, superlativesView, matchesFilter, statsVersion] = await Promise.all([
-    linkedGauntlet ? getGauntletBracketShape(linkedGauntlet.id) : Promise.resolve([]),
-    linkedGauntlet ? getGauntletSeasonProgress(linkedGauntlet.id) : Promise.resolve({ seeded: false, started: false }),
+    playoffs ? getGauntletBracketShape(seasonId) : Promise.resolve([]),
+    playoffs ? getGauntletSeasonProgress(seasonId) : Promise.resolve({ seeded: false, started: false }),
     isUpcoming && isAdmin ? hasSeasonScheduleDraft(seasonId) : Promise.resolve(false),
     isUpcoming && isAdmin ? isSeasonScheduleGenerated(seasonId) : Promise.resolve(false),
     isUpcoming ? getSeasonRoster(seasonId) : Promise.resolve([]),
     format ? getSeasonRoster(seasonId).then((r) => r.length) : Promise.resolve(0),
     isUpcoming && isAdmin ? getKnownMapNames() : Promise.resolve([]),
-    initialView === 'gauntlet' && linkedGauntlet
-      ? getGauntletSeasonLightView(linkedGauntlet.id, seasonNumber)
+    initialView === 'gauntlet' && playoffs
+      ? getGauntletSeasonLightView(seasonId, seasonNumber)
       : getRegularSeasonLightView(seasonId, seasonNumber),
     leaderboardPromise,
     matchSummariesPromise,
     getSeasonSurveyView(seasonId, currentPlayerId),
     getSeasonSuperlativesView(seasonId, currentPlayerId),
-    getSeasonMatchesRealtimeFilter(linkedGauntlet ? [seasonId, linkedGauntlet.id] : [seasonId]),
+    getSeasonMatchesRealtimeFilter([seasonId]),
     getStatsVersion(),
   ]);
 
-  // A paired gauntlet season row can exist with no bracket shape yet (manual shell) and no seeded
-  // matches, in which case it's indistinguishable from having no gauntlet at all — not worth a tab.
-  const showGauntletTab = !!linkedGauntlet && (gauntletBracketShape.length > 0 || gauntletSeasonProgress.seeded);
+  // A playoffs phase can exist with no bracket shape yet (manual shell) and no seeded matches, in
+  // which case it's indistinguishable from having no gauntlet at all — not worth a tab.
+  const showGauntletTab = !!playoffs && (gauntletBracketShape.length > 0 || gauntletSeasonProgress.seeded);
 
   let initialLightData: { kind: 'regular'; data: RegularSeasonLightView } | { kind: 'gauntlet'; data: GauntletSeasonLightView } =
-    initialView === 'gauntlet' && linkedGauntlet
+    initialView === 'gauntlet' && playoffs
       ? { kind: 'gauntlet', data: initialLight as GauntletSeasonLightView }
       : { kind: 'regular', data: initialLight as RegularSeasonLightView };
-  // Rare fallback: a `?view=gauntlet` link landed on a season whose linked gauntlet turns out to
+  // Rare fallback: a `?view=gauntlet` link landed on a season whose gauntlet turns out to
   // have no real content to show a tab for — fetch the regular view actually needed to render
   // instead. Never reached on a normal page load (only a stale/bogus `view` param takes this path).
   if (!showGauntletTab && initialLightData.kind === 'gauntlet') {
     initialLightData = { kind: 'regular', data: await getRegularSeasonLightView(seasonId, seasonNumber) };
   }
 
-  const canPlanNextStage = format !== null && season.status === 'ACTIVE' && format.plannedWeeks.length < stageCount(format.settings);
+  const canPlanNextStage = format !== null && regular.status === 'ACTIVE' && format.plannedWeeks.length < stageCount(format.settings);
 
   const feedbackTabs = [...buildSurveyTab(season.id, surveyView, isAdmin), ...buildSuperlativesTab(season.id, superlativesView, isAdmin)];
 
@@ -292,8 +205,8 @@ export default async function SeasonPage({
   const seasonJsonLd = buildSeasonJsonLd({
     seasonId: season.id,
     seasonTitle: seasonTitle(season.name),
-    startDate: season.start_date,
-    endDate: seasonEndDate(season.start_date, finalWeek),
+    startDate: regular.start_date,
+    endDate: seasonEndDate(regular.start_date, finalWeek),
     matches: matchSummaries.matches.map((m) => ({
       id: m.id,
       name: matchTitle({ seasonName: season.name, weekNumber: m.week_number, matchNumber: m.match_number, isGauntlet: false }),
@@ -311,7 +224,7 @@ export default async function SeasonPage({
       <main className="max-w-[1080px] mx-auto px-6 pb-16">
         <div className="mt-8 mb-6">
           <div className="flex items-center gap-3">
-            <SeasonStatusTag status={season.status} needsSignup={!roster.some((r) => r.player_id === currentPlayerId)} />
+            <SeasonStatusTag status={regular.status} needsSignup={!roster.some((r) => r.player_id === currentPlayerId)} />
             <div className="font-display text-[36px] font-semibold leading-tight">
               {seasonTitle(season.name)}
             </div>
@@ -321,9 +234,9 @@ export default async function SeasonPage({
           </div>
           <SeasonSetupDetails
             seasonId={season.id}
-            seasonStatus={season.status}
+            seasonStatus={regular.status}
             isAdmin={isAdmin}
-            startDate={season.start_date}
+            startDate={regular.start_date}
             regular={{
               mapPool: season.map_pool,
               knownMaps,
@@ -354,21 +267,20 @@ export default async function SeasonPage({
         <FeedbackBanner seasonId={season.id} survey={surveyView} superlatives={superlativesView} />
         <Suspense>
           <UrlStateProvider>
-            {showGauntletTab && linkedGauntlet ? (
+            {showGauntletTab && playoffs ? (
               <CombinedSeasonTabView
                 leaderboard={leaderboard}
-                seasonStartDate={season.start_date}
-                seasonStatus={season.status}
+                seasonStartDate={regular.start_date}
+                seasonStatus={regular.status}
                 mapPool={season.map_pool}
                 gauntletBracketShape={gauntletBracketShape}
-                gauntletStatus={linkedGauntlet.status}
-                vetoFormat={season.veto_format}
-                gauntletVetoFormat={linkedGauntlet.veto_format}
+                gauntletStatus={playoffs.status}
+                vetoFormat={regular.veto_format}
+                gauntletVetoFormat={playoffs.veto_format}
                 gauntletStarted={gauntletSeasonProgress.started}
                 currentPlayerId={currentPlayerId}
                 isAdmin={isAdmin}
-                regularSeasonId={season.id}
-                gauntletSeasonId={linkedGauntlet.id}
+                seasonId={season.id}
                 seasonNumber={seasonNumber}
                 initialView={initialView}
                 initialLightData={initialLightData}
@@ -382,9 +294,9 @@ export default async function SeasonPage({
                   seasonId={season.id}
                   leaderboard={leaderboard}
                   schedule={initialLightData.data.schedule}
-                  seasonStartDate={season.start_date}
-                  seasonStatus={season.status}
-                  vetoFormat={season.veto_format}
+                  seasonStartDate={regular.start_date}
+                  seasonStatus={regular.status}
+                  vetoFormat={regular.veto_format}
                   mapPool={season.map_pool}
                   currentPlayerId={currentPlayerId}
                   h2hData={initialLightData.data.h2hData}

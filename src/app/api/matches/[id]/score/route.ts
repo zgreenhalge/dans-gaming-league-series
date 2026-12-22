@@ -27,7 +27,7 @@ type MatchRow = {
   /** `null` for a scrim match. */
   weeks: {
     season_id: number;
-    seasons: {
+    season_phases: {
       veto_format: string;
     };
   } | null;
@@ -52,7 +52,7 @@ export async function PATCH(
     supabaseAdmin
       .from('matches')
       .select(
-        'id, final_score, is_playoff_game, shirts_ban, shirts_ban2, skins_ban1, skins_ban2, shirts_pick, skins_starting_side, scrim_night_id, weeks(season_id, seasons(veto_format))',
+        'id, final_score, is_playoff_game, shirts_ban, shirts_ban2, skins_ban1, skins_ban2, shirts_pick, skins_starting_side, scrim_night_id, weeks(season_id, season_phases(veto_format))',
       )
       .eq('id', matchId)
       .maybeSingle(),
@@ -78,7 +78,7 @@ export async function PATCH(
   }
 
   const isGauntlet = m.is_playoff_game ?? false;
-  if (!isReadyToPlay(m, m.weeks?.seasons?.veto_format ?? null)) {
+  if (!isReadyToPlay(m, m.weeks?.season_phases?.veto_format ?? null)) {
     return NextResponse.json({ error: 'Pick/ban phase not complete' }, { status: 403 });
   }
 

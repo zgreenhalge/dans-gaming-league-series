@@ -27,7 +27,7 @@ export type SideSelection =
   | { method: 'preset' };
 
 export interface SideSelectionMatch {
-  /** A league match's season veto format (`seasons.veto_format`); `null` for a scrim match. */
+  /** A league match's phase veto format (`season_phases.veto_format`); `null` for a scrim match. */
   veto_format: string | null;
   /** A scrim match's lobby choice; absent or `null` for every league match. */
   scrim_side_choice?: ScrimSideChoice | null;

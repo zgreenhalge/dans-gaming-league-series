@@ -15,17 +15,16 @@ const stat = (id: number, match_id: number, player_id: number) => ({ id, match_i
 
 __setTestAdminClient(
   createFakeSupabaseClient({
-    seasons: [
-      { id: 1, name: 'Season 1', status: 'ARCHIVED', is_gauntlet: false },
-      { id: 2, name: 'Season 2', status: 'ARCHIVED', is_gauntlet: false },
-      { id: 3, name: 'Season 2 Gauntlet', status: 'ARCHIVED', is_gauntlet: true },
-      { id: 4, name: 'Season 3', status: 'ACTIVE', is_gauntlet: false },
-    ],
+    ...seasonTables(
+      { id: 1, name: 'Season 1', regular: { status: 'ARCHIVED' } },
+      { id: 2, name: 'Season 2', regular: { status: 'ARCHIVED' }, playoffs: { status: 'ARCHIVED' } },
+      { id: 4, name: 'Season 3', regular: { status: 'ACTIVE' } },
+    ),
     weeks: [
-      { id: 10, season_id: 1, week_number: 1 },
-      { id: 20, season_id: 2, week_number: 1 },
-      { id: 30, season_id: 3, week_number: 1 },
-      { id: 40, season_id: 4, week_number: 1 },
+      { id: 10, season_id: 1, phase: 'regular', week_number: 1 },
+      { id: 20, season_id: 2, phase: 'regular', week_number: 1 },
+      { id: 30, season_id: 2, phase: 'playoffs', week_number: 1 },
+      { id: 40, season_id: 4, phase: 'regular', week_number: 1 },
     ],
     matches: [
       { id: 1, week_id: 10, match_number: 1, final_score: '13-9', is_playoff_game: false },
@@ -48,6 +47,7 @@ __setTestAdminClient(
 );
 
 import { getShortCountHistory } from './queries';
+import { seasonTables } from './test-support/seasonRows';
 
 async function main() {
   await test('getShortCountHistory() — counts archived regular seasons on the short count only', async () => {

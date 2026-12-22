@@ -1382,6 +1382,47 @@ export type Database = {
           },
         ]
       }
+      season_phases: {
+        Row: {
+          format_settings: Json | null
+          format_stage_weeks: number[] | null
+          phase: string
+          season_id: number
+          start_date: string | null
+          status: Database["public"]["Enums"]["season_status_type"]
+          target_win_rounds: number
+          veto_format: string
+        }
+        Insert: {
+          format_settings?: Json | null
+          format_stage_weeks?: number[] | null
+          phase: string
+          season_id: number
+          start_date?: string | null
+          status?: Database["public"]["Enums"]["season_status_type"]
+          target_win_rounds?: number
+          veto_format?: string
+        }
+        Update: {
+          format_settings?: Json | null
+          format_stage_weeks?: number[] | null
+          phase?: string
+          season_id?: number
+          start_date?: string | null
+          status?: Database["public"]["Enums"]["season_status_type"]
+          target_win_rounds?: number
+          veto_format?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "season_phases_season_id_fkey"
+            columns: ["season_id"]
+            isOneToOne: false
+            referencedRelation: "seasons"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       season_players: {
         Row: {
           id: number
@@ -1588,45 +1629,24 @@ export type Database = {
       seasons: {
         Row: {
           buy_in_amount: number | null
-          format_settings: Json | null
-          format_stage_weeks: number[] | null
           id: number
-          is_gauntlet: boolean
           map_pool: string[] | null
           name: string
           schedule_requirement: string
-          start_date: string | null
-          status: Database["public"]["Enums"]["season_status_type"]
-          target_win_rounds: number
-          veto_format: string
         }
         Insert: {
           buy_in_amount?: number | null
-          format_settings?: Json | null
-          format_stage_weeks?: number[] | null
           id?: number
-          is_gauntlet?: boolean
           map_pool?: string[] | null
           name: string
           schedule_requirement?: string
-          start_date?: string | null
-          status?: Database["public"]["Enums"]["season_status_type"]
-          target_win_rounds?: number
-          veto_format?: string
         }
         Update: {
           buy_in_amount?: number | null
-          format_settings?: Json | null
-          format_stage_weeks?: number[] | null
           id?: number
-          is_gauntlet?: boolean
           map_pool?: string[] | null
           name?: string
           schedule_requirement?: string
-          start_date?: string | null
-          status?: Database["public"]["Enums"]["season_status_type"]
-          target_win_rounds?: number
-          veto_format?: string
         }
         Relationships: []
       }
@@ -1857,16 +1877,19 @@ export type Database = {
       weeks: {
         Row: {
           id: number
+          phase: string
           season_id: number | null
           week_number: number
         }
         Insert: {
           id?: number
+          phase?: string
           season_id?: number | null
           week_number: number
         }
         Update: {
           id?: number
+          phase?: string
           season_id?: number | null
           week_number?: number
         }
@@ -1877,6 +1900,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "seasons"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "weeks_season_phase_fkey"
+            columns: ["season_id", "phase"]
+            isOneToOne: false
+            referencedRelation: "season_phases"
+            referencedColumns: ["season_id", "phase"]
           },
         ]
       }

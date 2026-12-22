@@ -23,7 +23,7 @@ export default async function SeasonScheduleEditorPage({ params }: { params: Pro
     getSeasonRoster(seasonId),
     getSeasonScheduleDraft(seasonId),
   ]);
-  if (!season || season.is_gauntlet) notFound();
+  if (!season) notFound();
   const players = roster.map((r) => ({ id: r.player_id, name: r.player_name }));
   const initialWeeks = toDraftScheduleWeeks(draft);
 

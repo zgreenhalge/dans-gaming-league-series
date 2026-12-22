@@ -19,7 +19,7 @@ import { fmtWindowDate, parseRouteId, weekWindow } from '@/lib/util';
 type Params = { id: string; weekId: string };
 
 /** Resolves the URL to its week, redirecting to the canonical URL when the ids disagree with where
- *  the week really lives (a gauntlet round's row, or a different season's week). The week id is the
+ *  the week really lives (a gauntlet round, or a different season's week). The week id is the
  *  authority; the season id in the path is kept readable and corrected rather than trusted. */
 const loadWeek = cache(async (idParam: string, weekIdParam: string) => {
   const seasonId = parseRouteId(idParam);
@@ -27,12 +27,12 @@ const loadWeek = cache(async (idParam: string, weekIdParam: string) => {
   if (seasonId === null || weekId === null) notFound();
   const found = await resolveWeekPage(weekId);
   if (!found) notFound();
-  const { week, owner, scope, view } = found;
-  if (owner.is_gauntlet) redirect(roundHref(scope.hub.id, week.week_number));
-  if (scope.hub.id !== seasonId) redirect(weekHref(scope.hub.id, weekId));
+  const { week, season, view } = found;
+  if (week.phase === 'playoffs') redirect(roundHref(season.id, week.week_number));
+  if (season.id !== seasonId) redirect(weekHref(season.id, weekId));
   if (!view) notFound();
-  const firstRound = scope.gauntlet ? await getFirstGauntletRound(scope.gauntlet.id) : null;
-  return { season: owner, hubId: scope.hub.id, view, firstRound };
+  const firstRound = season.playoffs ? await getFirstGauntletRound(season.id) : null;
+  return { season, view, firstRound };
 });
 
 export async function generateMetadata({ params }: { params: Promise<Params> }): Promise<Metadata> {
@@ -52,10 +52,10 @@ export async function generateMetadata({ params }: { params: Promise<Params> }):
 
 export default async function WeekPage({ params }: { params: Promise<Params> }) {
   const { id, weekId } = await params;
-  const [{ season, hubId, view, firstRound }, session] = await Promise.all([loadWeek(id, weekId), getServerSession(authOptions)]);
+  const [{ season, view, firstRound }, session] = await Promise.all([loadWeek(id, weekId), getServerSession(authOptions)]);
   const currentPlayerId = session?.user?.playerId ?? null;
   const { week } = view;
-  const win = weekWindow(season.start_date, week.week_number);
+  const win = weekWindow(season.regular.start_date, week.week_number);
   const trail = { season, week: { id: week.id, number: week.week_number } };
 
   return (
@@ -73,7 +73,7 @@ export default async function WeekPage({ params }: { params: Promise<Params> }) 
           ]}
         />
         <div className="mb-6">
-          <StageNavStrip items={view.nav} label="Weeks" meta={gauntletLink(hubId, firstRound)} />
+          <StageNavStrip items={view.nav} label="Weeks" meta={gauntletLink(season.id, firstRound)} />
         </div>
 
         <h2 className="tracked text-[11px] font-semibold text-[var(--color-text-secondary)] mb-2">Scorecard</h2>

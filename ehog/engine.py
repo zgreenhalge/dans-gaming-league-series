@@ -166,28 +166,22 @@ def fetch_chronological_matches(
 ) -> list[dict]:
     """
     Ordered list of {match_id, season_number, is_gauntlet} for each played
-    match, walking oldest→newest: season number → regular before paired
-    gauntlet → week_number → match_number.
+    match, walking oldest→newest: season number → regular phase before playoffs
+    (the gauntlet) → week_number → match_number.
     """
-    all_seasons = sb.table("seasons").select("id, name, is_gauntlet").execute().data
+    all_seasons = sb.table("seasons").select("id, name").execute().data
 
-    season_map: dict[int, tuple[int, bool]] = {}
+    season_map: dict[int, int] = {}
     for season_number in season_numbers:
-        gauntlet_flags = [False] + ([True] if include_gauntlet else [])
-        for is_gauntlet in gauntlet_flags:
-            candidates = [
-                s for s in all_seasons
-                if s["is_gauntlet"] == is_gauntlet
-                and extract_season_number(s["name"]) == season_number
-            ]
-            if not candidates:
-                continue
-            if len(candidates) > 1:
-                raise ValueError(
-                    f"Ambiguous season match for season {season_number}, "
-                    f"is_gauntlet={is_gauntlet}: {[s['name'] for s in candidates]}"
-                )
-            season_map[candidates[0]["id"]] = (season_number, is_gauntlet)
+        candidates = [s for s in all_seasons if extract_season_number(s["name"]) == season_number]
+        if not candidates:
+            continue
+        if len(candidates) > 1:
+            raise ValueError(
+                f"Ambiguous season match for season {season_number}: "
+                f"{[s['name'] for s in candidates]}"
+            )
+        season_map[candidates[0]["id"]] = season_number
 
     if not season_map:
         return []
@@ -198,16 +192,20 @@ def fetch_chronological_matches(
         chunk = season_ids[i: i + BATCH_SIZE]
         all_weeks.extend(
             sb.table("weeks")
-            .select("id, season_id, week_number")
+            .select("id, season_id, week_number, phase")
             .in_("season_id", chunk)
             .execute()
             .data
         )
 
-    week_map: dict[int, tuple[int, int]] = {}
+    # {week_id: (season_number, is_gauntlet, week_number)}
+    week_map: dict[int, tuple[int, bool, int]] = {}
     week_ids = []
     for w in all_weeks:
-        week_map[w["id"]] = (w["season_id"], w["week_number"])
+        is_gauntlet = w["phase"] == "playoffs"
+        if is_gauntlet and not include_gauntlet:
+            continue
+        week_map[w["id"]] = (season_map[w["season_id"]], is_gauntlet, w["week_number"])
         week_ids.append(w["id"])
 
     all_matches = []
@@ -222,9 +220,7 @@ def fetch_chronological_matches(
         )
 
     def sort_key(m):
-        wid = m["week_id"]
-        sid, wn = week_map[wid]
-        sn, ig = season_map[sid]
+        sn, ig, wn = week_map[m["week_id"]]
         return (sn, ig, wn, m["match_number"])
 
     all_matches.sort(key=sort_key)
@@ -233,8 +229,7 @@ def fetch_chronological_matches(
     for m in all_matches:
         if not is_played_score(m.get("final_score")):
             continue
-        sid, _ = week_map[m["week_id"]]
-        sn, ig = season_map[sid]
+        sn, ig, _ = week_map[m["week_id"]]
         ordered.append({
             "match_id": m["id"],
             "season_number": sn,

@@ -95,9 +95,8 @@ async function main() {
       assert.equal(mine.reduce((n, t) => n + t.games, 0), played.length);
       assert.ok(Math.abs(mine.reduce((n, t) => n + t.adr_sum, 0) - played.reduce((n, r) => n + r.adr, 0)) < 1e-9);
       for (const t of mine) {
-        const inSeason = played.filter((r) => r.season_id === t.season_id);
+        const inSeason = played.filter((r) => r.season_id === t.season_id && r.is_gauntlet === t.is_gauntlet);
         assert.equal(t.games, inSeason.length);
-        assert.equal(t.is_gauntlet, inSeason[0].is_gauntlet);
       }
     }
     matchesSnapshot('getPlayerSeasonAdrTotals', totals);
