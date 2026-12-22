@@ -96,6 +96,14 @@ jobs:
       CI: true
       # NEXTAUTH_SECRET / NEXTAUTH_URL come from playwright.config.ts's webServer.env (see docs/e2e.md).
     steps:
+      # The stack's host ports sit inside Linux's ephemeral range (32768-60999), so an outgoing
+      # connection can hold one when Docker binds it. Reserving them stops that, and explicit binds
+      # still work. First in the job, before anything opens a connection (docs/e2e.md, "CI placement").
+      - name: Reserve the local Supabase ports
+        run: |
+          reserved=$(cat /proc/sys/net/ipv4/ip_local_reserved_ports)
+          sudo sysctl -w net.ipv4.ip_local_reserved_ports="${reserved:+$reserved,}54320-54329"
+
       - name: Checkout
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
 
