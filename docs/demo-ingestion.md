@@ -257,7 +257,7 @@ that reads it (`MatchContext` carries `matchStartTick` alongside `liveRounds` fo
 `roundOf()` also corrects for trailing action: `total_rounds_played` increments the instant
 `round_end` fires, but a planted bomb detonating on its own fuse timer, lingering grenade/molotov
 damage, or a gunfight blow landing a few ticks late can still produce an event afterward and before
-the round actually resets (#518). Such an event's `total_rounds_played` already reports the *next*
+the round actually resets. Such an event's `total_rounds_played` already reports the *next*
 round, so `roundOf()` reattributes it back to the round it actually happened in whenever its tick
 falls strictly after that round's own `round_end` and at or before its settle tick
 (`computeSettleTicks()`, `parsers/matchContext.ts`) — a real next-round event can never land that

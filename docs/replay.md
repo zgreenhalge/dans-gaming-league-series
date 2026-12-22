@@ -1,6 +1,6 @@
 # Match Replay & Events
 
-The 2D match replay and core-events list (issue #121). Every uploaded CS2 demo is turned into a
+The 2D match replay and core-events list. Every uploaded CS2 demo is turned into a
 **`replay.json`** payload that drives the match page's **Recap** tab (`MatchRecapTab.tsx`): a
 **2D Replay** sub-tab rendered in-browser by **`<ReplayPlayer>`** on a canvas, with its core-events
 list (kills, plants, defuses, round ends) docked alongside it as a synced panel, plus a map-level
@@ -288,7 +288,7 @@ roster fetch. `MapHeatmap` then renders the density additively on a canvas, with
 their effect area. (Decoys are excluded from `heatmap.json` entirely — `buildHeatmapPoints()` skips
 them; they carry no signal worth plotting and the tab has no decoy layer.)
 
-**Precomputed rollup (issue #127).** `replay-extract`'s `map-rollup` stage maintains a single merged
+**Precomputed rollup.** `replay-extract`'s `map-rollup` stage maintains a single merged
 `maps/<slug>/heatmap.json` (`MapHeatmapRollup`, read via `getMapHeatmapRollup()`) covering every match
 `getMatchIdsForMap()` resolves for the map, rebuilt each time any one of those matches is
 (re-)extracted. The route calls `getMapHeatmapPoints(slug, matchIds)`, which reads that rollup first
@@ -314,7 +314,7 @@ thrower for a grenade) as `playerId` (`HEATMAP_SCHEMA_VERSION` 2). A point with 
 simply excluded once a player filter is applied; re-extracting that match's replay
 (`replay-extract-all`, see "Background jobs" below) backfills it.
 
-`MapHeatmap` is reused in two more places (#128), both passing explicit match-id sets to the same
+`MapHeatmap` is reused in two more places, both passing explicit match-id sets to the same
 component/route: the **Recap tab**'s *Heatmap* sub-tab scopes it to the single match
 (`matchIds={[matchId]}`), and the **Scouting Report**'s *Map Intel* sub-tab plots the picked map's
 full history (`getMatchIdsForMap()` resolves the ids server-side, passed down through
@@ -331,7 +331,7 @@ from the Actions UI), so one wasn't needed.
 
 Replays every round a chosen player played on one map **at once**, each round's clock zeroed to its
 own start so the same player's many rounds move simultaneously as translucent, additively-blended
-ghosts — common paths/timings read as brighter density (issue #128). The pure extraction lives in
+ghosts — common paths/timings read as brighter density. The pure extraction lives in
 `src/lib/replay/aggregate.ts`: `extractPlayerTrace(matchId, round, playerId, faction)` pulls one
 player's `frames[]` out of a `ReplayRound` into a `PlayerTrace` (positions re-timed via `playback.ts`'s
 `ticksSince(tick, round.startTick)`, `durationTicks` = the round's playback length), and
@@ -379,7 +379,7 @@ it as-is:
   map's match ids **and slug** to `POST /api/players/[id]/replay-trails`, which calls
   `getPlayerRoundTraces()` (`src/lib/queries/replay.ts`).
 
-**Precomputed rollup (issue #127).** `getPlayerRoundTraces()` reads the map's trace rollup
+**Precomputed rollup.** `getPlayerRoundTraces()` reads the map's trace rollup
 (`maps/<slug>/traces.json`, a `MapTraceRollup` read via `getMapTraceRollup()`) first, filtering it to
 the requested player and match ids — one R2 GET total once the rollup covers the map. Three tiers,
 cheapest first: the rollup; `getMapTraces()` reading each remaining match's own compact

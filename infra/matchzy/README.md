@@ -86,7 +86,7 @@ the `golden` config set as the baseline; this directory is its seed / disaster-r
    or a score write — a grace period so players see the post-match scoreboard rather than an instant
    disconnect (see `getReconciledServerState` in `docs/hosting.md`). Never `delete` (reuse model).
 
-**Disk cleanup (issue #132):** MatchZy never removes its own per-match artifacts (round-resume
+**Disk cleanup:** MatchZy never removes its own per-match artifacts (round-resume
 backups, stat CSVs, player-name caches, recorded demos) — they accumulate on the server's disk
 against a fixed size cap every match. `scripts/dathost-cleanup.ts` + `.github/workflows/
 dathost-cleanup.yml` remove a match's files once they're old enough that nothing needs them
