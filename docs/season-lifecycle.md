@@ -40,7 +40,7 @@ starts the next. The status transitions themselves are drawn in
 | Create season | Admin | — | `POST /api/seasons` names it with `nextRegularSeasonName()` |
 | Configure | Admin | Season `UPCOMING` for map pool and buy-in | `PATCH /api/seasons/[id]/map-pool`, `/buy-in`, `/start-date`, from the season page's setup admin menu (`SeasonSetupDetails`) |
 | Roster signup | A player for themself, or an admin for anyone | Season `UPCOMING` | `POST`/`DELETE /api/seasons/[id]/players`, from `SeasonRosterPanel`: its Join / Leave Season button for any viewer signed in as a player, an admin included, and an admin's `AdminMenu`s for everyone else: Remove on each other player's row, Add player… on the roster header |
-| Schedule draft | Admin | Season `UPCOMING`; roster of `MIN_SEED_COUNT`–`MAX_SEED_COUNT` | `generateSeasonScheduleDraft()` → `buildRosterSchedule()`, or a Schedule Lab plan through `createSeasonScheduleDraftFromWeeks()` (`stageDraftWeeks()`, with its settings stored as `seasons.format_settings`; a staged plan stores its first stage); hand-edits through `saveSeasonScheduleDraft()` |
+| Schedule draft | Admin | Season `UPCOMING`; roster of `MIN_SEED_COUNT`–`MAX_SEED_COUNT` | `generateSeasonScheduleDraft()` → `buildRosterSchedule()`, or a Schedule Lab plan through `createSeasonScheduleDraftFromWeeks()` (`stageDraftWeeks()`, with its settings stored as the regular phase's `format_settings`; a staged plan stores its first stage); hand-edits through `saveSeasonScheduleDraft()` |
 | Confirm (go live) | Admin | Map pool set; `validateDraftIntegrity()` and `validateDraftCompleteness()` (against the season's `schedule_requirement`) pass | `confirmSeasonScheduleDraft()`, then `activateSeason()` → `tryBuildGauntletShape()` |
 
 A new player first registers through Steam sign-in (`POST /api/players/register`), creating a record
@@ -126,7 +126,7 @@ rules are in [`calculations.md`](./calculations.md#canonical-gauntlet-ranking).
 ## Wrap-up
 
 The post-season survey and superlatives vote are optional, opened and closed by an admin. Only
-players with a played match in the season or its gauntlet can respond
+players with a played match in either phase of the season can respond
 ([`architecture.md`](./architecture.md#post-season-survey-and-superlatives)).
 
 ## Who can act

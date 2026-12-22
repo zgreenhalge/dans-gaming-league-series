@@ -47,20 +47,20 @@ see [`season-lifecycle.md`](./season-lifecycle.md).
 - **Veto** — the map pick/ban sequence before a match (`shirts_ban`, `shirts_ban2`, `skins_ban1`,
   `skins_ban2`, `shirts_pick`, `skins_pick`, `skins_starting_side` on `Match`). Rendered by
   `VetoSequence.tsx`.
-  - **Veto format** — each season names its veto in `seasons.veto_format`, a key of `VETO_FORMATS`
+  - **Veto format** — each season phase names its veto in `season_phases.veto_format`, a key of `VETO_FORMATS`
     (`src/lib/veto.ts`). A format lists its steps (the match field, the faction that fills it, and
     whether it is a `ban`, `pick` or `side` — a side step is always SKINS filling `skins_starting_side`), whether the steps go in order (`sequential`) or in any
     order (`open`), and whether the map left over is auto-picked. The veto route, `VetoSequence`,
-    `isVetoComplete()`, `isReadyToPlay()` and `sideSelection()` all read the season's format, so a
+    `isVetoComplete()`, `isReadyToPlay()` and `sideSelection()` all read the phase's format, so a
     change to how matches pick and ban is a new format set on new seasons (plus its name in the
-    `seasons_veto_format_check` constraint); seasons already played keep the format they used.
+    `season_phases_veto_format_check` constraint); seasons already played keep the format they used.
   - **`regular` format** — SHIRTS bans one map (`shirts_ban`), SKINS bans two (`skins_ban1`,
     `skins_ban2`), SHIRTS picks one of the two maps left (`shirts_pick`), and SKINS chooses its
     starting side (`skins_starting_side`, `CT` or `T`). It has no SKINS pick step and doesn't use
     `shirts_ban2`. A new entry must fill the next empty step; either player on that step's faction
     fills it, and may later overwrite their faction's filled step. A map must be in the season's
     `map_pool` and not already used in this veto.
-  - **`gauntlet` format** — every gauntlet season's format; see Gauntlet below.
+  - **`gauntlet` format** — every gauntlet's format; see Gauntlet below.
   - **Veto window** — a player can veto only once the match has a `scheduled_at`, and only from 10
     minutes before it (`VETO_WINDOW_LEAD_MS`, `isVetoWindowOpen()` in `src/lib/veto.ts`); an admin can act at any time and is the only one who can clear a step. No
     step changes once the match has a played score. Completing the veto provisions the match server
@@ -71,7 +71,7 @@ see [`season-lifecycle.md`](./season-lifecycle.md).
     (`src/lib/veto.ts`) rather than an inline `shirts_pick ?? skins_pick`. `skins_pick` is
     written only when skins picked: it is never written under an auto-pick format such as `gauntlet`
     (the auto-pick always lands in `shirts_pick`), so `skins_pick IS NULL` is neither a format nor a
-    "pick/bans incomplete" signal — use the season's `veto_format` and `isVetoComplete()`.
+    "pick/bans incomplete" signal — use the phase's `veto_format` and `isVetoComplete()`.
   - **Who picked** is determined by `shirts_pick != null` (shirts picked) vs `shirts_pick == null`
     (skins picked). Do **not** compare `shirts_pick === skins_pick` — they are never equal because
     only one is populated per match.
@@ -79,27 +79,23 @@ see [`season-lifecycle.md`](./season-lifecycle.md).
     `skins_pick`/`shirts_pick`/`skins_starting_side` — never the four ban fields. It is not the same
     struct as the underlying `matches` row, which stores the full gauntlet ban history like any other
     match (see below). Veto aggregations over ban data must be guarded by the match's
-    season's `veto_format` or operate on structures that carry all veto fields (`Match`, `MatchWithRoster`, `MapMatchRow`).
-- **Gauntlet** — a season format (`is_gauntlet = true`) that runs as a single-elimination bracket
-  instead of round-robin weeks. **Gauntlet = playoffs**: there is no separate non-gauntlet "playoff"
-  format anywhere in the app. `is_gauntlet` (season) picks the bracket and ranking rule, and a
-  gauntlet season is created with `veto_format = 'gauntlet'`, which its playoffs settings' `veto`
-  (`PlayoffsSettings`, `src/lib/playoffs-format.ts`) can change while its bracket is unseeded. Every
-  match in a gauntlet season is written with `is_playoff_game = true` and a regular season holds
-  none, so either flag scopes a read to the playoffs; `materializePod()` (`src/lib/gauntlet-engine.ts`)
-  keeps that pairing, not a DB constraint. Code holding a match reads the match's `is_playoff_game`;
-  `is_gauntlet` is for code that holds only a season.
+    phase's `veto_format` or operate on structures that carry all veto fields (`Match`, `MatchWithRoster`, `MapMatchRow`).
+- **Phase** — a season runs a regular phase and then a playoffs phase, each a `season_phases` row
+  (`season.regular` / `season.playoffs`). The roster, name, map pool and buy-in belong to the season;
+  status, start date, pick/ban format and planned settings belong to the phase.
+- **Gauntlet** — a season's playoffs phase, which runs as a single-elimination bracket instead of
+  round-robin weeks. **Gauntlet = playoffs**: there is no separate non-gauntlet "playoff" format
+  anywhere in the app. The phase is created with `veto_format = 'gauntlet'`, which its playoffs
+  settings' `veto` (`PlayoffsSettings`, `src/lib/playoffs-format.ts`) can change while the bracket is
+  unseeded. Every match in a playoffs week is written with `is_playoff_game = true` and a regular week
+  holds none, so either scopes a read to the playoffs; `materializePod()` (`src/lib/gauntlet-engine.ts`)
+  keeps that pairing, not a DB constraint. Code holding a match reads the match's `is_playoff_game`.
   - `weeks` rows represent **bracket rounds**, not calendar weeks
-  - **`gauntlet` format** (the default for a gauntlet season) — the 4 rostered players ban 4 maps total from the paired regular season's 5-map
+  - **`gauntlet` format** (the default for a gauntlet) — the 4 rostered players ban 4 maps total from the season's 5-map
     `map_pool`, into two slots per faction (`shirts_ban`/`shirts_ban2` for SHIRTS,
     `skins_ban1`/`skins_ban2` for SKINS). Either player on a faction may fill or correct either of
     that faction's two slots — there's no turn order or per-player slot assignment, within or between
-    factions. `createGauntletSeasonRow()` (`src/lib/gauntlet-engine.ts`) copies the regular season's
-    `map_pool` onto the gauntlet season row at creation, but a gauntlet season predating that copy can
-    still have its own `map_pool` sitting `null` — so any code needing the pool for a gauntlet match
-    resolves it via `getSeasonMapPool()` (`src/lib/queries/seasons.ts`) rather than trusting the
-    gauntlet row's own column, as `getMatch()` (`src/lib/queries/match.ts`), the veto route, and
-    `getAdminMatches()` do. Once
+    factions. Both phases share the season's `map_pool`. Once
     all 4 slots are filled, the one map neither side banned is auto-picked into `shirts_pick`
     (`vetoAutoPick()`, written by `setAutoPick()` in `src/lib/match-day.ts`).
   - **No side pick** — the `gauntlet` format has no side step, so the veto route rejects
@@ -138,16 +134,11 @@ see [`season-lifecycle.md`](./season-lifecycle.md).
   auto-commit's `sideTrusted`, and the "side chosen" stats (`chosenSide()`, which counts only a
   `pick`) — goes through `sideSelection()`, so changing how a kind of match picks its sides is a
   change there alone. Anything that only needs the side played reads the column.
-- **Regular ↔ gauntlet pairing** — each regular season has a companion gauntlet season (playoffs),
-  matched **by name, not ID** (e.g. "Season 5" ↔ "Season 5 Gauntlet"). Always go through
-  `findPairedSeason()` / `buildRegularToGauntletMap()` in `src/lib/util.ts` (on a duplicate season
-  number the lowest id wins), or the
-  `getLinkedGauntlet()` / `getLinkedRegularSeason()` query helpers — never assume adjacent IDs.
-- **Post-season survey / superlatives** — two per-regular-season feedback forms an admin opens after
+- **Post-season survey / superlatives** — two per-season feedback forms an admin opens after
   a season. The survey is custom questions followed by core ones (length of games/season/playoffs,
   buy-in, map pool size/quality, league overall, interest in returning, comments); superlatives are
   admin-chosen awards ("Best Teammate") each voted on by the players, with any player who played the
-  season nominable. Only players who played (a played match in the season or its paired gauntlet)
+  season nominable. Only players who played (a played match in either phase of the season)
   may respond, once each, editable while open; results are anonymous. They appear as Survey and
   Superlatives tabs on the season page (superlative results are public once voting closes). See
   [`architecture.md`](./architecture.md#post-season-survey-and-superlatives).
@@ -162,9 +153,9 @@ see [`season-lifecycle.md`](./season-lifecycle.md).
   `lockInIssues()`: the top Q seeds qualify), and stored as a real FK graph in `gauntlet_pods`/`gauntlet_pod_slots`; materialized into playable
   `matches` rows by `src/lib/gauntlet-engine.ts` as the bracket progresses. See
   [`architecture.md`](./architecture.md#gauntlet-bracket-scheduling).
-- **Week / Round / Group** — the linkable stages under a season. A regular-season **week** (`weeks` row) holds independent 2v2 matches and *is* the group; a gauntlet **round** (stored as a `weeks` row on the gauntlet season, but identified by its round number) holds **groups**, which are pods. Each has its own page (`/seasons/[id]/weeks/[weekId]`, `/rounds/[round]`, `/groups/[podId]`) with a scorecard and prev/next navigation; see [`architecture.md`](./architecture.md#week-round-and-group-pages) and [`calculations.md`](./calculations.md#group-scorecards).
+- **Week / Round / Group** — the linkable stages under a season. A regular-season **week** (`weeks` row) holds independent 2v2 matches and *is* the group; a gauntlet **round** (stored as a `weeks` row of the playoffs phase, but identified by its round number) holds **groups**, which are pods. Each has its own page (`/seasons/[id]/weeks/[weekId]`, `/rounds/[round]`, `/groups/[podId]`) with a scorecard and prev/next navigation; see [`architecture.md`](./architecture.md#week-round-and-group-pages) and [`calculations.md`](./calculations.md#group-scorecards).
 - **Gauntlet seeding projection** — the gold-bye/red-drop row tint on a regular season's own
-  `LeaderboardTable`, never shown on a gauntlet season's own leaderboard (which gets a podium once
+  `LeaderboardTable`, never shown on the gauntlet's own leaderboard (which gets a podium once
   complete instead — `GauntletStandings`). Computed by `SeasonTabView.tsx` and passed as the
   `gauntletSeeding` prop to `LeaderboardTable`; see
   [`calculations.md`](./calculations.md#gauntlet-seeding-projection) for the two sources it prefers
@@ -277,7 +268,7 @@ see [`season-lifecycle.md`](./season-lifecycle.md).
 |---|---|
 | All Supabase data-fetching | `src/lib/queries/` — split by domain behind a barrel `index.ts` (grep for `export async function get…`); see `docs/recipes.md`'s query-helper recipe |
 | Shared types matching DB shape | `src/lib/types.ts` |
-| Cross-cutting helpers (score parsing, season pairing, tab styles, formatting) | `src/lib/util.ts` |
+| Cross-cutting helpers (score parsing, season naming, tab styles, formatting) | `src/lib/util.ts` |
 | H2H (duo/rival) aggregation core | `src/lib/h2h.ts` |
 | Player per-match stat aggregation (career/season/per-map) | `src/lib/player-stats.ts` |
 | Canonical gauntlet finish-order ranking | `src/lib/gauntlet-ranking.ts` |

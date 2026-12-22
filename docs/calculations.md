@@ -671,8 +671,8 @@ Shirts/Skins labels and leaves its matchups and the short-count rotation unchang
 
 ## Canonical Gauntlet Ranking
 
-The official finish order for a completed gauntlet season. Used by the leaderboard table on
-gauntlet season pages and matches the podium displayed by `GauntletStandings`.
+The official finish order for a completed gauntlet. Used by the leaderboard table on
+the season page's Gauntlet view and matches the podium displayed by `GauntletStandings`.
 
 | Place | Condition |
 |-------|-----------|
@@ -728,7 +728,7 @@ season's own leaderboard, which gets a podium once complete instead (`GauntletSt
 nothing worth tinting rows for before then. Sourced one of two ways, in preference order, both
 feeding the same `gauntletSeeding` prop on `LeaderboardTable`:
 
-- **Real bracket, if the paired gauntlet has one.** Once the paired gauntlet season has a real,
+- **Real bracket, if the season has one.** Once the season's gauntlet has a real,
   materialized bracket (`getGauntletBracketShape()`), the tint is read straight off it, regardless of
   either season's status — a player whose only seed-sourced pod slot lands in the final pod itself
   has a real bye (gold). A seed-sourced slot in an intermediate round (later than round 1 but not the

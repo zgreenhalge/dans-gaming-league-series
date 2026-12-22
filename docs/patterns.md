@@ -226,7 +226,7 @@ or a speculative read is declined for that reason, not for its size.
 - **Independent reads go in one `Promise.all`,** with `error` checked once, immediately after (see
   [`recipes.md`](./recipes.md)'s query-helper recipe). `batchedIn()`'s chunks already run this way.
 - **Start a read before awaiting something it doesn't need.** When one step must wait on an earlier
-  result (a season's name before `getLinkedGauntlet()`), whatever doesn't need that result can start
+  result (a player's season ids before their matches), whatever doesn't need that result can start
   alongside it. `matchIdsForSeasons()` (`queries/_shared.ts`) accepts its season ids as a promise
   for this, so a caller still working out which seasons it wants doesn't hold up the match read.
 - **Truly dependent steps stay sequential.** Don't fire reads whose results may be thrown away just

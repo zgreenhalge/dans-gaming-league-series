@@ -385,9 +385,7 @@ conventions, distinct from the content-page patterns above:
   editor in place of its line; a one-way action expands (`content`) into an `ArmedConfirmButton`: unarmed,
   as the scrim menus' **Discard…** and **Remove…** do, or already armed when the panel carries its own
   warning, as **Mark active…** does. `SeasonSetupDetails` (an UPCOMING season's start
-  date, map pool, buy-in and **Mark active…**) is the worked example; it keeps the same menu on a
-  standalone gauntlet season, where only the start date is editable, so the season header reads one
-  way everywhere. Every item is held while an editor is open, while a save's refresh is pending and
+  date, map pool, buy-in and **Mark active…**) is the worked example. Every item is held while an editor is open, while a save's refresh is pending and
   while the season is activating, so switching can't drop an unsaved draft and an editor never opens
   on values the page is about to replace.
 - **A lone admin control stays inline.** A menu that would hold one item adds a click without
