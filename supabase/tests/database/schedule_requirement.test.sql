@@ -8,9 +8,9 @@ select plan(17);
 -- Fixtures: players 1-4 come from supabase/seed.sql.
 --   9101 UPCOMING, nothing set       (default, generate and save cases)
 --   9102 UPCOMING with a real week   (a materialized season: the requirement must not change)
-insert into seasons (id, name, status, is_gauntlet) values
-  (9101, 'pgtap requirement', 'UPCOMING', false),
-  (9102, 'pgtap requirement materialized', 'UPCOMING', false);
+insert into seasons (id, name) values
+  (9101, 'pgtap requirement'),
+  (9102, 'pgtap requirement materialized');
 insert into weeks (season_id, week_number) values (9102, 1);
 
 select is((select schedule_requirement from seasons where id = 9101), 'round-robin', 'a new season requires round-robin coverage');

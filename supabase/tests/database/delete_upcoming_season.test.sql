@@ -10,17 +10,18 @@ select plan(11);
 --   9003 ACTIVE with a roster                          (refused: season-not-upcoming)
 --   9004 UPCOMING gauntlet with a roster               (refused: season-not-upcoming)
 --   9005 UPCOMING with a roster and a real week        (refused: season-has-schedule)
-insert into seasons (id, name, status, is_gauntlet) values
-  (9001, 'pgtap upcoming target', 'UPCOMING', false),
-  (9002, 'pgtap upcoming bystander', 'UPCOMING', false),
-  (9003, 'pgtap active', 'UPCOMING', false),
-  (9004, 'pgtap gauntlet', 'UPCOMING', true),
-  (9005, 'pgtap scheduled', 'UPCOMING', false);
+insert into seasons (id, name) values
+  (9001, 'pgtap upcoming target'),
+  (9002, 'pgtap upcoming bystander'),
+  (9003, 'pgtap active'),
+  (9004, 'pgtap gauntlet'),
+  (9005, 'pgtap scheduled');
+insert into season_phases (season_id, phase, status, veto_format) values (9004, 'playoffs', 'UPCOMING', 'gauntlet');
 
 -- A roster can only change while the season is UPCOMING, so seat it before activating 9003.
 insert into season_players (season_id, player_id)
 select s.id, p.id from (values (9001), (9002), (9003), (9004), (9005)) as s(id), (values (1), (2)) as p(id);
-update seasons set status = 'ACTIVE' where id = 9003;
+update season_phases set status = 'ACTIVE' where season_id = 9003 and phase = 'regular';
 
 insert into season_schedule_draft_weeks (id, season_id, week_number) values (9001, 9001, 1), (9002, 9002, 1);
 insert into season_schedule_draft_matches
