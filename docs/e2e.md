@@ -216,6 +216,11 @@ rate limits, and a failed lookup fails the job before any test runs. To bump it,
 CLI" step's `version` to the new release; the images `supabase start` pulls follow the CLI version, so the
 e2e job is the check.
 
+The job's first step adds `54320-54329` to `net.ipv4.ip_local_reserved_ports`. The stack's host ports sit
+inside Linux's ephemeral range (32768-60999), so without the reservation an outgoing connection, such as
+an image pull, can hold one when Docker binds it, and `supabase start` fails with `address already in use`.
+A port added to `supabase/config.toml` outside that block belongs in the reservation too.
+
 ## Claude Code sessions
 
 In a session whose stack is not up, `npm run db:start` brings it up (a cold start takes a few minutes), then
