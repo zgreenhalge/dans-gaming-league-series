@@ -3,7 +3,7 @@
 create extension if not exists pg_cron;
 create extension if not exists pg_net;
 
--- ─── Match reminder scheduling (#395) ────────────────────────────────────────────
+-- ─── Match reminder scheduling ────────────────────────────────────────────
 
 -- Schedules (or cancels/reschedules) the one-shot Discord "1 hour out" reminder for a match,
 -- called by the app immediately after PATCH /api/matches/[id]/schedule writes matches.scheduled_at

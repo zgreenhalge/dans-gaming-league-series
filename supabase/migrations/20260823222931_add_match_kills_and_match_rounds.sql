@@ -1,4 +1,4 @@
--- Granular per-event fact tables for demo-derived kill and round data (#452, #453). One row per
+-- Granular per-event fact tables for demo-derived kill and round data. One row per
 -- kill / round outcome, not a per-player pre-aggregate — category rollups, favorite weapon, and
 -- round-win% by side are computed at query time from these.
 

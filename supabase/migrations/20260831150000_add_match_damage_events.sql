@@ -1,4 +1,4 @@
--- Granular per-event fact table for demo-derived damage (#491). One row per `player_hurt` event,
+-- Granular per-event fact table for demo-derived damage. One row per `player_hurt` event,
 -- same grain and "downstream queries decide" convention as `match_kills`/`match_utility_throws` —
 -- self-damage and teamdamage are kept rather than filtered, and `attacker_player_match_stats_id` is
 -- nullable for hits with no resolvable attacker (world/fall damage). Unlike `match_kills`, there is

@@ -1,8 +1,7 @@
--- #457 step 1: additive-only. Gives player_match_weapon_stats/player_match_economy_stats a
+-- Additive-only. Gives player_match_weapon_stats/player_match_economy_stats a
 -- match_id column so weaponStats.ts can use factTables.ts's replaceMatchRows() instead of its
 -- bespoke delete+insert, and adds match_utility_throws/match_round_economy as new granular fact
--- tables alongside match_kills/match_rounds. No drops here — old columns/behavior stay live until
--- the query layer reads from these and historical matches are backfilled via reparse.
+-- tables alongside match_kills/match_rounds. No drops here.
 
 alter table public.player_match_weapon_stats add column match_id bigint;
 update public.player_match_weapon_stats w

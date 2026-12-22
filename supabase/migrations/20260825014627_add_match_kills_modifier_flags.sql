@@ -1,4 +1,4 @@
--- Kill-feed modifier flags on `match_kills` (#465): no-scope, wallbang (bullet penetration), and
+-- Kill-feed modifier flags on `match_kills`: no-scope, wallbang (bullet penetration), and
 -- blind-kill, tracked alongside the existing `headshot` flag so they can be aggregated the same way.
 
 alter table public.match_kills

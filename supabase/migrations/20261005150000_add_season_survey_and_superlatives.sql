@@ -1,4 +1,4 @@
--- Post-season survey (#113) and player-voted superlatives. Both hang off a regular season and are
+-- Post-season survey and player-voted superlatives. Both hang off a regular season and are
 -- opened/closed by an admin; only players who played in the season (or its paired gauntlet) may
 -- respond, once each, and can edit their answers while the form is open.
 --
