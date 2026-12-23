@@ -10,7 +10,8 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import type { Player } from '@/lib/types';
 import ErrorText from '@/components/ErrorText';
-import { routeError } from '@/lib/util';
+import { STEAM_ID_RE, routeError } from '@/lib/util';
+import { copyClaimLink } from './copyClaimLink';
 
 const cellBtn =
   'font-mono text-[11px] px-2 py-0.5 rounded border border-[var(--color-border-secondary)] text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] transition-colors disabled:opacity-40';
@@ -64,28 +65,18 @@ export function PlayerRow({ player, isSelf }: { player: Player; isSelf: boolean 
 
   async function setSteam() {
     const next = steamVal.trim();
-    if (!/^\d{17}$/.test(next)) return;
+    if (!STEAM_ID_RE.test(next)) return;
     if (await patch('steam', { steam_id: next })) {
       setLinking(false);
       setSteamVal('');
     }
   }
 
-  async function copyClaimLink() {
+  async function copyClaim() {
     setBusy('claim');
     setError(null);
     try {
-      const res = await fetch(`/api/players/${player.id}/claim-link`);
-      if (!res.ok) {
-        setError(await routeError(res, 'Failed to generate claim link'));
-        return;
-      }
-      const j = (await res.json().catch(() => ({}))) as { token?: string };
-      if (!j.token) {
-        setError('Failed to generate claim link');
-        return;
-      }
-      await navigator.clipboard.writeText(`${window.location.origin}/?claim=${j.token}`);
+      await copyClaimLink(player.id);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Something went wrong');
     } finally {
@@ -93,7 +84,7 @@ export function PlayerRow({ player, isSelf }: { player: Player; isSelf: boolean 
     }
   }
 
-  const steamValid = /^\d{17}$/.test(steamVal.trim());
+  const steamValid = STEAM_ID_RE.test(steamVal.trim());
 
   async function saveSeed() {
     const trimmed = seedVal.trim();
@@ -250,7 +241,7 @@ export function PlayerRow({ player, isSelf }: { player: Player; isSelf: boolean 
             </button>
           ) : (
             <div className="flex items-center gap-1.5 justify-end">
-              <button onClick={copyClaimLink} disabled={busy === 'claim'} className={cellBtn}>
+              <button onClick={copyClaim} disabled={busy === 'claim'} className={cellBtn}>
                 {busy === 'claim' ? '…' : 'Copy claim link'}
               </button>
               <button onClick={() => { setSteamVal(''); setLinking(true); }} className={cellBtn}>Link</button>

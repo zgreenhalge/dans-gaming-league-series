@@ -6,7 +6,7 @@ import { isDiscordIdTaken } from '@/lib/discord-link';
 import { syncParticipantRoleForPlayer, createNameRole, renameNameRole, deleteNameRole, getStoredNameRoleId } from '@/lib/discord-roles';
 import { afterBestEffort } from '@/lib/after';
 import { DISCORD_UNLINK_FIELDS, PlayerIdentityTakenError, updatePlayer, type PlayerUpdate } from '@/lib/player-identity';
-import { parsePlayerName, parseRouteId } from '@/lib/util';
+import { DISCORD_ID_RE, STEAM_ID_RE, parsePlayerName, parseRouteId } from '@/lib/util';
 import { accessDenied } from '@/lib/access-control';
 import { internalError } from '@/lib/route-errors';
 
@@ -15,12 +15,6 @@ import { internalError } from '@/lib/route-errors';
 // same rule as registration and the self-service rename (`parsePlayerName()`). All three edits go
 // through this one route with a whitelisted body — there are no side effects to isolate the way the
 // match /score and /veto routes have, so a single partial-update route is simpler than three.
-
-/** SteamID64: 17 decimal digits. */
-const STEAM_ID_RE = /^\d{17}$/;
-
-/** Discord snowflake id: 17-20 decimal digits. */
-const DISCORD_ID_RE = /^\d{17,20}$/;
 
 export async function PATCH(
   req: NextRequest,

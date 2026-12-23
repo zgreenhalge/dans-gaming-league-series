@@ -889,3 +889,9 @@ export async function routeError(res: Response, fallback: string): Promise<strin
   const body = (await res.json().catch(() => null)) as { error?: unknown } | null;
   return typeof body?.error === 'string' && body.error !== '' ? body.error : fallback;
 }
+
+/** SteamID64: 17 decimal digits. */
+export const STEAM_ID_RE = /^\d{17}$/;
+
+/** Discord snowflake id: 17-20 decimal digits. */
+export const DISCORD_ID_RE = /^\d{17,20}$/;
