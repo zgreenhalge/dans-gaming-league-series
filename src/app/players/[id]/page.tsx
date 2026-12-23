@@ -80,9 +80,9 @@ export default async function PlayerPage({
     // League-wide ADR sums: the baseline for a partner's ADR lift on the Matchups tab.
     getPlayerSeasonAdrTotals(),
   ]);
-  const isSelf = session?.user?.playerId === playerId;
-  if (!detail) notFound();
   const viewerId = session?.user?.playerId;
+  const isSelf = viewerId === playerId;
+  if (!detail) notFound();
   const isAdmin = viewerId != null && !!playersById.get(viewerId)?.is_admin;
 
   // H2H is computed client-side (see PlayerView) so its Matchups tab honors the season filter —

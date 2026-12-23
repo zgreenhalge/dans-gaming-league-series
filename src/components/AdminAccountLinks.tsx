@@ -9,6 +9,8 @@ import { useId, useState } from 'react';
 import Modal from './Modal';
 import ErrorText from './ErrorText';
 import FieldLabel from './FieldLabel';
+import SectionLabel from './SectionLabel';
+import { FORM_INPUT_CLS } from './ArmedConfirmButton';
 import { SMALL_BUTTON_CLS, SMALL_GREEN_BUTTON_CLS } from './buttonStyles';
 import { copyClaimLink } from './copyClaimLink';
 import { useAsyncAction } from './useAsyncAction';
@@ -44,7 +46,7 @@ function AccountRow({
     <section className="flex flex-col gap-1.5">
       {linkedAs !== null ? (
         <>
-          <div className="tracked text-[10px] text-[var(--color-text-secondary)]">{label}</div>
+          <SectionLabel>{label}</SectionLabel>
           <div className="flex items-center justify-between gap-3">
             <span className="font-mono text-[12px] min-w-0 truncate">{linkedAs}</span>
             <button
@@ -62,8 +64,8 @@ function AccountRow({
           className="flex flex-col gap-1.5"
           onSubmit={async (e) => {
             e.preventDefault();
-            await patch(id);
-            setValue('');
+            // A refused id stays in the box to be corrected.
+            if (await patch(id)) setValue('');
           }}
         >
           <FieldLabel htmlFor={inputId}>{label}</FieldLabel>
@@ -75,7 +77,7 @@ function AccountRow({
               value={value}
               onChange={(e) => setValue(e.target.value)}
               placeholder={placeholder}
-              className="min-w-0 flex-1 font-mono text-[12px] px-2 py-1 border border-[var(--color-border-primary)] bg-[var(--color-bg-secondary)] text-[var(--color-text-primary)] rounded focus:outline-none focus:border-[var(--color-text-secondary)]"
+              className={`${FORM_INPUT_CLS} min-w-0 flex-1`}
             />
             <button
               type="submit"
@@ -158,7 +160,7 @@ export default function AdminAccountLinks({
             playerId={playerId}
             label="Steam"
             field="steam_id"
-            linkedAs={steamId === null ? null : steamNickname ? `${steamNickname} · ${steamId}` : steamId}
+            linkedAs={steamId && [steamNickname, steamId].filter(Boolean).join(' · ')}
             idPattern={STEAM_ID_RE}
             placeholder="SteamID64"
             hint="17 digits."

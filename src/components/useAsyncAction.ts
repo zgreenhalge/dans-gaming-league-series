@@ -4,7 +4,8 @@ import { useCallback, useState } from 'react';
  * The shared shape behind every admin/mutation button: track `busy` while an
  * async action runs, capture a thrown `Error`'s message as `error`, and clear
  * both on the next run. Callers do their own `fetch` + `if (!res.ok) throw` —
- * this only owns the busy/error bookkeeping around it.
+ * this only owns the busy/error bookkeeping around it. `run()` resolves to
+ * whether the action succeeded.
  */
 export function useAsyncAction() {
   const [busy, setBusy] = useState(false);
@@ -15,8 +16,10 @@ export function useAsyncAction() {
     setError(null);
     try {
       await action();
+      return true;
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Something went wrong');
+      return false;
     } finally {
       setBusy(false);
     }

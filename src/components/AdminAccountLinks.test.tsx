@@ -75,5 +75,6 @@ describe('AdminAccountLinks', () => {
     await user.click(screen.getByRole('button', { name: 'Link Discord' }));
 
     expect(await screen.findByText('That Discord account is already linked to another player.')).toBeTruthy();
+    expect(screen.getByLabelText('Discord')).toHaveProperty('value', DISCORD_ID);
   });
 });
