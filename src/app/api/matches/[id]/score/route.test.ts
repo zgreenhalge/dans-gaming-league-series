@@ -20,6 +20,7 @@ import { createFakeSupabaseClient, type FakeDb } from '@/lib/test-support/fakeSu
 import { jsonRequest, sessionFor } from '@/lib/test-support/nextRequest';
 import { test, report } from '@/lib/test-support/miniTest';
 import { PATCH } from './route';
+import { seasonTables } from '@/lib/test-support/seasonRows';
 
 const ADMIN_ID = 1;
 const IN_MATCH_PLAYER_ID = 2;
@@ -50,13 +51,10 @@ function makeDb(): FakeDb {
       { id: SKINS1_ID, is_admin: false, name: 'Skins 1' },
       { id: SKINS2_ID, is_admin: false, name: 'Skins 2' },
     ],
-    seasons: [
-      { id: 20, name: 'Season 50', status: 'ACTIVE', is_gauntlet: false, target_win_rounds: 13 },
-      { id: 21, name: 'Season 50 Gauntlet', status: 'ACTIVE', is_gauntlet: true, target_win_rounds: 13 },
-    ],
+    ...seasonTables({ id: 20, name: 'Season 50', regular: { status: 'ACTIVE' }, playoffs: { status: 'ACTIVE' } }),
     weeks: [
-      { id: 10, season_id: 20, week_number: 1 },
-      { id: 11, season_id: 21, week_number: 1 },
+      { id: 10, season_id: 20, phase: 'regular', week_number: 1 },
+      { id: 11, season_id: 20, phase: 'playoffs', week_number: 1 },
     ],
     matches: [
       { id: READY_MATCH_ID, week_id: 10, match_number: 1, final_score: null, is_playoff_game: false, round_history: null, ...vetoCompleteFields() },

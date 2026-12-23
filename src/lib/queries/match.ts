@@ -1,11 +1,11 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { getAdminClient } from '../supabase-admin';
-import type { Match, Week, Season, PlayerMatchStat, PlayerMatchSabremetrics, Faction } from '../types';
-import { isPlayedScore, avgOf, compareMatchRefDesc, extractSeasonNumber, matchLabel, matchWeekLabel } from '../util';
+import type { Match, Week, Season, SeasonPhase, PlayerMatchStat, PlayerMatchSabremetrics, Faction } from '../types';
+import { isPlayedScore, avgOf, compareMatchRefDesc, extractSeasonNumber, matchLabel, matchWeekLabel, seasonPhase, seasonPhaseName } from '../util';
 import { mapSlug } from '../maps';
 import type { ScheduledMatchRef } from '../server-schedule-collision';
 import { getPlayersById } from './player';
-import { getLinkedRegularSeason } from './seasons';
+import { getSeason } from './seasons';
 import { asPage, fetchAllPages, getWeekLookup } from './_shared';
 import type { ServerState } from '../dathost-lifecycle';
 import { rowToLiveScore, type LiveScoreRow, type LiveScoreDbRow } from '../demo/liveScore';
@@ -29,6 +29,8 @@ export interface MatchDetail {
   match: Match;
   week: Week;
   season: Season;
+  /** The settings the match is played under: its week's phase of `season`. */
+  phase: SeasonPhase;
   stats: MatchStatRow[];
 }
 
@@ -57,11 +59,9 @@ export const getMatch = persistentQuery('getMatch', async (matchId: number): Pro
   // A scrim match has no week (`week_id` null) and has its own page.
   if (m.week_id == null) return null;
 
-  // Week and season resolve in one embedded query — the DB does the join instead of two
-  // sequential hand-rolled round trips.
   const [{ data: week, error: wErr }, { data: stats, error: sErr }, players] =
     await Promise.all([
-      getAdminClient().from('weeks').select('*, seasons(*)').eq('id', m.week_id).maybeSingle(),
+      getAdminClient().from('weeks').select('*').eq('id', m.week_id).maybeSingle(),
       getAdminClient()
         .from('player_match_stats')
         .select('*')
@@ -70,20 +70,18 @@ export const getMatch = persistentQuery('getMatch', async (matchId: number): Pro
     ]);
   if (wErr) throw wErr;
   if (sErr) throw sErr;
-  // Supabase types embedded to-one relations as arrays, but returns an object at runtime — cast
-  // through unknown (same pattern as the embedded selects in getMatchTeamNames/getOtherScheduledMatches
-  // below).
-  const w = week as unknown as (Week & { seasons: Season | null }) | null;
-  if (!w || !w.seasons) return null;
-  const { seasons: rawSeason, ...weekRow } = w;
+  if (!week) return null;
+  const weekRow = week as Week;
+  const season = await getSeason(weekRow.season_id);
+  if (!season) return null;
 
-  // Gauntlet seasons never store their own map_pool (`docs/glossary.md`'s Gauntlet entry) — the
-  // pick/ban pool comes from the paired regular season, found name-based via extractSeasonNumber.
-  const season: Season = rawSeason.is_gauntlet
-    ? { ...rawSeason, map_pool: (await getLinkedRegularSeason(rawSeason.name))?.map_pool ?? null }
-    : rawSeason;
-
-  return { match: m, week: weekRow as Week, season, stats: toMatchStatRows((stats ?? []) as PlayerMatchStat[], players) };
+  return {
+    match: m,
+    week: weekRow,
+    season,
+    phase: seasonPhase(season, weekRow.phase),
+    stats: toMatchStatRows((stats ?? []) as PlayerMatchStat[], players),
+  };
 });
 
 /** A rostered player's name plus their personal Discord name-color role
@@ -149,7 +147,7 @@ export async function getMatchTeamNames(matchId: number, client?: SupabaseClient
   const [{ data: match }, { data: stats }] = await Promise.all([
     db
       .from('matches')
-      .select('match_number, weeks(week_number, seasons(name, is_gauntlet))')
+      .select('match_number, is_playoff_game, weeks(week_number, seasons(name))')
       .eq('id', matchId)
       .maybeSingle(),
     db.from('player_match_stats').select('player_id, faction').eq('match_id', matchId).order('player_id'),
@@ -157,16 +155,16 @@ export async function getMatchTeamNames(matchId: number, client?: SupabaseClient
   if (!match) return null;
   // Supabase types embedded to-one relations as arrays, but returns objects at runtime — cast through
   // unknown (same pattern as `getOtherScheduledMatches` below).
-  const m = match as unknown as Pick<Match, 'match_number'> & {
-    weeks: (Pick<Week, 'week_number'> & { seasons: Pick<Season, 'name' | 'is_gauntlet'> | null }) | null;
+  const m = match as unknown as Pick<Match, 'match_number' | 'is_playoff_game'> & {
+    weeks: (Pick<Week, 'week_number'> & { seasons: Pick<Season, 'name'> | null }) | null;
   };
   if (!m.weeks || !m.weeks.seasons) return null;
 
-  const seasonName = m.weeks.seasons.name;
+  const seasonName = seasonPhaseName(m.weeks.seasons.name, m.is_playoff_game);
   const weekMatchLabel = matchWeekLabel({
     weekNumber: m.weeks.week_number,
     matchNumber: m.match_number,
-    isGauntlet: m.weeks.seasons.is_gauntlet,
+    isGauntlet: m.is_playoff_game,
   });
   const title = `${seasonName} · ${weekMatchLabel}`;
 
@@ -305,6 +303,7 @@ export const getScheduledUnplayedMatches = persistentQuery('getScheduledUnplayed
     match_number: number | null;
     scheduled_at: string | null;
     final_score: string | null;
+    is_playoff_game: boolean;
     weeks: { week_number: number | null; seasons: { name: string | null } | null } | null;
   };
   // Supabase types embedded to-one relations as arrays, but returns objects at runtime — `asPage()`
@@ -313,7 +312,7 @@ export const getScheduledUnplayedMatches = persistentQuery('getScheduledUnplayed
     asPage(
       getAdminClient()
         .from('matches')
-        .select('id, match_number, scheduled_at, final_score, weeks(week_number, seasons(name))')
+        .select('id, match_number, scheduled_at, final_score, is_playoff_game, weeks(week_number, seasons(name))')
         .not('scheduled_at', 'is', null)
         .order('id')
         .range(from, to),
@@ -326,7 +325,7 @@ export const getScheduledUnplayedMatches = persistentQuery('getScheduledUnplayed
       scheduledAt: r.scheduled_at as string,
       label: matchLabel({
         matchId: r.id,
-        seasonName: r.weeks?.seasons?.name,
+        seasonName: r.weeks?.seasons?.name && seasonPhaseName(r.weeks.seasons.name, r.is_playoff_game),
         weekNumber: r.weeks?.week_number,
         matchNumber: r.match_number,
       }),
@@ -473,7 +472,7 @@ export const getMatchScoutingData = persistentQuery('getMatchScoutingData', asyn
   if (rosterRows.length === 0) return null;
   const playerIds = rosterRows.map((r) => r.player_id);
 
-  type LeagueMatchRow = { id: number; final_score: string | null; shirts_pick: string | null; skins_pick: string | null; week_id: number | null; match_number: number };
+  type LeagueMatchRow = { id: number; final_score: string | null; shirts_pick: string | null; skins_pick: string | null; week_id: number | null; match_number: number; is_playoff_game: boolean | null };
   type LeagueStatRow = { match_id: number; adr: number; kills: number; deaths: number; assists: number; is_win: boolean };
 
   const [statRows, players, leagueStatRows, leagueMatchRows, weekLookup] = await Promise.all([
@@ -496,7 +495,7 @@ export const getMatchScoutingData = persistentQuery('getMatchScoutingData', asyn
     // redundant `matches` round trip for the same rows (every id in `matchIds` is already present
     // here, since this is every match in the league).
     fetchAllPages<LeagueMatchRow>((from, to) =>
-      getAdminClient().from('matches').select('id, final_score, shirts_pick, skins_pick, week_id, match_number').order('id').range(from, to),
+      getAdminClient().from('matches').select('id, final_score, shirts_pick, skins_pick, week_id, match_number, is_playoff_game').order('id').range(from, to),
     ),
     getWeekLookup(),
   ]);
@@ -518,13 +517,11 @@ export const getMatchScoutingData = persistentQuery('getMatchScoutingData', asyn
         .filter((id): id is number => id != null),
     ),
   );
-  const { data: seasons, error: seErr } = await getAdminClient().from('seasons').select('id, name, is_gauntlet').in('id', seasonIds);
+  const { data: seasons, error: seErr } = await getAdminClient().from('seasons').select('id, name').in('id', seasonIds);
   if (seErr) throw seErr;
   const seasonNameById = new Map<number, string>();
-  const seasonIsGauntletById = new Map<number, boolean>();
-  for (const s of (seasons ?? []) as { id: number; name: string; is_gauntlet: boolean }[]) {
+  for (const s of (seasons ?? []) as { id: number; name: string }[]) {
     seasonNameById.set(s.id, s.name);
-    seasonIsGauntletById.set(s.id, s.is_gauntlet);
   }
 
   function buildPlayer(playerId: number): ScoutingPlayer {
@@ -537,11 +534,11 @@ export const getMatchScoutingData = persistentQuery('getMatchScoutingData', asyn
         const w = mm && mm.week_id != null ? weekLookup.get(mm.week_id) : undefined;
         return mm && w && isPlayedScore(mm.final_score) ? { stat: s, match: mm, week: w } : null;
       })
-      .filter((r): r is { stat: PlayerMatchStat; match: LeagueMatchRow; week: { season_id: number; week_number: number } } => r !== null)
+      .filter((r): r is { stat: PlayerMatchStat; match: LeagueMatchRow; week: NonNullable<ReturnType<typeof weekLookup.get>> } => r !== null)
       .sort((a, b) =>
         -compareMatchRefDesc(
-          { seasonNumber: extractSeasonNumber(seasonNameById.get(a.week.season_id) ?? ''), isGauntlet: seasonIsGauntletById.get(a.week.season_id) ?? false, weekNumber: a.week.week_number, matchNumber: a.match.match_number },
-          { seasonNumber: extractSeasonNumber(seasonNameById.get(b.week.season_id) ?? ''), isGauntlet: seasonIsGauntletById.get(b.week.season_id) ?? false, weekNumber: b.week.week_number, matchNumber: b.match.match_number },
+          { seasonNumber: extractSeasonNumber(seasonNameById.get(a.week.season_id) ?? ''), isGauntlet: a.match.is_playoff_game ?? false, weekNumber: a.week.week_number, matchNumber: a.match.match_number },
+          { seasonNumber: extractSeasonNumber(seasonNameById.get(b.week.season_id) ?? ''), isGauntlet: b.match.is_playoff_game ?? false, weekNumber: b.week.week_number, matchNumber: b.match.match_number },
         ),
       ); // chronological, oldest first
 

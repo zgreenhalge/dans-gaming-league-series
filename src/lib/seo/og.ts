@@ -3,7 +3,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { getAdminClient } from '@/lib/supabase-admin';
 import { isPlayedScore, parseScore, canonicalSort, deriveRates, deriveRwr, deriveAdr, formatLeagueDateTime } from '@/lib/util';
 import { mapImageFor, toSentenceCase } from '@/lib/maps';
-import { getMapLookup, getMatchTeamNames, getGauntletSeasonLeaderboard } from '../queries';
+import { getMapLookup, getMatchTeamNames } from '../queries';
 import type { Player, Match } from '@/lib/types';
 import { effectivePickedMap } from '../veto';
 
@@ -148,20 +148,6 @@ type SeasonLeaderboardMeta = {
 };
 
 export async function getSeasonMetaLeaderboard(seasonId: number): Promise<SeasonLeaderboardMeta[]> {
-  const { data: seasonRow } = await getAdminClient()
-    .from('seasons')
-    .select('is_gauntlet')
-    .eq('id', seasonId)
-    .maybeSingle();
-  const isGauntlet = !!(seasonRow as { is_gauntlet: boolean } | null)?.is_gauntlet;
-
-  if (!isGauntlet) {
-    return getRegularSeasonMeta(seasonId);
-  }
-  return getGauntletSeasonMeta(seasonId);
-}
-
-async function getRegularSeasonMeta(seasonId: number): Promise<SeasonLeaderboardMeta[]> {
   type Row = {
     player_id: number;
     player_name: string;
@@ -172,7 +158,7 @@ async function getRegularSeasonMeta(seasonId: number): Promise<SeasonLeaderboard
     total_rounds_played: number;
   };
 
-  const { data: weekRows } = await getAdminClient().from('weeks').select('id').eq('season_id', seasonId);
+  const { data: weekRows } = await getAdminClient().from('weeks').select('id').eq('season_id', seasonId).eq('phase', 'regular');
   const weekIds = ((weekRows ?? []) as { id: number }[]).map(w => w.id);
   if (weekIds.length === 0) return [];
 
@@ -212,11 +198,4 @@ async function getRegularSeasonMeta(seasonId: number): Promise<SeasonLeaderboard
     })
     .sort(canonicalSort)
     .slice(0, 4);
-}
-
-async function getGauntletSeasonMeta(seasonId: number): Promise<SeasonLeaderboardMeta[]> {
-  const rows = await getGauntletSeasonLeaderboard(seasonId);
-  // Exclude any row with no rounds played — a malformed/partial stat row on an
-  // otherwise-played match shouldn't surface as a 0%/0.00 entry on the OG card.
-  return rows.filter((r) => r.total_rounds_played > 0).slice(0, 4);
 }

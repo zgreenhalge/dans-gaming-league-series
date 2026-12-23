@@ -45,23 +45,31 @@ import {
   type WeekWithMatches,
 } from './queries';
 import type { H2HData } from './h2h';
-import type { LeaderboardRowWithId, Season } from './types';
+import type { LeaderboardRowWithId, PhaseName, Season, SeasonStatus } from './types';
 
 // ─── Builders ────────────────────────────────────────────────────────────────
 
-function season(overrides: Partial<Season> & { id: number; name: string }): Season {
-  return {
-    status: 'ARCHIVED',
-    target_win_rounds: 13,
-    buy_in_amount: null,
-    is_gauntlet: false,
-    veto_format: 'regular',
+/** A season whose phases are both finished unless a status says otherwise; no `playoffs` status means
+ *  no gauntlet. */
+function season({ id, name, status = 'ARCHIVED', playoffs }: { id: number; name: string; status?: SeasonStatus; playoffs?: SeasonStatus }): Season {
+  const phase = (which: PhaseName, phaseStatus: SeasonStatus) => ({
+    season_id: id,
+    phase: which,
+    status: phaseStatus,
     start_date: null,
-    map_pool: null,
-    schedule_requirement: 'round-robin',
+    target_win_rounds: 13,
+    veto_format: 'regular' as const,
     format_settings: null,
     format_stage_weeks: null,
-    ...overrides,
+  });
+  return {
+    id,
+    name,
+    buy_in_amount: null,
+    map_pool: null,
+    schedule_requirement: 'round-robin',
+    regular: phase('regular', status),
+    playoffs: playoffs ? phase('playoffs', playoffs) : null,
   };
 }
 
@@ -366,33 +374,28 @@ const standingsOf = (seasons: Parameters<typeof resolveHomeSeasons>[0]) => resol
 test('resolveHomeSeasons standings: the active regular season, live, with its running gauntlet', () => {
   const picked = standingsOf([
     season({ id: 1, name: 'Season 3' }),
-    season({ id: 2, name: 'Season 4', status: 'ACTIVE' }),
-    season({ id: 3, name: 'Season 4 Gauntlet', status: 'ACTIVE', is_gauntlet: true }),
+    season({ id: 2, name: 'Season 4', status: 'ACTIVE', playoffs: 'ACTIVE' }),
     season({ id: 4, name: 'Season 5', status: 'UPCOMING' }),
   ]);
   assert.equal(picked?.season.id, 2);
   assert.equal(picked?.live, true);
-  assert.equal(picked?.gauntlet?.id, 3);
+  assert.equal(picked?.season.playoffs?.status === 'ACTIVE', true);
 });
 
 test('resolveHomeSeasons standings: with nothing active, the latest finished regular season by season number', () => {
   const picked = standingsOf([
     season({ id: 9, name: 'Season 2' }),
-    season({ id: 3, name: 'Season 10' }),
-    season({ id: 5, name: 'Season 3 Gauntlet', is_gauntlet: true }),
+    season({ id: 3, name: 'Season 10', playoffs: 'ARCHIVED' }),
     season({ id: 6, name: 'Season 11', status: 'UPCOMING' }),
   ]);
   assert.equal(picked?.season.id, 3);
   assert.equal(picked?.live, false);
-  assert.equal(picked?.gauntlet, null);
+  assert.equal(picked?.season.playoffs?.status === 'ACTIVE', false);
 });
 
 test('resolveHomeSeasons standings: a finished season whose gauntlet is not running has no gauntlet pointer; none at all is null', () => {
-  const picked = standingsOf([
-    season({ id: 1, name: 'Season 1' }),
-    season({ id: 2, name: 'Season 1 Gauntlet', is_gauntlet: true }),
-  ]);
-  assert.equal(picked?.gauntlet, null);
+  const picked = standingsOf([season({ id: 1, name: 'Season 1', playoffs: 'UPCOMING' })]);
+  assert.equal(picked?.season.playoffs?.status === 'ACTIVE', false);
   assert.equal(standingsOf([season({ id: 1, name: 'Season 1', status: 'UPCOMING' })]), null);
   assert.equal(standingsOf([]), null);
 });
@@ -404,6 +407,7 @@ function weekWith(id: number, weekNumber: number, matches: Partial<WeekWithMatch
     id,
     season_id: 3,
     week_number: weekNumber,
+    phase: 'regular',
     byes: [],
     matches: matches as WeekWithMatches['matches'],
   };
@@ -416,15 +420,17 @@ test('buildRegularHomeGames: the heading links to the current week, To Be Schedu
   ];
   // Without a start date the current week is the first one with matches — week 1; a start date
   // far in the past leaves the last week as "current".
-  assert.equal(buildRegularHomeGames({ id: 3, start_date: null }, schedule).headingHref, '/seasons/3/weeks/31');
-  const past = buildRegularHomeGames({ id: 3, start_date: '2000-01-01' }, schedule);
+  assert.equal(buildRegularHomeGames(season({ id: 3, name: 'Season 6' }), schedule).headingHref, '/seasons/3/weeks/31');
+  const started = season({ id: 3, name: 'Season 6' });
+  started.regular.start_date = '2000-01-01';
+  const past = buildRegularHomeGames(started, schedule);
   assert.equal(past.headingHref, '/seasons/3/weeks/32');
   assert.equal(past.scheduleHref, '/seasons/3?tab=schedule');
   assert.deepEqual(past.unscheduled.map((m) => m.id), [2]);
 });
 
 test('buildRegularHomeGames: no weeks falls back to the season hub', () => {
-  assert.equal(buildRegularHomeGames({ id: 3, start_date: null }, []).headingHref, '/seasons/3');
+  assert.equal(buildRegularHomeGames(season({ id: 3, name: 'Season 6' }), []).headingHref, '/seasons/3');
 });
 
 function gauntletMatch(id: number, finalScore: string | null, scheduledAt: string | null): GauntletRound['matches'][number] {
@@ -478,7 +484,11 @@ test('getHomeGames: the active regular season of the fixture league', async () =
 });
 
 test('getHomeGames: null when no season is active', async () => {
-  const seasons = (await getSeasons()).map((s) => ({ ...s, status: 'ARCHIVED' as const }));
+  const seasons = (await getSeasons()).map((s) => ({
+    ...s,
+    regular: { ...s.regular, status: 'ARCHIVED' as const },
+    playoffs: s.playoffs && { ...s.playoffs, status: 'ARCHIVED' as const },
+  }));
   assert.equal(await getHomeGames(resolveHomeSeasons(seasons)), null);
 });
 

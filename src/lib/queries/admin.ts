@@ -1,9 +1,9 @@
 import { getAdminClient } from '../supabase-admin';
-import type { Match, Player } from '../types';
-import { matchLabel, extractSeasonNumber, compareMatchRefDesc, weekWindow } from '../util';
+import type { Match, PhaseName, Player } from '../types';
+import { matchLabel, extractSeasonNumber, compareMatchRefDesc, weekWindow, seasonPhase, seasonPhaseName } from '../util';
 import { podGames } from '../gauntlet-pod';
 import { DEFAULT_VETO_FORMAT } from '../veto';
-import { getLinkedRegularSeason } from './seasons';
+import { getSeasons } from './seasons';
 import { asPage, fetchAllPages, onlyLeagueMatches } from './_shared';
 
 
@@ -15,7 +15,7 @@ export interface AdminMatchRow {
   seasonNumber: number | null;
   weekNumber: number | null;
   isGauntlet: boolean;
-  /** The season's pick/ban format (`seasons.veto_format`). */
+  /** The season's pick/ban format (`season_phases.veto_format`). */
   vetoFormat: string;
   mapPool: string[] | null;
   /** Week window (yyyy-mm-dd) for the schedule editor's out-of-window warning; null if undated. */
@@ -42,24 +42,15 @@ export interface AdminMatchRow {
  */
 export async function getAdminMatches(): Promise<AdminMatchRow[]> {
   type Row = Match & {
-    weeks: {
-      week_number: number | null;
-      seasons: {
-        name: string | null;
-        is_gauntlet: boolean | null;
-        veto_format: string;
-        map_pool: string[] | null;
-        start_date: string | null;
-      } | null;
-    } | null;
+    weeks: { week_number: number | null; season_id: number; phase: PhaseName } | null;
   };
   type PodRow = { match1_id: number | null; match2_id: number | null };
   // `asPage()` also covers the embedded to-one relations, which Supabase types as arrays but
   // returns as objects at runtime (the same cast `getScheduledUnplayedMatches()` in match.ts makes).
-  const [rows, podRows] = await Promise.all([
+  const [rows, podRows, seasons] = await Promise.all([
     fetchAllPages<Row>((from, to) =>
       asPage(
-        onlyLeagueMatches(getAdminClient().from('matches').select('*, weeks(week_number, seasons(name, is_gauntlet, veto_format, map_pool, start_date))'))
+        onlyLeagueMatches(getAdminClient().from('matches').select('*, weeks(week_number, season_id, phase)'))
           .order('id')
           .range(from, to),
       ),
@@ -67,7 +58,9 @@ export async function getAdminMatches(): Promise<AdminMatchRow[]> {
     fetchAllPages<PodRow>((from, to) =>
       asPage(getAdminClient().from('gauntlet_pods').select('match1_id, match2_id').order('id').range(from, to)),
     ),
+    getSeasons(),
   ]);
+  const seasonById = new Map(seasons.map((s) => [s.id, s]));
 
   const podInfoByMatchId = new Map<number, { siblingId: number; gameNumber: 1 | 2 }>();
   for (const p of podRows) {
@@ -78,39 +71,33 @@ export async function getAdminMatches(): Promise<AdminMatchRow[]> {
     }
   }
 
-  const out = await Promise.all(rows.map(async (r): Promise<AdminMatchRow> => {
+  const out = rows.map((r): AdminMatchRow => {
     const { weeks, ...match } = r;
-    const season = weeks?.seasons ?? null;
+    const season = weeks ? (seasonById.get(weeks.season_id) ?? null) : null;
+    const phase = season && weeks ? seasonPhase(season, weeks.phase) : null;
     const weekNumber = weeks?.week_number ?? null;
     const win =
-      season?.start_date && weekNumber != null ? weekWindow(season.start_date, weekNumber) : null;
+      phase?.start_date && weekNumber != null ? weekWindow(phase.start_date, weekNumber) : null;
     const fmt = (d: Date) => d.toISOString().slice(0, 10);
-    // A gauntlet season's own map_pool can be null for a pre-existing row — the pool it bans from
-    // is always the paired regular season's, resolved the same way as getMatch()/the veto route.
-    // getLinkedRegularSeason() reads through the request-cached getSeasons(), so resolving this per
-    // row costs no extra query beyond the first.
-    const mapPool = season?.is_gauntlet
-      ? (await getLinkedRegularSeason(season.name ?? ''))?.map_pool ?? null
-      : (season?.map_pool ?? null);
     return {
       match: match as Match,
       label: matchLabel({
         matchId: r.id,
-        seasonName: season?.name ?? null,
+        seasonName: season ? seasonPhaseName(season.name, match.is_playoff_game ?? false) : null,
         weekNumber,
         matchNumber: r.match_number,
       }),
       seasonNumber: season?.name ? extractSeasonNumber(season.name) : null,
       weekNumber,
-      isGauntlet: season?.is_gauntlet ?? false,
-      vetoFormat: season?.veto_format ?? DEFAULT_VETO_FORMAT,
-      mapPool,
+      isGauntlet: match.is_playoff_game ?? false,
+      vetoFormat: phase?.veto_format ?? DEFAULT_VETO_FORMAT,
+      mapPool: season?.map_pool ?? null,
       weekStart: win ? fmt(win.start) : null,
       weekEnd: win ? fmt(win.end) : null,
       podSiblingId: podInfoByMatchId.get(r.id)?.siblingId ?? null,
       podGameNumber: podInfoByMatchId.get(r.id)?.gameNumber ?? null,
     };
-  }));
+  });
 
   out.sort((a, b) =>
     compareMatchRefDesc(

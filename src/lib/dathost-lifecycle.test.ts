@@ -35,6 +35,7 @@ import {
   type ActiveServerMatch,
   type ServerOccupancy,
 } from './dathost-lifecycle';
+import { seasonTables } from './test-support/seasonRows';
 
 async function withEnvAsync<T>(vars: Record<string, string | undefined>, fn: () => Promise<T>): Promise<T> {
   const prev: Record<string, string | undefined> = {};
@@ -261,8 +262,8 @@ async function testGetActiveServerMatch() {
     const db: FakeDb = {
       match_server_state: [{ match_id: 100, server_state: 'provisioning', connect_string: null, server_started_at: '2026-01-01T00:00:00Z', dathost_server_id: 'srv-1', teardown_at: null }],
       matches: [{ id: 100, week_id: 1, match_number: 3 }],
-      weeks: [{ id: 1, season_id: 1, week_number: 2 }],
-      seasons: [{ id: 1, name: 'Season 5' }],
+      weeks: [{ id: 1, season_id: 1, phase: 'regular', week_number: 2 }],
+      ...seasonTables({ id: 1, name: 'Season 5' }),
     };
     const client = createFakeSupabaseClient(db);
     const result = await withEnvAsync({ DATHOST_SERVER_ID: 'srv-1' }, () => getActiveServerMatch(client as never));
@@ -328,8 +329,8 @@ async function testGetServerOccupancy() {
     const db: FakeDb = {
       match_server_state: [{ match_id: 100, server_state: 'live', connect_string: '1.2.3.4:27015', server_started_at: null, dathost_server_id: 'srv-1', teardown_at: null }],
       matches: [{ id: 100, week_id: 1, match_number: 1 }],
-      weeks: [{ id: 1, season_id: 1, week_number: 1 }],
-      seasons: [{ id: 1, name: 'Season 5' }],
+      weeks: [{ id: 1, season_id: 1, phase: 'regular', week_number: 1 }],
+      ...seasonTables({ id: 1, name: 'Season 5' }),
     };
     const client = createFakeSupabaseClient(db);
     const result = await withEnvAsync({ DATHOST_SERVER_ID: 'srv-1' }, () => getServerOccupancy(client as never, null));

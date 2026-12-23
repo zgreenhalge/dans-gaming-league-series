@@ -1,14 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireAdminAccess } from '@/lib/admin-access';
 import { getAdminClient } from '@/lib/supabase-admin';
-import { getSeason, getLinkedGauntlet, getGauntletRounds, getGauntletBracketShape } from '@/lib/queries';
+import { getSeason, getGauntletRounds, getGauntletBracketShape } from '@/lib/queries';
 import { isDateOnly, isPlayedScore, parseRouteId } from '@/lib/util';
-import { tryBuildGauntletShape, tryReplaceGauntletSettings, tryReplacePairingAndVeto, deleteGauntletSeason } from '@/lib/gauntlet-engine';
+import { tryBuildGauntletShape, tryReplaceGauntletSettings, tryReplacePairingAndVeto, deleteGauntlet } from '@/lib/gauntlet-engine';
 import { isPlayoffsSettings } from '@/lib/playoffs-format';
 import { accessDenied } from '@/lib/access-control';
 
 /**
- * Creates the paired "Season N Gauntlet" season row for a regular season and builds its bracket
+ * Adds a season's playoffs phase and builds its bracket
  * *shape* — pods and slots, with every slot unseeded (`player_id` null). The shape only depends on
  * the qualifier count, not on who qualified, so this can run as soon as the regular season's roster
  * is fixed (its full match schedule exists) — well before standings are final. Nothing is
@@ -26,8 +26,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
 
   const supabaseAdmin = getAdminClient();
   const { id } = await params;
-  const regularSeasonId = parseRouteId(id);
-  if (regularSeasonId === null) {
+  const seasonId = parseRouteId(id);
+  if (seasonId === null) {
     return NextResponse.json({ error: 'Invalid season ID' }, { status: 400 });
   }
 
@@ -42,17 +42,17 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     return NextResponse.json({ error: 'Invalid playoffs settings' }, { status: 400 });
   }
 
-  const regularSeason = await getSeason(regularSeasonId);
-  if (!regularSeason || regularSeason.is_gauntlet) {
+  const season = await getSeason(seasonId);
+  if (!season) {
     return NextResponse.json({ error: 'Regular season not found' }, { status: 404 });
   }
-  if (regularSeason.status !== 'ACTIVE') {
+  if (season.regular.status !== 'ACTIVE') {
     return NextResponse.json({ error: 'Season must be ACTIVE to start its gauntlet' }, { status: 400 });
   }
 
   let result;
   try {
-    result = await tryBuildGauntletShape(supabaseAdmin, regularSeasonId, { startDate: start_date, settings });
+    result = await tryBuildGauntletShape(supabaseAdmin, seasonId, { startDate: start_date, settings });
   } catch (err) {
     return NextResponse.json({ error: (err as Error).message }, { status: 500 });
   }
@@ -64,7 +64,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     return NextResponse.json({ error: result.reason }, { status: 400 });
   }
 
-  const pods = await getGauntletBracketShape(result.gauntletSeasonId);
+  const pods = await getGauntletBracketShape(seasonId);
 
   return NextResponse.json(
     {
@@ -88,8 +88,8 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
   if (!access.ok) return accessDenied(access);
 
   const { id } = await params;
-  const regularSeasonId = parseRouteId(id);
-  if (regularSeasonId === null) {
+  const seasonId = parseRouteId(id);
+  if (seasonId === null) {
     return NextResponse.json({ error: 'Invalid season ID' }, { status: 400 });
   }
 
@@ -99,8 +99,8 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
     return NextResponse.json({ error: 'Invalid playoffs settings' }, { status: 400 });
   }
 
-  const regularSeason = await getSeason(regularSeasonId);
-  if (!regularSeason || regularSeason.is_gauntlet) {
+  const season = await getSeason(seasonId);
+  if (!season) {
     return NextResponse.json({ error: 'Regular season not found' }, { status: 404 });
   }
 
@@ -109,8 +109,8 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
   let result;
   try {
     result = keepShape
-      ? await tryReplacePairingAndVeto(getAdminClient(), regularSeasonId, settings)
-      : await tryReplaceGauntletSettings(getAdminClient(), regularSeasonId, settings);
+      ? await tryReplacePairingAndVeto(getAdminClient(), seasonId, settings)
+      : await tryReplaceGauntletSettings(getAdminClient(), seasonId, settings);
   } catch (err) {
     return NextResponse.json({ error: (err as Error).message }, { status: 500 });
   }
@@ -125,16 +125,16 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
     return NextResponse.json({ error: result.reason }, { status: 400 });
   }
 
-  return NextResponse.json({ gauntletSeasonId: result.gauntletSeasonId });
+  return NextResponse.json({ ok: true });
 }
 
 /**
- * Resets a gauntlet — deletes the gauntlet season and everything materialized under it (pods,
- * slots, matches, stats, weeks), freeing the regular season up to have its bracket rebuilt. Refuses
+ * Resets a gauntlet — deletes the season's playoffs phase and everything materialized under it (pods,
+ * slots, matches, stats, weeks), freeing the season up to have its bracket rebuilt. Refuses
  * once any match has a played score unless `force: true` is passed, since that discards real
  * results with no way to recover them. A mid-sequence failure can leave the gauntlet partially
  * deleted, but every step is a no-op on an already-deleted target, so simply retrying the same
- * request finishes the reset (`deleteGauntletSeason()` records the failure via `recordOpsError()`
+ * request finishes the reset (`deleteGauntlet()` records the failure via `recordOpsError()`
  * in the meantime).
  */
 export async function DELETE(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -143,25 +143,24 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
 
   const supabaseAdmin = getAdminClient();
   const { id } = await params;
-  const regularSeasonId = parseRouteId(id);
-  if (regularSeasonId === null) {
+  const seasonId = parseRouteId(id);
+  if (seasonId === null) {
     return NextResponse.json({ error: 'Invalid season ID' }, { status: 400 });
   }
 
   const body = await req.json().catch(() => ({}));
   const force = (body as { force?: boolean })?.force === true;
 
-  const regularSeason = await getSeason(regularSeasonId);
-  if (!regularSeason || regularSeason.is_gauntlet) {
+  const season = await getSeason(seasonId);
+  if (!season) {
     return NextResponse.json({ error: 'Regular season not found' }, { status: 404 });
   }
 
-  const gauntletSeason = await getLinkedGauntlet(regularSeason.name);
-  if (!gauntletSeason) {
+  if (!season.playoffs) {
     return NextResponse.json({ error: 'This season has no gauntlet to reset' }, { status: 404 });
   }
 
-  const rounds = await getGauntletRounds(gauntletSeason.id);
+  const rounds = await getGauntletRounds(seasonId);
   const started = rounds.some((r) => r.matches.some((m) => isPlayedScore(m.final_score)));
   if (started && !force) {
     return NextResponse.json(
@@ -171,7 +170,7 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
   }
 
   try {
-    await deleteGauntletSeason(supabaseAdmin, gauntletSeason.id);
+    await deleteGauntlet(supabaseAdmin, seasonId);
   } catch (err) {
     return NextResponse.json({ error: (err as Error).message }, { status: 500 });
   }

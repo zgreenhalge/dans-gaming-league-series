@@ -1,9 +1,6 @@
 import { getAdminClient } from '../supabase-admin';
-import {
-  resolveMatchSeasons, fetchAllPages, asPage, fetchPmsFactionLookup, type PmsFactionRow,
-  buildPlayerFactionsAndRoster, getRoundSides, type RoundSideInfo,
-} from './_shared';
-import type { RoundCondition } from '../types';
+import { resolveMatchSeasons, fetchAllPages, asPage, fetchPmsFactionLookup, type PmsFactionRow, buildPlayerFactionsAndRoster, getRoundSides, type RoundSideInfo, phaseMatchIds } from './_shared';
+import type { RoundCondition, PhaseName } from '../types';
 import { deriveNinjaDefuseRounds, type NinjaVictim } from './kills';
 import { persistentQuery } from './_persistentCache';
 
@@ -116,10 +113,10 @@ export async function getMatchRoundOutcomes(matchIds: number[]): Promise<RoundOu
 }
 
 /** `fetchAllMatchRoundRows()` filtered to one season — pass `seasonId` to scope to a single
- *  (regular or gauntlet) season; omit it for every season's rounds at once. */
-export async function getAllMatchRounds(seasonId?: number): Promise<MatchRoundRow[]> {
-  const rows = await fetchAllMatchRoundRows();
-  return seasonId == null ? rows : rows.filter((r) => r.season_id === seasonId);
+ *  season, and `phase` to one of its phases; omit both for every season's rounds at once. */
+export async function getAllMatchRounds(seasonId?: number, phase?: PhaseName): Promise<MatchRoundRow[]> {
+  const [rows, inScope] = await Promise.all([fetchAllMatchRoundRows(), phaseMatchIds(seasonId, phase)]);
+  return rows.filter((r) => (seasonId == null || r.season_id === seasonId) && (inScope?.has(r.match_id) ?? true));
 }
 
 /** Groups rounds by `match_id` — the shape `aggregatePlayerSideStats()`'s `roundsByMatch` param

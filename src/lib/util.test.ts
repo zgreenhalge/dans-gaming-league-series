@@ -37,8 +37,8 @@ import {
   weekWindow,
   matchLabel,
   seasonTitle,
-  buildRegularToGauntletMap,
-  findPairedSeason,
+  seasonPhase,
+  seasonPhaseName,
   nextRegularSeasonName,
   initials,
   firstName,
@@ -65,7 +65,6 @@ import {
   signedColor,
   includesSeasonKind,
   seasonSelectionPredicate,
-  pairedSeasonId,
 } from './util';
 import type { LeaderboardRowWithId } from './types';
 import { mapSlug } from './maps';
@@ -83,38 +82,19 @@ test('includesSeasonKind: regular rows follow includeRegular, gauntlet rows foll
   assert.equal(includesSeasonKind(true, true, false), false);
 });
 
-// --- seasonSelectionPredicate: selected season or its paired gauntlet, then the include flags ---
-test('seasonSelectionPredicate: a season selection covers that season and its paired gauntlet', () => {
-  const pairs = new Map([[3, 16]]);
-  const inSeason3 = seasonSelectionPredicate(3, pairs, true, true);
+// --- seasonSelectionPredicate: the selected season, then the include flags ---
+test('seasonSelectionPredicate: a season selection covers both of its phases and no other season', () => {
+  const inSeason3 = seasonSelectionPredicate(3, true, true);
   assert.equal(inSeason3(3, false), true);
-  assert.equal(inSeason3(16, true), true);
+  assert.equal(inSeason3(3, true), true);
   assert.equal(inSeason3(2, false), false);
   assert.equal(inSeason3(7, true), false);
 });
 test('seasonSelectionPredicate: the include flags still apply inside the selection', () => {
-  const pairs = new Map([[3, 16]]);
-  assert.equal(seasonSelectionPredicate(3, pairs, true, false)(16, true), false);
-  assert.equal(seasonSelectionPredicate(3, pairs, false, true)(3, false), false);
-  assert.equal(seasonSelectionPredicate('all', pairs, false, true)(7, true), true);
-  assert.equal(seasonSelectionPredicate('all', pairs, false, true)(2, false), false);
-});
-test('seasonSelectionPredicate: selecting the gauntlet of a pair covers its regular season too', () => {
-  const inGauntlet16 = seasonSelectionPredicate(16, new Map([[3, 16]]), true, true);
-  assert.equal(inGauntlet16(16, true), true);
-  assert.equal(inGauntlet16(3, false), true);
-  assert.equal(seasonSelectionPredicate(16, new Map([[3, 16]]), false, true)(3, false), false);
-});
-test('pairedSeasonId: reads the regular+gauntlet pair in either direction', () => {
-  const pairs = new Map([[3, 16]]);
-  assert.equal(pairedSeasonId(3, pairs), 16);
-  assert.equal(pairedSeasonId(16, pairs), 3);
-  assert.equal(pairedSeasonId(4, pairs), undefined);
-});
-test('seasonSelectionPredicate: a season with no paired gauntlet covers only itself', () => {
-  const inSeason4 = seasonSelectionPredicate(4, new Map([[3, 16]]), true, true);
-  assert.equal(inSeason4(4, false), true);
-  assert.equal(inSeason4(16, true), false);
+  assert.equal(seasonSelectionPredicate(3, true, false)(3, true), false);
+  assert.equal(seasonSelectionPredicate(3, false, true)(3, false), false);
+  assert.equal(seasonSelectionPredicate('all', false, true)(7, true), true);
+  assert.equal(seasonSelectionPredicate('all', false, true)(2, false), false);
 });
 
 // --- isPlayedScore: a match is played once it has a final_score ---
@@ -303,55 +283,30 @@ test('seasonTitle: no season number falls back to the raw name', () => {
   assert.equal(seasonTitle('Preseason'), 'Preseason');
 });
 
-// --- buildRegularToGauntletMap: name-based season pairing, not ID-based ---
-test('buildRegularToGauntletMap: pairs by season number even when ids are unrelated', () => {
-  const regular = [{ id: 10, name: 'Season 1' }, { id: 20, name: 'Season 2' }];
-  const gauntlet = [{ id: 99, name: 'Season 1 Gauntlet' }, { id: 5, name: 'Season 2 Gauntlet' }];
-  const map = buildRegularToGauntletMap(regular, gauntlet);
-  assert.equal(map.get(10), 99);
-  assert.equal(map.get(20), 5);
+// --- seasonPhaseName / seasonPhase ---
+test('seasonPhaseName: the season name for the regular phase, "Season N Gauntlet" for the playoffs', () => {
+  assert.equal(seasonPhaseName('Season 4 Regular Season', false), 'Season 4 Regular Season');
+  assert.equal(seasonPhaseName('Season 4 Regular Season', true), 'Season 4 Gauntlet');
+  assert.equal(seasonPhaseName('Preseason', true), 'Preseason Gauntlet');
 });
-test('buildRegularToGauntletMap: a regular season with no matching gauntlet is omitted', () => {
-  const regular = [{ id: 10, name: 'Season 1' }];
-  const map = buildRegularToGauntletMap(regular, []);
-  assert.equal(map.has(10), false);
-});
-
-test('buildRegularToGauntletMap: duplicate gauntlet numbers resolve to the lowest id, whatever the input order', () => {
-  const regular = [{ id: 10, name: 'Season 1' }];
-  const gauntlet = [{ id: 30, name: 'Season 1 Gauntlet' }, { id: 20, name: 'Season 1 Gauntlet (redo)' }];
-  assert.equal(buildRegularToGauntletMap(regular, gauntlet).get(10), 20);
-});
-
-// --- findPairedSeason: the one season ↔ gauntlet pairing rule ---
-test('findPairedSeason: matches by season number, ignoring ids and the rest of the name', () => {
-  const gauntlets = [{ id: 99, name: 'Season 1 Gauntlet' }, { id: 5, name: 'Season 2 Gauntlet' }];
-  assert.equal(findPairedSeason('Season 2', gauntlets)?.id, 5);
-  assert.equal(findPairedSeason('season 1', gauntlets)?.id, 99);
-});
-test('findPairedSeason: null when the name has no number or nothing shares it', () => {
-  const gauntlets = [{ id: 5, name: 'Season 2 Gauntlet' }];
-  assert.equal(findPairedSeason('Playoffs', gauntlets), null);
-  assert.equal(findPairedSeason('Season 3', gauntlets), null);
-  assert.equal(findPairedSeason('Season 2', []), null);
-});
-test('findPairedSeason: several candidates sharing the number resolve to the lowest id', () => {
-  const dupes = [{ id: 30, name: 'Season 4' }, { id: 12, name: 'Season 4 (rerun)' }, { id: 20, name: 'Season 4' }];
-  assert.equal(findPairedSeason('Season 4 Gauntlet', dupes)?.id, 12);
+test('seasonPhase: the settings of a phase the season has, and a throw for one it lacks', () => {
+  const regular = {
+    season_id: 3, phase: 'regular' as const, status: 'ACTIVE' as const, start_date: null, target_win_rounds: 13,
+    veto_format: 'regular' as const, format_settings: null, format_stage_weeks: null,
+  };
+  const season = { id: 3, regular, playoffs: null };
+  assert.equal(seasonPhase(season, 'regular'), regular);
+  assert.throws(() => seasonPhase(season, 'playoffs'), /Season 3 has no playoffs phase/);
 });
 
 // --- nextRegularSeasonName ---
-test('nextRegularSeasonName: one past the highest regular season number, ignoring gauntlets', () => {
-  const seasons = [
-    { name: 'Season 2 Regular Season', is_gauntlet: false },
-    { name: 'Season 9 Gauntlet', is_gauntlet: true },
-    { name: 'Season 4 Regular Season', is_gauntlet: false },
-  ];
+test('nextRegularSeasonName: one past the highest season number', () => {
+  const seasons = [{ name: 'Season 2 Regular Season' }, { name: 'Season 4 Regular Season' }];
   assert.equal(nextRegularSeasonName(seasons), 'Season 5 Regular Season');
 });
-test('nextRegularSeasonName: starts at Season 1 when there are no numbered regular seasons', () => {
+test('nextRegularSeasonName: starts at Season 1 when there are no numbered seasons', () => {
   assert.equal(nextRegularSeasonName([]), 'Season 1 Regular Season');
-  assert.equal(nextRegularSeasonName([{ name: 'Playoffs', is_gauntlet: false }]), 'Season 1 Regular Season');
+  assert.equal(nextRegularSeasonName([{ name: 'Playoffs' }]), 'Season 1 Regular Season');
 });
 
 // --- initials / firstName ---

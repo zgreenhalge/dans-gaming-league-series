@@ -2,7 +2,7 @@
  * Unit tests for `getReplayInputs()` — resolves `buildReplay()`'s DB inputs (map, starting side,
  * target rounds, roster, knife-round flag, scheduled date) for a match, shared by the in-app dispatch
  * path and the `replay-extract` Action. Against `fakeSupabase.ts`, exercising the
- * `matches -> weeks -> seasons` embed chain and the `shirts_pick`/`skins_pick` map fallback.
+ * `matches -> weeks -> season_phases` embed chain and the `shirts_pick`/`skins_pick` map fallback.
  *
  * Run:  npx vitest run src/lib/replay/inputs.test.ts
  */
@@ -11,16 +11,17 @@ import assert from 'node:assert/strict';
 import { getReplayInputs } from './inputs';
 import { createFakeSupabaseClient, type FakeDb } from '../test-support/fakeSupabase';
 import { test, report } from '../test-support/miniTest';
+import { phaseRow } from '../test-support/seasonRows';
 
 function buildDb(): FakeDb {
   return {
-    seasons: [
-      { id: 1, target_win_rounds: 13, is_gauntlet: false, veto_format: 'regular' },
-      { id: 2, target_win_rounds: 16, is_gauntlet: true, veto_format: 'gauntlet' },
+    season_phases: [
+      phaseRow(1, 'regular'),
+      phaseRow(1, 'playoffs', { target_win_rounds: 16 }),
     ],
     weeks: [
-      { id: 10, season_id: 1 },
-      { id: 11, season_id: 2 },
+      { id: 10, season_id: 1, phase: 'regular' },
+      { id: 11, season_id: 1, phase: 'playoffs' },
     ],
     matches: [
       {
@@ -83,7 +84,7 @@ async function main() {
     assert.equal(inputs.map, 'Vertigo');
   });
 
-  await test('getReplayInputs: reads target rounds and the gauntlet flag off the paired season', async () => {
+  await test('getReplayInputs: reads target rounds and the gauntlet flag off the playoffs phase', async () => {
     const inputs = await getReplayInputs(supabase, 200);
     assert.equal(inputs.targetWinRounds, 16);
     assert.equal(inputs.knifeRound, true);

@@ -34,11 +34,11 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   }
 
   const season = await getSeason(seasonId);
-  if (!season || season.is_gauntlet) {
+  if (!season) {
     return NextResponse.json({ error: 'Regular season not found' }, { status: 404 });
   }
-  if (season.status !== 'UPCOMING') {
-    return NextResponse.json({ error: `Season is ${season.status}, not UPCOMING` }, { status: 409 });
+  if (season.regular.status !== 'UPCOMING') {
+    return NextResponse.json({ error: `Season is ${season.regular.status}, not UPCOMING` }, { status: 409 });
   }
 
   if (!hasMapPool(season.map_pool)) {

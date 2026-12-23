@@ -1,3 +1,4 @@
+import { seasonPhaseName } from '@/lib/util';
 import { Suspense } from 'react';
 import { TopbarShell } from '@/components/TopbarShell';
 import {
@@ -59,11 +60,9 @@ export default async function StatisticsPage() {
   for (const [pid, entries] of medalists) trophiesByPlayer[pid] = entries;
 
   const regularSeasons = seasons
-    .filter((s) => !s.is_gauntlet)
     .filter((s) => (bySeason[s.id] ?? []).length > 0);
 
   const gauntletSeasons = seasons
-    .filter((s) => s.is_gauntlet)
     .filter((s) => (gauntletStats.bySeason[s.id] ?? []).length > 0);
 
   return (
@@ -84,7 +83,7 @@ export default async function StatisticsPage() {
           <UrlStateProvider>
             <CareerStatsView
               regularSeasons={regularSeasons.map((s) => ({ id: s.id, name: s.name }))}
-              gauntletSeasons={gauntletSeasons.map((s) => ({ id: s.id, name: s.name }))}
+              gauntletSeasons={gauntletSeasons.map((s) => ({ id: s.id, name: seasonPhaseName(s.name, true) }))}
               careerRows={careerRows}
               bySeason={bySeason}
               gauntletCareerRows={gauntletStats.career}

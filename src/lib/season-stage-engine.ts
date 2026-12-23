@@ -22,8 +22,8 @@ export type NextStagePlan =
   | { ok: true; weeks: DraftScheduleWeek[] };
 
 /** The plan for the stage after the ones `seasonId` has planned, from its real weeks. `settings` are
- * the season's current ones (`seasons.format_settings`) and `plannedWeeks` the week counts of the
- * stages planned so far (`seasons.format_stage_weeks`): those weeks must be the season's, numbered 1
+ * the season's current ones (the regular phase’s `format_settings`) and `plannedWeeks` the week counts of the
+ * stages planned so far (the regular phase’s `format_stage_weeks`): those weeks must be the season's, numbered 1
  * to their total, with every match scored, and the settings split the weeks they leave over the
  * stages after them. */
 export async function planNextStage(seasonId: number, settings: SeasonFormatSettings, plannedWeeks: number[]): Promise<NextStagePlan> {
@@ -102,8 +102,8 @@ export async function appendSeasonWeeks(supabaseAdmin: SupabaseClient, seasonId:
 
 export type SaveFormatResult = { status: 'saved' } | { status: 'stage-conflict'; planned_stage_weeks: number[] };
 
-/** Replaces the format settings stored for a season (`seasons.format_settings`) with `settings`, via
- * `set_season_format_settings()`. `plannedWeeks` are the planned stages (`seasons.format_stage_weeks`)
+/** Replaces the format settings stored for a season (the regular phase’s `format_settings`) with `settings`, via
+ * `set_season_format_settings()`. `plannedWeeks` are the planned stages (the regular phase’s `format_stage_weeks`)
  * the caller checked `settings` against (`formatEditIssues()`); the DB function compares them with the
  * stages planned now, under the season's lock, and a stage appended in between comes back as
  * `stage-conflict` with the stages planned now. */

@@ -4,7 +4,7 @@ import { useState, useMemo } from 'react';
 import Link from 'next/link';
 import { toSentenceCase } from '@/lib/maps';
 import { useMapLookup } from './MapContext';
-import { extractSeasonNumber, tabCls, splitSeasonsByGauntlet } from '@/lib/util';
+import { extractSeasonNumber, tabCls, splitSeasonsByGauntlet, uniqueSeasonPhases } from '@/lib/util';
 import { aggregateMapIndexStats } from '@/lib/mapSideStats';
 import { useSeasonFilter, SeasonFilter } from './SeasonFilter';
 import TabBar from './TabBar';
@@ -30,15 +30,8 @@ export default function MapIndexView({ maps }: { maps: MapIndexEntry[] }) {
   const [tab, setTab] = useState<'tiles' | 'stats'>('tiles');
   const [sortKey, setSortKey] = useState<SortKey>('pickCount');
   const [sortDir, setSortDir] = useState<SortDir>('desc');
-  const allSeasons = useMemo(() => {
-    const seen = new Map<number, { id: number; name: string; is_gauntlet: boolean }>();
-    for (const map of maps) {
-      for (const s of map.seasons) {
-        if (!seen.has(s.id)) seen.set(s.id, s);
-      }
-    }
-    return Array.from(seen.values()).sort((a, b) => a.id - b.id);
-  }, [maps]);
+  // A season played in both phases is in both lists below.
+  const allSeasons = useMemo(() => uniqueSeasonPhases(maps.flatMap((m) => m.seasons)), [maps]);
 
   // Split for `useSeasonFilter` — its validity check and season pairing need regular/gauntlet apart,
   // not the single flagged list `SeasonFilter`'s own dropdown takes.

@@ -13,7 +13,7 @@ export const metadata = {
 export const dynamic = 'force-dynamic';
 
 export default async function SeasonSurveyAdminPage({ params }: { params: Promise<{ id: string }> }) {
-  const season = await resolveFeedbackAdminSeason((await params).id, '/admin/seasons/survey');
+  const season = await resolveFeedbackAdminSeason((await params).id);
   const survey = await getSurveyResults(season.id);
 
   return (

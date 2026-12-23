@@ -6,7 +6,7 @@ import { TopbarShell } from '@/components/TopbarShell';
 import { getMapDetail, getPlayersById, getAllMatchRounds } from '@/lib/queries';
 import { mapImageFor, toSentenceCase } from '@/lib/maps';
 import { getMapLookup } from '@/lib/queries';
-import { extractSeasonNumber } from '@/lib/util';
+import { extractSeasonNumber, seasonPhaseKey } from '@/lib/util';
 import MapDetailView from '@/components/MapDetailView';
 import { UrlStateProvider } from '@/components/UrlStateProvider';
 
@@ -39,7 +39,7 @@ function SeasonPoolChips({ seasons, onImg }: { seasons: Season[]; onImg: boolean
       {rows.map((group) => (
         <div key={group[0].id} className="flex items-center gap-2">
           {group.map((s) => (
-            <Link key={s.id} href={`/seasons/${s.id}`} className={`font-mono text-[11px] px-2 py-0.5 border transition-colors ${chipCls}`}>
+            <Link key={seasonPhaseKey(s.id, s.is_gauntlet)} href={`/seasons/${s.id}`} className={`font-mono text-[11px] px-2 py-0.5 border transition-colors ${chipCls}`}>
               {s.name}
             </Link>
           ))}

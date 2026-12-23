@@ -19,7 +19,7 @@ export const metadata: Metadata = {
 export default async function ScheduleLabPage() {
   const [data, seasons] = await Promise.all([getScheduleLabData(), getSeasons()]);
   const upcoming = seasons
-    .filter((s) => s.status === 'UPCOMING' && !s.is_gauntlet)
+    .filter((s) => s.regular.status === 'UPCOMING')
     .map((s) => ({ id: s.id, label: seasonTitle(s.name) }));
   return (
     <div className="min-h-screen">

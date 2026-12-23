@@ -28,8 +28,7 @@ interface Props {
   seasonStatus: string;
   isAdmin: boolean;
   startDate: string | null;
-  /** Omitted for a gauntlet season, which shows only its start date. */
-  regular?: RegularSetup;
+  regular: RegularSetup;
 }
 
 type Editing = 'startDate' | 'mapPool' | 'buyIn';
@@ -70,36 +69,34 @@ export function SeasonSetupDetails({ seasonId, seasonStatus, isAdmin, startDate,
     disabled: held,
   });
   const items: AdminMenuItem[] = [editItem(startDate ? 'Edit start date…' : 'Set start date…', 'startDate')];
-  if (regular) {
-    items.push(editItem(hasMapPool(regular.mapPool) ? 'Edit map pool…' : 'Set map pool…', 'mapPool'));
-    if (regular.buyInEditable) items.push(editItem('Edit buy-in…', 'buyIn'));
-    items.push({
-      label: 'Mark active…',
-      disabled: held,
-      content: (close) => (
-        <div className="flex flex-col gap-3">
-          <p className="text-[12px] text-[var(--color-text-secondary)]">
-            Takes the season live now. There&apos;s no undo.
-          </p>
-          {/* Already armed: opening this item is the deliberate step, and Cancel closes the menu. */}
-          <ArmedConfirmButton
-            armed
-            onArm={() => {}}
-            onCancel={() => close()}
-            onConfirm={() => {
-              close();
-              return activation.activate();
-            }}
-            busy={activation.busy}
-            triggerLabel="Mark Active"
-            confirmLabel="Confirm Go Live"
-            busyLabel="Activating…"
-            variant="primary"
-          />
-        </div>
-      ),
-    });
-  }
+  items.push(editItem(hasMapPool(regular.mapPool) ? 'Edit map pool…' : 'Set map pool…', 'mapPool'));
+  if (regular.buyInEditable) items.push(editItem('Edit buy-in…', 'buyIn'));
+  items.push({
+    label: 'Mark active…',
+    disabled: held,
+    content: (close) => (
+      <div className="flex flex-col gap-3">
+        <p className="text-[12px] text-[var(--color-text-secondary)]">
+          Takes the season live now. There&apos;s no undo.
+        </p>
+        {/* Already armed: opening this item is the deliberate step, and Cancel closes the menu. */}
+        <ArmedConfirmButton
+          armed
+          onArm={() => {}}
+          onCancel={() => close()}
+          onConfirm={() => {
+            close();
+            return activation.activate();
+          }}
+          busy={activation.busy}
+          triggerLabel="Mark Active"
+          confirmLabel="Confirm Go Live"
+          busyLabel="Activating…"
+          variant="primary"
+        />
+      </div>
+    ),
+  });
 
   return (
     <div className="mt-2 flex items-start justify-between gap-3">
@@ -109,22 +106,20 @@ export function SeasonSetupDetails({ seasonId, seasonStatus, isAdmin, startDate,
         ) : (
           <span className={LINE_CLS}>Starts: {startDate ? fmtDateOnly(startDate, true) : TBD}</span>
         )}
-        {regular &&
-          (editing === 'mapPool' ? (
-            <SeasonMapPoolForm seasonId={seasonId} mapPool={regular.mapPool} knownMaps={regular.knownMaps} onDone={done} />
-          ) : (
-            <span className={LINE_CLS}>
-              Maps: {hasMapPool(regular.mapPool) ? regular.mapPool!.map(toSentenceCase).join(', ') : TBD}
-            </span>
-          ))}
-        {regular &&
-          (editing === 'buyIn' ? (
-            <SeasonBuyInForm seasonId={seasonId} buyInAmount={regular.buyInAmount} onDone={done} />
-          ) : (
-            <span className={LINE_CLS}>
-              Buy-in: {regular.buyInAmount != null ? formatBuyIn(regular.buyInAmount) : TBD}
-            </span>
-          ))}
+        {editing === 'mapPool' ? (
+          <SeasonMapPoolForm seasonId={seasonId} mapPool={regular.mapPool} knownMaps={regular.knownMaps} onDone={done} />
+        ) : (
+          <span className={LINE_CLS}>
+            Maps: {hasMapPool(regular.mapPool) ? regular.mapPool!.map(toSentenceCase).join(', ') : TBD}
+          </span>
+        )}
+        {editing === 'buyIn' ? (
+          <SeasonBuyInForm seasonId={seasonId} buyInAmount={regular.buyInAmount} onDone={done} />
+        ) : (
+          <span className={LINE_CLS}>
+            Buy-in: {regular.buyInAmount != null ? formatBuyIn(regular.buyInAmount) : TBD}
+          </span>
+        )}
         {activation.busy && <span className={LINE_CLS}>Activating…</span>}
         <ErrorText error={activation.error} size={12} />
         <ActivationWarning warning={activation.warning} />

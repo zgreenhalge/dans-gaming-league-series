@@ -16,6 +16,7 @@ import { buildRosterSchedule } from '@/lib/season-schedule-engine';
 import { planToDraftWeeks } from '@/lib/season-plan-draft';
 import { BASE_FORMAT_SETTINGS, formatPlanFor } from '@/lib/test-support/formatPlanFixtures';
 import { POST, PATCH } from './route';
+import { findPhase, seasonTables } from '@/lib/test-support/seasonRows';
 
 const ADMIN_ID = 1;
 const SEASON_ID = 10;
@@ -24,7 +25,7 @@ const ROSTER = [1, 2, 3, 4, 5, 6, 7];
 function makeDb(): FakeDb {
   return {
     players: ROSTER.map((id) => ({ id, is_admin: id === ADMIN_ID, name: `Player ${id}` })),
-    seasons: [{ id: SEASON_ID, name: 'Season 20', status: 'UPCOMING', is_gauntlet: false, map_pool: null, target_win_rounds: 13 }],
+    ...seasonTables({ id: SEASON_ID, name: 'Season 20', map_pool: null, regular: { status: 'UPCOMING' } }),
     season_players: ROSTER.map((id, i) => ({ id: i + 1, season_id: SEASON_ID, player_id: id })),
     season_schedule_draft_weeks: [],
     season_schedule_draft_byes: [],
@@ -48,8 +49,8 @@ const url = `http://localhost/api/seasons/${SEASON_ID}/schedule`;
 const params = { params: Promise.resolve({ id: String(SEASON_ID) }) };
 const post = (body: unknown) => POST(jsonRequest(url, 'POST', body), params);
 const patch = (body: unknown) => PATCH(jsonRequest(url, 'PATCH', body), params);
-const stageWeeksOf = (db: FakeDb) => db.seasons.find((s) => s.id === SEASON_ID)!.format_stage_weeks;
-const formatSettingsOf = (db: FakeDb) => db.seasons.find((s) => s.id === SEASON_ID)!.format_settings;
+const stageWeeksOf = (db: FakeDb) => findPhase(db, SEASON_ID, 'regular')!.format_stage_weeks;
+const formatSettingsOf = (db: FakeDb) => findPhase(db, SEASON_ID, 'regular')!.format_settings;
 const requirementOf = (db: FakeDb) => db.seasons.find((s) => s.id === SEASON_ID)!.schedule_requirement;
 
 /** The generated plan in the PATCH body's shape. */
@@ -76,7 +77,7 @@ async function main() {
   await test('POST — no requirement leaves the season\'s stored one alone', async () => {
     const db = installFixture();
     assert.equal((await post({})).status, 201);
-    assert.equal(requirementOf(db), undefined);
+    assert.equal(requirementOf(db), 'round-robin');
   });
 
   await test('POST — an unknown requirement is rejected (400) and nothing is generated', async () => {

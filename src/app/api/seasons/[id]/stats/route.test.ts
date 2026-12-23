@@ -21,8 +21,7 @@ import { GET } from './route';
 
 __setTestAdminClient(createFakeSupabaseClient(buildFakeDb()));
 
-const REGULAR_SEASON_ID = 1; // "Season 5"
-const GAUNTLET_SEASON_ID = 2; // "Season 5 Gauntlet"
+const SEASON_ID = 1; // "Season 5"
 
 function call(seasonId: number | string, query: string) {
   return GET(jsonRequest(`http://localhost/api/seasons/${seasonId}/stats${query}`, 'GET'), {
@@ -38,14 +37,14 @@ async function main() {
   });
 
   await test('rejects a missing/invalid kind', async () => {
-    const res = await call(REGULAR_SEASON_ID, '');
+    const res = await call(SEASON_ID, '');
     assert.equal(res.status, 400);
-    const resBad = await call(REGULAR_SEASON_ID, '?kind=bogus');
+    const resBad = await call(SEASON_ID, '?kind=bogus');
     assert.equal(resBad.status, 400);
   });
 
   await test('kind=regular returns the regular season stats view', async () => {
-    const res = await call(REGULAR_SEASON_ID, '?kind=regular');
+    const res = await call(SEASON_ID, '?kind=regular');
     assert.equal(res.status, 200);
     const body = await res.json();
     assert.ok(Array.isArray(body.sabremetrics));
@@ -58,8 +57,8 @@ async function main() {
     assert.equal(body.hasAdvancedStats, undefined);
   });
 
-  await test('kind=gauntlet returns the gauntlet season stats view', async () => {
-    const res = await call(GAUNTLET_SEASON_ID, '?kind=gauntlet');
+  await test('kind=gauntlet returns the gauntlet’s stats view', async () => {
+    const res = await call(SEASON_ID, '?kind=gauntlet');
     assert.equal(res.status, 200);
     const body = await res.json();
     assert.ok(Array.isArray(body.sabremetrics));

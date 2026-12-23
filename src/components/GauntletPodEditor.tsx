@@ -32,7 +32,7 @@ interface Player {
 }
 
 interface Props {
-  regularSeasonId: number;
+  seasonId: number;
   /** The regular season's current standings, best first: seed N is `players[N - 1]`. */
   players: Player[];
   initialPods: DraftPod[];
@@ -76,7 +76,7 @@ function WarningsBanner({ warnings }: { warnings: string[] }) {
   );
 }
 
-export function GauntletPodEditor({ regularSeasonId, players, initialPods, mode }: Props) {
+export function GauntletPodEditor({ seasonId, players, initialPods, mode }: Props) {
   const router = useRouter();
   const [pods, setPods] = useState<DraftPod[]>(initialPods);
   const [stage, setStage] = useState<'edit' | 'preview'>('edit');
@@ -153,7 +153,7 @@ export function GauntletPodEditor({ regularSeasonId, players, initialPods, mode 
     setSaving(true);
     setError(null);
     try {
-      const res = await fetch(`/api/seasons/${regularSeasonId}/gauntlet/pods`, {
+      const res = await fetch(`/api/seasons/${seasonId}/gauntlet/pods`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(mode === 'repair' ? { pods, repair: true } : { pods }),

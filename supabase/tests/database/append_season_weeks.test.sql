@@ -10,10 +10,12 @@ select plan(16);
 --   9401 UPCOMING season with a draft to confirm
 --   9402 season with real weeks 1-2
 --   9403 season with no real weeks
-insert into seasons (id, name, status, is_gauntlet) values
-  (9401, 'pgtap append confirm', 'UPCOMING', false),
-  (9402, 'pgtap append', 'ACTIVE', false),
-  (9403, 'pgtap append empty', 'ACTIVE', false);
+insert into seasons (id, name) values
+  (9401, 'pgtap append confirm'),
+  (9402, 'pgtap append'),
+  (9403, 'pgtap append empty');
+update season_phases set status = 'ACTIVE' where season_id = 9402 and phase = 'regular';
+update season_phases set status = 'ACTIVE' where season_id = 9403 and phase = 'regular';
 insert into weeks (id, season_id, week_number) values (94021, 9402, 1), (94022, 9402, 2);
 
 -- confirm still materializes through the shared helper.

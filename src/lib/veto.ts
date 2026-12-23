@@ -3,7 +3,7 @@
 // the incomplete→complete transition that fires server provisioning, and the window to refuse a
 // non-admin's step before it opens).
 //
-// A season names its format in `seasons.veto_format`, so a new pick/ban process is a new entry in
+// A season names its format in `season_phases.veto_format`, so a new pick/ban process is a new entry in
 // `VETO_FORMATS` set on the seasons that use it, and seasons already played keep the format they were
 // played under. See docs/glossary.md's Veto entry.
 
@@ -39,7 +39,7 @@ export interface VetoFormat {
   autoPick: boolean;
 }
 
-/** The veto formats a season can use (`seasons.veto_format`; the column's check lists the same names).
+/** The veto formats a season can use (`season_phases.veto_format`; the column's check lists the same names).
  *  A format with no `side` step leaves the starting side to a knife round on the server
  *  (`sideSelection()`, `src/lib/side-selection.ts`). */
 export const VETO_FORMATS = {
@@ -68,7 +68,7 @@ export const VETO_FORMATS = {
   },
 } as const satisfies Record<string, VetoFormat>;
 
-/** A format's name, as `seasons.veto_format` stores it. */
+/** A format's name, as `season_phases.veto_format` stores it. */
 export type VetoFormatName = keyof typeof VETO_FORMATS;
 
 /** True when `name` names a format in `VETO_FORMATS`. */

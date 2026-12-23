@@ -1,52 +1,80 @@
 [
   {
-    "id": 1,
-    "name": "Season 5",
-    "status": "ARCHIVED",
-    "target_win_rounds": 13,
     "buy_in_amount": 20,
-    "is_gauntlet": false,
-    "veto_format": "regular",
-    "start_date": "2026-01-01",
     "map_pool": [
       "Foroglio",
       "Cobblestone",
       "Vertigo"
-    ]
+    ],
+    "schedule_requirement": "round-robin",
+    "id": 1,
+    "name": "Season 5",
+    "regular": {
+      "season_id": 1,
+      "phase": "regular",
+      "status": "ARCHIVED",
+      "start_date": "2026-01-01",
+      "target_win_rounds": 13,
+      "veto_format": "regular",
+      "format_settings": null,
+      "format_stage_weeks": null
+    },
+    "playoffs": {
+      "season_id": 1,
+      "phase": "playoffs",
+      "status": "ARCHIVED",
+      "start_date": "2026-03-01",
+      "target_win_rounds": 13,
+      "veto_format": "gauntlet",
+      "format_settings": null,
+      "format_stage_weeks": null
+    }
   },
   {
-    "id": 2,
-    "name": "Season 5 Gauntlet",
-    "status": "ARCHIVED",
-    "target_win_rounds": 13,
-    "buy_in_amount": null,
-    "is_gauntlet": true,
-    "veto_format": "gauntlet",
-    "start_date": "2026-03-01",
-    "map_pool": null
-  },
-  {
-    "id": 3,
-    "name": "Season 6",
-    "status": "ACTIVE",
-    "target_win_rounds": 13,
     "buy_in_amount": 20,
-    "is_gauntlet": false,
-    "veto_format": "regular",
-    "start_date": "2026-04-01",
     "map_pool": [
       "Foroglio"
-    ]
+    ],
+    "schedule_requirement": "round-robin",
+    "id": 3,
+    "name": "Season 6",
+    "regular": {
+      "season_id": 3,
+      "phase": "regular",
+      "status": "ACTIVE",
+      "start_date": "2026-04-01",
+      "target_win_rounds": 13,
+      "veto_format": "regular",
+      "format_settings": null,
+      "format_stage_weeks": null
+    },
+    "playoffs": null
   },
   {
-    "id": 4,
-    "name": "Season 4 Gauntlet",
-    "status": "ARCHIVED",
-    "target_win_rounds": 13,
     "buy_in_amount": null,
-    "is_gauntlet": true,
-    "veto_format": "gauntlet",
-    "start_date": "2025-11-01",
-    "map_pool": null
+    "map_pool": null,
+    "schedule_requirement": "round-robin",
+    "id": 4,
+    "name": "Season 4",
+    "regular": {
+      "season_id": 4,
+      "phase": "regular",
+      "status": "ARCHIVED",
+      "start_date": null,
+      "target_win_rounds": 13,
+      "veto_format": "regular",
+      "format_settings": null,
+      "format_stage_weeks": null
+    },
+    "playoffs": {
+      "season_id": 4,
+      "phase": "playoffs",
+      "status": "ARCHIVED",
+      "start_date": "2025-11-01",
+      "target_win_rounds": 13,
+      "veto_format": "gauntlet",
+      "format_settings": null,
+      "format_stage_weeks": null
+    }
   }
 ]

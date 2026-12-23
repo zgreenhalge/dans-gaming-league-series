@@ -18,6 +18,7 @@ import { PLAYERS } from './test-support/fixtures';
 import { jsonRequest, sessionFor } from './test-support/nextRequest';
 import { test, report } from './test-support/miniTest';
 import { requireSeasonRosterAccess, mapSeasonRosterWriteError } from './season-roster-access';
+import { seasonTables } from '@/lib/test-support/seasonRows';
 
 const ADMIN_ID = 1; // Alice — is_admin: true
 const PLAYER_ID = 2; // Bob — is_admin: false
@@ -27,7 +28,7 @@ const UPCOMING_SEASON_ID = 10;
 function installFixture(): void {
   const db: FakeDb = {
     players: PLAYERS,
-    seasons: [{ id: UPCOMING_SEASON_ID, status: 'UPCOMING' }],
+    ...seasonTables({ id: UPCOMING_SEASON_ID, name: 'Season 1', regular: { status: 'UPCOMING' } }),
   };
   const client = createFakeSupabaseClient(db);
   __setTestAdminClient(client);

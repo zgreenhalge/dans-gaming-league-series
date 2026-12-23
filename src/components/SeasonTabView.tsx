@@ -53,7 +53,7 @@ type RegularMode = {
   seasonStartDate: string | null;
   /** The season's regular-season map pool — feeds the Bans/No-picks columns in the Maps & Sides tab. */
   mapPool?: string[] | null;
-  /** The paired gauntlet's real, materialized bracket shape, once one exists — lets this season's
+  /** The gauntlet's real, materialized bracket shape, once one exists — lets this season's
    *  own leaderboard prefer real seed-placement data over the theoretical live projection. See the
    *  `gauntletSeeding` memo below. */
   gauntletBracketShape?: BracketPod[];
@@ -62,7 +62,7 @@ type GauntletMode = {
   kind: 'gauntlet';
   rounds: GauntletRound[];
   bracketShape: BracketPod[];
-  /** Seed number → player name from the paired regular season's current standings — lets the
+  /** Seed number → player name from the regular season's current standings — lets the
    *  bracket diagram name an unseeded seed slot before the gauntlet is actually seeded. */
   seedNames?: Map<number, string>;
 };
@@ -86,7 +86,7 @@ const EMPTY_BRACKET_SHAPE: BracketPod[] = [];
 type SeasonTabViewProps = (RegularMode | GauntletMode) & {
   leaderboard: LeaderboardRowWithId[];
   seasonStatus: string;
-  /** The season's pick/ban format (`seasons.veto_format`) — decides which matches' sides count as picked. */
+  /** The phase's pick/ban format (`season_phases.veto_format`) — decides which matches' sides count as picked. */
   vetoFormat: string;
   currentPlayerId: number | null;
   subStyle?: boolean;
@@ -94,14 +94,11 @@ type SeasonTabViewProps = (RegularMode | GauntletMode) & {
   tab?: Tab;
   onTabChange?: (t: Tab) => void;
   ehogRatings?: Record<number, number>;
-  /** This season/kind's own id — used to lazily fetch `SeasonStatsView` (sabremetrics, per-match
+  /** The season's id — the one in its week/round/group page links, and used to lazily fetch `SeasonStatsView` (sabremetrics, per-match
    *  rounds/kills/weapon-class/economy breakdowns) itself the first time the Stats or Advanced
    *  Stats sub-tab is opened, via `GET /api/seasons/[id]/stats`. Only meaningful in uncontrolled
    *  mode — see `onStatsRetry`'s doc comment below. */
   seasonId?: number;
-  /** The season hub's id (the regular season) — the season id in the week/round/group page links.
-   *  Falls back to `seasonId`; only differs for the gauntlet tab, whose `seasonId` is the gauntlet's. */
-  hubSeasonId?: number;
   /** Whether this season has at least one match with parsed sabremetrics — decides whether the
    *  Advanced Stats tab shows at all, independent of whether `statsData` has loaded yet. */
   hasAdvancedStats?: boolean;
@@ -112,7 +109,7 @@ type SeasonTabViewProps = (RegularMode | GauntletMode) & {
    *   the same way it already does the light view — this component gets unmounted/remounted on
    *   every switch, so its own local state can't survive that): pass `statsData`/`statsError` (the
    *   parent owns the fetch, keyed by top tab) and `onStatsRetry` (the parent's retry handler).
-   * - **Uncontrolled** (`SeasonPage`'s direct, non-paired render, which never unmounts this
+   * - **Uncontrolled** (`SeasonPage`'s direct render of a season with no gauntlet tab, which never unmounts this
    *   component due to a tab switch): omit `statsData`/`statsError`/`onStatsRetry` and pass
    *   `seasonId` instead — this component fetches and caches `SeasonStatsView` itself.
    */
@@ -172,7 +169,7 @@ export default function SeasonTabView(props: SeasonTabViewProps) {
   // for before then.
   //
   // Sources, in preference order:
-  //   1. A seeded bracket for the paired gauntlet (`gauntletBracketShape` slots holding players) —
+  //   1. A seeded bracket for the season’s gauntlet (`gauntletBracketShape` slots holding players) —
   //      read directly off `gauntlet_pod_slots`, so it reflects reality whatever shape the bracket
   //      has. A seed-sourced slot in the final pod itself is a real bye — a seed placed directly into
   //      an intermediate round still has to play it, so that's not a bye. Preferred regardless of
@@ -557,7 +554,7 @@ export default function SeasonTabView(props: SeasonTabViewProps) {
             bracketShape={bracketShape}
             rankMap={gauntletRanking}
             seedNames={seedNames}
-            hubSeasonId={props.hubSeasonId ?? seasonId}
+            hubSeasonId={seasonId}
             myGamesOnly={myGamesOnly}
             openRounds={openItems}
             onToggleRound={toggleItem}
@@ -569,7 +566,7 @@ export default function SeasonTabView(props: SeasonTabViewProps) {
             openWeeks={openItems}
             onToggleWeek={toggleItem}
             seasonStartDate={seasonStartDate}
-            hubSeasonId={props.hubSeasonId ?? seasonId}
+            hubSeasonId={seasonId}
             currentPlayerId={currentPlayerId}
           />
         )

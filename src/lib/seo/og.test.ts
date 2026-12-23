@@ -20,10 +20,6 @@ __setTestAdminClient(fakeClient);
 
 import { getPlayerMeta, getSeasonMetaLeaderboard, getMatchMeta } from './og';
 
-function approx(actual: number, expected: number, msg?: string) {
-  assert.ok(Math.abs(actual - expected) < 1e-9, msg ?? `expected ~${expected}, got ${actual}`);
-}
-
 async function main() {
   await test('getPlayerMeta(1) — WR/K-D/ADR match deriveRates() for the same totals', async () => {
     const meta = await getPlayerMeta(1);
@@ -45,26 +41,8 @@ async function main() {
     assert.equal(meta!.stats.adr, rates.overall_adr.toFixed(2));
   });
 
-  await test('getSeasonMetaLeaderboard(2) — gauntlet season rates match deriveRates() for the same totals', async () => {
-    const rows = await getSeasonMetaLeaderboard(2);
-    assert.ok(rows.length > 0);
-    // Alice (player 1) in gauntlet season 2 (match 200 only): 1 match, win, 22 kills, 18 deaths,
-    // 2112 damage, 24 rounds played, 13 rounds won.
-    const alice = rows.find((r) => r.player_name === 'Alice');
-    assert.notEqual(alice, undefined);
-    const rates = deriveRates({
-      matches_played: 1,
-      matches_won: 1,
-      total_kills: 22,
-      total_deaths: 18,
-      total_rounds_played: 24,
-      total_rounds_won: 13,
-      total_damage: 2112,
-    });
-    approx(alice!.win_rate_percentage, rates.win_rate_percentage);
-    approx(alice!.kd_ratio, rates.kd_ratio);
-    approx(alice!.rwr_percentage, rates.rwr_percentage);
-    approx(alice!.overall_adr, rates.overall_adr);
+  await test('getSeasonMetaLeaderboard(4) — a season with only gauntlet matches has no card leaderboard', async () => {
+    assert.deepEqual(await getSeasonMetaLeaderboard(4), []);
   });
 
   await test('getMatchMeta(): works with an explicit client even when the default singleton is unconfigured', async () => {

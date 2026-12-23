@@ -3,7 +3,7 @@
 // convention), opening post tagging the four rostered players — `publishWeekThreads()`. A gauntlet
 // pod's two games share the same 4 players and are always played sequentially, so they get one
 // thread between them instead ("GAUNTLET: Round N Group M") — `publishPodThreads()`, resolving to the same
-// `season-{N}` channel as the pod's paired regular season. Mentioning a player in the message a
+// `season-{N}` channel as the pod's season. Mentioning a player in the message a
 // thread is *created* with pings them but doesn't reliably add them as a thread member, so every
 // Discord-linked participant is also explicitly added as a member once the thread exists
 // (`addThreadMembers()`) rather than left to that side effect. Always admin-triggered — a season's
@@ -34,7 +34,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { getSeason, getSeasonSchedule, findNextUnplayedWeek, getGauntletRounds, getGauntletPodForMatch, getPlayersById, groupPodMatches, podGamePairs } from './queries';
 import type { WeekWithMatches, MatchWithRoster, GauntletMatch } from './stage-types';
 import type { Season } from './types';
-import { extractSeasonNumber, allMatchesPlayed } from './util';
+import { extractSeasonNumber, allMatchesPlayed, seasonPhaseName } from './util';
 import { recordOpsError, clearOpsError } from './ops-errors';
 import { matchUrl } from './seo/site';
 
@@ -447,7 +447,6 @@ export async function publishWeekThreads(
 ): Promise<PublishWeekThreadsResult | { error: string }> {
   const season = knownSeason ?? (await getSeason(seasonId));
   if (!season) return { error: 'Season not found' };
-  if (season.is_gauntlet) return { error: 'Gauntlet seasons do not use weekly match threads' };
 
   const token = process.env.DISCORD_BOT_TOKEN;
   const guildId = process.env.DISCORD_GUILD_ID;
@@ -499,9 +498,8 @@ export interface PublishPodThreadsResult {
   pods: ThreadPublishResult[];
 }
 
-/** Publishes pod threads for a gauntlet season — the pod counterpart to `publishWeekThreads()`,
- *  resolving to the same `season-{N}` forum channel as the paired regular season
- *  (`extractSeasonNumber()` parses "Season N Gauntlet" the same as "Season N"). An explicit `round`
+/** Publishes pod threads for a season's gauntlet — the pod counterpart to `publishWeekThreads()`,
+ *  in the same `season-{N}` forum channel as the season's weekly threads. An explicit `round`
  *  number targets that one round, reporting every pod in it — one whose two games aren't both
  *  materialized yet is `failed` rather than attempted, since there's nothing to link to until it is.
  *
@@ -515,19 +513,19 @@ export interface PublishPodThreadsResult {
  *  skips the `getSeason()` lookup — see `publishWeekThreads()`'s own doc comment. */
 export async function publishPodThreads(
   supabaseAdmin: SupabaseClient,
-  gauntletSeasonId: number,
+  seasonId: number,
   round: number | 'next',
   knownSeason?: Season,
 ): Promise<PublishPodThreadsResult | { error: string }> {
-  const season = knownSeason ?? (await getSeason(gauntletSeasonId));
+  const season = knownSeason ?? (await getSeason(seasonId));
   if (!season) return { error: 'Season not found' };
-  if (!season.is_gauntlet) return { error: 'Not a gauntlet season' };
+  if (!season.playoffs) return { error: 'This season has no gauntlet' };
 
   const token = process.env.DISCORD_BOT_TOKEN;
   const guildId = process.env.DISCORD_GUILD_ID;
   if (!token || !guildId) return { error: 'Discord is not configured (DISCORD_BOT_TOKEN / DISCORD_GUILD_ID)' };
 
-  const rounds = await getGauntletRounds(gauntletSeasonId);
+  const rounds = await getGauntletRounds(seasonId);
 
   // Independent reads — the Discord channel/thread lookup, the already-known thread ids, and the
   // roster — run concurrently rather than as one long sequential chain. The known-ids lookup covers
@@ -535,7 +533,7 @@ export async function publishPodThreads(
   // bounded (a bracket has few rounds), and simpler than re-deriving the same scope split as the
   // round/'next' branches below just to narrow this one lookup.
   const [resolved, knownThreadIdByMatch, playersById] = await Promise.all([
-    resolveChannelAndThreads(supabaseAdmin, gauntletSeasonId, season.name, guildId, token),
+    resolveChannelAndThreads(supabaseAdmin, seasonId, season.name, guildId, token),
     getKnownThreadIds(supabaseAdmin, rounds.flatMap((r) => r.matches.map((m) => m.id))),
     getPlayersById(),
   ]);
@@ -564,7 +562,7 @@ export async function publishPodThreads(
       }
     }
     if (results.length === 0) return { error: 'No newly finalized pods to publish' };
-    return { seasonName: season.name, roundNumber: null, pods: results };
+    return { seasonName: seasonPhaseName(season.name, true), roundNumber: null, pods: results };
   }
 
   const targetRound = rounds.find((r) => r.round_number === round);
@@ -586,7 +584,7 @@ export async function publishPodThreads(
     }
     results.push(await publishPod(title, pair.game1, pair.game2));
   }
-  return { seasonName: season.name, roundNumber: targetRound.round_number, pods: results };
+  return { seasonName: seasonPhaseName(season.name, true), roundNumber: targetRound.round_number, pods: results };
 }
 
 /** Gauntlet counterpart to `closeMatchThread()` — a pod's thread coordinates both of its games, so

@@ -22,24 +22,24 @@ const loadGroup = cache(async (idParam: string, podIdParam: string) => {
   if (seasonId === null || podId === null) notFound();
   const found = await resolveGroupPage(podId);
   if (!found) notFound();
-  if (found.scope.hub.id !== seasonId) redirect(groupHref(found.scope.hub.id, podId));
+  if (found.season.id !== seasonId) redirect(groupHref(found.season.id, podId));
   const [seedNames, matchesFilter] = await Promise.all([
-    found.view.group.matches.length === 0 ? getSeedNames(found.scope.hub.id) : undefined,
-    getSeasonMatchesRealtimeFilter(found.scope.gauntlet ? [found.scope.gauntlet.id] : []),
+    found.view.group.matches.length === 0 ? getSeedNames(found.season.id) : undefined,
+    getSeasonMatchesRealtimeFilter(found.season.id, 'playoffs'),
   ]);
-  return { hub: found.scope.hub, data: found.data, view: found.view, seedNames, matchesFilter, gauntletId: found.scope.gauntlet?.id ?? null };
+  return { season: found.season, data: found.data, view: found.view, seedNames, matchesFilter };
 });
 
 export async function generateMetadata({ params }: { params: Promise<Params> }): Promise<Metadata> {
   const { id, podId } = await params;
-  const { hub, view } = await loadGroup(id, podId);
-  const title = groupTitle(hub.name, view.roundNumber, view.group.label);
+  const { season, view } = await loadGroup(id, podId);
+  const title = groupTitle(season.name, view.roundNumber, view.group.label);
   const matchups = describeMatchups(view.group.matches);
   const description = matchups ? `${title} — ${matchups}` : `${title} — lineup and results in DGLS.`;
   return {
     title,
     description,
-    alternates: { canonical: groupHref(hub.id, view.group.pod.id) },
+    alternates: { canonical: groupHref(season.id, view.group.pod.id) },
     openGraph: { title: `DGLS · ${title}`, description },
     twitter: { card: 'summary_large_image', title: `DGLS · ${title}`, description },
   };
@@ -47,13 +47,13 @@ export async function generateMetadata({ params }: { params: Promise<Params> }):
 
 export default async function GroupPage({ params }: { params: Promise<Params> }) {
   const { id, podId } = await params;
-  const [{ hub, data, view, seedNames, matchesFilter, gauntletId }, session] = await Promise.all([loadGroup(id, podId), getServerSession(authOptions)]);
+  const [{ season, data, view, seedNames, matchesFilter }, session] = await Promise.all([loadGroup(id, podId), getServerSession(authOptions)]);
   const currentPlayerId = session?.user?.playerId ?? null;
   const { group } = view;
   const { pod } = group;
 
   const trail = {
-    season: hub,
+    season,
     gauntlet: true,
     round: view.roundNumber,
     group: { id: pod.id, podIndex: pod.pod_index, isFinal: pod.is_final },
@@ -65,7 +65,7 @@ export default async function GroupPage({ params }: { params: Promise<Params> })
       {/* An earlier round's result fills this group's slots, so the page follows every gauntlet
           match, and its pods for a group scheduled into a round's new week. */}
       {matchesFilter && <RefreshOnServerState table="matches" filter={matchesFilter} />}
-      {gauntletId !== null && <RefreshOnServerState table="gauntlet_pods" filter={`season_id=eq.${gauntletId}`} />}
+      <RefreshOnServerState table="gauntlet_pods" filter={`season_id=eq.${season.id}`} />
       <main className="max-w-[1080px] mx-auto px-6 pb-16">
         <StageHeader
           heading={stageHeading(trail)}
@@ -73,11 +73,11 @@ export default async function GroupPage({ params }: { params: Promise<Params> })
           details={[podKindLabel(group.isFinal, group.advanceRule), group.matches.length === 0 && 'Not yet scheduled']}
         />
         <div className="mb-6">
-          <StageNavStrip items={view.nav} label="Groups" meta={regularSeasonLink(hub)} />
+          <StageNavStrip items={view.nav} label="Groups" meta={regularSeasonLink(season.id)} />
         </div>
         <GroupPanel
           group={group}
-          hubSeasonId={hub.id}
+          hubSeasonId={season.id}
           bracketShape={data.bracketShape}
           seedNames={seedNames}
           currentPlayerId={currentPlayerId}

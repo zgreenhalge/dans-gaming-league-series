@@ -402,25 +402,24 @@ export async function syncSeasonScheduledEvents(
   // (see publishPodThreads()), and its own scheduled_at is always derived from whatever Game 1
   // resolves to (syncMatchScheduledEvent()'s podPartnerId parameter).
   const podPartnerByAnchorId = new Map<number, number>();
-  if (season.is_gauntlet) {
-    const rounds = await getGauntletRounds(seasonId, supabaseAdmin);
-    for (const round of rounds) {
-      for (const { podIndex, game1, game2 } of podGamePairs(round)) {
-        if (isPlayedScore(game1.final_score)) continue;
-        unplayedByTitle.set(podThreadTitle(round.round_number, podIndex), { id: game1.id, scheduled_at: game1.scheduled_at });
-        // Out-of-order match entry (a documented gotcha — matches aren't always scored in play
-        // order) can leave Game 2 already played while Game 1 isn't yet — never queue an already-
-        // played match for a derived scheduled_at overwrite.
-        if (!isPlayedScore(game2.final_score)) podPartnerByAnchorId.set(game1.id, game2.id);
-      }
+  const [rounds, schedule] = await Promise.all([
+    season.playoffs ? getGauntletRounds(seasonId, supabaseAdmin) : [],
+    getSeasonSchedule(seasonId, supabaseAdmin),
+  ]);
+  for (const round of rounds) {
+    for (const { podIndex, game1, game2 } of podGamePairs(round)) {
+      if (isPlayedScore(game1.final_score)) continue;
+      unplayedByTitle.set(podThreadTitle(round.round_number, podIndex), { id: game1.id, scheduled_at: game1.scheduled_at });
+      // Out-of-order match entry (a documented gotcha — matches aren't always scored in play
+      // order) can leave Game 2 already played while Game 1 isn't yet — never queue an already-
+      // played match for a derived scheduled_at overwrite.
+      if (!isPlayedScore(game2.final_score)) podPartnerByAnchorId.set(game1.id, game2.id);
     }
-  } else {
-    const schedule = await getSeasonSchedule(seasonId, supabaseAdmin);
-    for (const week of schedule) {
-      for (const match of week.matches) {
-        if (isPlayedScore(match.final_score)) continue;
-        unplayedByTitle.set(threadTitle(week.week_number, match.match_number), match);
-      }
+  }
+  for (const week of schedule) {
+    for (const match of week.matches) {
+      if (isPlayedScore(match.final_score)) continue;
+      unplayedByTitle.set(threadTitle(week.week_number, match.match_number), match);
     }
   }
   if (unplayedByTitle.size === 0) return { seasonName: season.name, matches: [] };

@@ -28,6 +28,7 @@ const PLAYED_WEEK = {
   id: 1,
   season_id: 1,
   week_number: 1,
+  phase: 'regular' as const,
   byes: [],
   matches: [
     {
@@ -114,8 +115,7 @@ function baseProps() {
     gauntletStarted: false,
     currentPlayerId: null,
     isAdmin: false,
-    regularSeasonId: 1,
-    gauntletSeasonId: 2,
+    seasonId: 1,
     seasonNumber: 1,
     initialView: 'regular' as const,
     initialLightData: { kind: 'regular' as const, data: REGULAR_LIGHT },
@@ -232,7 +232,7 @@ describe('CombinedSeasonTabView — Stats/Advanced Stats sub-tab data', () => {
 describe('CombinedSeasonTabView — admin "Manage Bracket" link on the Gauntlet tab', () => {
   test('shown for an admin before any game in the gauntlet has been played', () => {
     nextNavigationMock.setSearchParams('view=gauntlet');
-    renderWithUrlState(<CombinedSeasonTabView {...gauntletInitialProps()} isAdmin regularSeasonId={7} />);
+    renderWithUrlState(<CombinedSeasonTabView {...gauntletInitialProps()} isAdmin seasonId={7} />);
     expect(screen.getByRole('link', { name: 'Manage Bracket →' })).toHaveAttribute(
       'href',
       '/admin/seasons/gauntlet/manual/7',
@@ -241,14 +241,14 @@ describe('CombinedSeasonTabView — admin "Manage Bracket" link on the Gauntlet 
 
   test('hidden for a non-admin', () => {
     nextNavigationMock.setSearchParams('view=gauntlet');
-    renderWithUrlState(<CombinedSeasonTabView {...gauntletInitialProps()} isAdmin={false} regularSeasonId={7} />);
+    renderWithUrlState(<CombinedSeasonTabView {...gauntletInitialProps()} isAdmin={false} seasonId={7} />);
     expect(screen.queryByRole('link', { name: 'Manage Bracket →' })).not.toBeInTheDocument();
   });
 
   test('hidden once any game in the gauntlet has been played, even for an admin', () => {
     nextNavigationMock.setSearchParams('view=gauntlet');
     renderWithUrlState(
-      <CombinedSeasonTabView {...gauntletInitialProps()} isAdmin regularSeasonId={7} gauntletStarted />,
+      <CombinedSeasonTabView {...gauntletInitialProps()} isAdmin seasonId={7} gauntletStarted />,
     );
     expect(screen.queryByRole('link', { name: 'Manage Bracket →' })).not.toBeInTheDocument();
   });

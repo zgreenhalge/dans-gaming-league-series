@@ -1,15 +1,12 @@
 import { getAdminClient } from '../supabase-admin';
-import {
-  resolveMatchSeasons, fetchAllPages, fetchPmsLookup, bumpCounter, type PmsRow,
-  buildPlayerFactionsAndRoster, type PlayerFactionsAndRoster, type RoundSideInfo,
-} from './_shared';
+import { resolveMatchSeasons, fetchAllPages, fetchPmsLookup, bumpCounter, type PmsRow, buildPlayerFactionsAndRoster, type PlayerFactionsAndRoster, type RoundSideInfo, phaseMatchIds } from './_shared';
 import { getPlayersById } from './player';
 import {
   killWeaponCategory, weaponGroupKey, weaponDisplayName, isGunWeapon, KILL_WEAPON_CATEGORY_LABEL,
   WEAPON_CATEGORIES, WORLD_DEATH_WEAPON, PLANTED_C4_DEATH_WEAPON,
   type KillWeaponCategory, type WeaponCategory,
 } from '../parsers/weaponClasses';
-import type { Player, Faction, RoundCondition } from '../types';
+import type { Player, Faction, RoundCondition, PhaseName } from '../types';
 import type { AccuracyTotals, PlayerWeaponAccuracy, WeaponClassAggregateStat } from './weaponStats';
 import { ZERO_WEAPON_CLASS_STAT } from './weaponStats';
 import { resolveSide } from '../parsers/roundSides';
@@ -127,17 +124,19 @@ export const getAllMatchKills = persistentQuery('getAllMatchKills', async (
   seasonId?: number,
   playersById?: Map<number, Player> | Promise<Map<number, Player>>,
   pmsRows?: PmsRow[] | Promise<PmsRow[]>,
+  phase?: PhaseName,
 ): Promise<MatchKillRow[]> => {
-  const [killRows, pmsLookup, matchSeason, resolvedPlayersById] = await Promise.all([
+  const [killRows, pmsLookup, matchSeason, resolvedPlayersById, inScope] = await Promise.all([
     fetchAllPages<RawKillRow>((from, to) => getAdminClient().from('match_kills').select('*').order('id').range(from, to)),
     fetchPmsLookup(undefined, pmsRows),
     resolveMatchSeasons(),
     playersById ? Promise.resolve(playersById) : getPlayersById(),
+    phaseMatchIds(seasonId, phase),
   ]);
 
   return joinKillRows(killRows, pmsLookup, resolvedPlayersById, (matchId) => {
     const sid = matchSeason.get(matchId);
-    if (sid == null) return null;
+    if (sid == null || (inScope && !inScope.has(matchId))) return null;
     if (seasonId != null && sid !== seasonId) return null;
     return sid;
   });

@@ -178,9 +178,9 @@
     }
   ],
   "bySeason": {
-    "2": [
+    "1": [
       {
-        "season_id": 2,
+        "season_id": 1,
         "player_id": 1,
         "player_name": "Alice",
         "matches_played": 1,
@@ -202,7 +202,7 @@
         "deaths_in_losses": 0
       },
       {
-        "season_id": 2,
+        "season_id": 1,
         "player_id": 2,
         "player_name": "Bob",
         "matches_played": 1,
@@ -224,7 +224,7 @@
         "deaths_in_losses": 0
       },
       {
-        "season_id": 2,
+        "season_id": 1,
         "player_id": 5,
         "player_name": "Erin",
         "matches_played": 1,
@@ -246,7 +246,7 @@
         "deaths_in_losses": 21
       },
       {
-        "season_id": 2,
+        "season_id": 1,
         "player_id": 6,
         "player_name": "Frank",
         "matches_played": 1,

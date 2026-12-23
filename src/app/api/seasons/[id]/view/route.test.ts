@@ -21,8 +21,7 @@ import { GET } from './route';
 
 __setTestAdminClient(createFakeSupabaseClient(buildFakeDb()));
 
-const REGULAR_SEASON_ID = 1; // "Season 5"
-const GAUNTLET_SEASON_ID = 2; // "Season 5 Gauntlet"
+const SEASON_ID = 1; // "Season 5"
 
 function call(seasonId: number | string, query: string) {
   return GET(jsonRequest(`http://localhost/api/seasons/${seasonId}/view${query}`, 'GET'), {
@@ -38,19 +37,19 @@ async function main() {
   });
 
   await test('rejects a missing/invalid kind', async () => {
-    const res = await call(REGULAR_SEASON_ID, '');
+    const res = await call(SEASON_ID, '');
     assert.equal(res.status, 400);
-    const resBad = await call(REGULAR_SEASON_ID, '?kind=bogus');
+    const resBad = await call(SEASON_ID, '?kind=bogus');
     assert.equal(resBad.status, 400);
   });
 
   await test('rejects a non-numeric seasonNumber', async () => {
-    const res = await call(REGULAR_SEASON_ID, '?kind=regular&seasonNumber=abc');
+    const res = await call(SEASON_ID, '?kind=regular&seasonNumber=abc');
     assert.equal(res.status, 400);
   });
 
   await test('kind=regular returns the regular season light view', async () => {
-    const res = await call(REGULAR_SEASON_ID, '?kind=regular&seasonNumber=5');
+    const res = await call(SEASON_ID, '?kind=regular&seasonNumber=5');
     assert.equal(res.status, 200);
     const body = await res.json();
     assert.ok(Array.isArray(body.schedule) && body.schedule.length > 0);
@@ -63,8 +62,8 @@ async function main() {
     assert.equal(body.sabremetrics, undefined);
   });
 
-  await test('kind=gauntlet returns the gauntlet season light view, leaderboard derived from rounds', async () => {
-    const res = await call(GAUNTLET_SEASON_ID, '?kind=gauntlet&seasonNumber=5');
+  await test('kind=gauntlet returns the gauntlet’s light view, leaderboard derived from rounds', async () => {
+    const res = await call(SEASON_ID, '?kind=gauntlet&seasonNumber=5');
     assert.equal(res.status, 200);
     const body = await res.json();
     assert.ok(Array.isArray(body.rounds) && body.rounds.length > 0);
@@ -76,7 +75,7 @@ async function main() {
   });
 
   await test('omitted seasonNumber is accepted (h2h just resolves without a season number to key by)', async () => {
-    const res = await call(REGULAR_SEASON_ID, '?kind=regular');
+    const res = await call(SEASON_ID, '?kind=regular');
     assert.equal(res.status, 200);
   });
 

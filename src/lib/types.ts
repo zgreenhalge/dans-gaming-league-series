@@ -6,30 +6,43 @@ export type Faction = 'SHIRTS' | 'SKINS';
 /** A match's 2D-replay job status — gates the Recap tab's 2D Replay/Heatmap/Pathing UI. */
 export type ReplayStatus = 'none' | 'queued' | 'running' | 'ready' | 'failed';
 
+/** A season's two phases: `regular` (round-robin weeks) and `playoffs` (the gauntlet). */
+export type PhaseName = 'regular' | 'playoffs';
+
+/** One phase of a season (a `season_phases` row): what the regular season and the playoffs each set. */
+export interface SeasonPhase {
+  status: SeasonStatus;
+  start_date: string | null;
+  target_win_rounds: number;
+  /** The pick/ban format its matches use: a `VETO_FORMATS` name (`vetoFormat()`, `src/lib/veto.ts`). */
+  veto_format: string;
+  /** The stored settings the phase was planned with, as JSON (null when planned another way): a
+   * `SeasonFormatSettings` for the regular phase (check it with `isFormatSettings()`), a
+   * `PlayoffsPhase` for the playoffs (`storedPlayoffsPhase()`). */
+  format_settings: unknown;
+  /** The week count of each regular-season stage planned so far; null when there are no stored settings. */
+  format_stage_weeks: number[] | null;
+}
+
 export interface Season {
   id: number;
   name: string;
-  status: SeasonStatus;
-  target_win_rounds: number;
   buy_in_amount: number | null;
-  is_gauntlet: boolean;
-  start_date: string | null;
+  /** The pool both phases pick and ban from. */
   map_pool: string[] | null;
   /** What the season's schedule draft must cover before it can be confirmed. */
   schedule_requirement: CompletenessRequirement;
-  /** The `SeasonFormatSettings` the season was planned with, as stored JSON (null when planned another
-   * way); check it with `isFormatSettings()` before use. */
-  format_settings: unknown;
-  /** The week count of each stage planned so far; null when the season has no stored settings. */
-  format_stage_weeks: number[] | null;
-  /** The pick/ban format its matches use: a `VETO_FORMATS` name (`vetoFormat()`, `src/lib/veto.ts`). */
-  veto_format: string;
+  regular: SeasonPhase;
+  /** Null until the season's gauntlet is built. */
+  playoffs: SeasonPhase | null;
 }
 
 export interface Week {
   id: number;
   season_id: number;
   week_number: number;
+  /** Which phase the week belongs to; a playoffs week is a bracket round. */
+  phase: PhaseName;
 }
 
 /** How a single round was won. Drives the round-history strip icon. */

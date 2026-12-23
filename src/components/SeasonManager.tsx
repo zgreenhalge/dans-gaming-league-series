@@ -1,10 +1,9 @@
 'use client';
 
-// Manage -> Season for the unified admin console. Every regular season is one row, with
-// its paired gauntlet shown as a badge on that row; gauntlet build/seed/reset for the season lives
-// inline in its expansion. A season is expandable when it's an ACTIVE regular season, or an
-// ARCHIVED one whose paired gauntlet is still open; every other row (UPCOMING, ARCHIVED, or an
-// unpaired gauntlet season) is a plain, non-interactive line, with "go live" as the one action
+// Manage -> Season for the unified admin console. Every season is one row, with its gauntlet shown
+// as a badge on that row; gauntlet build/seed/reset for the season lives inline in its expansion. A
+// season is expandable while its regular phase is ACTIVE, or once ARCHIVED while its gauntlet is
+// still open; every other row is a plain, non-interactive line, with "go live" as the one action
 // UPCOMING seasons get inline instead of behind an expand. Every mutation goes through the
 // existing components (`CreateGauntletForm`, `GauntletLifecycleList`, `MarkSeasonActiveButton`)
 // scoped to a single season — this is composition, not new mutation logic.
@@ -27,8 +26,7 @@ export interface SeasonSummary {
   id: number;
   name: string;
   status: string;
-  isGauntlet: boolean;
-  /** Status of the paired gauntlet season, or null when the season has none. */
+  /** Status of the season's gauntlet, or null when it has none. */
   gauntletStatus: string | null;
 }
 
@@ -52,19 +50,19 @@ export function SeasonManager({
   /** Set when an Activity-tab ops error jumps here — opens and scrolls the matching season into view. */
   focusLabel?: string;
 }) {
-  const gauntletByRegularId = new Map(gauntletsInProgress.map((g) => [g.regularSeasonId, g]));
+  const gauntletBySeasonId = new Map(gauntletsInProgress.map((g) => [g.seasonId, g]));
   // Per-season warnings come from the loaded ops errors; a failed read shows its error above instead.
   const errorsByLabel = new Map((seasonOpsErrors.ok ? seasonOpsErrors.data : []).map((e) => [e.label, e]));
 
-  // Every ACTIVE regular season is expandable, and so is an ARCHIVED one whose paired gauntlet is
-  // still open (`gauntletByRegularId` only carries seasons whose gauntlet lifecycle isn't done yet —
+  // Every ACTIVE season is expandable, and so is an ARCHIVED one whose gauntlet is
+  // still open (`gauntletBySeasonId` only carries seasons whose gauntlet lifecycle isn't done yet —
   // see `admin/page.tsx`'s `gauntletsInProgress`) — a season archives the moment its last match is
   // played, which is typically before its gauntlet has even started, so gating this on ACTIVE alone
   // would strand every gauntlet's build/seed/reset and pod-thread controls right when they're needed.
   // Gauntlet lifecycle controls (build/seed/reset, or the eligible "create" form) and the Discord
   // match-thread publisher both live in the expansion.
   function expandable(s: SeasonSummary): boolean {
-    return !s.isGauntlet && (s.status === 'ACTIVE' || gauntletByRegularId.has(s.id));
+    return s.status === 'ACTIVE' || gauntletBySeasonId.has(s.id);
   }
 
   // Opens the jump target's row at mount time. `AdminConsole` remounts this component (via `key`)
@@ -91,7 +89,7 @@ export function SeasonManager({
           {allSeasons.map((s) => {
             const isOpen = openId === s.id;
             const error = errorsByLabel.get(s.name);
-            const gauntletRow = gauntletByRegularId.get(s.id);
+            const gauntletRow = gauntletBySeasonId.get(s.id);
             const canExpand = expandable(s);
             return (
               <div
@@ -135,7 +133,7 @@ export function SeasonManager({
                     </div>
                     <ErrorText error={error && `⚠ ${error.message}`} className="mt-1 break-words" />
                   </div>
-                  {!s.isGauntlet && s.status !== 'UPCOMING' && (
+                  {s.status !== 'UPCOMING' && (
                     <div className="shrink-0 flex items-center gap-2">
                       <Link href={`/admin/seasons/survey/${s.id}`} className={SMALL_BUTTON_CLS}>
                         Survey
@@ -145,7 +143,7 @@ export function SeasonManager({
                       </Link>
                     </div>
                   )}
-                  {s.status === 'UPCOMING' && !s.isGauntlet && (
+                  {s.status === 'UPCOMING' && (
                     <div className="shrink-0 flex items-center gap-3">
                       <MarkSeasonActiveButton seasonId={s.id} seasonStatus={s.status} />
                       <DeleteSeasonButton seasonId={s.id} />

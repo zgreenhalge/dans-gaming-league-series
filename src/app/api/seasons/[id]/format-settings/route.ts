@@ -8,9 +8,9 @@ import { getAdminClient } from '@/lib/supabase-admin';
 import { parseRouteId } from '@/lib/util';
 
 /**
- * Replaces the format settings a regular season was planned with (`seasons.format_settings`), which
+ * Replaces the format settings a regular season was planned with (`season_phases.format_settings`), which
  * its next stage is planned from. `PATCH { settings }`. The stages already planned keep the weeks
- * they have (`seasons.format_stage_weeks`); the new settings split the weeks they leave over the
+ * they have (`season_phases.format_stage_weeks`); the new settings split the weeks they leave over the
  * stages after them, and must leave each of those a week (`formatEditIssues()`). The DB refuses with
  * 409 when a stage was planned since the settings were checked. Admin-only, for an `UPCOMING` or
  * `ACTIVE` season that has stored settings.
@@ -23,11 +23,11 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   if (seasonId === null) return NextResponse.json({ error: 'Invalid season ID' }, { status: 400 });
 
   const season = await getSeason(seasonId);
-  if (!season || season.is_gauntlet) return NextResponse.json({ error: 'Regular season not found' }, { status: 404 });
-  if (season.status !== 'UPCOMING' && season.status !== 'ACTIVE') {
+  if (!season) return NextResponse.json({ error: 'Regular season not found' }, { status: 404 });
+  if (season.regular.status !== 'UPCOMING' && season.regular.status !== 'ACTIVE') {
     return NextResponse.json({ error: 'Season must be UPCOMING or ACTIVE to change its format settings' }, { status: 400 });
   }
-  const format = storedFormat(season);
+  const format = storedFormat(season.regular);
   if (!format) {
     return NextResponse.json({ error: 'This season has no stored format settings to change' }, { status: 400 });
   }

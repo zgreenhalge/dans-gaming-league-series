@@ -49,11 +49,11 @@ async function main() {
   });
 
   await test('getSeasonEhogRatings(1) — latest rating per player for season 1, snapshot', async () => {
-    matchesSnapshot('getSeasonEhogRatings-1', await getSeasonEhogRatings(1));
+    matchesSnapshot('getSeasonEhogRatings-1', await getSeasonEhogRatings(1, 'regular'));
   });
 
   await test('getSeasonEhogRatings(3) — season with no matches returns {}', async () => {
-    assert.deepEqual(await getSeasonEhogRatings(3), {});
+    assert.deepEqual(await getSeasonEhogRatings(3, 'regular'), {});
   });
 
   await test('getBatchMatchRatingDeltas([100, 200]) — snapshot', async () => {

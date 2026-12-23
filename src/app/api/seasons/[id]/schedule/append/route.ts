@@ -13,8 +13,8 @@ import { parseRouteId } from '@/lib/util';
  * season's real weeks and results (`planNextStage()`) and returns the weeks, writing nothing.
  * `POST { weeks }` stores those weeks — the ones the plan returned and the admin reviewed — as the
  * next stage (`appendSeasonWeeks()`), so what is stored is what was shown rather than a fresh plan.
- * Both use the format settings the season was planned with (`seasons.format_settings`) and its
- * planned stages (`seasons.format_stage_weeks`). Stored weeks must be as many as the settings give
+ * Both use the format settings the season was planned with (`season_phases.format_settings`) and its
+ * planned stages (`season_phases.format_stage_weeks`). Stored weeks must be as many as the settings give
  * the next stage now: when the settings or the planned stages changed since the plan, the route
  * refuses with 409 so the stage is planned again. Admin-only, and only for an `ACTIVE` regular season
  * that has stored settings.
@@ -27,10 +27,10 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   if (seasonId === null) return NextResponse.json({ error: 'Invalid season ID' }, { status: 400 });
 
   const season = await getSeason(seasonId);
-  if (!season || season.is_gauntlet) return NextResponse.json({ error: 'Regular season not found' }, { status: 404 });
-  if (season.status !== 'ACTIVE') return NextResponse.json({ error: 'Season must be ACTIVE to plan its next stage' }, { status: 400 });
+  if (!season) return NextResponse.json({ error: 'Regular season not found' }, { status: 404 });
+  if (season.regular.status !== 'ACTIVE') return NextResponse.json({ error: 'Season must be ACTIVE to plan its next stage' }, { status: 400 });
 
-  const format = storedFormat(season);
+  const format = storedFormat(season.regular);
   if (!format) {
     return NextResponse.json({ error: 'This season has no stored format settings to plan its next stage from' }, { status: 400 });
   }

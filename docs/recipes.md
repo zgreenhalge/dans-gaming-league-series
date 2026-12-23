@@ -104,7 +104,7 @@ in.
    `_shared.ts`) with an `.order()` on a unique key (`id`, or a column list ending in one) before its
    `.range(from, to)`, as `getScrimNightRows()` (`scrims.ts`) does. PostgREST silently truncates a
    response at 1,000 rows, and without a unique order Postgres can repeat or skip a row between
-   pages. An `.in()` over a long or growing id list (every match of a map, every gauntlet season's
+   pages. An `.in()` over a long or growing id list (every match of a map, every gauntlet's
    matches) goes through `batchedIn()`, which pages each id chunk. See
    [`patterns.md`](./patterns.md)'s "Adopt a cheap safeguard before the failure it prevents shows up".
 5. **If the read is of shared, user-independent data and doesn't depend on its arguments — zero-arg,
@@ -131,11 +131,9 @@ in.
    (`getSeasons()`, `getSeason()`, `getPlayersById()`, `getMapLookup()`). A cache key is an array
    argument's identity, not its contents, so `getWeekLookup()` caches one read of every week and
    filters it for a `seasonIds` scope instead of caching per array.
-6. If the new helper needs season pairing (regular ↔ gauntlet), use `findPairedSeason()` /
-   `buildRegularToGauntletMap()` from `src/lib/util.ts` or `getLinkedGauntlet()`/
-   `getLinkedRegularSeason()` (`seasons.ts`) — **never** assume adjacent IDs or compare
-   `extractSeasonNumber()` results inline (see
-   [`glossary.md`](./glossary.md)).
+6. A helper scoped to a season takes the phase too where the two differ: scope `weeks` reads with
+   `.eq('phase', …)`, and read phase settings off `season.regular` / `season.playoffs`
+   (`seasonPhase()`, `src/lib/util.ts`; see [`glossary.md`](./glossary.md)).
 7. Gate "did this match actually happen" on `isPlayedScore(m.final_score)` — the one played-match
    predicate, so every read agrees on it.
 8. **If a helper needs something from another domain file** (e.g. `trophies.ts` calling
@@ -322,7 +320,7 @@ if the element carries a semantic color (win/loss) that should survive hover.
 - `npm run lint`
 - `npm test` — runs every `src/**/*.test.ts` file under Vitest (`vitest.config.mts`). Three kinds:
   unit tests for pure invariants in `util.ts` (canonical sort, played-match
-  check, score parsing, season pairing, `deriveRates`) — add a case in `src/lib/util.test.ts` if you
+  check, score parsing, season naming, `deriveRates`) — add a case in `src/lib/util.test.ts` if you
   touched any of those; the `src/lib/queries-*.test.ts` regression harness for
   `src/lib/queries/*.ts`, which snapshots every exported function's output against a shared fixture
   (see the query-helper recipe above) — if you touched a `queries/*.ts` function's behavior, run its

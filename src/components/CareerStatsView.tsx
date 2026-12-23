@@ -8,7 +8,7 @@ import { useTabState } from './useTabState';
 import CareerDetailTabs from './CareerDetailTabs';
 import ErrorBoundary from './ErrorBoundary';
 import { TabLoadingSkeleton, TabLoadError } from './Skeleton';
-import { mergeLeaderboardRows, pairedSeasonId, tabCls } from '@/lib/util';
+import { mergeLeaderboardRows, tabCls } from '@/lib/util';
 import type { LeaderboardRowWithId } from '@/lib/types';
 import type { TrophyEntry, EhogSnapshotRow, StatisticsDetail } from '@/lib/queries';
 import EhogTierBar from './EhogTierBar';
@@ -42,7 +42,7 @@ export default function CareerStatsView({
   /** The Stats, Advanced Stats and H2H tabs' data, still loading while the Leaderboard tab renders. */
   detail: Promise<StatisticsDetail>;
 }) {
-  const { includeRegular, includeGauntlet, includesKind, inSelection, regularToGauntlet, selectedSeason, selectedSeasonNumber, toggleRegular, toggleGauntlet, setSelectedSeason } = useSeasonFilter({ regularSeasons, gauntletSeasons });
+  const { includeRegular, includeGauntlet, includesKind, inSelection, selectedSeason, selectedSeasonNumber, toggleRegular, toggleGauntlet, setSelectedSeason } = useSeasonFilter({ regularSeasons, gauntletSeasons });
   const [tab, setTab] = useTabState(CAREER_TABS, 'leaderboard');
   const [hoveredPlayerId, setHoveredPlayerId] = useState<number | null>(null);
 
@@ -52,13 +52,11 @@ export default function CareerStatsView({
       if (includeRegular) return careerRows;
       return gauntletCareerRows;
     }
-    // The selection and its pair (either direction): each half reads whichever id it's keyed by.
-    const ids = [selectedSeason, pairedSeasonId(selectedSeason, regularToGauntlet)].filter((id) => id !== undefined);
-    const reg = includeRegular ? ids.flatMap((id) => bySeason[id] ?? []) : [];
-    const gnt = includeGauntlet ? ids.flatMap((id) => gauntletBySeason[id] ?? []) : [];
+    const reg = includeRegular ? (bySeason[selectedSeason] ?? []) : [];
+    const gnt = includeGauntlet ? (gauntletBySeason[selectedSeason] ?? []) : [];
     if (reg.length > 0 && gnt.length > 0) return mergeLeaderboardRows(reg, gnt);
     return reg.length > 0 ? reg : gnt;
-  }, [selectedSeason, includeRegular, includeGauntlet, careerRows, gauntletCareerRows, bySeason, gauntletBySeason, regularToGauntlet]);
+  }, [selectedSeason, includeRegular, includeGauntlet, careerRows, gauntletCareerRows, bySeason, gauntletBySeason]);
 
   const trophyCounts = useMemo(() => {
     const counts = new Map<number, Record<1 | 2 | 3, number>>();

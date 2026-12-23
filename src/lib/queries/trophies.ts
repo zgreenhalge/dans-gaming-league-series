@@ -1,5 +1,5 @@
 import type { LeaderboardRowWithId } from '../types';
-import { allMatchesPlayed, canonicalSort, deriveRwr, deriveAdr } from '../util';
+import { allMatchesPlayed, canonicalSort, deriveRwr, deriveAdr, seasonPhaseName } from '../util';
 import { getSeasons } from './seasons';
 import { getAllLeaderboards } from './leaderboard';
 import { getGauntletSeasonLeaderboard } from './gauntlet';
@@ -55,7 +55,7 @@ export const getAllSeasonMedalists = persistentQuery('getAllSeasonMedalists', as
 
   // Regular seasons: ARCHIVED only, canonical rank Wins -> RWR% -> ADR, top 3
   for (const season of seasons) {
-    if (season.is_gauntlet || season.status !== 'ARCHIVED') continue;
+    if (season.regular.status !== 'ARCHIVED') continue;
     const rows = leaderboards.get(season.id) ?? [];
     if (rows.length === 0) continue;
     [...rows]
@@ -73,7 +73,7 @@ export const getAllSeasonMedalists = persistentQuery('getAllSeasonMedalists', as
   }
 
   // Gauntlets: champion + 2nd/3rd from a fully-played final round
-  const gauntletSeasons = seasons.filter((s) => s.is_gauntlet);
+  const gauntletSeasons = seasons.filter((s) => s.playoffs);
   if (gauntletSeasons.length > 0) {
     const seasonIds = gauntletSeasons.map((s) => s.id);
 
@@ -87,7 +87,7 @@ export const getAllSeasonMedalists = persistentQuery('getAllSeasonMedalists', as
     );
 
     const weekLookup = await getWeekLookup(seasonIds);
-    const weekRows = weekRowsFromLookup(weekLookup);
+    const weekRows = weekRowsFromLookup(weekLookup).filter((w) => w.phase === 'playoffs');
 
     if (weekRows.length > 0) {
       const weekIds = weekRows.map((w) => w.id);
@@ -176,7 +176,7 @@ export const getAllSeasonMedalists = persistentQuery('getAllSeasonMedalists', as
           const ps = statsByPlayer.get(player_id);
           add(player_id, {
             season_id: season.id,
-            season_name: season.name,
+            season_name: seasonPhaseName(season.name, true),
             is_gauntlet: true,
             rank,
             stats: ps ? toTrophyStats(ps) : zeroStats,

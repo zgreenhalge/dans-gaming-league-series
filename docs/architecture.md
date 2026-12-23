@@ -19,8 +19,8 @@ For domain vocabulary see [`glossary.md`](./glossary.md); for stat formulas see
 |---|---|
 | `/` | Home — the league at a glance. Banners on top for what needs action (a season open for signup, and for a signed-in player their open survey and superlatives vote); then **Upcoming** (the week ahead as a strip, `UpcomingWeekStrip` — each day in the viewer's timezone with its scrim night's seats, green when full or dashed amber when its maybes could fill it, and a diamond per league game, today outlined; a league game takes precedence, so on its day the diamonds come first and the scrim night's seats are muted without the day's green or amber — then scheduled games and scrim nights that haven't ended, soonest first — a scrim night as its seats, `ScrimSeats.tsx`, tinted green when full or edged amber when its maybes could fill it, with the viewer's own signup or Join, linking to its night page; the heading links to the current week or gauntlet round, or to `/scrims` when no season is running) and **To Be Scheduled** (unplayed games still needing a time, linking to the season's Schedule tab); the active season's standings (the latest finished season's between seasons) with each player's Form; and a sidebar of **My Stats** (a signed-in player's EHOG, career W-L, KDA and ADR, Next Match, Best friend, Worst nightmare and Match history — a Login prompt when signed out), **Top duos** and **Hottest Rivalries**. The page refreshes itself (`RefreshAt`) when a listed scrim night ends and when the current week changes (`HomeGames.boundaries`, from `currentWeekBoundaries()`). See [`calculations.md`](./calculations.md#home-page) for the figures |
 | `/seasons` | Season index — all seasons (regular + gauntlet) |
-| `/seasons/[id]` | Season hub — leaderboard + weekly schedule (or gauntlet bracket). Top-level tabs Regular Season / Gauntlet, plus **Survey** and **Superlatives** tabs when this viewer has something to answer or see (see [Post-season survey and superlatives](#post-season-survey-and-superlatives)). A gauntlet season's id redirects here, to its paired regular season. A played result in the season or its gauntlet refreshes the page (`RefreshOnServerState` with `onlyPlayed`), and the tabs' fetched standings and stats refetch on the new `getStatsVersion()`. While the season is `UPCOMING`, under its title, `SeasonSetupDetails` lists its start date, map pool and buy-in (each TBD until set) for every viewer; an admin gets an `AdminMenu` (⋯) beside them whose **Set / Edit start date…**, **Set / Edit map pool…** and **Edit buy-in…** (until the schedule is generated) each open that line's editor in its place, and whose **Mark active…** expands into the go-live confirm (`useActivateSeason()`, the manual fallback for a failed automatic activation). Below that, the roster (`SeasonRosterPanel`) and, for an admin, the schedule entry point (`SeasonScheduleEntryPoint`) |
-| `/seasons/[id]/weeks/[weekId]` | Regular-season **week** page — match preview (every match in the week), a scorecard ranked Wins → RWR% → ADR with each player's season-standings movement across the week, a labelled chip strip across the season's weeks (shown only when there is more than one stage to jump between, as on the round and group pages) and, once the paired gauntlet has a bracket, a Gauntlet chip to its first round. `[id]` is the season hub (the regular season); `weekId` is `weeks.id`. The week id is authoritative: a mismatched `[id]` redirects to the week's real hub, and the id of a gauntlet round's `weeks` row redirects to `/rounds/` |
+| `/seasons/[id]` | Season hub — leaderboard + weekly schedule (or gauntlet bracket). Top-level tabs Regular Season / Gauntlet, plus **Survey** and **Superlatives** tabs when this viewer has something to answer or see (see [Post-season survey and superlatives](#post-season-survey-and-superlatives)). An id in `SEASON_ID_ALIASES` (`src/lib/season-id-aliases.ts`) redirects to the season it names. A played result in either phase refreshes the page (`RefreshOnServerState` with `onlyPlayed`), and the tabs' fetched standings and stats refetch on the new `getStatsVersion()`. While the season is `UPCOMING`, under its title, `SeasonSetupDetails` lists its start date, map pool and buy-in (each TBD until set) for every viewer; an admin gets an `AdminMenu` (⋯) beside them whose **Set / Edit start date…**, **Set / Edit map pool…** and **Edit buy-in…** (until the schedule is generated) each open that line's editor in its place, and whose **Mark active…** expands into the go-live confirm (`useActivateSeason()`, the manual fallback for a failed automatic activation). Below that, the roster (`SeasonRosterPanel`) and, for an admin, the schedule entry point (`SeasonScheduleEntryPoint`) |
+| `/seasons/[id]/weeks/[weekId]` | Regular-season **week** page — match preview (every match in the week), a scorecard ranked Wins → RWR% → ADR with each player's season-standings movement across the week, a labelled chip strip across the season's weeks (shown only when there is more than one stage to jump between, as on the round and group pages) and, once the season's gauntlet has a bracket, a Gauntlet chip to its first round. `[id]` is the season; `weekId` is `weeks.id`. The week id is authoritative: a mismatched `[id]` redirects to the week's season, and the id of a gauntlet round's `weeks` row redirects to `/rounds/` |
 | `/seasons/[id]/rounds/[round]` | Gauntlet **round** page — every group in the round (real or not yet scheduled) as a `GroupPanel`: scorecard + games (a collapsible title bar in the season schedule's week-row style for every group, whether the round has one or several), plus a labelled chip strip across the rounds and a Regular season chip back to the season. `round` is the round number within the gauntlet; a round has a page as soon as the bracket does, scheduled or not. `[id]` is the season hub; a gauntlet's own id redirects to it |
 | `/seasons/[id]/groups/[podId]` | Gauntlet **group** (pod) page — one group's type (Elimination / Wildcard / Final), scorecard (seed, W-L, RWR%, ADR, who advances or the final place), its games or "not yet scheduled" lineup, a chip strip across the round's groups and a Regular season chip. `podId` is `gauntlet_pods.id`. The week, round and group pages refresh on any change to a match they cover (`RefreshOnServerState` on `matches`: the week's own, or every match of the gauntlet, since a result fills later rounds, plus the gauntlet's `gauntlet_pods` for a group scheduled into a round's new week) |
 | `/matches/[id]` | Match detail — veto banner, scoreboards, score entry, demo upload. An unplayed match's page refreshes itself (`RefreshAt`) when its veto window opens (`vetoWindowOpensAt()`) and, while it shows pre-match scouting, when its week's window opens or closes (`weekWindowBoundaries()`), since the rating projections and win probability show only inside that window |
@@ -39,8 +39,8 @@ For domain vocabulary see [`glossary.md`](./glossary.md); for stat formulas see
 | `/admin` | Unified admin console (linked from the Topbar when `session.user.isAdmin`) — a standalone Server panel (shared DatHost server status/controls, see [`hosting.md`](./hosting.md)), a Quick actions panel (shortcuts for global tools like bulk demo re-parse), an Activity feed (every `background_jobs` row across all four pipelines plus live `ops_errors`, one newest-first list tagged Errored / In Progress / Completed and narrowed by tag/type/range filter chips, plus a separate History view), and Manage (Match/Player/Season — reschedule/veto/feature-toggle, rename/admin/Steam-link/EHOG recompute, season creation + gauntlet build/seed/reset + "go live"). The former separate admin pages (`jobs`, `matches`, `players`, `servers`, `ops-errors`, `seasons/new`, `seasons/gauntlet`) now redirect here via `?section=`/`&type=` |
 | `/admin/seasons/gauntlet/manual/[id]` | Manual gauntlet pod editor — a full drag/pick/validate/save flow, kept as its own route rather than folded into the console |
 | `/admin/seasons/schedule/[id]` | Regular-season Schedule Editor — hand-edit any match slot, then confirm. Generation itself happens on `/seasons/[id]` (`SeasonScheduleEntryPoint`, shown to admins while `UPCOMING`): if no schedule draft exists yet, that's where the doubleheader-policy choice and "Generate Schedule" live, landing here immediately after; once one exists, that same spot is just an "Edit Schedule" link here |
-| `/admin/seasons/survey/[id]` | Admin view of a regular season's post-season survey: custom-question builder (editable until the survey is opened), open/close, anonymised results, reset. Linked as "Survey" from each non-upcoming regular season row in Manage → Season. A gauntlet season's id redirects to its paired regular season |
-| `/admin/seasons/superlatives/[id]` | Admin view of a regular season's superlatives vote: choose superlatives, open/close voting, tallies, reset the vote. Linked as "Superlatives" from the same Manage → Season row; independent of the survey page. A gauntlet season's id redirects to its paired regular season |
+| `/admin/seasons/survey/[id]` | Admin view of a regular season's post-season survey: custom-question builder (editable until the survey is opened), open/close, anonymised results, reset. Linked as "Survey" from each non-upcoming season row in Manage → Season |
+| `/admin/seasons/superlatives/[id]` | Admin view of a regular season's superlatives vote: choose superlatives, open/close voting, tallies, reset the vote. Linked as "Superlatives" from the same Manage → Season row; independent of the survey page |
 | `/auth/steam` | Steam auth landing — completes `signIn()` after the OpenID bounce |
 
 `/career-stats` is a permanent redirect to `/statistics`, and `/scrim` one to `/scrims`; neither is a standalone page.
@@ -56,7 +56,7 @@ Gauntlet: DGLS › Seasons › Season 5 › Gauntlet › Round 2 › Group 1 ›
 
 Every level but the last links to its page; `TopbarShell` hides the middle levels below `sm`.
 
-Data and shaping are split: `getWeekView()` / `getGauntletStageData()` (`src/lib/queries/groups.ts`) fetch (a week page reads full rosters only for the weeks up to its own, plus a light all-weeks listing for the chip strip; a week's Open Graph image reads only that week through `getWeekSummary()`), and the pure `deriveWeekView()` / `deriveWeekSummary()` / `deriveRoundView()` / `deriveGroupPageView()` (`src/lib/stage-views.ts`) build the scorecards, outcomes and navigation each page renders. `getSeasonScope()` (`queries/seasons.ts`) resolves a season to its hub and paired gauntlet via `findPairedSeason()` (`src/lib/util.ts`), the one name-based pairing rule. The row shapes both layers share (`WeekWithMatches`, `GauntletRound`, `BracketPod`, …) live in `src/lib/stage-types.ts`, which `queries/` re-exports. Each page exports its own `generateMetadata()` (title plus a one-line matchups description from `describeMatchups()`, `src/lib/seo/stage-meta.ts`) and an `opengraph-image.tsx` rendered by `renderStageOg()` (`src/lib/seo/stage-og.tsx`); `getStagePagePaths()` feeds the sitemap. The season hub's week and round rows and each group on a round page are one component, `CollapsibleSection` (`src/components/CollapsibleSection.tsx`, over `StageBar`: a caret button that expands/collapses, and a title that links to the page; uncontrolled by default, or controlled with `open`/`onToggle` where the hub keeps the state in the URL), and lead to these pages (`hubSeasonId` on `SeasonTabView`, `ScheduleList`, `GauntletRoundsList`). Each page's heading (`StageHeader`) comes from `stageHeading()` in `src/lib/crumbs.ts`, built from the same labels as its breadcrumbs, and the nav strip's cross-link chip from `regularSeasonLink()` / `gauntletLink()` there, placed by the link's `direction` (back above the chips, forward below). The scorecard ranking rules are in [`calculations.md`](./calculations.md#group-scorecards).
+Data and shaping are split: `getWeekView()` / `getGauntletStageData()` (`src/lib/queries/groups.ts`) fetch (a week page reads full rosters only for the weeks up to its own, plus a light all-weeks listing for the chip strip; a week's Open Graph image reads only that week through `getWeekSummary()`), and the pure `deriveWeekView()` / `deriveWeekSummary()` / `deriveRoundView()` / `deriveGroupPageView()` (`src/lib/stage-views.ts`) build the scorecards, outcomes and navigation each page renders. The row shapes both layers share (`WeekWithMatches`, `GauntletRound`, `BracketPod`, …) live in `src/lib/stage-types.ts`, which `queries/` re-exports. Each page exports its own `generateMetadata()` (title plus a one-line matchups description from `describeMatchups()`, `src/lib/seo/stage-meta.ts`) and an `opengraph-image.tsx` rendered by `renderStageOg()` (`src/lib/seo/stage-og.tsx`); `getStagePagePaths()` feeds the sitemap. The season hub's week and round rows and each group on a round page are one component, `CollapsibleSection` (`src/components/CollapsibleSection.tsx`, over `StageBar`: a caret button that expands/collapses, and a title that links to the page; uncontrolled by default, or controlled with `open`/`onToggle` where the hub keeps the state in the URL), and lead to these pages (`hubSeasonId` on `SeasonTabView`, `ScheduleList`, `GauntletRoundsList`). Each page's heading (`StageHeader`) comes from `stageHeading()` in `src/lib/crumbs.ts`, built from the same labels as its breadcrumbs, and the nav strip's cross-link chip from `regularSeasonLink()` / `gauntletLink()` there, placed by the link's `direction` (back above the chips, forward below). The scorecard ranking rules are in [`calculations.md`](./calculations.md#group-scorecards).
 
 ### Schedule Lab (fixed-length season formats)
 
@@ -140,11 +140,11 @@ mutation route writes through a lib function that throws on failure — see
 | `POST` | `/api/scrims/[id]/announce` | Post a scrim night's Discord message by hand — the announcement, or the night message once due — replacing any on record (admin only); the "Post announcement" menu item and the Retry on live `scrim_*` ops-errors rows |
 | `POST` | `/api/matches/[id]/schedule/retry-reminder` | Retry a live `discord_schedule_reminder`/`discord_notify_reminder` ops-errors row for one match (admin only) — the "Retry" action `OpsErrorList`/`AdminActivityFeed` show on those rows |
 | `POST` | `/api/seasons/[id]/gauntlet/preview` | The field size and the standard gauntlet's settings a build would start from, without writing anything (admin only) |
-| `POST` | `/api/seasons/[id]/gauntlet` | Create the paired gauntlet season for an active regular season and build its bracket *shape* from the body's `settings` (`PlayoffsSettings`) or the standard gauntlet — unseeded, nothing materialized (admin only) |
+| `POST` | `/api/seasons/[id]/gauntlet` | Add an active season's playoffs phase and build its bracket *shape* from the body's `settings` (`PlayoffsSettings`) or the standard gauntlet — unseeded, nothing materialized (admin only) |
 | `PUT` | `/api/seasons/[id]/gauntlet` | Replace an unseeded gauntlet's bracket and stored playoffs settings with ones planned from the body's `settings` for the current roster (`tryReplaceGauntletSettings()`), or with `keepShape: true` keep the bracket and store only the settings' pod pairing and pick/ban format (`tryReplacePairingAndVeto()`); 409 once the bracket is seeded (admin only) |
 | `POST` | `/api/seasons/[id]/gauntlet/seed` | Seed an existing shape from the season's current leaderboard order and materialize round 1 (admin only) |
 | `DELETE` | `/api/seasons/[id]/gauntlet` | Reset a gauntlet — deletes it and everything materialized under it; refuses if any match has a score unless `{ force: true }` is passed (admin only) |
-| `POST` | `/api/seasons/[id]/gauntlet/pods` | Lock the pod editor's whole draft in as the unseeded bracket (`lockInCustomBracket()`), creating the paired gauntlet season if needed; 409 once the bracket is seeded. With `repair: true`, reconcile the draft into a seeded bracket instead (`saveManualDraft()`) (admin only) |
+| `POST` | `/api/seasons/[id]/gauntlet/pods` | Lock the pod editor's whole draft in as the unseeded bracket (`lockInCustomBracket()`), adding the playoffs phase if needed; 409 once the bracket is seeded. With `repair: true`, reconcile the draft into a seeded bracket instead (`saveManualDraft()`) (admin only) |
 | `POST/DELETE` | `/api/seasons/[id]/players` | Add/remove a player from a season's roster (`season_players`) — admins manage any player, a player can only add/remove themselves; `UPCOMING` only. Best-effort grants/revokes the `@Participants` Discord role for that one player if they're linked |
 | `POST/PUT/PATCH/DELETE` | `/api/seasons/[id]/survey` | Open a regular season's post-season survey (`{ questions }` — custom questions and `{ core: index }` references in display order, any core question left out following them; one per season, starts open unless `{ open: false }` saves it closed), replace its questions (`PUT { questions, open? }`, one `replace_survey_questions()` RPC call that saves only while the survey is closed with no response, else 409), close/reopen it (`{ open }`), or reset it (`DELETE` — one `reset_survey()` RPC call that closes the survey and deletes every response, keeping the questions) (admin only) |
 | `PUT` | `/api/seasons/[id]/survey/response` | Save the caller's survey answers (`{ answers: { [questionId]: value } }`). Players who played the season only (`requireSeasonFeedbackAccess()`); one response per player, edited in place while the survey is open — answers left out are cleared; one `save_survey_response()` RPC call that stores only while the survey is open, else 409 |
@@ -200,8 +200,8 @@ Shared, user-independent reads are cached across requests by `persistentQuery()`
 ### Tables
 
 How the core league tables relate, by foreign key. There is no team table: a team is the two
-`player_match_stats` rows of one match that share a `faction`. A regular season and its gauntlet are
-paired by name (`findPairedSeason()`), not by a key, so they appear here as one `seasons` entity. A
+`player_match_stats` rows of one match that share a `faction`. A season runs in up to two phases, the
+regular season and the playoffs (its gauntlet), each a `season_phases` row. A
 match belongs to a week (a league match) or a scrim night (a scrim match), never both. The
 demo-derived fact tables (`match_kills`, `match_rounds`, `match_damage_events`, …) and the per-match
 operational tables (`match_server_state`, `match_discord_state`, `live_match_score`) hang off `matches`
@@ -211,7 +211,8 @@ and `player_match_stats`; see the table list below.
 erDiagram
     seasons ||--o{ season_players : "roster"
     players ||--o{ season_players : "signs up"
-    seasons ||--o{ weeks : "has"
+    seasons ||--|{ season_phases : "regular, playoffs"
+    season_phases ||--o{ weeks : "has"
     players |o--o{ weeks : "bye player"
     weeks |o--o{ matches : "league match"
     scrim_nights |o--o{ matches : "scrim match"
@@ -232,8 +233,9 @@ erDiagram
 | Table | Purpose |
 |---|---|
 | `data_version` | Singleton (`id` pinned to `1`): `version`, bumped by `bump_data_version()` on every content write. The freshness key of the read cache above. Not in the Realtime publication |
-| `seasons` | One row per season. Key fields: `name`, `status` (`UPCOMING`/`ACTIVE`/`ARCHIVED`), `is_gauntlet` (bool), `veto_format` (the season's pick/ban format, a key of `VETO_FORMATS` in `src/lib/veto.ts`: `regular` or `gauntlet`; see the glossary's Veto entry), `start_date`, `map_pool` (text[], `null` until decided — empty is valid while the season is `UPCOMING`, exactly 5 maps otherwise), `target_win_rounds` (13 for every season `POST /api/seasons` creates), `buy_in_amount`, `format_settings` (nullable `jsonb`: on a regular season, the `SeasonFormatSettings` a Schedule Lab plan was stored with by Use for season, which later stages are planned from; on a gauntlet season, its playoffs phase (`PlayoffsPhase`, `storedPlayoffsPhase()`), written with its bracket by `replace_gauntlet_shape()`, which also sets `veto_format` to the phase's `veto`; null for a season planned any other way, since generating the round robin or deleting the draft clears it; its shape is checked on read with `isFormatSettings()`, and one that no longer has it reads as no settings), `format_stage_weeks` (`integer[]`, null with no settings: the week count of each stage planned so far, in order, written with the settings and extended by `append_season_weeks()`), `schedule_requirement` (`round-robin` by default, `every-pair-meets` or `none`: the pair coverage `validateDraftCompleteness()` requires before the schedule draft can be confirmed; written with the draft by `generate_season_schedule_draft()`/`save_season_schedule_draft()` and chosen in `SeasonScheduleDraftEditor`) |
-| `weeks` | Linked to `seasons`. Has `week_number`; the players who sit out a week are rows in `week_byes` (`week_id`, `player_id`; a week has zero or more) |
+| `seasons` | One row per season, holding what both phases share: `name`, `map_pool` (text[], `null` until decided — empty is valid while the season is `UPCOMING`, exactly 5 maps otherwise), `buy_in_amount`, `schedule_requirement` (`round-robin` by default, `every-pair-meets` or `none`: the pair coverage `validateDraftCompleteness()` requires before the schedule draft can be confirmed; written with the draft by `generate_season_schedule_draft()`/`save_season_schedule_draft()` and chosen in `SeasonScheduleDraftEditor`). The `seasons_add_regular_phase` trigger adds the regular phase with the season |
+| `season_phases` | One row per season and phase, keyed `(season_id, phase)` with `phase` `regular` or `playoffs`: `status` (`UPCOMING`/`ACTIVE`/`ARCHIVED`), `start_date`, `target_win_rounds` (13 by default), `veto_format` (the phase's pick/ban format, a key of `VETO_FORMATS` in `src/lib/veto.ts`: `regular` or `gauntlet`; see the glossary's Veto entry), `format_settings` (nullable `jsonb`: on the regular phase, the `SeasonFormatSettings` a Schedule Lab plan was stored with by Use for season, which later stages are planned from; on the playoffs phase, a `PlayoffsPhase` (`storedPlayoffsPhase()`), written with the bracket by `replace_gauntlet_shape()`, which also sets `veto_format` to the settings' `veto`; null for a phase planned any other way, and generating the round robin or deleting the draft clears the regular phase's; its shape is checked on read, and one that doesn't match reads as no settings), `format_stage_weeks` (`integer[]`, regular phase only, null with no settings: the week count of each stage planned so far, in order, written with the settings and extended by `append_season_weeks()`) |
+| `weeks` | Linked to one phase of a season (`season_id`, `phase`); a playoffs week is a bracket round. Has `week_number`, unique per season and phase; the players who sit out a week are rows in `week_byes` (`week_id`, `player_id`; a week has zero or more) |
 | `season_players` | Explicit roster for a season: `season_id`, `player_id`, unique per `(season_id, player_id)`. Only meaningful before matches exist — once a season has been played, `player_match_stats` is the source of who actually participated. Read alone via `getSeasonRoster()` (roster editor, schedule generation — both want the raw pre-schedule signup list specifically); `getSeasonParticipants()` unions it with the match-derived membership for callers that need "who's part of the season right now" regardless of stage (the `@Participants` Discord role sync). Mutated through `POST`/`DELETE /api/seasons/[id]/players` (admins manage any player; a player can only add/remove themselves via `requireSeasonRosterAccess()`, `src/lib/season-roster-access.ts`), editable only while the season is `UPCOMING` — enforced atomically by the `season_players_upcoming_only` trigger, which row-locks the parent season and re-checks its status inside the same transaction as the insert/delete, not just by the route's own pre-check |
 | `season_schedule_draft_weeks` / `season_schedule_draft_matches` / `season_schedule_draft_byes` | A regular season's editable schedule draft, generated from `season_players` by `buildRosterSchedule()` (`season-schedule-engine.ts`) and persisted by `generateSeasonScheduleDraft()` (`season-schedule-draft-engine.ts`) via `POST /api/seasons/[id]/schedule`. Mirrors `weeks`/`week_byes`/`matches` in shape — a week's byes are rows in `season_schedule_draft_byes`, so a week can sit out any number of players — but stays in its own tables until confirmed, so generating or hand-editing it never touches real `weeks`/`matches` rows. `matches` and `season_schedule_draft_matches` carry a nullable `pod_number`: matches of one week sharing a number form a pod (two matches, as in a gauntlet pod), and null means a stand-alone match; both tables also carry a nullable `division` (matches of one week sharing a number are played inside the same division, null means the season has none). `season_schedule_draft_matches` uses flat `shirts_player1_id`/`shirts_player2_id`/`skins_player1_id`/`skins_player2_id` columns rather than a normalized slot table, since (unlike a gauntlet pod slot) a draft match slot is always just a player_id, never a placeholder sourced from another match's winner. Read via `getSeasonScheduleDraft()` (existence-only checks use the cheaper `hasSeasonScheduleDraft()`). A generated draft gives every player a match count within one of everyone else's (`buildSeasonSchedule()`, see [`calculations.md`](./calculations.md#canonical-regular-season-ranking)); generation passes `getLedgerSeed()` (`queries/leaderboard.ts`) — a `LedgerSeed` (`matchup-ledger.ts`) of career side balance, which the round robin's Shirts/Skins labels start from, and past short-count seasons, so the short count rotates across seasons. `validateDraftIntegrity()`/`validateDraftCompleteness()` (`season-schedule-validation.ts`) are the two-tier check hand-edits and confirmation both go through — integrity is hard (structural soundness: no self-paired match, at most 2 appearances/week, no bye player also plays or is listed twice, every referenced player is on the season's current roster), completeness is soft everywhere except confirmation, which requires both. Completeness is judged against the season's `schedule_requirement`: `round-robin` needs every roster pair to partner and to oppose, `every-pair-meets` needs every pair to partner or oppose (what a fixed-length schedule can promise when the roster is too large to partner everyone), and `none` needs no pair coverage. Once matches carry a division, only the pairs that share a division in some week are checked (`promisedPairs()`), since players in different divisions never meet. Completeness also reports a `gameCountWarning` when roster match counts are more than `MAX_GAME_COUNT_SPREAD` apart (a hand-edit can leave one player ahead); the editor shows it, and it never blocks confirming. Every appearance count — generator, format scorecard, these validators and scrim matchmaking — goes through `countAppearances()` (`matchup-ledger.ts`, which holds the engines' shared match primitives: `MatchPlan`, `pairKey()`, `zeroCounts()`, `tallySides()`, `sidedWinProb()`). The history of matches already made — appearances, recency, teammate and opponent pairs, repeat teammates, side balance — is one `buildLedger()` (`matchup-ledger.ts`), which the scrim picker (`pickNextScrimMatch()`) and the format scorecard (`scoreFormatPlan()`) both read. `pairCoverage()` (same file) is the one rule for which pairs a set of matches has not covered — never teamed, never opposed, never met — that `validateDraftCompleteness()` applies to the roster's pairs (`allPairs()`) and `scoreFormatPlan()` to the pairs a plan can reach. Hand-editing happens in `SeasonScheduleDraftEditor` (`/admin/seasons/schedule/[id]`) via `PATCH /api/seasons/[id]/schedule` (`saveSeasonScheduleDraft()`). A week's byes are removable chips plus an add control, and a pod's matches are grouped under a "Pod N" label: `updateMatchSlot()` (`season-schedule-edit.ts`) swaps the old and new player in every match of the pod, so the pod keeps its four players and each match its own split. The editor shows `completenessSummary()`'s lines for the season's requirement, and a note that generating always builds the full round robin, so the requirement is checked against hand edits. A request's `requirement` of `null` or absent leaves the stored one unchanged. `confirmSeasonScheduleDraft()` materializes a validated draft into real `weeks`/`matches` plus zero-stat placeholder `player_match_stats` rows (same pattern as `materializePod()`) via `POST /api/seasons/[id]/schedule/confirm` — refuses if the season already has real weeks, and leaves the draft rows untouched either way. The validated draft snapshot itself (not a fresh read of the draft tables) is what the `confirm_season_schedule_draft()` DB function materializes, passed as its `p_weeks` argument — otherwise a concurrent hand-edit landing between validation and the DB call could change what's persisted without changing what was actually validated. `rollbackSeasonScheduleDraft()` (`POST /api/seasons/[id]/schedule/rollback`) is confirm's inverse: deletes real `weeks` (cascading `matches`/`player_match_stats` — both `on delete cascade`) restricted to weeks with no played match yet, so a played match is never silently deleted; a week with even one is left untouched and reported in the response's `protectedWeekNumbers`. For a staged season the same transaction trims the planned stages (`format_stage_weeks`) to those whose weeks all survive, counting from week 1 with no gap — or to the first stage alone, which the untouched draft still holds, when none survives whole — so the next stage can be planned again from what remains. Never touches the draft rows a confirm materialized from, so once every remaining real week is either rolled back or played, the draft is editable again through the normal generate/save/delete/confirm flow — for a season still `UPCOMING`, since those routes refuse any other status and rollback doesn't change it.<br><br>`generateSeasonScheduleDraft()`/`saveSeasonScheduleDraft()`/`deleteSeasonScheduleDraft()`/`confirmSeasonScheduleDraft()`/`rollbackSeasonScheduleDraft()` each call a single Postgres function (`generate_season_schedule_draft()`/`save_season_schedule_draft()`/`delete_season_schedule_draft()`/`confirm_season_schedule_draft()`/`rollback_season_schedule_draft()`, `supabase/migrations/`) that does the operation's whole delete/insert-or-update sequence in one DB transaction — mirroring the `reconcile_gauntlet_draft()` pattern — so a mid-operation failure rolls back cleanly with no partial state and no compensating cleanup code. Every one of these functions opens by calling the shared `lock_and_check_season_materialized()` helper, which takes `select ... from seasons where id = p_season_id for update` as its first statement — a real Postgres row lock that serializes concurrent generate/save/delete/confirm/rollback calls for the same season at the database level — and returns whether the season already has real `weeks`, so the lock-then-check idiom and the definition of "materialized" live in one place rather than being repeated in each caller (`clear_season_schedule_draft()` similarly factors out the delete-matches-then-weeks sequence shared by generate and delete). A caller blocks until the other transaction commits rather than getting an immediate "locked" error, which is fine since every one of these operations is fast. Each function's own "is this season already materialized?" check runs after acquiring that lock, inside the same transaction as the write it guards, so two concurrent calls (e.g. a generate and a confirm) can't interleave — whichever acquires the lock first fully commits, including its own check, before the other's lock wait releases. The first three map an `already-materialized` result back to `ScheduleAlreadyMaterializedError` in `season-schedule-draft-engine.ts` — `season.status === 'UPCOMING'` alone doesn't rule this out, since confirming deliberately leaves status untouched (activation is a separate action), so without this check an admin could keep editing a draft that's already been superseded by a real schedule. If a call to one of these functions errors, `recordOpsError()` (entity type `season`, operation `schedule_generate`/`schedule_confirm`) surfaces that for manual follow-up. |
 | `matches` | Linked to `weeks` (a league match) or to `scrim_nights` via `scrim_night_id` (a scrim match) — exactly one, enforced by the `matches_week_or_scrim_night` check, and a scrim match is never `is_playoff_game` (`matches_scrim_not_playoff`). `scrim_side_choice` (`skins_t`/`shirts_t`/`knife`/`random`) is a scrim match's lobby starting-side choice — set on every scrim match and no league match (`matches_scrim_side_choice`) — which `applyScrimSideChoice()` resolves into `skins_starting_side` as the match starts (a knife round leaves it to the scored demo). `scrim_revision` counts a scrim match's lobby changes and starts; each change, discard and start sends the revision its client saw and is refused when it moved on (`updateScrimMatch()`, `discardScrimMatch()`, `claimScrimMatchStart()`, all locking the row through `lock_scrim_match_at_revision()`). League reads scope through `weeks` (`getWeekLookup()`, `resolveAllMatches()`, the `player_season_leaderboard` view, EHOG's `engine.py`), so a scrim match never reaches season, career, map, H2H or rating figures; a league read of `matches` that doesn't go through a week uses `onlyLeagueMatches()` (`queries/_shared.ts`). `queries-scrim-isolation.test.ts` adds a full scrim copy of a fixture match and asserts every league-facing read is unchanged. A scrim match has no pick/ban — its map is set in the lobby: the name in `shirts_pick` and the Workshop item in `scrim_workshop_id` (scrim matches only, `matches_scrim_workshop_id`), which `resolveMapWorkshopId()` loads on the server ahead of any `maps` lookup, so a scrim can play a map that isn't in the pool — so `isReadyToPlay()` (`veto.ts`) stands in for `isVetoComplete()` wherever either kind of match is checked; it plays a knife round when its lobby chose one (`getReplayInputs()`'s `knifeRound`), and `writeMatchScore()` scores it with no league hooks (no EHOG recompute, season/gauntlet completion or Discord posts). Veto fields: `shirts_ban`, `shirts_ban2`, `skins_ban1`, `skins_ban2`, `shirts_pick`, `skins_pick` (written only when skins picked — resolve the played map with `effectivePickedMap()`; see the Veto entry in [`glossary.md`](./glossary.md)), `skins_starting_side` (the side SKINS actually started on for every kind of match, `null` only while it isn't known: set by the veto, by the scrim lobby as the match starts, or — for a knife round — from the scored `round_history` by `writeMatchScore()`; how the sides were decided comes from `sideSelection()`, `src/lib/side-selection.ts` — see the Starting side entry in [`glossary.md`](./glossary.md)). Also: `final_score`, `is_playoff_game`, `scheduled_at`, `ot_rounds_per_half` (nullable; the overtime half size inferred from the demo, see [`demo-ingestion.md`](./demo-ingestion.md#overtime-half-size)). `pre_match_win_prob` (nullable) — frozen SHIRTS-win probability from the EHOG recompute, paired with `pre_match_win_prob_formula_version`; see [`ehog.md`](./ehog.md) |
@@ -264,9 +266,9 @@ erDiagram
 
 Pre-aggregated per (player, season) — use this for leaderboard rendering, never compute it client-side. Filters out `is_playoff_game = true` rows. Does **not** expose `total_assists` or `total_rounds_won` — those are augmented in `getSeasonBaseData()` by reading `player_match_stats` directly.
 
-### Gauntlet seasons
+### Gauntlet (playoffs phase)
 
-Seasons with `is_gauntlet = true` use a different format:
+A season's playoffs phase uses a different format from its regular season:
 - Weeks map to **rounds** in a single-elimination bracket
 - Each player submits their own ban simultaneously (no turn order); 4 total bans (2 per team) → remaining map is auto-picked
 - All gauntlet matches have `is_playoff_game = true`, so they're excluded from the regular leaderboard view
@@ -290,8 +292,8 @@ The gauntlet is the playoffs phase of a season, planned from **playoffs settings
   rule.
 - **Final** — the four players left after the last round.
 - **Pick/ban** (`veto`) — the `VETO_FORMATS` name (`src/lib/veto.ts`) every match in the phase plays
-  (`gauntlet` in the standard gauntlet). Storing the phase (`replace_gauntlet_shape()`) also sets the
-  gauntlet season's `veto_format` to it, the column every match reader and `sideSelection()` use
+  (`gauntlet` in the standard gauntlet). Storing the settings (`replace_gauntlet_shape()`) also sets the
+  playoffs phase's `veto_format` to it, the column every match reader and `sideSelection()` use
   (see [`glossary.md`](./glossary.md)'s Veto entry).
 
 `playoffsIssues()` refuses settings that can't make such a bracket (a round seating more players than
@@ -344,16 +346,15 @@ qualifier *count*, not on who qualified:
    (synthesizing sequential pod ids, since none exist yet) so `GauntletBracketDiagram` draws it
    identically — or lists `playoffsIssues()`' reasons, and nothing is persisted until the admin
    confirms, which sends the settings to step 2.
-2. **`POST /api/seasons/[id]/gauntlet`** takes a regular season's id, creates the paired
-   `"Season N Gauntlet"` season row, and persists the bracket *shape* — every `gauntlet_pods` /
+2. **`POST /api/seasons/[id]/gauntlet`** adds the season's playoffs phase and persists the bracket *shape* — every `gauntlet_pods` /
    `gauntlet_pod_slots` row, but every slot's `player_id` left null (`replaceGauntletShape()` in
    `src/lib/gauntlet-engine.ts`, over the `replace_gauntlet_shape()` DB function, which writes the
    phase, pods and slots in one transaction). `N` comes from the roster (`getSeasonLeaderboard()`'s row count,
    which includes zero-stat unplayed players), not from standings — so this can run as soon as the
    season's full match schedule exists, well before the regular season is complete. The bracket is
    planned from the standard gauntlet for `N` (`defaultPlayoffsSettings()`), or from settings
-   `tryBuildGauntletShape()` is given, and the settings are stored on the gauntlet row's
-   `format_settings` as its playoffs phase (`PlayoffsPhase`: `kind: 'playoffs'`, the `fieldSize` `N`
+   `tryBuildGauntletShape()` is given, and the settings are stored on the playoffs phase's
+   `format_settings` (`PlayoffsPhase`: `kind: 'playoffs'`, the `fieldSize` `N`
    and the `settings`; read with `storedPlayoffsPhase()`). Nothing is
    materialized; nothing is playable yet. Runs automatically when a season goes live (see below);
    this route is the manual/admin equivalent — and what `CreateGauntletForm` calls once the admin
@@ -362,14 +363,14 @@ qualifier *count*, not on who qualified:
    from the stored settings (or the standard ones for the current roster when it has changed size),
    saved through **`PUT /api/seasons/[id]/gauntlet`**, which replaces
    it with one planned from new settings for the current roster (`tryReplaceGauntletSettings()`):
-   `replace_gauntlet_shape()` takes the gauntlet season's row lock, refuses a bracket with any seated
+   `replace_gauntlet_shape()` takes the season's row lock, refuses a bracket with any seated
    player or materialized pod, and otherwise swaps the phase and the whole shape together. The pod
    editor can also lock in a hand-built bracket in its place (see "Manual bracket construction"
    below); its row's Settings then keeps that bracket and changes only the pod pairing and pick/ban
    format (`keepShape: true`, `tryReplacePairingAndVeto()`, the same function with `null` pods),
    unless the admin confirms replacing it from the settings. Once seeded, the shape changes only
    through the pod editor's confirmed repair.
-3. **`POST /api/seasons/[id]/gauntlet/seed`** takes the same regular season's id, reads its
+3. **`POST /api/seasons/[id]/gauntlet/seed`** takes the same season's id, reads its
    *current* `getSeasonLeaderboard()` order (seed 1 = leader), fills in every seed-sourced slot's
    `player_id`, and materializes every pod that becomes fully filled as a result — round 1, plus any
    all-bye pod (`seedBracket()`). Refuses if the bracket is already seeded (re-seeding would desync
@@ -425,9 +426,9 @@ everywhere a bracket shape exists to look at: inline in `PlayoffsSettingsEditor`
 and an unseeded gauntlet's settings) for an unsaved plan (rendered from `planToPreviewPods()`'s
 output, structurally the same shape as a persisted one), again once
 `POST /api/seasons/[id]/gauntlet` actually commits it (that route's response includes the
-freshly-built `pods`), and in a season's "Gauntlet" tab (`SeasonTabView`) once the paired gauntlet has
+freshly-built `pods`), and in a season's "Gauntlet" tab (`SeasonTabView`) once the season's gauntlet has
 one — the tab itself is hidden (`src/app/seasons/[id]/page.tsx`) until `gauntletBracketShape` or
-`gauntletRounds` has something in it, so a bare gauntlet-season shell with neither shows no tab at
+`gauntletRounds` has something in it, so a bare playoffs phase with neither shows no tab at
 all rather than an empty one. An unresolved slot never reads a bare "TBD" — a seed-sourced slot names
 the seed ("Seed 3"), and a pod-sourced slot names the source pod and, for a pod that sends more than
 one survivor onward, which of them ("Round 1 Group 1 Winner", "2nd-best seed of Round 1 Group 2"; the
@@ -481,7 +482,7 @@ it. Because a bracket's parallel groups within one round can finalize at differe
 resolution sweeps every round for every fully-materialized pod without a thread yet rather than
 targeting a single "next round" the way `publishWeekThreads()` targets a single next week; an explicit
 round number still targets just that round. `closeGauntletPodThreadIfDone()` archives/locks it only once *both* games are played, not after
-the first (`writeMatchScore()`'s hook branches on `is_gauntlet` to call this instead of the regular
+the first (`writeMatchScore()`'s hook branches on the match's `is_playoff_game` to call this instead of the regular
 `closeMatchThread()`). Only Game 1 is a Discord Scheduled Event sync target — one thread and one
 event per pod. `syncMatchScheduledEvent()`'s `podPartnerId` parameter copies a synced time onto
 Game 2 without scheduling a reminder for it, so an event-synced pod gets one reminder. A time set by
@@ -489,15 +490,15 @@ hand through `PATCH /api/matches/[id]/schedule` schedules a reminder for whichev
 pod scheduled by hand gets one per game.
 
 `DELETE /api/seasons/[id]/gauntlet` reverses either step — it refuses once any of the gauntlet's
-matches has a played score, otherwise deletes the gauntlet season and everything materialized under
-it (`deleteGauntletSeason()` in `gauntlet-engine.ts`, also reused to clean up a failed build),
-freeing the regular season to have its bracket rebuilt from scratch. It deletes `gauntlet_pod_slots`
+matches has a played score, otherwise deletes the playoffs phase and everything materialized under
+it (`deleteGauntlet()` in `gauntlet-engine.ts`, also reused to clean up a failed build),
+freeing the season to have its bracket rebuilt from scratch. It deletes `gauntlet_pod_slots`
 before `gauntlet_pods` — `gauntlet_pod_slots` has two FKs into `gauntlet_pods` (`pod_id` and
 `source_pod_id`, neither `ON DELETE CASCADE`), so deleting pods first trips the `source_pod_id` FK on
 any slot still pointing at one as its advancement source. Pass `{ force: true }` to
 delete anyway even if matches have been played — there is no undo, so the admin UI (below) requires
-typing the gauntlet's name to confirm. If the gauntlet had already archived its paired regular
-season (see "Season status lifecycle"), deleting it reverts that season back to `ACTIVE` — an
+typing the gauntlet's name to confirm. If the gauntlet's completion had archived the regular
+phase (see "Season status lifecycle"), deleting it reverts that phase to `ACTIVE` — an
 archived season with no gauntlet behind it is a dead end. The admin console's Manage → Season view
 (`SeasonManager.tsx`) surfaces build, seed, and reset together, one row per season, based on where it
 is in that lifecycle.
@@ -513,7 +514,7 @@ locks the whole bracket in; it has two modes, chosen by whether the persisted br
 
 - **Lock in** (unseeded, or no gauntlet yet). `POST /api/seasons/[id]/gauntlet/pods` →
   `lockInCustomBracket()` writes the whole draft through the same `replace_gauntlet_shape()` write a
-  planned bracket uses, creating the paired gauntlet season when there is none. The draft must pass
+  planned bracket uses, adding the playoffs phase when there is none. The draft must pass
   `lockInIssues()` (`gauntlet-draft.ts`) for the current roster: `validateIntegrity()` and
   `validateComplete()` (every slot filled, every advancement routed, the Final alone in the last
   round), rounds numbered 1, 2, 3… with every advancement from an earlier round (a seed itself can
@@ -540,9 +541,9 @@ locks the whole bracket in; it has two modes, chosen by whether the persisted br
   `reconcile_gauntlet_draft()` DB function (one Postgres transaction), which re-checks
   materialization for the pods it's about to touch and skips any that a live match resolved into
   concurrently, with a warning surfaced back to the editor. Afterwards it materializes any pod that
-  became fully filled — never while the paired regular season still has matches unplayed
-  (`regularSeasonIsDone()`, keyed on match completion rather than `seasons.status`, since a
-  reset-and-rebuilt gauntlet reverts its regular season to `ACTIVE` via `deleteGauntletSeason()`
+  became fully filled — never while the regular phase still has matches unplayed
+  (`isSeasonFullyPlayed()`, keyed on match completion rather than the phase's `status`, since a
+  reset-and-rebuilt gauntlet reverts the regular phase to `ACTIVE` via `deleteGauntlet()`
   without its match history changing); it warns instead.
 
 Slot conventions, the same in both modes:
@@ -576,9 +577,9 @@ its range, a single empty round with one empty pod.
 
 ### Post-season survey and superlatives
 
-Both are per *regular* season (a gauntlet season id is a 404 for every API route) and share one
-eligibility rule: a player may respond if they appear on a played match (`isPlayedScore()`) in the
-season or its paired gauntlet — `getSeasonPlayedPlayers()` (`queries/seasons.ts`). A rostered player
+Both are per season and share one
+eligibility rule: a player may respond if they appear on a played match (`isPlayedScore()`) in
+either phase of the season — `getSeasonPlayedPlayers()` (`queries/seasons.ts`). A rostered player
 whose only matches are unplayed placeholders is not eligible, and being an admin neither grants nor
 removes eligibility. The route gate (`requireSeasonFeedbackAccess()`, `feedback-access.ts`) and the
 season page's tabs (`getSeasonSurveyView()` / `getSeasonSuperlativesView()`) both read it from `getSeasonPlayedPlayers()`, which
@@ -649,10 +650,6 @@ The tabs sit in the same top-level row as Regular Season / Gauntlet (`TopTabBar`
 `SeasonFeedbackTabs` wraps the plain season view otherwise. `FeedbackBanner` links an eligible viewer
 with something unanswered straight to the tab (`?view=survey` / `?view=superlatives`).
 
-Survey and superlatives belong to the regular season; a gauntlet shares them. A gauntlet season's
-page and its admin survey/superlatives pages both redirect to the paired regular season, and the API routes take
-the regular season's id.
-
 **Anonymity.** Results queries aggregate by question or superlative and never return the
 responder/voter id (the vote tally reads the voter id only to count distinct voters), and `summarizeSurvey()` (`src/lib/survey.ts`) and `tallyVotes()` (`src/lib/superlatives.ts`) take only answer
 values — so no results view can show who answered what. Those id columns sit in ordinary tables, so
@@ -661,10 +658,11 @@ Any new read path for results must keep returning aggregates only.
 
 ### Season status lifecycle
 
-`seasons.status` (`UPCOMING`/`ACTIVE`/`ARCHIVED`) applies to both regular and gauntlet season rows
-and has one admin-triggered and two automatic transitions, all in `src/lib/season-lifecycle.ts`:
+`season_phases.status` (`UPCOMING`/`ACTIVE`/`ARCHIVED`) tracks each phase. A season's status as the
+site shows it is its regular phase's. There is one admin-triggered transition and two automatic ones,
+all in `src/lib/season-lifecycle.ts`:
 
-- **`UPCOMING` → `ACTIVE`** ("go live", regular seasons only) fires automatically the moment a
+- **`UPCOMING` → `ACTIVE`** ("go live", the regular phase) fires automatically the moment a
   season's matchup draft is confirmed (`POST /api/seasons/[id]/schedule/confirm`, deferred past the
   response via `activateSeasonBestEffort()`) — confirming is already the point of no return for the
   roster and schedule, so there's nothing left for a separate manual step to gate. `activateSeason()`
@@ -675,47 +673,47 @@ and has one admin-triggered and two automatic transitions, all in `src/lib/seaso
   (`MarkSeasonActiveButton`), both over `useActivateSeason()` (`src/components/useActivateSeason.tsx`) and
   both only while a season is still `UPCOMING` — the manual fallback for the rare case where the
   auto-trigger's own status write fails.
-- **`ACTIVE` → `ARCHIVED`** (regular seasons) is fully automatic — `checkSeasonCompletion()` runs
-  from a non-fatal hook on `PATCH /api/matches/[id]/score` for every non-gauntlet match. If the
-  score just committed means every match in that season (via `weeks.season_id`) now has a played
-  score, the season flips to `ARCHIVED` and `trySeedGauntlet()` runs best-effort against final
-  standings. A season with no matches yet, or with any match still unplayed, is never "fully
+- **`ACTIVE` → `ARCHIVED`** (the regular phase) is fully automatic — `checkSeasonCompletion()` runs
+  from a non-fatal hook on `PATCH /api/matches/[id]/score` for every non-playoff match. If the
+  score just committed means every match in the phase now has a played
+  score, the phase flips to `ARCHIVED` and `trySeedGauntlet()` runs best-effort against final
+  standings. A phase with no matches yet, or with any match still unplayed, is never "fully
   played" — nothing fires until the literal last match is scored.
-- **`→ ARCHIVED`** (gauntlet seasons, cascading to their paired regular season) is also fully
+- **`→ ARCHIVED`** (the playoffs phase, cascading to the regular phase) is also fully
   automatic — `checkGauntletCompletion()` runs from a non-fatal hook on every gauntlet match score,
-  sharing the same `isSeasonFullyPlayed()` check `checkSeasonCompletion()` uses (every match under
-  the season, not just the highest `round_number`'s), plus `isGauntletBracketDecided()` (its Final
-  pod specifically must exist and be played). Once both are true, it archives the gauntlet season
-  and, via `getLinkedRegularSeason()`, its paired regular season too if that hasn't already happened.
-  The regular season is normally archived well before this, by its own match completion above, since
-  `regularSeasonIsDone()` blocks any gauntlet pod from materializing until then. This cascade only
-  does real work for a gauntlet rebuilt after `deleteGauntletSeason()` reverted its paired regular
-  season back to `ACTIVE` — re-archiving it once the rebuilt bracket finishes. Checking every match
+  sharing the same `isSeasonFullyPlayed()` check `checkSeasonCompletion()` uses (every match of the
+  phase, not just the highest `round_number`'s), plus `isGauntletBracketDecided()` (its Final
+  pod specifically must exist and be played). Once both are true, it archives the playoffs phase
+  and the regular phase too if that hasn't already happened.
+  The regular phase is normally archived well before this, by its own match completion above, since
+  `isSeasonFullyPlayed()` blocks any gauntlet pod from materializing until then. This cascade only
+  does real work for a gauntlet rebuilt after `deleteGauntlet()` reverted the regular
+  phase to `ACTIVE` — re-archiving it once the rebuilt bracket finishes. Checking every match
   rather than only the final round matters for manually-built gauntlets (see below) — an automated
   bracket's final round can't materialize until every earlier pod has resolved, so the two checks
   coincide there, but nothing enforces that ordering for a hand-built one.
 
-Gauntlet seasons are born `ACTIVE` at creation and have no `UPCOMING` phase or admin-triggered
-transition of their own — `ACTIVE → ARCHIVED` is their entire lifecycle, driven by
+The playoffs phase is born `ACTIVE` at creation and has no `UPCOMING` status or admin-triggered
+transition of its own — `ACTIVE → ARCHIVED` is its entire lifecycle, driven by
 `checkGauntletCompletion()` alone.
 
 ```mermaid
 stateDiagram-v2
-    state "Regular season" as regular {
+    state "Regular phase" as regular {
         [*] --> UPCOMING : POST /api/seasons
         UPCOMING --> ACTIVE : schedule confirmed (activateSeason)
         ACTIVE --> ARCHIVED : every match played (checkSeasonCompletion)
-        ARCHIVED --> ACTIVE : paired gauntlet reset (deleteGauntletSeason)
+        ARCHIVED --> ACTIVE : gauntlet reset (deleteGauntlet)
         ACTIVE --> ARCHIVED : rebuilt gauntlet finishes (checkGauntletCompletion)
         UPCOMING --> [*] : DELETE /api/seasons/[id]
     }
-    state "Gauntlet season" as gauntlet {
+    state "Playoffs phase" as gauntlet {
         state "ACTIVE" as G_ACTIVE
         state "ARCHIVED" as G_ARCHIVED
         [*] --> G_ACTIVE : bracket shape built (tryBuildGauntletShape)
         G_ACTIVE --> G_ARCHIVED : final pod and every match played (checkGauntletCompletion)
-        G_ACTIVE --> [*] : reset (deleteGauntletSeason)
-        G_ARCHIVED --> [*] : reset with force (deleteGauntletSeason)
+        G_ACTIVE --> [*] : reset (deleteGauntlet)
+        G_ARCHIVED --> [*] : reset with force (deleteGauntlet)
     }
 ```
 
@@ -724,12 +722,12 @@ every linked (`discord_id` set) player on the roster — a catch-up pass coverin
 Discord after already being added, since `POST /api/seasons/[id]/players`'s own per-player grant
 (see below) would have been a no-op at that time. The role tracks whether a player is currently
 part of an *in-progress* season, regular or gauntlet — not a career badge — so it stays granted for
-the whole regular-season-then-gauntlet lifecycle rather than dropping the moment the regular season
-itself archives. A paired gauntlet always outlives its regular season's own archival, so
+the whole regular-season-then-gauntlet lifecycle rather than dropping the moment the regular phase
+itself archives. A gauntlet always outlives its regular phase's own archival, so
 `checkSeasonCompletion()` only best-effort revokes the role immediately when there's no gauntlet to
 wait for (none was ever built, or it's somehow already `ARCHIVED`); otherwise the revoke is left for
-`checkGauntletCompletion()`, which best-effort revokes it from the paired regular season's roster
-once both seasons are actually `ARCHIVED`. `syncParticipantRoleForPlayer()` covers the other
+`checkGauntletCompletion()`, which best-effort revokes it from the season's roster
+once both phases are actually `ARCHIVED`. `syncParticipantRoleForPlayer()` covers the other
 trigger — a player linking Discord after already being rostered — by granting the role right away if
 they're on the active roster; it's called from the OAuth callback and the admin override's link
 path. The role is always driven by roster membership: unlinking Discord never revokes it, since a
@@ -764,13 +762,13 @@ Wired into thirty-three operations today:
 
 | Operation | Entity | Recorded from |
 |---|---|---|
-| `season_activate` | `season` (regular) | `activateSeasonBestEffort()` — the schedule-confirm auto-trigger's own status-update failure; `useActivateSeason()` (the season page's **Mark active…**) is the manual retry |
-| `gauntlet_build` | `season` (regular) | `activateSeason()` |
-| `season_complete` | `season` (regular) | `checkSeasonCompletion()`, if the `ARCHIVED` status update itself fails |
-| `gauntlet_seed` | `season` (regular) | `lockInCustomBracket()`'s seeding of an already-complete season, and `checkSeasonCompletion()` (including a `trySeedGauntlet()` roster-`drift` result, which needs the same admin attention as a thrown error even though it isn't one) |
-| `gauntlet_archive` | `season` (gauntlet) | `checkGauntletCompletion()` |
-| `gauntlet_delete` | `season` (gauntlet) | `deleteGauntletSeason()`'s mid-sequence failure — safe to retry since every delete step is a no-op against an already-empty target |
-| `gauntlet_manual_save` | `season` (regular) | `saveManualDraft()` (`gauntlet-engine.ts`)'s materialize-step failure, and `POST /api/seasons/[id]/gauntlet/pods`'s own catch for any earlier failure in the same call |
+| `season_activate` | `season` | `activateSeasonBestEffort()` — the schedule-confirm auto-trigger's own status-update failure; `useActivateSeason()` (the season page's **Mark active…**) is the manual retry |
+| `gauntlet_build` | `season` | `activateSeason()` |
+| `season_complete` | `season` | `checkSeasonCompletion()`, if the `ARCHIVED` status update itself fails |
+| `gauntlet_seed` | `season` | `lockInCustomBracket()`'s seeding of an already-complete season, and `checkSeasonCompletion()` (including a `trySeedGauntlet()` roster-`drift` result, which needs the same admin attention as a thrown error even though it isn't one) |
+| `gauntlet_archive` | `season` | `checkGauntletCompletion()` |
+| `gauntlet_delete` | `season` | `deleteGauntlet()`'s mid-sequence failure — safe to retry since every delete step is a no-op against an already-empty target |
+| `gauntlet_manual_save` | `season` | `saveManualDraft()` (`gauntlet-engine.ts`)'s materialize-step failure, and `POST /api/seasons/[id]/gauntlet/pods`'s own catch for any earlier failure in the same call |
 | `steam_id_learn` | `match` | `applyEliminationSteamIds()`'s hook in the score route |
 | `server_provision` | `match` | `provisionErrorHandler()` (`dathost-lifecycle.ts`)'s hook for a deferred `provisionMatchServer()` call, bound in `POST /api/matches/[id]/server/provision` and the veto route's auto-provision |
 | `server_teardown` | `match` | `teardownMatchServer()`'s hooks in the score route, `/api/ingest/matchzy-log`, and `POST /api/matches/[id]/server/teardown` |
@@ -779,16 +777,16 @@ Wired into thirty-three operations today:
 | `live_score_clear` | `match` | `clearLiveScoreBestEffort()` (`liveScore.ts`), called by `pullDemoAndClearLiveScore()`, by `scripts/demo-ingest.ts`'s own manifest-segment fetch, by `POST /api/matches/[id]/demo/parse` as soon as it confirms the demo is present in R2 (whether or not it goes on to parse cleanly), and by `writeMatchScore()`'s fallback |
 | `name_history_log` | `player` | `recordNameChange()` (`src/lib/player-name-history.ts`), from both `PATCH /api/players/[id]` and `PATCH /api/players/me/name` — also recorded directly if the admin route can't even read the player's prior name to log a "from" |
 | `ehog_recompute` | `system` (id `0`) | `triggerRatingRecompute()` |
-| `schedule_generate` | `season` (regular) | `generateSeasonScheduleDraft()`'s (`season-schedule-draft-engine.ts`) `generate_season_schedule_draft()` RPC call erroring |
-| `schedule_confirm` | `season` (regular) | `confirmSeasonScheduleDraft()`'s (`season-schedule-draft-engine.ts`) `confirm_season_schedule_draft()` RPC call erroring |
+| `schedule_generate` | `season` | `generateSeasonScheduleDraft()`'s (`season-schedule-draft-engine.ts`) `generate_season_schedule_draft()` RPC call erroring |
+| `schedule_confirm` | `season` | `confirmSeasonScheduleDraft()`'s (`season-schedule-draft-engine.ts`) `confirm_season_schedule_draft()` RPC call erroring |
 | `discord_notify_server_live` | `match` | `notifyMatchServerLive()` (`discord-notify.ts`) — a real webhook failure, not just the channel being unconfigured |
 | `discord_notify_live_score` | `match` | `notifyMatchLiveScore()` (`discord-notify.ts`) — a real webhook failure editing the notification message with the running score (plus a live per-player box score, once a `round_end` event reports one — resolved to the roster by `steam_id`, falling back to MatchZy's own in-game name for one that doesn't match), on a `going_live`/`round_end` MatchZy event. Never falls back to posting a new message, so a live match with a stuck error here just retries on the next round |
 | `discord_notify_score` | `match` | `notifyMatchScoreReported()` (`discord-notify.ts`) — a real webhook failure, not just the channel being unconfigured. A distinct operation from `discord_notify_server_live`/`discord_notify_live_score` (not a shared `discord_notify`) so a failure from one notification can't be silently cleared by an unrelated success of another for the same match. Fired by `writeMatchScore()` (`matchScore.ts`) itself on every score write — including an admin's later correction, so the message stays in sync — the same call regardless of whether it was reached via `PATCH /api/matches/[id]/score` (human confirm) or `scripts/demo-ingest.ts`'s trusted auto-commit |
 | `discord_schedule_reminder` | `match` | A failure to *schedule* the 1-hour-out reminder, recorded by the shared `scheduleMatchReminder()` helper (`discord-notify.ts`) that `PATCH /api/matches/[id]/schedule`, `discord-event-sync.ts`'s `syncMatchScheduledEvent()`, and the admin "Retry" action (`POST /api/matches/[id]/schedule/retry-reminder`) all call — the `schedule_match_reminder` RPC call itself errored or threw, or `schedule_match_reminder()` (Postgres function) recorded that the `cron_secret` Vault secret is missing. Cleared when a later reschedule (or retry) for the same match succeeds; the row itself carries a "Retry" button (`retryEndpointFor()`, `OpsErrorList.tsx`) that re-runs `scheduleMatchReminder()` against the match's current `scheduled_at` |
 | `discord_notify_reminder` | `match` | A failure to *deliver* the already-scheduled 1-hour-out reminder — `notifyMatchReminder()` (`discord-notify.ts`) recording a real webhook failure. Kept distinct from `discord_schedule_reminder` (a config/scheduling problem, fixed differently than a delivery problem) so one's success can't silently clear the other's still-live error for the same match. Also carries a "Retry" button pointed at the same `retry-reminder` route — since `schedule_match_reminder()` always resets `match_discord_state.reminder_sent_at` before anything else, retrying re-fires delivery immediately when the reminder window has already passed |
-| `discord_role_sync` | `player`, or `season` (regular) for a roster-fetch failure | `discord-roles.ts`'s `setGuildMemberRole()` for the per-player case — a real Discord API failure, not just the role sync being unconfigured or the player having no `discord_id`; `season-lifecycle.ts`'s `syncParticipantRoleForRoster()` for the season-level case, when fetching the roster itself fails ahead of the (never-throwing) per-player grant/revoke pass |
+| `discord_role_sync` | `player`, or `season`  for a roster-fetch failure | `discord-roles.ts`'s `setGuildMemberRole()` for the per-player case — a real Discord API failure, not just the role sync being unconfigured or the player having no `discord_id`; `season-lifecycle.ts`'s `syncParticipantRoleForRoster()` for the season-level case, when fetching the roster itself fails ahead of the (never-throwing) per-player grant/revoke pass |
 | `discord_link` | `player`, or `system` (id `0`) for a config failure | `GET /api/auth/discord/callback` — a genuine failure (bad response from Discord, an unhandled exception, missing `DISCORD_CLIENT_ID`/`SECRET`), not the expected "denied"/"taken" outcomes, which redirect the one affected player but aren't logged |
-| `discord_thread_publish` | `season` (regular) | `publishWeekThreads()` (`discord-threads.ts`) — the season-level forum channel couldn't be resolved (missing/misnamed/wrong-type `season-{N}` channel, or the guild-channels listing call itself failed), before any per-match thread is attempted |
+| `discord_thread_publish` | `season` | `publishWeekThreads()` (`discord-threads.ts`) — the season-level forum channel couldn't be resolved (missing/misnamed/wrong-type `season-{N}` channel, or the guild-channels listing call itself failed), before any per-match thread is attempted |
 | `discord_thread_create` | `match` | `publishWeekThreads()` (`discord-threads.ts`) — either a real Discord API failure creating that match's thread, or an idempotency skip (a thread for this match already exists — found by a previously-recorded `match_discord_state.thread_id` if still live, else by exact title match against `listChannelThreads()`'s read of the channel's actual threads, so a thread an admin created by hand is adopted instead of duplicated), recorded the same "needs admin eyes" way as the gauntlet roster-drift case |
 | `discord_thread_member_add` | `match` | `addThreadMembers()` (`discord-threads.ts`) — a real Discord API failure explicitly adding one of a newly created thread's rostered, Discord-linked participants as a thread member (mentioning them in the thread's own starter message pings but doesn't reliably add them). Best-effort per participant: one failure doesn't stop the rest, and none of them fail the thread creation itself |
 | `discord_thread_close` | `match` | `closeMatchThread()` (`discord-threads.ts`) — a real Discord API failure archiving/locking a match's thread. Fired by `writeMatchScore()` (`matchScore.ts`) itself on every score write (archiving/locking an already-archived thread is a harmless no-op on Discord's side, so there's no need to gate this on a first-time score) — the same call regardless of whether it was reached via `PATCH /api/matches/[id]/score` (human confirm) or `scripts/demo-ingest.ts`'s trusted auto-commit |
@@ -797,15 +795,12 @@ Wired into thirty-three operations today:
 | `scrim_night_message` | `scrim_night` | The night message failing to post (`notifyScrimNightReminder()`, `notifyScrimNightScheduled()` for a night under an hour out, `syncScrimNightMessage()` for a due night with none, or the manual post) or to edit — including one deleted from the channel by hand. Cleared by the next post or edit; Retry re-posts it through `POST /api/scrims/[id]/announce` |
 | `scrim_schedule_reminder` | `scrim_night` | `scheduleScrimNightReminder()` — the `schedule_one_shot_post` RPC errored, or the `cron_secret` Vault secret is missing. Retry posts the night's message by hand, which re-queues the reminder job |
 | `scrim_schedule_end_sync` | `scrim_night` | `scheduleScrimNightEndSync()` — the `schedule_one_shot_post` RPC errored, or the `cron_secret` Vault secret is missing. Cleared by the next sync of the night; Retry posts the night's message by hand, which re-queues the job |
-| `discord_event_sync` | `season` (regular) for a channel/thread/events-listing failure, `match` for a thread's message-history or `scheduled_at` write failure | `syncSeasonScheduledEvents()` (`discord-event-sync.ts`) — a real Discord API failure resolving the forum channel, listing its threads, listing the guild's scheduled events, or reading one match's thread message history; or a Supabase write failure updating a matched match's `scheduled_at`. A match with no thread yet, or a thread with nothing shared in it yet, is not an error |
+| `discord_event_sync` | `season` for a channel/thread/events-listing failure, `match` for a thread's message-history or `scheduled_at` write failure | `syncSeasonScheduledEvents()` (`discord-event-sync.ts`) — a real Discord API failure resolving the forum channel, listing its threads, listing the guild's scheduled events, or reading one match's thread message history; or a Supabase write failure updating a matched match's `scheduled_at`. A match with no thread yet, or a thread with nothing shared in it yet, is not an error |
 
 Each is cleared automatically the next time that same (entity, operation) succeeds —
 `tryBuildGauntletShape()` and `trySeedGauntlet()` clear their own on success, `checkGauntletCompletion()`
-clears `gauntlet_archive` once both halves of the archive (the gauntlet season and its paired regular
-season) are confirmed archived — tracking each half's outstanding status independently so a run that
-archived one but failed on the other retries only the missing half next time — `deleteGauntletSeason()`
-clears `gauntlet_build`/`gauntlet_seed` on the regular season, `gauntlet_archive` on the gauntlet
-season itself, and its own `gauntlet_delete` on a later successful reset, and the remaining hooks
+clears `gauntlet_archive` once both phases are archived — `deleteGauntlet()`
+clears `gauntlet_build`/`gauntlet_seed`/`gauntlet_archive` and its own `gauntlet_delete` on a successful reset, and the remaining hooks
 clear theirs inline once their surrounding
 try block completes without error — including `generateSeasonScheduleDraft()`/`confirmSeasonScheduleDraft()`,
 which clear `schedule_generate`/`schedule_confirm` on a later successful RPC call.

@@ -184,10 +184,10 @@ test('classifyMatchVeto: no-pick is suppressed for matches without a map_pool (g
   assert.deepEqual(noPool.noPicked, []);
 });
 
-test('noPickPool: the pool for a regular season, null for a gauntlet or unknown season', () => {
-  assert.deepEqual(noPickPool({ is_gauntlet: false, map_pool: ['Palais'] }), ['Palais']);
-  assert.equal(noPickPool({ is_gauntlet: true, map_pool: ['Palais'] }), null);
-  assert.equal(noPickPool(undefined), null);
+test('noPickPool: the pool for a regular-season match, null for a playoffs one or an unknown season', () => {
+  assert.deepEqual(noPickPool(['Palais'], false), ['Palais']);
+  assert.equal(noPickPool(['Palais'], true), null);
+  assert.equal(noPickPool(undefined, false), null);
 });
 
 test('classifyMatchVeto: an unplayed match classifies as empty even with bans/pool set', () => {
@@ -326,7 +326,7 @@ function mapIndexEntry(opts: Partial<MapIndexEntry>): MapIndexEntry {
   };
 }
 
-const allIn = seasonSelectionPredicate('all', new Map(), true, true);
+const allIn = seasonSelectionPredicate('all', true, true);
 
 test('aggregateMapIndexStats: sums a map\'s per-season stats and derives avgRounds from totalRounds/pickCount', () => {
   const maps = [
@@ -366,11 +366,11 @@ test('aggregateMapIndexStats: includeGauntlet=false excludes gauntlet-season sta
       ],
     }),
   ];
-  const out = aggregateMapIndexStats(maps, seasonSelectionPredicate('all', new Map(), true, false));
+  const out = aggregateMapIndexStats(maps, seasonSelectionPredicate('all', true, false));
   assert.equal(out.get('palais')!.pickCount, 2);
 });
 
-test('aggregateMapIndexStats: selectedSeason narrows to that season (a season with no paired gauntlet covers only itself)', () => {
+test('aggregateMapIndexStats: selectedSeason narrows to that season (and no other)', () => {
   const maps = [
     mapIndexEntry({
       slug: 'palais',
@@ -380,25 +380,24 @@ test('aggregateMapIndexStats: selectedSeason narrows to that season (a season wi
       ],
     }),
   ];
-  const out = aggregateMapIndexStats(maps, seasonSelectionPredicate(2, new Map(), true, true));
+  const out = aggregateMapIndexStats(maps, seasonSelectionPredicate(2, true, true));
   assert.equal(out.get('palais')!.pickCount, 5);
 });
 
-test('aggregateMapIndexStats: a selected season also covers its paired gauntlet while Gauntlet is included', () => {
+test('aggregateMapIndexStats: a selected season covers its gauntlet stats while Gauntlet is included', () => {
   const maps = [
     mapIndexEntry({
       slug: 'palais',
       statsBySeason: [
         seasonStat({ seasonId: 3, isGauntlet: false, pickCount: 2 }),
-        seasonStat({ seasonId: 16, isGauntlet: true, pickCount: 5 }),
+        seasonStat({ seasonId: 3, isGauntlet: true, pickCount: 5 }),
         seasonStat({ seasonId: 4, isGauntlet: false, pickCount: 7 }),
       ],
     }),
   ];
-  const pairs = new Map([[3, 16]]);
-  const both = aggregateMapIndexStats(maps, seasonSelectionPredicate(3, pairs, true, true));
+  const both = aggregateMapIndexStats(maps, seasonSelectionPredicate(3, true, true));
   assert.equal(both.get('palais')!.pickCount, 7); // 2 + 5
-  const regularOnly = aggregateMapIndexStats(maps, seasonSelectionPredicate(3, pairs, true, false));
+  const regularOnly = aggregateMapIndexStats(maps, seasonSelectionPredicate(3, true, false));
   assert.equal(regularOnly.get('palais')!.pickCount, 2);
 });
 
@@ -408,13 +407,13 @@ test('aggregateMapIndexStats: seasonsPlayed counts distinct regular-season numbe
       slug: 'palais',
       seasons: [
         { id: 1, name: 'Season 1', is_gauntlet: false },
-        { id: 2, name: 'Season 1 Gauntlet', is_gauntlet: true },
+        { id: 1, name: 'Season 1 Gauntlet', is_gauntlet: true },
         { id: 3, name: 'Season 2', is_gauntlet: false },
       ],
       statsBySeason: [],
     }),
   ];
-  const out = aggregateMapIndexStats(maps, seasonSelectionPredicate('all', new Map(), false, false));
+  const out = aggregateMapIndexStats(maps, seasonSelectionPredicate('all', false, false));
   assert.equal(out.get('palais')!.seasonsPlayed, 2); // Season 1 and Season 2 (gauntlet excluded, filter ignored)
 });
 

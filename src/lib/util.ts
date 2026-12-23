@@ -1,5 +1,5 @@
 import { mapSlug } from './maps';
-import type { LeaderboardRowWithId } from './types';
+import type { LeaderboardRowWithId, PhaseName, Season, SeasonPhase } from './types';
 
 /**
  * Whether a DatHost server is actually up and reachable — the shared "on and done booting" check
@@ -164,7 +164,7 @@ export function parseRouteId(id: string): number | null {
 
 /** Whether `value` is a real calendar date written `YYYY-MM-DD`: a string in that form that names a day
  *  that exists (`2027-02-31` is not one). What a route accepts for a date-only column such as
- *  `seasons.start_date`. */
+ *  `season_phases.start_date`. */
 export function isDateOnly(value: unknown): value is string {
   if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
   const date = new Date(`${value}T00:00:00Z`);
@@ -202,7 +202,7 @@ export function fmtWindowDay(dateStr: string): string {
   return fmtWindowDate(new Date(`${dateStr}T12:00:00Z`));
 }
 
-/** A `YYYY-MM-DD` date string (a `seasons.start_date`) with its year: `Nov 5, 2026`, or with `withWeekday`,
+/** A `YYYY-MM-DD` date string (a `season_phases.start_date`) with its year: `Nov 5, 2026`, or with `withWeekday`,
  *  `Thu, Nov 5, 2026`. Read in UTC, so the day never shifts with the viewer's timezone. */
 export function fmtDateOnly(dateStr: string, withWeekday = false): string {
   return new Date(`${dateStr}T00:00:00Z`).toLocaleDateString('en-US', {
@@ -355,49 +355,46 @@ export function seasonTitle(name: string): string {
   return num != null ? `Season ${num}` : name;
 }
 
-/**
- * The one season ↔ gauntlet pairing rule: of `candidates` (the seasons of the *other* kind), the one
- * whose name carries the same season number as `name` (e.g. "Season 3" ↔ "Season 3 Gauntlet"), or
- * `null` when `name` has no number or nothing matches. Pairing is name-based, not ID-based — see
- * `extractSeasonNumber()`. If several candidates share the number, the lowest id wins.
- */
-export function findPairedSeason<T extends { id: number; name: string }>(name: string, candidates: T[]): T | null {
-  const n = extractSeasonNumber(name);
-  if (n == null) return null;
-  let best: T | null = null;
-  for (const c of candidates) {
-    if (extractSeasonNumber(c.name) === n && (best === null || c.id < best.id)) best = c;
-  }
-  return best;
+/** What a season's match or stat line is filed under: the season's name, or "Season N Gauntlet" for
+ *  one from its playoffs. */
+export function seasonPhaseName(name: string, isPlayoffs: boolean): string {
+  return isPlayoffs ? `${seasonTitle(name)} Gauntlet` : name;
+}
+
+/** The phase a match belongs to, from its `is_playoff_game` flag. */
+export function phaseOf(isPlayoffs: boolean): PhaseName {
+  return isPlayoffs ? 'playoffs' : 'regular';
+}
+
+/** One `phases`-style entry per season and phase played, keyed by both. */
+export function seasonPhaseKey(seasonId: number, isPlayoffs: boolean): string {
+  return `${seasonId}:${phaseOf(isPlayoffs)}`;
+}
+
+/** `entries` with one per season and phase, in season id order — the list a season filter splits. */
+export function uniqueSeasonPhases<T extends { id: number; is_gauntlet: boolean }>(entries: T[]): T[] {
+  const byKey = new Map(entries.map((e) => [seasonPhaseKey(e.id, e.is_gauntlet), e]));
+  return [...byKey.values()].sort((a, b) => a.id - b.id);
+}
+
+/** `season`'s settings for `phase`. Throws for the playoffs of a season that has none. */
+export function seasonPhase(season: Pick<Season, 'id' | 'regular' | 'playoffs'>, phase: PhaseName): SeasonPhase {
+  const settings = season[phase];
+  if (!settings) throw new Error(`Season ${season.id} has no ${phase} phase`);
+  return settings;
 }
 
 /**
- * The name for the next regular season to create: one past the highest season number among the
- * regular (non-gauntlet) `seasons`, e.g. "Season 6 Regular Season".
+ * The name for the next season to create: one past the highest season number among `seasons`, e.g.
+ * "Season 6 Regular Season".
  */
-export function nextRegularSeasonName(seasons: { name: string; is_gauntlet: boolean }[]): string {
+export function nextRegularSeasonName(seasons: { name: string }[]): string {
   let maxNum = 0;
   for (const s of seasons) {
-    if (s.is_gauntlet) continue;
     const n = extractSeasonNumber(s.name);
     if (n !== null && n > maxNum) maxNum = n;
   }
   return `Season ${maxNum + 1} Regular Season`;
-}
-
-/**
- * Maps each regular season ID to its paired gauntlet season ID (`findPairedSeason()`'s rule).
- */
-export function buildRegularToGauntletMap(
-  regularSeasons: { id: number; name: string }[],
-  gauntletSeasons: { id: number; name: string }[],
-): Map<number, number> {
-  const map = new Map<number, number>();
-  for (const r of regularSeasons) {
-    const g = findPairedSeason(r.name, gauntletSeasons);
-    if (g) map.set(r.id, g.id);
-  }
-  return map;
 }
 
 /** Whether a row from a gauntlet (`isGauntlet`) or regular season passes the include flags — the
@@ -406,43 +403,25 @@ export function includesSeasonKind(isGauntlet: boolean, includeRegular: boolean,
   return isGauntlet ? includeGauntlet : includeRegular;
 }
 
-/** The other half of `seasonId`'s regular+gauntlet pair (`regularToGauntlet`, from
- *  `buildRegularToGauntletMap()`, read in either direction), or `undefined` when it has none. A
- *  season dropdown entry stands for the pair and may carry either id. */
-export function pairedSeasonId(seasonId: number, regularToGauntlet: Map<number, number>): number | undefined {
-  const gauntletId = regularToGauntlet.get(seasonId);
-  if (gauntletId !== undefined) return gauntletId;
-  for (const [regularId, pairedGauntletId] of regularToGauntlet) {
-    if (pairedGauntletId === seasonId) return regularId;
-  }
-  return undefined;
-}
-
 /**
  * The season filter as a row predicate: a row of `seasonId` is in when it belongs to `selected` (or
- * any season, for `'all'`) or to the other half of its pair (`pairedSeasonId()`), and its season
- * kind passes the include flags (`includesSeasonKind()`). `useSeasonFilter()` returns it bound as
- * `inSelection`.
+ * any season, for `'all'`) and its phase passes the include flags (`includesSeasonKind()`).
+ * `useSeasonFilter()` returns it bound as `inSelection`.
  */
 export function seasonSelectionPredicate(
   selected: number | 'all',
-  regularToGauntlet: Map<number, number>,
   includeRegular: boolean,
   includeGauntlet: boolean,
 ): (seasonId: number, isGauntlet: boolean) => boolean {
-  const pairedId = selected === 'all' ? undefined : pairedSeasonId(selected, regularToGauntlet);
   return (seasonId, isGauntlet) =>
-    (selected === 'all' || seasonId === selected || seasonId === pairedId) &&
-    includesSeasonKind(isGauntlet, includeRegular, includeGauntlet);
+    (selected === 'all' || seasonId === selected) && includesSeasonKind(isGauntlet, includeRegular, includeGauntlet);
 }
 
 /**
  * Concatenates whichever of `regularSeasons`/`gauntletSeasons` the include flags currently admit —
  * the "which seasons are in scope" rule shared by `dedupeVisibleSeasons()` below and
- * `useSeasonFilter()`'s own season-validity clamp (`SeasonFilter.tsx`). Kept undeduplicated (unlike
- * `dedupeVisibleSeasons()`) so a caller checking *membership* of a specific id isn't tripped up by
- * `dedupeVisibleSeasons()`'s title-based dedup silently dropping the second of a same-titled
- * regular+gauntlet pair.
+ * `useSeasonFilter()`'s own season-validity clamp (`SeasonFilter.tsx`). Kept undeduplicated: a caller
+ * checking whether an id is in scope needs no more than that.
  */
 export function seasonsInScope<T>(
   regularSeasons: T[],
@@ -602,7 +581,7 @@ export function ordinal(n: number): string {
 /**
  * Canonical leaderboard sort: Wins → RWR% → ADR (all descending).
  * Use this wherever player rows are ranked — never sort by ADR alone.
- * For gauntlet season pages, use canonicalGauntletRankMap (gauntlet-ranking.ts) instead.
+ * For gauntlet standings, use canonicalGauntletRankMap (gauntlet-ranking.ts) instead.
  */
 export function canonicalSort(
   a: { matches_won: number; rwr_percentage: number; overall_adr: number },
@@ -738,8 +717,8 @@ export function compareWithinSeasonDesc(
 
 /**
  * Sorts match summaries most-recent-first: season number desc → gauntlet before regular (within
- * the same season number) → `compareWithinSeasonDesc()` (week desc → match number desc). Gauntlet
- * seasons carry the same season number as their paired regular season but happened later, so they
+ * the same season number) → `compareWithinSeasonDesc()` (week desc → match number desc). A season’s
+ * gauntlet matches share its number with its regular matches but happened later, so they
  * sort above it in the list. Use the negated result for ascending (oldest-first) sorts.
  */
 export function compareMatchRefDesc(

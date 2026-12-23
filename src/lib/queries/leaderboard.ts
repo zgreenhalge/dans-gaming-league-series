@@ -84,11 +84,11 @@ const getSeasonBaseData = persistentQuery('getSeasonBaseData', async (): Promise
 
   // played matches the view counts (not is_playoff_game) → their season (for perPlayerStats)
   const playedMatchSeason = new Map<number, number>();
-  // unplayed matches → their season (for rosterBySeason)
+  // unplayed regular-season matches → their season (for rosterBySeason)
   const unplayedMatchSeason = new Map<number, number>();
   for (const m of allMatches) {
     if (m.played && !m.is_playoff_game) playedMatchSeason.set(m.id, m.season_id);
-    if (!m.played) unplayedMatchSeason.set(m.id, m.season_id);
+    if (!m.played && !m.is_playoff_game) unplayedMatchSeason.set(m.id, m.season_id);
   }
 
   const perPlayerStats = new Map<string, PerPlayerStats>();
@@ -204,7 +204,7 @@ export const getSeasonLeaderboard = persistentQuery('getSeasonLeaderboard', asyn
 });
 
 /**
- * The names of a season's players who have played, in standings order — `getSeasonLeaderboard()`'s
+ * The names of a regular season's players who have played, in standings order — `getSeasonLeaderboard()`'s
  * ranking without its all-seasons stats scan: rounds won are read only for this season's played
  * matches, which is all `canonicalSort()` needs beyond the view's own columns. Rostered
  * players who haven't played yet aren't listed.
@@ -215,7 +215,7 @@ export const getSeasonStandingNames = persistentQuery('getSeasonStandingNames', 
     batchedIn<{ player_id: number; rounds_won: number | null }>(
       'player_match_stats',
       'match_id',
-      matches.filter((m) => m.season_id === seasonId && m.played).map((m) => m.id),
+      matches.filter((m) => m.season_id === seasonId && m.played && !m.is_playoff_game).map((m) => m.id),
       'player_id, rounds_won',
     ),
   );
@@ -241,8 +241,8 @@ export const getSeasonStandingNames = persistentQuery('getSeasonStandingNames', 
  * player's real history instead of resetting to zero every time. Players not yet in `playerIds`'
  * history default to 0 rather than being absent from the map.
  *
- * `includeUnplayedInSeasonId`, when passed, also counts that one season's not-yet-played matches —
- * every `player_match_stats` row a gauntlet season has exists only because a pod already locked in
+ * `includeUnplayedInSeasonId`, when passed, also counts that one season's not-yet-played playoffs
+ * matches — every `player_match_stats` row a gauntlet has exists only because a pod already locked in
  * its faction split (`materializePod()`), so an unplayed row there is a real decision already made,
  * not a placeholder still waiting to be assigned. A confirmed-but-unplayed regular season's rows are
  * always excluded (the normal `isPlayedScore()` gate) since those are exactly that kind of
@@ -262,7 +262,7 @@ export async function getSideBalance(
 
   if (opts?.includeUnplayedInSeasonId != null) {
     const weekLookup = await getWeekLookup([opts.includeUnplayedInSeasonId]);
-    const weekIds = [...weekLookup.keys()];
+    const weekIds = [...weekLookup].filter(([, w]) => w.phase === 'playoffs').map(([id]) => id);
     if (weekIds.length > 0) {
       const { data: seasonMatches, error } = await getAdminClient().from('matches').select('id').in('week_id', weekIds);
       if (error) throw error;
@@ -290,7 +290,7 @@ export async function getSideBalance(
 /**
  * How many archived regular seasons each of `playerIds` spent on the short match count — the seasons
  * where match counts weren't all equal and the player sat on the minimum (`shortCountPlayerIds()`).
- * Gauntlet seasons (the playoffs) and seasons still in progress don't count. Feeds `buildRosterSchedule()`'s
+ * Playoffs matches and seasons whose regular phase is still in progress don't count. Feeds `buildRosterSchedule()`'s
  * `shortCountHistory`; players with no such season default to 0.
  */
 export async function getShortCountHistory(playerIds: number[]): Promise<Map<number, number>> {
@@ -298,10 +298,10 @@ export async function getShortCountHistory(playerIds: number[]): Promise<Map<num
   if (playerIds.length === 0) return history;
 
   const [seasons, allMatches] = await Promise.all([getSeasons(), resolveAllMatches()]);
-  const seasonIds = new Set(seasons.filter((s) => !s.is_gauntlet && s.status === 'ARCHIVED').map((s) => s.id));
+  const seasonIds = new Set(seasons.filter((s) => s.regular.status === 'ARCHIVED').map((s) => s.id));
   const matchSeason = new Map<number, number>();
   for (const m of allMatches) {
-    if (m.played && seasonIds.has(m.season_id)) matchSeason.set(m.id, m.season_id);
+    if (m.played && !m.is_playoff_game && seasonIds.has(m.season_id)) matchSeason.set(m.id, m.season_id);
   }
   const matchIds = [...matchSeason.keys()];
   if (matchIds.length === 0) return history;
@@ -344,7 +344,7 @@ export const getCareerLeaderboard = persistentQuery('getCareerLeaderboard', asyn
 
   const activeSeasonIds = new Set(
     seasons
-      .filter((s) => s.status === 'ACTIVE' || s.status === 'UPCOMING')
+      .filter((s) => s.regular.status !== 'ARCHIVED')
       .map((s) => s.id),
   );
 
@@ -575,8 +575,9 @@ export const getSeasonForm = persistentQuery('getSeasonForm', async (seasonId: n
     asPage<FormRow>(
       getAdminClient()
         .from('player_match_stats')
-        .select('match_id, player_id, is_win, matches!inner(match_number, final_score, weeks!inner(season_id, week_number))')
+        .select('match_id, player_id, is_win, matches!inner(match_number, final_score, weeks!inner(season_id, week_number, phase))')
         .eq('matches.weeks.season_id', seasonId)
+        .eq('matches.weeks.phase', 'regular')
         .order('match_id')
         .order('player_id')
         .range(from, to),

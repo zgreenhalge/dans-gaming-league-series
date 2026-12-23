@@ -21,6 +21,11 @@
         "is_gauntlet": false
       },
       {
+        "id": 1,
+        "name": "Season 5 Gauntlet",
+        "is_gauntlet": true
+      },
+      {
         "id": 3,
         "name": "Season 6",
         "is_gauntlet": false
@@ -39,7 +44,7 @@
         "pickAndWon": 1
       },
       {
-        "seasonId": 2,
+        "seasonId": 1,
         "isGauntlet": true,
         "pickCount": 1,
         "banCount": 0,
@@ -62,6 +67,11 @@
         "id": 1,
         "name": "Season 5",
         "is_gauntlet": false
+      },
+      {
+        "id": 1,
+        "name": "Season 5 Gauntlet",
+        "is_gauntlet": true
       }
     ],
     "statsBySeason": [
@@ -163,6 +173,11 @@
         "id": 1,
         "name": "Season 5",
         "is_gauntlet": false
+      },
+      {
+        "id": 1,
+        "name": "Season 5 Gauntlet",
+        "is_gauntlet": true
       }
     ],
     "statsBySeason": [

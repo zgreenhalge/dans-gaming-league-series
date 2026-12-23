@@ -1,4 +1,4 @@
-// Admin-triggered publish of one week's (or, for a gauntlet season, one round's pod) Discord
+// Admin-triggered publish of one week's (or, for the playoffs, one round's pod) Discord
 // threads. No automatic cron — a season's start_date is often arbitrary, and so is when an
 // admin actually wants threads posted, so this is the only trigger.
 
@@ -32,7 +32,7 @@ export async function POST(
   const season = await getSeason(seasonId);
   if (!season) return NextResponse.json({ error: 'Season not found' }, { status: 404 });
 
-  const result = season.is_gauntlet
+  const result = body.phase === 'playoffs'
     ? await publishPodThreads(getAdminClient(), seasonId, week, season)
     : await publishWeekThreads(getAdminClient(), seasonId, week, season);
   if ('error' in result) {

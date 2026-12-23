@@ -18,7 +18,7 @@ export interface QuarantineInput {
   /** Derived final score (rounds won). Null when the side was unknown at parse time. */
   shirtsScore: number | null;
   skinsScore: number | null;
-  /** `seasons.target_win_rounds ?? 13`. */
+  /** `season_phases.target_win_rounds ?? 13`. */
   targetWinRounds: number;
   /** Optional raw round_end markers (round number + end tick), in capture order. When present these
    *  drive the regression/duplicate checks (a backup/restore shows up here, not in round_history). */

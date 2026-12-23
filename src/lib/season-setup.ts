@@ -32,7 +32,7 @@ export async function deleteUpcomingSeason(db: SupabaseClient, seasonId: number)
   throw new Error(error.message);
 }
 
-/** A new regular season: `mapPool` and `buyInAmount` are `null` until decided, `newMaps` the maps entered
+/** A new season: `mapPool` and `buyInAmount` are `null` until decided, `newMaps` the maps entered
  *  with it that the `maps` table lacks. */
 export interface NewSeason {
   name: string;
@@ -41,24 +41,22 @@ export interface NewSeason {
   newMaps: NewMap[];
 }
 
-/** Creates an UPCOMING regular season and returns its row, throwing on failure. A map added by
- *  `upsertNewMaps()` stays in the `maps` table if the season insert then fails. */
-export async function createSeason(db: SupabaseClient, season: NewSeason): Promise<Season> {
+/** Creates a season and returns its row, throwing on failure. The insert gives it an UPCOMING regular
+ *  phase (the `seasons_add_regular_phase` trigger). A map added by `upsertNewMaps()` stays in the
+ *  `maps` table if the season insert then fails. */
+export async function createSeason(db: SupabaseClient, season: NewSeason): Promise<Omit<Season, 'regular' | 'playoffs'>> {
   await upsertNewMaps(db, season.newMaps);
   const { data } = await db
     .from('seasons')
     .insert({
       name: season.name,
-      status: 'UPCOMING',
-      is_gauntlet: false,
       map_pool: season.mapPool,
-      target_win_rounds: 13,
       buy_in_amount: season.buyInAmount,
     })
     .select('*')
     .single()
     .throwOnError();
-  return data as Season;
+  return data as Omit<Season, 'regular' | 'playoffs'>;
 }
 
 /** Sets a season's map pool (`null` clears it), throwing on failure. The new maps are written first, so

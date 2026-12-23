@@ -13,6 +13,7 @@ import { seasonBuyInRpcs } from '@/lib/test-support/seasonBuyInRpc';
 import { MALFORMED_ROUTE_IDS, jsonRequest, sessionFor } from '@/lib/test-support/nextRequest';
 import { test, report } from '@/lib/test-support/miniTest';
 import { PATCH } from './route';
+import { seasonTables } from '@/lib/test-support/seasonRows';
 
 const ADMIN_ID = 1;
 const PLAYER_ID = 2;
@@ -28,15 +29,14 @@ function installFixture(): FakeDb {
       { id: ADMIN_ID, is_admin: true },
       { id: PLAYER_ID, is_admin: false },
     ],
-    seasons: [
-      { id: UPCOMING_ID, name: 'Season 1', status: 'UPCOMING', is_gauntlet: false, buy_in_amount: 10 },
-      { id: ACTIVE_ID, name: 'Season 2', status: 'ACTIVE', is_gauntlet: false, buy_in_amount: 10 },
-      { id: GAUNTLET_ID, name: 'Season 2 Gauntlet', status: 'UPCOMING', is_gauntlet: true, buy_in_amount: null },
-      { id: DRAFTED_ID, name: 'Season 3', status: 'UPCOMING', is_gauntlet: false, buy_in_amount: 10 },
-      { id: CONFIRMED_ID, name: 'Season 4', status: 'UPCOMING', is_gauntlet: false, buy_in_amount: 10 },
-    ],
+    ...seasonTables(
+      { id: UPCOMING_ID, name: 'Season 1', buy_in_amount: 10, regular: { status: 'UPCOMING' } },
+      { id: ACTIVE_ID, name: 'Season 2', buy_in_amount: 10, regular: { status: 'ACTIVE' }, playoffs: { status: 'UPCOMING' } },
+      { id: DRAFTED_ID, name: 'Season 3', buy_in_amount: 10, regular: { status: 'UPCOMING' } },
+      { id: CONFIRMED_ID, name: 'Season 4', buy_in_amount: 10, regular: { status: 'UPCOMING' } },
+    ),
     season_schedule_draft_weeks: [{ id: 1, season_id: DRAFTED_ID, week_number: 1 }],
-    weeks: [{ id: 1, season_id: CONFIRMED_ID, week_number: 1 }],
+    weeks: [{ id: 1, season_id: CONFIRMED_ID, phase: 'regular', week_number: 1 }],
   };
   const client = createFakeSupabaseClient(db, seasonBuyInRpcs);
   __setTestAdminClient(client);

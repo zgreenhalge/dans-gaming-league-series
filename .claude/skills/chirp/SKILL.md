@@ -83,7 +83,7 @@ id by name first:
 ```bash
 S=3   # <-- the human season number from s<S>w<W>
 # note the %20 — the space in the name must be URL-encoded or curl errors
-curl -s "$U/rest/v1/seasons?name=ilike.Season%20${S}%20Regular*&is_gauntlet=eq.false&select=id" -H "apikey: $K" -H "Authorization: Bearer $K"
+curl -s "$U/rest/v1/seasons?name=ilike.Season%20${S}%20Regular*&select=id" -H "apikey: $K" -H "Authorization: Bearer $K"
 # -> SID (the season_id to use everywhere below)
 ```
 
@@ -187,7 +187,7 @@ The JSON it prints, per match:
 Notes on the data:
 - Teams are **SHIRTS** vs **SKINS** (the `faction` column). Two players a side.
 - **Gauntlet / playoff matches aren't supported yet.** If a match has
-  `is_playoff_game: true` (gauntlet seasons store *all* matches that way, and
+  `is_playoff_game: true` (every gauntlet match is stored that way, and
   `player_season_leaderboard` excludes them), stop and tell the user this skill
   only handles regular-season matches — don't chirp it with missing/zero stats.
 - **Empty result = doesn't exist.** If the match/week query comes back `[]`,

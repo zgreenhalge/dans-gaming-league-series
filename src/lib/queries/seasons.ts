@@ -1,8 +1,8 @@
 import { cache } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { getAdminClient } from '../supabase-admin';
-import type { Player, Season } from '../types';
-import { allMatchesPlayed, extractSeasonNumber, findPairedSeason } from '../util';
+import type { PhaseName, Player, Season, SeasonPhase } from '../types';
+import { allMatchesPlayed, extractSeasonNumber } from '../util';
 import { computeH2H, scheduleToH2HInput, type H2HData } from '../h2h';
 import { getPlayersById } from './player';
 import { asPage, batchedIn, fetchAllPages, matchIdsForSeasons, resolveAllMatches } from './_shared';
@@ -13,6 +13,16 @@ import { getAllMatchRounds, type MatchRoundRow } from './rounds';
 import { getAllMatchKills, type MatchKillRow } from './kills';
 import { getAllWeaponClassStats, getAllEconomyStats, type WeaponClassMatchRow, type EconomyMatchRow } from './weaponStats';
 import { persistentQuery } from './_persistentCache';
+
+type SeasonRow = Omit<Season, 'regular' | 'playoffs'>;
+type PhaseRow = SeasonPhase & { season_id: number; phase: PhaseName };
+
+/** A `seasons` row and its `season_phases` rows as one `Season`. */
+function toSeason(row: SeasonRow, phases: PhaseRow[]): Season {
+  const regular = phases.find((p) => p.phase === 'regular');
+  if (!regular) throw new Error(`Season ${row.id} has no regular phase`);
+  return { ...row, regular, playoffs: phases.find((p) => p.phase === 'playoffs') ?? null };
+}
 
 export interface SeasonRosterEntry {
   player_id: number;
@@ -26,35 +36,35 @@ export interface SeasonRosterEntry {
  *  Supabase read — same reasoning as `getSeason()` below. */
 export const getSeasons = persistentQuery('getSeasons', async (client?: SupabaseClient): Promise<Season[]> => {
   const db = client ?? getAdminClient();
-  return fetchAllPages<Season>((from, to) => asPage(db.from('seasons').select('*').order('id').range(from, to)));
+  const [rows, phases] = await Promise.all([
+    fetchAllPages<SeasonRow>((from, to) => asPage(db.from('seasons').select('*').order('id').range(from, to))),
+    fetchAllPages<PhaseRow>((from, to) =>
+      asPage(db.from('season_phases').select('*').order('season_id').order('phase').range(from, to)),
+    ),
+  ]);
+  return rows.map((row) => toSeason(row, phases.filter((p) => p.season_id === row.id)));
 });
 
-/** The current regular (non-gauntlet) `ACTIVE` season, or `null` if none is — a gauntlet can also be
- *  `ACTIVE` at the same time as its paired regular season briefly completes ahead of it (see
- *  architecture.md's season status lifecycle), so this always excludes gauntlets rather than
- *  picking whichever `ACTIVE` row sorts first. Ties (more than one `ACTIVE` regular season) resolve
- *  to the lowest id, same as the home page's own `active[0]` — not expected in practice. */
+/** The season whose regular phase is `ACTIVE`, or `null` if none is. Ties resolve to the lowest id,
+ *  the same as the home page's own pick. */
 export async function getActiveRegularSeason(client?: SupabaseClient): Promise<Season | null> {
   const seasons = await getSeasons(client);
-  return seasons.find((s) => !s.is_gauntlet && s.status === 'ACTIVE') ?? null;
+  return seasons.find((s) => s.regular.status === 'ACTIVE') ?? null;
 }
 
 /** The season behind the home page's standings and what to say about it. */
 export interface HomeStandingsSeason {
   season: Season;
-  /** The season is running (`ACTIVE`); otherwise it is the latest finished one. */
+  /** The regular season is running (`ACTIVE`); otherwise it is the latest finished one. */
   live: boolean;
-  /** The season's paired gauntlet when it is running, so the panel can point at it. */
-  gauntlet: Season | null;
 }
 
 /** Which seasons the home page's panels read. */
 export interface HomeSeasons {
-  /** The first active regular season; the Upcoming Games source. */
+  /** The first season with an active regular phase; the Upcoming Games source. */
   regular: Season | null;
-  /** The first active gauntlet with the hub season id its pages hang off (its paired regular
-   *  season, else the gauntlet itself); the Upcoming Games source when `regular` is `null`. */
-  gauntlet: { season: Season; hubId: number } | null;
+  /** The first season with an active gauntlet; the Upcoming Games source when `regular` is `null`. */
+  gauntlet: Season | null;
   /** The standings source: `regular`, else the most recently finished regular season (highest
    *  season number), else `null` — a league whose only seasons are upcoming has no standings. */
   standings: HomeStandingsSeason | null;
@@ -63,40 +73,31 @@ export interface HomeSeasons {
 /** Resolves "which season is current" for the home page once, so the games and the standings
  *  share one rule. */
 export function resolveHomeSeasons(seasons: Season[]): HomeSeasons {
-  const regularSeasons = seasons.filter((s) => !s.is_gauntlet);
-  const gauntlets = seasons.filter((s) => s.is_gauntlet);
-
-  const regular = regularSeasons.find((s) => s.status === 'ACTIVE') ?? null;
-  const activeGauntlet = gauntlets.find((s) => s.status === 'ACTIVE');
-  const gauntlet = activeGauntlet
-    ? { season: activeGauntlet, hubId: findPairedSeason(activeGauntlet.name, regularSeasons)?.id ?? activeGauntlet.id }
-    : null;
+  const regular = seasons.find((s) => s.regular.status === 'ACTIVE') ?? null;
+  const gauntlet = seasons.find((s) => s.playoffs?.status === 'ACTIVE') ?? null;
 
   const standingsSeason =
     regular ??
-    regularSeasons
-      .filter((s) => s.status === 'ARCHIVED')
+    seasons
+      .filter((s) => s.regular.status === 'ARCHIVED')
       .sort((a, b) => (extractSeasonNumber(b.name) ?? b.id) - (extractSeasonNumber(a.name) ?? a.id))[0];
-  let standings: HomeStandingsSeason | null = null;
-  if (standingsSeason) {
-    const paired = findPairedSeason(standingsSeason.name, gauntlets);
-    standings = {
-      season: standingsSeason,
-      live: standingsSeason.status === 'ACTIVE',
-      gauntlet: paired?.status === 'ACTIVE' ? paired : null,
-    };
-  }
+  const standings: HomeStandingsSeason | null = standingsSeason
+    ? {
+        season: standingsSeason,
+        live: standingsSeason.regular.status === 'ACTIVE',
+      }
+    : null;
   return { regular, gauntlet, standings };
 }
 
-/** True if the season has a schedule (at least one week/match exists) and every match in it has a
+/** True if the phase has a schedule (at least one week/match exists) and every match in it has a
  * played score. A season with no matches yet is never "fully played". The shared ground truth for
- * "is this season actually done" — deliberately independent of `seasons.status`, which tracks the
- * admin-visible lifecycle stage and can move (e.g. a reset gauntlet reverting its paired regular
- * season back to `ACTIVE`) without the season's own match history changing. */
-export async function isSeasonFullyPlayed(seasonId: number, client?: SupabaseClient): Promise<boolean> {
+ * "is this season actually done" — deliberately independent of the phase's `status`, which tracks the
+ * admin-visible lifecycle stage and can move (e.g. a reset gauntlet reverting the regular phase
+ * to `ACTIVE`) without the season's own match history changing. */
+export async function isSeasonFullyPlayed(seasonId: number, phase: PhaseName, client?: SupabaseClient): Promise<boolean> {
   const db = client ?? getAdminClient();
-  const { data: weeks, error: weekErr } = await db.from('weeks').select('id').eq('season_id', seasonId);
+  const { data: weeks, error: weekErr } = await db.from('weeks').select('id').eq('season_id', seasonId).eq('phase', phase);
   if (weekErr) throw weekErr;
   const weekIds = ((weeks ?? []) as { id: number }[]).map((w) => w.id);
   return allMatchesPlayed(await getMatchScoresForWeeks(db, weekIds));
@@ -104,56 +105,8 @@ export async function isSeasonFullyPlayed(seasonId: number, client?: SupabaseCli
 
 /** `persistentQuery()`-wrapped so a route that reads it from both `generateMetadata` and the page
  *  component (e.g. `seasons/[id]/page.tsx`) shares one Supabase read. */
-export const getSeason = persistentQuery('getSeason', async (id: number, client?: SupabaseClient): Promise<Season | null> => {
-  const db = client ?? getAdminClient();
-  const { data, error } = await db
-    .from('seasons')
-    .select('*')
-    .eq('id', id)
-    .maybeSingle();
-  if (error) throw error;
-  return (data ?? null) as Season | null;
-});
-
-/** Find the gauntlet season paired to a regular season (`findPairedSeason()`'s rule). Reads through the
- *  persistent `getSeasons()` rather than its own query, so repeat lookups (e.g. one per row in
- *  `getAdminMatches()`) share the read already made elsewhere instead of adding their own. */
-export async function getLinkedGauntlet(regularSeasonName: string, client?: SupabaseClient): Promise<Season | null> {
-  const seasons = await getSeasons(client);
-  return findPairedSeason(regularSeasonName, seasons.filter((s) => s.is_gauntlet));
-}
-
-/** Find the regular season paired to a gauntlet season (`findPairedSeason()`'s rule). Same
- *  `getSeasons()`-backed reasoning as `getLinkedGauntlet()` above. */
-export async function getLinkedRegularSeason(gauntletName: string, client?: SupabaseClient): Promise<Season | null> {
-  const seasons = await getSeasons(client);
-  return findPairedSeason(gauntletName, seasons.filter((s) => !s.is_gauntlet));
-}
-
-/** Where a season's sub-pages live: the *hub* is the regular season every public season link points
- *  at (a gauntlet season id redirects there), and `gauntlet` is its paired gauntlet if one exists.
- *  A gauntlet with no paired regular season is its own hub. Given either season of a pair, both
- *  resolve identically. */
-export interface SeasonScope {
-  hub: Season;
-  gauntlet: Season | null;
-}
-
-export async function getSeasonScope(season: Season, client?: SupabaseClient): Promise<SeasonScope> {
-  if (season.is_gauntlet) {
-    return { hub: (await getLinkedRegularSeason(season.name, client)) ?? season, gauntlet: season };
-  }
-  return { hub: season, gauntlet: await getLinkedGauntlet(season.name, client) };
-}
-
-/** The hub season id for every season in `seasons`: a regular season is its own hub, a gauntlet's is
- *  its paired regular season (`findPairedSeason()`), or itself if unpaired. The bulk form of
- *  `getSeasonScope()`'s hub rule, for callers listing many seasons. */
-export function hubIdsBySeason(seasons: Season[]): Map<number, number> {
-  const regulars = seasons.filter((s) => !s.is_gauntlet);
-  return new Map(
-    seasons.map((s) => [s.id, (s.is_gauntlet ? findPairedSeason(s.name, regulars)?.id : undefined) ?? s.id]),
-  );
+export async function getSeason(id: number, client?: SupabaseClient): Promise<Season | null> {
+  return (await getSeasons(client)).find((s) => s.id === id) ?? null;
 }
 
 /** A season's explicit roster (`season_players`) — the pre-match-history source of who's on a
@@ -193,7 +146,7 @@ export const getPlayerRosterSeasonIds = persistentQuery('getPlayerRosterSeasonId
 });
 
 /** Everyone currently part of a season, unioning `season_players` with anyone who already has a
- *  scheduled or played match under it (`resolveAllMatches()` → `player_match_stats`). `season_players`
+ *  scheduled or played regular-season match under it (`resolveAllMatches()` → `player_match_stats`). `season_players`
  *  alone is the pre-schedule signup list; once a schedule exists, a season's real participants are
  *  whoever it actually rostered into matches — which for a season imported or scheduled without ever
  *  writing `season_players` rows (e.g. a historically-imported season) is the *only* place that
@@ -209,7 +162,7 @@ export async function getSeasonParticipants(seasonId: number, playersById?: Map<
   ]);
 
   const byId = new Map(roster.map((r) => [r.player_id, r]));
-  const matchIds = allMatches.filter((m) => m.season_id === seasonId).map((m) => m.id);
+  const matchIds = allMatches.filter((m) => m.season_id === seasonId && !m.is_playoff_game).map((m) => m.id);
   if (matchIds.length > 0) {
     const statRows = await batchedIn<{ player_id: number }>('player_match_stats', 'match_id', matchIds, 'player_id');
     for (const { player_id } of statRows) {
@@ -227,25 +180,17 @@ export async function getSeasonParticipants(seasonId: number, playersById?: Map<
   return [...byId.values()].sort((a, b) => a.player_name.localeCompare(b.player_name));
 }
 
-/** `seasonId` plus its paired gauntlet's id when it has one; empty for an unknown season. */
-async function seasonAndPairedGauntletIds(seasonId: number): Promise<number[]> {
-  const season = await getSeason(seasonId);
-  if (!season) return [];
-  const gauntlet = season.is_gauntlet ? null : await getLinkedGauntlet(season.name);
-  return [seasonId, ...(gauntlet ? [gauntlet.id] : [])];
-}
-
-/** Ids of the players who played in a regular season — on a match with a played score, in the season
- *  itself or its paired gauntlet (`matchIdsForSeasons()`). `cache()`-wrapped on `seasonId` alone so
- *  every caller in one request shares the stats read. */
+/** Ids of the players who played in a season — on a match with a played score, in either phase
+ *  (`matchIdsForSeasons()`). `cache()`-wrapped on `seasonId` alone so every caller in one request
+ *  shares the stats read. */
 const getSeasonPlayedPlayerIds = cache(async (seasonId: number): Promise<number[]> => {
-  const playedMatchIds = await matchIdsForSeasons(seasonAndPairedGauntletIds(seasonId));
+  const playedMatchIds = await matchIdsForSeasons([seasonId]);
   if (playedMatchIds.length === 0) return [];
   const statRows = await batchedIn<{ player_id: number }>('player_match_stats', 'match_id', playedMatchIds, 'player_id');
   return [...new Set(statRows.map((r) => r.player_id))];
 });
 
-/** Players who actually played in a regular season (see `getSeasonPlayedPlayerIds()`). Narrower than
+/** Players who actually played in a season (see `getSeasonPlayedPlayerIds()`). Narrower than
  *  `getSeasonParticipants()`, which also counts a rostered player whose matches are still unplayed;
  *  this is the "took part" signal the post-season survey and superlatives vote gate on. Sorted by
  *  player name. */
@@ -305,8 +250,8 @@ export const getRegularSeasonLightView = persistentQuery('getRegularSeasonLightV
 ): Promise<RegularSeasonLightView> => {
   const [schedule, ehogRatings, hasAdvancedStats, playersById] = await Promise.all([
     getSeasonSchedule(seasonId),
-    getSeasonEhogRatings(seasonId),
-    hasSeasonSabremetrics(seasonId),
+    getSeasonEhogRatings(seasonId, 'regular'),
+    hasSeasonSabremetrics(seasonId, 'regular'),
     getPlayersById(),
   ]);
   // Computed from `schedule` — already fetched above — instead of a second, redundant
@@ -315,15 +260,19 @@ export const getRegularSeasonLightView = persistentQuery('getRegularSeasonLightV
   return { schedule, h2hData, ehogRatings, hasAdvancedStats };
 });
 
-/** The Regular Season tab's Stats/Advanced Stats sub-tab fields — see `RegularSeasonLightView`'s
- *  own doc comment for why these are split out and fetched separately, lazily. */
-export const getRegularSeasonStatsView = persistentQuery('getRegularSeasonStatsView', async (seasonId: number): Promise<SeasonStatsView> => {
+/** One phase's `SeasonStatsView`, read by both season kinds' own cached queries. */
+export async function loadSeasonStatsView(seasonId: number, phase: PhaseName): Promise<SeasonStatsView> {
   const [sabremetrics, matchRounds, matchKills, matchWeaponClassStats, matchEconomyStats] = await Promise.all([
-    getAllSabremetrics(seasonId),
-    getAllMatchRounds(seasonId),
-    getAllMatchKills(seasonId),
-    getAllWeaponClassStats(seasonId),
-    getAllEconomyStats(seasonId),
+    getAllSabremetrics(seasonId, phase),
+    getAllMatchRounds(seasonId, phase),
+    getAllMatchKills(seasonId, undefined, undefined, phase),
+    getAllWeaponClassStats(seasonId, undefined, undefined, phase),
+    getAllEconomyStats(seasonId, undefined, undefined, phase),
   ]);
   return { sabremetrics, matchRounds, matchKills, matchWeaponClassStats, matchEconomyStats };
-});
+}
+
+/** The Regular Season tab's Stats/Advanced Stats sub-tab fields — see `RegularSeasonLightView`'s
+ *  own doc comment for why these are split out and fetched separately, lazily. */
+export const getRegularSeasonStatsView = persistentQuery('getRegularSeasonStatsView', (seasonId: number): Promise<SeasonStatsView> =>
+  loadSeasonStatsView(seasonId, 'regular'));

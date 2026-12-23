@@ -1,10 +1,10 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { getAdminClient } from '../supabase-admin';
 import type { Player, Season, Match, PlayerMatchStat, ReplayStatus } from '../types';
-import { extractSeasonNumber, compareMatchRefDesc, isPlayedScore } from '../util';
+import { extractSeasonNumber, compareMatchRefDesc, isPlayedScore, seasonPhase, phaseOf, seasonPhaseName } from '../util';
 import type { RosterStat } from './schedule';
 import { getAllSeasonMedalists, type TrophyEntry } from './trophies';
-import { asPage, batchedIn, fetchAllPages, getWeekLookup, resolveMatchSeasons } from './_shared';
+import { asPage, batchedIn, fetchAllPages, getWeekLookup, resolveAllMatches } from './_shared';
 import { getSeasons } from './seasons';
 import type { PlayerSeasonAdrTotal } from '../h2h';
 import { effectivePickedMap } from '../veto';
@@ -19,7 +19,7 @@ export interface PlayerHistoryRow extends PlayerMatchStat {
   season_number: number | null;
   season_name: string;
   is_gauntlet: boolean;
-  /** The season's pick/ban format (`seasons.veto_format`). */
+  /** The season's pick/ban format (`season_phases.veto_format`). */
   veto_format: string;
   map: string | null;
   final_score: string | null;
@@ -36,7 +36,7 @@ export interface PlayerHistoryRow extends PlayerMatchStat {
   shirts_ban2: string | null;
   skins_ban1: string | null;
   skins_ban2: string | null;
-  /** This match's season's regular-season map pool. `null` for gauntlet seasons. */
+  /** This match's season's regular-season map pool. `null` for playoffs matches. */
   map_pool: string[] | null;
   /** `'ready'` once this match has a generated 2D replay — gates the Pathing tab. */
   replay_status: ReplayStatus | null;
@@ -254,9 +254,9 @@ function toHistory(
       week_number: placed.week_number,
       season_id: se.id,
       season_number: extractSeasonNumber(se.name),
-      season_name: se.name,
-      is_gauntlet: se.is_gauntlet,
-      veto_format: se.veto_format,
+      season_name: seasonPhaseName(se.name, m.is_playoff_game),
+      is_gauntlet: m.is_playoff_game,
+      veto_format: seasonPhase(se, phaseOf(m.is_playoff_game)).veto_format,
       map: effectivePickedMap(m),
       final_score: m.final_score,
       pre_match_win_prob: m.pre_match_win_prob,
@@ -268,7 +268,7 @@ function toHistory(
       shirts_ban2: m.shirts_ban2,
       skins_ban1: m.skins_ban1,
       skins_ban2: m.skins_ban2,
-      map_pool: noPickPool(se),
+      map_pool: noPickPool(se.map_pool, m.is_playoff_game),
       replay_status: m.replay_status ?? null,
     });
   }
@@ -306,7 +306,7 @@ async function loadPlayerRecentHistory(playerId: number, recentLimit: number): P
 
   const matchIds = Array.from(new Set(stats.map((s) => s.match_id)));
   const [placedMatches, weekLookup] = await Promise.all([
-    batchedIn<Pick<Match, 'id' | 'week_id' | 'match_number' | 'final_score'>>('matches', 'id', matchIds, 'id, week_id, match_number, final_score'),
+    batchedIn<Pick<Match, 'id' | 'week_id' | 'match_number' | 'final_score' | 'is_playoff_game'>>('matches', 'id', matchIds, 'id, week_id, match_number, final_score, is_playoff_game'),
     getWeekLookup(),
   ]);
   const seasonById = await fetchSeasonsById();
@@ -323,8 +323,8 @@ async function loadPlayerRecentHistory(playerId: number, recentLimit: number): P
         final_score: m.final_score,
         match_number: m.match_number,
         week_number: placed.week_number,
-        season_name: placed.season.name,
-        is_gauntlet: placed.season.is_gauntlet,
+        season_name: seasonPhaseName(placed.season.name, m.is_playoff_game),
+        is_gauntlet: m.is_playoff_game,
       }];
     }),
   );
@@ -358,20 +358,20 @@ export const getPlayer = persistentQuery('getPlayer', async (playerId: number): 
  * player's own matches.
  */
 export const getPlayerSeasonAdrTotals = persistentQuery('getPlayerSeasonAdrTotals', async (): Promise<PlayerSeasonAdrTotal[]> => {
-  const [matchSeason, seasons, statRows] = await Promise.all([
-    resolveMatchSeasons(),
-    getSeasons(),
+  const [allMatches, statRows] = await Promise.all([
+    resolveAllMatches(),
     fetchAllPages<Pick<PlayerMatchStat, 'match_id' | 'player_id' | 'adr' | 'rounds_played'>>((from, to) =>
       asPage(getAdminClient().from('player_match_stats').select('match_id, player_id, adr, rounds_played').order('id').range(from, to)),
     ),
   ]);
-  const gauntletSeasonIds = new Set(seasons.filter((s) => s.is_gauntlet).map((s) => s.id));
+  const playedById = new Map(allMatches.filter((m) => m.played).map((m) => [m.id, m]));
   const totals = new Map<string, PlayerSeasonAdrTotal>();
   for (const r of statRows) {
-    const seasonId = matchSeason.get(r.match_id);
-    if (seasonId == null || !(r.rounds_played > 0)) continue;
-    const key = `${r.player_id}:${seasonId}`;
-    const total = totals.get(key) ?? { player_id: r.player_id, season_id: seasonId, is_gauntlet: gauntletSeasonIds.has(seasonId), games: 0, adr_sum: 0 };
+    const match = playedById.get(r.match_id);
+    if (!match || !(r.rounds_played > 0)) continue;
+    const { season_id: seasonId, is_playoff_game: isPlayoff } = match;
+    const key = `${r.player_id}:${seasonId}:${isPlayoff}`;
+    const total = totals.get(key) ?? { player_id: r.player_id, season_id: seasonId, is_gauntlet: isPlayoff, games: 0, adr_sum: 0 };
     total.games += 1;
     total.adr_sum += r.adr ?? 0;
     totals.set(key, total);

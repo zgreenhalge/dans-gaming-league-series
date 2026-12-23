@@ -148,8 +148,8 @@ client session. Its Top duos data comes from `getCareerH2HDataCached()`, a
 up to a minute; the signed-in test reloads until it appears. The seeded match gives every pair a
 single meeting, which rates 0, so Hottest Rivalries is asserted absent.
 
-`gauntlet-stages.spec.ts` seeds `seedGauntletWithPods()`: a regular season (one played week) paired by
-season number with a gauntlet whose round 1 has two played groups — an elimination pod and a wildcard
+`gauntlet-stages.spec.ts` seeds `seedGauntletWithPods()`: one season with a regular phase (one played
+week) and a gauntlet whose round 1 has two played groups — an elimination pod and a wildcard
 pod, two games each — and whose round 2 is an unscheduled final fed by both groups. The bracket needs
 eight players, one more than `seed.sql` provides, so the fixture adds one `E2E ` player and
 `teardownGauntlet()` removes it. The spec's browser tests run at desktop width except the phone-width

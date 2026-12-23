@@ -6,12 +6,12 @@
  * vars are configured — this is real site content in that path, not just test input.
  *
  * Covers the edge cases queries.ts's own code/docs call out as load-bearing:
- * - a paired regular+gauntlet season (id 1 + 2, "Season 5" / "Season 5 Gauntlet") and an orphan
- *   gauntlet with no regular-season pairing (id 4, "Season 4 Gauntlet")
+ * - a season with a regular phase and a gauntlet (id 1, "Season 5") and one whose only matches are
+ *   its gauntlet's (id 4, "Season 4")
  * - a played match, an unplayed-but-scheduled match (pre-veto, zero-stat pre-staged roster rows),
  *   and an unplayed match in a second week — both of the latter two must be excluded by
  *   `isPlayedScore()`
- * - gauntlet (`is_playoff_game=true`) matches, including one in the orphan gauntlet
+ * - gauntlet (`is_playoff_game=true`) matches, including one in season 4
  * - players with full EHOG rating history, a `seed_ehog`-only fallback, and neither (brand new)
  * - maps with and without radar calibration
  * - background jobs across pipelines/statuses (deliberately none in `parsed`/`quarantined`
@@ -22,26 +22,40 @@
 
 import type { FakeDb, Row } from './fakeSupabase';
 import { zeroSabFields } from './sabFields';
+import { seasonTables } from './seasonRows';
 import type { SabFields } from '../types';
 
 // ─── Seasons ───────────────────────────────────────────────────────────────
 
-export const SEASONS: Row[] = [
-  { id: 1, name: 'Season 5', status: 'ARCHIVED', target_win_rounds: 13, buy_in_amount: 20, is_gauntlet: false, veto_format: 'regular', start_date: '2026-01-01', map_pool: ['Foroglio', 'Cobblestone', 'Vertigo'] },
-  { id: 2, name: 'Season 5 Gauntlet', status: 'ARCHIVED', target_win_rounds: 13, buy_in_amount: null, is_gauntlet: true, veto_format: 'gauntlet', start_date: '2026-03-01', map_pool: null },
-  { id: 3, name: 'Season 6', status: 'ACTIVE', target_win_rounds: 13, buy_in_amount: 20, is_gauntlet: false, veto_format: 'regular', start_date: '2026-04-01', map_pool: ['Foroglio'] },
-  // Orphan gauntlet — no paired "Season 4" regular season exists in this fixture.
-  { id: 4, name: 'Season 4 Gauntlet', status: 'ARCHIVED', target_win_rounds: 13, buy_in_amount: null, is_gauntlet: true, veto_format: 'gauntlet', start_date: '2025-11-01', map_pool: null },
-];
+const SEASON_TABLES = seasonTables(
+  {
+    id: 1, name: 'Season 5', buy_in_amount: 20, map_pool: ['Foroglio', 'Cobblestone', 'Vertigo'],
+    regular: { status: 'ARCHIVED', start_date: '2026-01-01' },
+    playoffs: { status: 'ARCHIVED', start_date: '2026-03-01' },
+  },
+  {
+    id: 3, name: 'Season 6', buy_in_amount: 20, map_pool: ['Foroglio'],
+    regular: { status: 'ACTIVE', start_date: '2026-04-01' },
+  },
+  // A season whose only matches are its gauntlet's.
+  {
+    id: 4, name: 'Season 4',
+    regular: { status: 'ARCHIVED' },
+    playoffs: { status: 'ARCHIVED', start_date: '2025-11-01' },
+  },
+);
+
+export const SEASONS: Row[] = SEASON_TABLES.seasons;
+export const SEASON_PHASES: Row[] = SEASON_TABLES.season_phases;
 
 // ─── Weeks ─────────────────────────────────────────────────────────────────
 
 export const WEEKS: Row[] = [
-  { id: 10, season_id: 1, week_number: 1 },
-  { id: 11, season_id: 1, week_number: 2 },
-  { id: 12, season_id: 2, week_number: 1 },
-  { id: 13, season_id: 3, week_number: 1 },
-  { id: 14, season_id: 4, week_number: 1 },
+  { id: 10, season_id: 1, phase: 'regular', week_number: 1 },
+  { id: 11, season_id: 1, phase: 'regular', week_number: 2 },
+  { id: 12, season_id: 1, phase: 'playoffs', week_number: 1 },
+  { id: 13, season_id: 3, phase: 'regular', week_number: 1 },
+  { id: 14, season_id: 4, phase: 'playoffs', week_number: 1 },
 ];
 
 /** Player 5 sits out week id 11. */
@@ -66,8 +80,8 @@ export const PLAYERS: Row[] = [
 // 100: played, regular season.
 // 101: unplayed + scheduled, pre-veto (no picks/bans yet) — for getOtherScheduledMatches.
 // 102: unplayed (week 11) — must be excluded by isPlayedScore().
-// 200: played gauntlet match (is_playoff_game=true), paired season.
-// 300: played gauntlet match in the orphan gauntlet.
+// 200: played gauntlet match (is_playoff_game=true), season 5.
+// 300: played gauntlet match in season 4.
 // 400: unplayed, unscheduled, active-season roster placeholder (zero-stat rostered rows).
 
 export const MATCHES: Row[] = [
@@ -359,7 +373,7 @@ export const MAPS: Row[] = [
 // ─── gauntlet_pods / gauntlet_pod_slots ─────────────────────────────────────
 
 export const GAUNTLET_PODS: Row[] = [
-  { id: 1000, season_id: 2, round_number: 1, pod_index: 0, advance_rule: 'single', is_final: true, week_id: 12, match1_id: 200, match2_id: null },
+  { id: 1000, season_id: 1, round_number: 1, pod_index: 0, advance_rule: 'single', is_final: true, week_id: 12, match1_id: 200, match2_id: null },
   { id: 1001, season_id: 4, round_number: 1, pod_index: 0, advance_rule: 'single', is_final: true, week_id: 14, match1_id: 300, match2_id: null },
 ];
 
@@ -474,6 +488,7 @@ export const SEASON_SCHEDULE_DRAFT_MATCHES: Row[] = [
 export function buildFakeDb(): FakeDb {
   return {
     seasons: SEASONS,
+    season_phases: SEASON_PHASES,
     weeks: WEEKS,
     week_byes: WEEK_BYES,
     matches: [...MATCHES, ...PAGINATION_FILLER_MATCHES],

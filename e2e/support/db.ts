@@ -50,6 +50,28 @@ async function fetchMapsAndPlayers(
   };
 }
 
+/** Sets the columns of a season's regular phase — the row the database adds with the season. */
+async function setRegularPhase(
+  supabase: ReturnType<typeof adminClient>,
+  seasonId: number,
+  columns: { status?: 'UPCOMING' | 'ACTIVE' | 'ARCHIVED' },
+): Promise<void> {
+  const { error } = await supabase.from('season_phases').update(columns).eq('season_id', seasonId).eq('phase', 'regular');
+  if (error) throw error;
+}
+
+/** Deletes a season's bracket, slots first — they reference the pods. */
+async function deleteBracket(supabase: ReturnType<typeof adminClient>, seasonId: number): Promise<void> {
+  const { data: pods, error: podSelectErr } = await supabase.from('gauntlet_pods').select('id').eq('season_id', seasonId);
+  if (podSelectErr) throw podSelectErr;
+  const podIds = (pods ?? []).map((p) => (p as { id: number }).id);
+  if (podIds.length === 0) return;
+  const { error: slotsErr } = await supabase.from('gauntlet_pod_slots').delete().in('pod_id', podIds);
+  if (slotsErr) throw slotsErr;
+  const { error: podsErr } = await supabase.from('gauntlet_pods').delete().in('id', podIds);
+  if (podsErr) throw podsErr;
+}
+
 /** A regular (non-gauntlet) season with a 7-player roster — the same roster size already exercised
  *  by `season-schedule-draft-engine.test.ts`'s `buildRosterSchedule()` coverage, so `generate()` is
  *  known to produce a complete draft without a doubleheader-policy conflict. Named with an `E2E `
@@ -61,13 +83,7 @@ export async function seedSchedulableSeason(): Promise<TestSeason> {
 
   const { data: season, error: seasonErr } = await supabase
     .from('seasons')
-    .insert({
-      name: `E2E ${Date.now()} Regular Season`,
-      status: 'UPCOMING',
-      is_gauntlet: false,
-      map_pool: mapNames,
-      target_win_rounds: 13,
-    })
+    .insert({ name: `E2E ${Date.now()} Regular Season`, map_pool: mapNames })
     .select('id')
     .single();
   if (seasonErr) throw seasonErr;
@@ -82,11 +98,12 @@ export async function seedSchedulableSeason(): Promise<TestSeason> {
 }
 
 /** Tears down everything a schedule-flow test could have produced for `seasonId`: materialized
- *  `matches`/`weeks` (present once `confirmSeasonScheduleDraft()` ran), any still-open draft rows
+ *  bracket (built when a confirmed schedule activates the season), `matches`/`weeks` (present once `confirmSeasonScheduleDraft()` ran), any still-open draft rows
  *  (present if the test failed before confirming), the roster, and the season itself — in FK-safe
  *  order. Safe to call even if the test never got past `generate()`. */
 export async function teardownSeason(seasonId: number): Promise<void> {
   const supabase = adminClient();
+  await deleteBracket(supabase, seasonId);
 
   const { data: weeks, error: weeksErr } = await supabase.from('weeks').select('id').eq('season_id', seasonId);
   if (weeksErr) throw weeksErr;
@@ -113,8 +130,7 @@ export async function teardownSeason(seasonId: number): Promise<void> {
 
   // The roster can only change while the season is UPCOMING (the `season_players_upcoming_only`
   // trigger), and confirming a schedule makes it ACTIVE — so move it back before removing the roster.
-  const { error: statusErr } = await supabase.from('seasons').update({ status: 'UPCOMING' }).eq('id', seasonId);
-  if (statusErr) throw statusErr;
+  await setRegularPhase(supabase, seasonId, { status: 'UPCOMING' });
   const { error: rosterErr } = await supabase.from('season_players').delete().eq('season_id', seasonId);
   if (rosterErr) throw rosterErr;
   const { error: seasonErr } = await supabase.from('seasons').delete().eq('id', seasonId);
@@ -150,17 +166,12 @@ export async function seedPlayedMatchWithSabremetrics(options: PlayedMatchOption
 
   const { data: season, error: seasonErr } = await supabase
     .from('seasons')
-    .insert({
-      name: `E2E ${Date.now()} Smoke Season`,
-      status,
-      is_gauntlet: false,
-      map_pool: [map],
-      target_win_rounds: 13,
-    })
+    .insert({ name: `E2E ${Date.now()} Smoke Season`, map_pool: [map] })
     .select('id')
     .single();
   if (seasonErr) throw seasonErr;
   const seasonId = (season as { id: number }).id;
+  await setRegularPhase(supabase, seasonId, { status });
 
   const { data: week, error: weekErr } = await supabase
     .from('weeks')
@@ -255,16 +266,13 @@ export async function teardownMatch(fixture: TestMatch): Promise<void> {
 }
 
 export interface TestGauntlet {
-  /** The paired regular season — the hub every stage page's URL is built from. */
-  hubSeasonId: number;
-  gauntletSeasonId: number;
-  /** The number both season names carry (`Season <n>` / `Season <n> Gauntlet`); the pages title the
-   *  pair `Season <n>`. */
+  seasonId: number;
+  /** The number the season's name carries; the pages title it `Season <n>`. */
   seasonNumber: number;
-  /** The regular season's week 1 (one played match). */
-  hubWeekId: number;
-  hubMatchId: number;
-  /** `weeks.id` of gauntlet round 1 (a gauntlet round is a `weeks` row owned by the gauntlet). */
+  /** The regular phase's week 1 (one played match). */
+  regularWeekId: number;
+  regularMatchId: number;
+  /** `weeks.id` of gauntlet round 1 (a gauntlet round is a `weeks` row of the playoffs phase). */
   roundOneWeekId: number;
   /** Round 1's two groups (pod ids) and the final in round 2 (no games scheduled yet). */
   eliminationPodId: number;
@@ -314,10 +322,9 @@ async function insertPlayedMatchStats(
   if (error) throw error;
 }
 
-/** A paired regular season and gauntlet (`Season <n>` / `Season <n> Gauntlet`, paired by the number in
- *  the name) shaped like a real bracket:
+/** A season (`Season <n>`) with both phases, shaped like a real bracket:
  *
- *  - regular season: week 1 with one played match;
+ *  - regular phase: week 1 with one played match;
  *  - gauntlet round 1: two played groups of four players — group 1 an elimination pod (only the
  *    player who wins both games advances), group 2 a wildcard pod (everyone with a win advances) —
  *    each with two games on a shared roster re-split between games;
@@ -348,33 +355,34 @@ export async function seedGauntletWithPods(): Promise<TestGauntlet> {
   const nameById = new Map((names as { id: number; name: string }[]).map((p) => [p.id, p.name]));
   const playerNamesBySeed = playerIds.map((id) => nameById.get(id) ?? `#${id}`);
 
-  const { data: seasonRows, error: seasonErr } = await supabase
+  const { data: season, error: seasonErr } = await supabase
     .from('seasons')
-    .insert([
-      { name: `E2E ${stamp} Season ${seasonNumber}`, status: 'ARCHIVED', is_gauntlet: false, veto_format: 'regular', map_pool: [map], target_win_rounds: 13 },
-      { name: `E2E ${stamp} Season ${seasonNumber} Gauntlet`, status: 'ACTIVE', is_gauntlet: true, veto_format: 'gauntlet', map_pool: [map], target_win_rounds: 13 },
-    ])
-    .select('id, is_gauntlet');
+    .insert({ name: `E2E ${stamp} Season ${seasonNumber}`, map_pool: [map] })
+    .select('id')
+    .single();
   if (seasonErr) throw seasonErr;
-  const seasons = seasonRows as { id: number; is_gauntlet: boolean }[];
-  const hubSeasonId = seasons.find((s) => !s.is_gauntlet)!.id;
-  const gauntletSeasonId = seasons.find((s) => s.is_gauntlet)!.id;
+  const seasonId = (season as { id: number }).id;
+  await setRegularPhase(supabase, seasonId, { status: 'ARCHIVED' });
+  const { error: playoffsErr } = await supabase
+    .from('season_phases')
+    .insert({ season_id: seasonId, phase: 'playoffs', status: 'ACTIVE', veto_format: 'gauntlet' });
+  if (playoffsErr) throw playoffsErr;
 
   const { data: weekRows, error: weekErr } = await supabase
     .from('weeks')
     .insert([
-      { season_id: hubSeasonId, week_number: 1 },
-      { season_id: gauntletSeasonId, week_number: 1 },
+      { season_id: seasonId, phase: 'regular', week_number: 1 },
+      { season_id: seasonId, phase: 'playoffs', week_number: 1 },
     ])
-    .select('id, season_id');
+    .select('id, phase');
   if (weekErr) throw weekErr;
-  const weeks = weekRows as { id: number; season_id: number }[];
-  const hubWeekId = weeks.find((w) => w.season_id === hubSeasonId)!.id;
-  const roundOneWeekId = weeks.find((w) => w.season_id === gauntletSeasonId)!.id;
+  const weeks = weekRows as { id: number; phase: 'regular' | 'playoffs' }[];
+  const regularWeekId = weeks.find((w) => w.phase === 'regular')!.id;
+  const roundOneWeekId = weeks.find((w) => w.phase === 'playoffs')!.id;
 
   // Gauntlet games are all playoff games.
   const matchSpecs = [
-    { week_id: hubWeekId, match_number: 1, final_score: '13-9', is_playoff_game: false },
+    { week_id: regularWeekId, match_number: 1, final_score: '13-9', is_playoff_game: false },
     { week_id: roundOneWeekId, match_number: 1, final_score: '13-9', is_playoff_game: true },
     { week_id: roundOneWeekId, match_number: 2, final_score: '13-7', is_playoff_game: true },
     { week_id: roundOneWeekId, match_number: 3, final_score: '13-10', is_playoff_game: true },
@@ -385,7 +393,7 @@ export async function seedGauntletWithPods(): Promise<TestGauntlet> {
   const matches = matchRows as { id: number; week_id: number; match_number: number }[];
   const matchId = (weekId: number, matchNumber: number) =>
     matches.find((m) => m.week_id === weekId && m.match_number === matchNumber)!.id;
-  const hubMatchId = matchId(hubWeekId, 1);
+  const regularMatchId = matchId(regularWeekId, 1);
   const eliminationMatchIds = [matchId(roundOneWeekId, 1), matchId(roundOneWeekId, 2)];
   const wildcardMatchIds = [matchId(roundOneWeekId, 3), matchId(roundOneWeekId, 4)];
 
@@ -393,7 +401,7 @@ export async function seedGauntletWithPods(): Promise<TestGauntlet> {
   // twice, `b` and `c` once, `d` never.
   const [s1, s2, s3, s4, s5, s6, s7, s8] = playerIds;
   await Promise.all([
-    insertPlayedMatchStats(supabase, hubMatchId, [s1, s2], [s3, s4], 13, 9),
+    insertPlayedMatchStats(supabase, regularMatchId, [s1, s2], [s3, s4], 13, 9),
     insertPlayedMatchStats(supabase, eliminationMatchIds[0], [s1, s2], [s3, s4], 13, 9),
     insertPlayedMatchStats(supabase, eliminationMatchIds[1], [s1, s3], [s2, s4], 13, 7),
     insertPlayedMatchStats(supabase, wildcardMatchIds[0], [s5, s6], [s7, s8], 13, 10),
@@ -403,9 +411,9 @@ export async function seedGauntletWithPods(): Promise<TestGauntlet> {
   const { data: podRows, error: podErr } = await supabase
     .from('gauntlet_pods')
     .insert([
-      { season_id: gauntletSeasonId, round_number: 1, pod_index: 0, advance_rule: 'single', is_final: false, week_id: roundOneWeekId, match1_id: eliminationMatchIds[0], match2_id: eliminationMatchIds[1] },
-      { season_id: gauntletSeasonId, round_number: 1, pod_index: 1, advance_rule: 'wildcard', is_final: false, week_id: roundOneWeekId, match1_id: wildcardMatchIds[0], match2_id: wildcardMatchIds[1] },
-      { season_id: gauntletSeasonId, round_number: 2, pod_index: 0, advance_rule: 'single', is_final: true },
+      { season_id: seasonId, round_number: 1, pod_index: 0, advance_rule: 'single', is_final: false, week_id: roundOneWeekId, match1_id: eliminationMatchIds[0], match2_id: eliminationMatchIds[1] },
+      { season_id: seasonId, round_number: 1, pod_index: 1, advance_rule: 'wildcard', is_final: false, week_id: roundOneWeekId, match1_id: wildcardMatchIds[0], match2_id: wildcardMatchIds[1] },
+      { season_id: seasonId, round_number: 2, pod_index: 0, advance_rule: 'single', is_final: true },
     ])
     .select('id, round_number, pod_index');
   if (podErr) throw podErr;
@@ -440,11 +448,10 @@ export async function seedGauntletWithPods(): Promise<TestGauntlet> {
   if (slotErr) throw slotErr;
 
   return {
-    hubSeasonId,
-    gauntletSeasonId,
+    seasonId,
     seasonNumber,
-    hubWeekId,
-    hubMatchId,
+    regularWeekId,
+    regularMatchId,
     roundOneWeekId,
     eliminationPodId,
     wildcardPodId,
@@ -461,22 +468,9 @@ export async function seedGauntletWithPods(): Promise<TestGauntlet> {
  *  `AGENTS.md`'s "Never swallow a write's outcome". */
 export async function teardownGauntlet(fixture: TestGauntlet): Promise<void> {
   const supabase = adminClient();
-  const seasonIds = [fixture.hubSeasonId, fixture.gauntletSeasonId];
+  await deleteBracket(supabase, fixture.seasonId);
 
-  const { data: podRows, error: podSelectErr } = await supabase
-    .from('gauntlet_pods')
-    .select('id')
-    .eq('season_id', fixture.gauntletSeasonId);
-  if (podSelectErr) throw podSelectErr;
-  const podIds = (podRows ?? []).map((p) => (p as { id: number }).id);
-  if (podIds.length > 0) {
-    const { error: slotsErr } = await supabase.from('gauntlet_pod_slots').delete().in('pod_id', podIds);
-    if (slotsErr) throw slotsErr;
-    const { error: podsErr } = await supabase.from('gauntlet_pods').delete().in('id', podIds);
-    if (podsErr) throw podsErr;
-  }
-
-  const { data: weekRows, error: weekSelectErr } = await supabase.from('weeks').select('id').in('season_id', seasonIds);
+  const { data: weekRows, error: weekSelectErr } = await supabase.from('weeks').select('id').eq('season_id', fixture.seasonId);
   if (weekSelectErr) throw weekSelectErr;
   const weekIds = (weekRows ?? []).map((w) => (w as { id: number }).id);
   if (weekIds.length > 0) {
@@ -493,8 +487,8 @@ export async function teardownGauntlet(fixture: TestGauntlet): Promise<void> {
     if (weeksErr) throw weeksErr;
   }
 
-  const { error: seasonsErr } = await supabase.from('seasons').delete().in('id', seasonIds);
-  if (seasonsErr) throw seasonsErr;
+  const { error: seasonDeleteErr } = await supabase.from('seasons').delete().eq('id', fixture.seasonId);
+  if (seasonDeleteErr) throw seasonDeleteErr;
   const { error: playerErr } = await supabase.from('players').delete().eq('id', fixture.extraPlayerId);
   if (playerErr) throw playerErr;
 }

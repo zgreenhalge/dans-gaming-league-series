@@ -105,9 +105,8 @@ test('stageHeading: the title levels are the same labels buildCrumbs() ends its 
   assert.deepEqual(stageHeading(trail).title.map((c) => c.label), crumbs.slice(-2));
 });
 
-test('regularSeasonLink: a back link from a gauntlet page, none when the hub is itself a gauntlet', () => {
-  assert.deepEqual(regularSeasonLink({ id: 5, is_gauntlet: false }), { label: '← Regular season', href: '/seasons/5', direction: 'back' });
-  assert.equal(regularSeasonLink({ id: 9, is_gauntlet: true }), undefined);
+test('regularSeasonLink: the back link from a gauntlet page to its season', () => {
+  assert.deepEqual(regularSeasonLink(5), { label: '← Regular season', href: '/seasons/5', direction: 'back' });
 });
 
 test('gauntletLink: a forward link to the first round, none without one', () => {

@@ -44,8 +44,9 @@ export type FakeDb = Record<string, Row[]>;
 // which target table, and in which direction. 'one': `fk` lives on this table and points at the
 // target's id (matches -> weeks). 'many': `fk` lives on the target table and points back at this
 // row's id (weeks -> matches). Only covers the embeds real call sites (queries.ts, gauntlet-engine.ts)
-// actually perform.
-type EmbedMapping = { kind: 'one' | 'many'; fk: string; table: string };
+// actually perform. A to-one `fk` listing several columns is a composite key, matched against the
+// target's columns of the same names.
+type EmbedMapping = { kind: 'many'; fk: string; table: string } | { kind: 'one'; fk: string | string[]; table: string };
 const FK_MAP: Record<string, Record<string, EmbedMapping>> = {
   matches: {
     weeks: { kind: 'one', fk: 'week_id', table: 'weeks' },
@@ -61,6 +62,7 @@ const FK_MAP: Record<string, Record<string, EmbedMapping>> = {
   },
   weeks: {
     seasons: { kind: 'one', fk: 'season_id', table: 'seasons' },
+    season_phases: { kind: 'one', fk: ['season_id', 'phase'], table: 'season_phases' },
     matches: { kind: 'many', fk: 'week_id', table: 'matches' },
     week_byes: { kind: 'many', fk: 'week_id', table: 'week_byes' },
   },
@@ -116,6 +118,16 @@ function parseSelect(select: string): ParsedSelect {
   return { cols, embeds };
 }
 
+/** The row a to-one embed of `row` points at. */
+function findToOne(row: Row, mapping: EmbedMapping & { kind: 'one' }, db: FakeDb): Row | undefined {
+  const rows = db[mapping.table] ?? [];
+  if (Array.isArray(mapping.fk)) {
+    const cols = mapping.fk;
+    return rows.find((r) => cols.every((col) => r[col] === row[col]));
+  }
+  return rows.find((r) => r.id === row[mapping.fk as string]);
+}
+
 function resolveEmbed(
   table: string,
   row: Row,
@@ -134,8 +146,7 @@ function resolveEmbed(
     if (orderSpecs) rows = sortRows(rows, orderSpecs);
     return rows.map((r) => projectRow(mapping.table, r, inner, db, referencedOrders));
   }
-  const fkVal = row[mapping.fk];
-  const target = (db[mapping.table] ?? []).find((r) => r.id === fkVal);
+  const target = findToOne(row, mapping, db);
   if (!target) return null;
   return projectRow(mapping.table, target, inner, db, referencedOrders);
 }
@@ -187,7 +198,7 @@ function filterValue(table: string, row: Row, col: string, db: FakeDb): unknown 
     if (!mapping || mapping.kind !== 'one') {
       throw new Error(`fakeSupabase: no to-one FK_MAP entry for "${currentTable}.${key}" (filter "${col}")`);
     }
-    current = (db[mapping.table] ?? []).find((r) => r.id === current?.[mapping.fk]);
+    current = current && findToOne(current, mapping, db);
     currentTable = mapping.table;
     if (!current) return undefined;
   }

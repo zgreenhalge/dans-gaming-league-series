@@ -1,7 +1,6 @@
 /**
  * E2E coverage for the week, round and group pages (`/seasons/[id]/weeks/[weekId]`,
- * `/rounds/[round]`, `/groups/[podId]`) against a seeded gauntlet — a paired regular season and
- * gauntlet whose round 1 has two played groups (an elimination pod and a wildcard pod) and whose
+ * `/rounds/[round]`, `/groups/[podId]`) against a seeded season whose gauntlet's round 1 has two played groups (an elimination pod and a wildcard pod) and whose
  * round 2 is an unscheduled final (`seedGauntletWithPods()`). Walks week → Gauntlet chip → round →
  * group → Regular season chip, then checks the collapsible group sections, the canonical-URL
  * redirects, the 404s, the Open Graph metadata and images, and the phone-width layout. See
@@ -23,9 +22,9 @@ test.afterEach(async () => {
   await teardownGauntlet(fixture);
 });
 
-const weekPath = () => `/seasons/${fixture.hubSeasonId}/weeks/${fixture.hubWeekId}`;
-const roundPath = (round: number) => `/seasons/${fixture.hubSeasonId}/rounds/${round}`;
-const groupPath = (podId: number) => `/seasons/${fixture.hubSeasonId}/groups/${podId}`;
+const weekPath = () => `/seasons/${fixture.seasonId}/weeks/${fixture.regularWeekId}`;
+const roundPath = (round: number) => `/seasons/${fixture.seasonId}/rounds/${round}`;
+const groupPath = (podId: number) => `/seasons/${fixture.seasonId}/groups/${podId}`;
 const matchLink = (page: Page, matchId: number) => main(page).locator(`a[href="/matches/${matchId}"]`);
 
 /** Asserts the browser ended up on `path` (no query), after any redirects. */
@@ -42,7 +41,7 @@ test('walks week, Gauntlet chip, round, group and Regular season chip', async ({
     await expect(heading).toContainText('Week 1');
     await expect(page.getByRole('heading', { name: 'Scorecard' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Matches' })).toBeVisible();
-    await expect(matchLink(page, fixture.hubMatchId)).toBeVisible();
+    await expect(matchLink(page, fixture.regularMatchId)).toBeVisible();
     // Week 1 alone is not a chip strip; the Gauntlet chip is the strip's only content.
     const gauntletChip = page.getByRole('navigation', { name: 'Weeks' }).getByRole('link', { name: 'Gauntlet →' });
     await expect(gauntletChip).toHaveAttribute('href', roundPath(1));
@@ -60,7 +59,7 @@ test('walks week, Gauntlet chip, round, group and Regular season chip', async ({
     const rounds = page.getByRole('navigation', { name: 'Rounds' });
     await expect(rounds.locator('[aria-current="page"]')).toHaveText('1');
     await expect(rounds.getByRole('link', { name: '2', exact: true })).toHaveAttribute('href', roundPath(2));
-    await expect(rounds.getByRole('link', { name: '← Regular season' })).toHaveAttribute('href', `/seasons/${fixture.hubSeasonId}`);
+    await expect(rounds.getByRole('link', { name: '← Regular season' })).toHaveAttribute('href', `/seasons/${fixture.seasonId}`);
 
     await page.getByRole('link', { name: /^Group 1/ }).click();
   });
@@ -91,7 +90,7 @@ test('walks week, Gauntlet chip, round, group and Regular season chip', async ({
   });
 
   await test.step('back to the regular season', async () => {
-    await expectPath(page, `/seasons/${fixture.hubSeasonId}`);
+    await expectPath(page, `/seasons/${fixture.seasonId}`);
     await assertNoErrorBoundary(page);
   });
 });
@@ -163,13 +162,8 @@ test('the final round is upcoming, with a final whose slots name where each play
 
 test('ids that disagree with where a stage lives redirect to its canonical URL', async ({ page }) => {
   const cases: [string, string][] = [
-    // A gauntlet's own id in the path -> the paired regular season (the hub).
-    [`/seasons/${fixture.gauntletSeasonId}/rounds/1`, roundPath(1)],
-    [`/seasons/${fixture.gauntletSeasonId}/groups/${fixture.eliminationPodId}`, groupPath(fixture.eliminationPodId)],
-    [`/seasons/${fixture.gauntletSeasonId}/weeks/${fixture.hubWeekId}`, weekPath()],
     // A gauntlet round's `weeks` row has no week page; it is the round page.
-    [`/seasons/${fixture.hubSeasonId}/weeks/${fixture.roundOneWeekId}`, roundPath(1)],
-    [`/seasons/${fixture.gauntletSeasonId}/weeks/${fixture.roundOneWeekId}`, roundPath(1)],
+    [`/seasons/${fixture.seasonId}/weeks/${fixture.roundOneWeekId}`, roundPath(1)],
   ];
   for (const [from, to] of cases) {
     await test.step(`${from} -> ${to}`, async () => {
@@ -183,9 +177,9 @@ test('ids that disagree with where a stage lives redirect to its canonical URL',
 
 test('a missing round, group or week is a 404 page, not the error boundary', async ({ page }) => {
   for (const path of [
-    `/seasons/${fixture.hubSeasonId}/rounds/99`,
-    `/seasons/${fixture.hubSeasonId}/groups/999999999`,
-    `/seasons/${fixture.hubSeasonId}/weeks/999999999`,
+    `/seasons/${fixture.seasonId}/rounds/99`,
+    `/seasons/${fixture.seasonId}/groups/999999999`,
+    `/seasons/${fixture.seasonId}/weeks/999999999`,
   ]) {
     await test.step(path, async () => {
       await page.goto(path);

@@ -4,7 +4,7 @@ import { gunzipMaybe } from '../gzip';
 import { getR2Object } from '../r2';
 import { getAdminClient } from '../supabase-admin';
 import { isPlayedScore } from '../util';
-import type { Faction } from '../types';
+import type { Faction, PhaseName } from '../types';
 import { persistentQuery } from './_persistentCache';
 import { asPage, fetchAllPages } from './_paging';
 
@@ -79,25 +79,25 @@ export function onlyLeagueMatches<Q extends { not(column: string, operator: stri
   return query.not('week_id', 'is', null);
 }
 
-export type WeekLookup = Map<number, { season_id: number; week_number: number }>;
+export type WeekLookup = Map<number, { season_id: number; week_number: number; phase: PhaseName }>;
 
 const getAllWeeks = persistentQuery('getAllWeeks', async (client?: SupabaseClient): Promise<WeekLookup> => {
   const db = client ?? getAdminClient();
-  type WeekRow = { id: number; season_id: number; week_number: number };
+  type WeekRow = { id: number; season_id: number; week_number: number; phase: PhaseName };
   const data = await fetchAllPages<WeekRow>((from, to) =>
-    asPage<WeekRow>(db.from('weeks').select('id, season_id, week_number').order('id').range(from, to)),
+    asPage<WeekRow>(db.from('weeks').select('id, season_id, week_number, phase').order('id').range(from, to)),
   );
 
   const lookup: WeekLookup = new Map();
   for (const w of data)
-    lookup.set(w.id, { season_id: w.season_id, week_number: w.week_number });
+    lookup.set(w.id, { season_id: w.season_id, week_number: w.week_number, phase: w.phase });
   return lookup;
 });
 
 /**
- * Resolves `week_id -> { season_id, week_number }` — the `weeks` -> `seasons` half of the
+ * Resolves `week_id -> { season_id, week_number, phase }` — the `weeks` -> `seasons` half of the
  * `matches` -> `weeks` -> `seasons` join every season-scoped query needs. Pass `seasonIds` to
- * scope to specific seasons (e.g. gauntlet seasons); omit it to resolve every week in the league.
+ * scope to specific seasons (e.g. one season); omit it to resolve every week in the league.
  * Optional `client` per docs/recipes.md's query-helper recipe. Scoped and unscoped callers all read
  * through one `persistentQuery()`-wrapped read of every week (a small table) and filter it in memory, so
  * a render pass issues a single `weeks` query however its client-less callers scope. A call that
@@ -112,7 +112,7 @@ export async function getWeekLookup(seasonIds?: number[], client?: SupabaseClien
 
 /** `getWeekLookup()`'s entries as `{id, season_id, week_number}` rows — for callers that need to
  *  filter/sort/iterate them as a list rather than look up by id. */
-export function weekRowsFromLookup(lookup: WeekLookup): { id: number; season_id: number; week_number: number }[] {
+export function weekRowsFromLookup(lookup: WeekLookup): { id: number; season_id: number; week_number: number; phase: PhaseName }[] {
   return Array.from(lookup, ([id, w]) => ({ id, ...w }));
 }
 
@@ -315,19 +315,26 @@ export const resolveMatchSeasons = cache(async (): Promise<Map<number, number>> 
   return matchSeason;
 });
 
-/** The played match ids of `seasonIds`, from `resolveMatchSeasons()`'s already-cached map — the
- *  shared season-scoping step behind `getSeasonEhogRatings()` (`ehog.ts`),
- *  `hasSeasonSabremetrics()` (`sabremetrics.ts`) and `getSeasonPlayedPlayerIds()` (`seasons.ts`),
- *  which need exactly this list and nothing more. `seasonIds` may be a promise, so a caller still
- *  resolving which seasons it wants reads the match map alongside that lookup. */
-export async function matchIdsForSeasons(seasonIds: number[] | Promise<number[]>): Promise<number[]> {
-  const [ids, matchSeasons] = await Promise.all([seasonIds, resolveMatchSeasons()]);
-  const scope = new Set(ids);
-  const matchIds: number[] = [];
-  for (const [matchId, sid] of matchSeasons) {
-    if (scope.has(sid)) matchIds.push(matchId);
-  }
-  return matchIds;
+/** The played match ids of `seasonIds` — of one `phase` when given, else of both — from
+ *  `resolveAllMatches()`'s already-cached rows: the shared season-scoping step behind
+ *  `getSeasonEhogRatings()` (`ehog.ts`), `hasSeasonSabremetrics()` (`sabremetrics.ts`) and
+ *  `getSeasonPlayedPlayerIds()` (`seasons.ts`), which need exactly this list and nothing more. */
+export async function matchIdsForSeasons(seasonIds: number[], phase?: PhaseName): Promise<number[]> {
+  const scope = new Set(seasonIds);
+  return (await resolveAllMatches())
+    .filter((r) => r.played && scope.has(r.season_id) && (phase === undefined || inPhase(r, phase)))
+    .map((r) => r.id);
+}
+
+/** The played match ids a `(seasonId, phase)`-scoped read keeps, or `null` when it isn't narrowed to
+ *  one phase (both of a season's phases, or every season). */
+export async function phaseMatchIds(seasonId: number | undefined, phase: PhaseName | undefined): Promise<Set<number> | null> {
+  return seasonId == null || phase === undefined ? null : new Set(await matchIdsForSeasons([seasonId], phase));
+}
+
+/** Whether a match belongs to `phase`: playoffs matches are the ones flagged `is_playoff_game`. */
+export function inPhase(match: { is_playoff_game: boolean }, phase: PhaseName): boolean {
+  return match.is_playoff_game === (phase === 'playoffs');
 }
 
 /**

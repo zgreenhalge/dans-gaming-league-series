@@ -144,13 +144,12 @@ async function main() {
     assert.match((result as { error: string }).error, /not configured/);
   });
 
-  await test('syncSeasonScheduledEvents: a gauntlet season with no pod needing a time syncs nothing', async () => {
-    // Season 2 (fixtures.ts) is ARCHIVED with one played match (200) whose pod (1000) never got a
-    // Game 2 materialized — nothing here is an unplayed, fully-materialized pod to sync against.
+  await test('syncSeasonScheduledEvents: a season with no match or pod needing a time syncs nothing', async () => {
+    // Season 4 (fixtures.ts) has no unplayed match and no pod to sync against.
     process.env.DISCORD_BOT_TOKEN = 'bot-token';
     process.env.DISCORD_GUILD_ID = GUILD_ID;
-    const result = await syncSeasonScheduledEvents(adminClient, 2);
-    assert.deepEqual(result, { seasonName: 'Season 5 Gauntlet', matches: [] });
+    const result = await syncSeasonScheduledEvents(adminClient, 4);
+    assert.deepEqual(result, { seasonName: 'Season 4', matches: [] });
   });
 
   await test('syncSeasonScheduledEvents: errors for a nonexistent season', async () => {
@@ -529,7 +528,7 @@ async function main() {
   await test('syncSeasonScheduledEvents (gauntlet): syncs a pod\'s Game 1 from its shared thread, derives Game 2 30 minutes later, and reminds only Game 1', async () => {
     process.env.DISCORD_BOT_TOKEN = 'bot-token';
     process.env.DISCORD_GUILD_ID = GUILD_ID;
-    // Complete pod 1000 (season 2, "Season 5 Gauntlet") with a real Game 2 — the shared fixture only
+    // Complete pod 1000 (season 1's gauntlet) with a real Game 2 — the shared fixture only
     // carries match1_id (200) on its own. Restored in `finally` since these are the shared fakeDb's
     // own row objects, same convention the schedule_match_reminder tests above use.
     const pod1000 = fakeDb.gauntlet_pods.find((p) => p.match1_id === 200)!;
@@ -553,12 +552,11 @@ async function main() {
     });
 
     try {
-      const result = await syncSeasonScheduledEvents(clientWithRpc, 2);
+      const result = await syncSeasonScheduledEvents(clientWithRpc, 1);
       assert.ok(!('error' in result));
       const ok = result as Exclude<typeof result, { error: string }>;
-      assert.equal(ok.matches.length, 1, 'Game 2 is never tracked independently — only the pod\'s Game 1');
-      assert.equal(ok.matches[0].matchId, 200);
-      assert.equal(ok.matches[0].status, 'synced');
+      assert.ok(ok.matches.every((m) => m.matchId !== 9201), 'Game 2 is never tracked independently — only the pod\'s Game 1');
+      assert.equal(ok.matches.find((m) => m.matchId === 200)?.status, 'synced');
 
       const game1 = fakeDb.matches.find((m) => m.id === 200)!;
       const game2 = fakeDb.matches.find((m) => m.id === 9201)!;
@@ -600,11 +598,10 @@ async function main() {
     });
 
     try {
-      const result = await syncSeasonScheduledEvents(createFakeSupabaseClient(fakeDb), 2);
+      const result = await syncSeasonScheduledEvents(createFakeSupabaseClient(fakeDb), 1);
       assert.ok(!('error' in result));
       const ok = result as Exclude<typeof result, { error: string }>;
-      assert.equal(ok.matches[0].matchId, 200);
-      assert.equal(ok.matches[0].status, 'synced');
+      assert.equal(ok.matches.find((m) => m.matchId === 200)?.status, 'synced');
 
       const game1 = fakeDb.matches.find((m) => m.id === 200)!;
       const game2 = fakeDb.matches.find((m) => m.id === 9202)!;

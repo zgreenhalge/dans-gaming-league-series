@@ -9,9 +9,9 @@ select plan(24);
 -- Fixtures: players 1-7 come from supabase/seed.sql.
 --   9201 UPCOMING season the functions run against
 --   9202 UPCOMING season with a real week (refused: already-materialized)
-insert into seasons (id, name, status, is_gauntlet) values
-  (9201, 'pgtap byes', 'UPCOMING', false),
-  (9202, 'pgtap byes materialized', 'UPCOMING', false);
+insert into seasons (id, name) values
+  (9201, 'pgtap byes'),
+  (9202, 'pgtap byes materialized');
 insert into weeks (id, season_id, week_number) values (92002, 9202, 1);
 
 select ok((select relrowsecurity from pg_class where oid = 'public.week_byes'::regclass), 'week_byes has row level security');

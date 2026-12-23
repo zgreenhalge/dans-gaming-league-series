@@ -279,7 +279,7 @@
     "player_id": 1,
     "player_name": "Alice",
     "match_id": 200,
-    "season_id": 2,
+    "season_id": 1,
     "is_gauntlet": true,
     "rounds_played": 24,
     "sab": {
@@ -348,7 +348,7 @@
     "player_id": 2,
     "player_name": "Bob",
     "match_id": 200,
-    "season_id": 2,
+    "season_id": 1,
     "is_gauntlet": true,
     "rounds_played": 24,
     "sab": {
@@ -417,7 +417,7 @@
     "player_id": 5,
     "player_name": "Erin",
     "match_id": 200,
-    "season_id": 2,
+    "season_id": 1,
     "is_gauntlet": true,
     "rounds_played": 24,
     "sab": {
@@ -486,7 +486,7 @@
     "player_id": 6,
     "player_name": "Frank",
     "match_id": 200,
-    "season_id": 2,
+    "season_id": 1,
     "is_gauntlet": true,
     "rounds_played": 24,
     "sab": {

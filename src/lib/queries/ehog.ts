@@ -1,3 +1,4 @@
+import type { PhaseName } from '../types';
 import { getAdminClient } from '../supabase-admin';
 import { extractSeasonNumber } from '../util';
 import { MU_DEFAULT, SIGMA_DEFAULT, DEFAULT_EHOG, fromEhog } from '../ehog';
@@ -10,14 +11,14 @@ import { persistentQuery } from './_persistentCache';
 // ---------------------------------------------------------------------------
 
 interface MatchContext {
-  matchById: Map<number, { match_number: number; week_id: number }>;
+  matchById: Map<number, { match_number: number; week_id: number; is_playoff_game: boolean }>;
   weekById: Map<number, { season_id: number; week_number: number }>;
-  seasonById: Map<number, { name: string; is_gauntlet: boolean }>;
+  seasonById: Map<number, { name: string }>;
 }
 
 async function resolveMatchContext(matchIds: number[]): Promise<MatchContext> {
-  const matches = await batchedIn<{ id: number; match_number: number; week_id: number }>(
-    'matches', 'id', matchIds, 'id, match_number, week_id',
+  const matches = await batchedIn<{ id: number; match_number: number; week_id: number; is_playoff_game: boolean }>(
+    'matches', 'id', matchIds, 'id, match_number, week_id, is_playoff_game',
   );
   const matchById = new Map(matches.map((m) => [m.id, m]));
 
@@ -28,8 +29,8 @@ async function resolveMatchContext(matchIds: number[]): Promise<MatchContext> {
   const weekById = new Map(weeks.map((w) => [w.id, w]));
 
   const seasonIds = Array.from(new Set(weeks.map((w) => w.season_id)));
-  const seasons = await batchedIn<{ id: number; name: string; is_gauntlet: boolean }>(
-    'seasons', 'id', seasonIds, 'id, name, is_gauntlet',
+  const seasons = await batchedIn<{ id: number; name: string }>(
+    'seasons', 'id', seasonIds, 'id, name',
   );
   const seasonById = new Map(seasons.map((s) => [s.id, s]));
 
@@ -46,7 +47,7 @@ function matchSeasonInfo(
   return {
     seasonName: s?.name ?? '',
     seasonNumber: s ? extractSeasonNumber(s.name) : null,
-    isGauntlet: s?.is_gauntlet ?? false,
+    isGauntlet: m?.is_playoff_game ?? false,
     weekNumber: w?.week_number ?? 0,
     matchNumber: m?.match_number ?? 0,
   };
@@ -154,13 +155,12 @@ export const getAllEhogSnapshots = persistentQuery('getAllEhogSnapshots', async 
   return Array.from(latest.values());
 });
 
-export const getSeasonEhogRatings = persistentQuery('getSeasonEhogRatings', async (seasonId: number): Promise<Record<number, number>> => {
-  // matchIdsForSeasons() reuses resolveMatchSeasons()'s already-cached map (`_shared.ts`) — every
+export const getSeasonEhogRatings = persistentQuery('getSeasonEhogRatings', async (seasonId: number, phase?: PhaseName): Promise<Record<number, number>> => {
+  // matchIdsForSeasons() reuses resolveAllMatches()'s already-cached rows (`_shared.ts`) — every
   // caller of this function also calls getAllSabremetrics()/getAllMatchRounds()/etc. in the same
   // render pass, which already fetch it, so this reuses that read instead of its own `weeks`/
-  // `matches` round trip. An unplayed match id here would be harmless anyway (it never has
-  // `player_rating_history` rows), but resolveMatchSeasons() already excludes those.
-  const matchIds = await matchIdsForSeasons([seasonId]);
+  // `matches` round trip.
+  const matchIds = await matchIdsForSeasons([seasonId], phase);
   if (matchIds.length === 0) return {};
 
   // Chunks are independent requests — run them together rather than waiting on one before the next.

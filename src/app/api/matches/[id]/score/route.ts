@@ -15,6 +15,7 @@ import { after, afterBestEffort } from '@/lib/after';
 
 type MatchRow = {
   id: number;
+  is_playoff_game: boolean;
   final_score: string | null;
   shirts_ban: string | null;
   shirts_ban2: string | null;
@@ -26,8 +27,7 @@ type MatchRow = {
   /** `null` for a scrim match. */
   weeks: {
     season_id: number;
-    seasons: {
-      is_gauntlet: boolean;
+    season_phases: {
       veto_format: string;
     };
   } | null;
@@ -52,7 +52,7 @@ export async function PATCH(
     supabaseAdmin
       .from('matches')
       .select(
-        'id, final_score, shirts_ban, shirts_ban2, skins_ban1, skins_ban2, shirts_pick, skins_starting_side, scrim_night_id, weeks(season_id, seasons(is_gauntlet, veto_format))',
+        'id, final_score, is_playoff_game, shirts_ban, shirts_ban2, skins_ban1, skins_ban2, shirts_pick, skins_starting_side, scrim_night_id, weeks(season_id, season_phases(veto_format))',
       )
       .eq('id', matchId)
       .maybeSingle(),
@@ -77,8 +77,8 @@ export async function PATCH(
     return NextResponse.json({ error: 'Only admins can edit a submitted result' }, { status: 403 });
   }
 
-  const isGauntlet = m.weeks?.seasons?.is_gauntlet ?? false;
-  if (!isReadyToPlay(m, m.weeks?.seasons?.veto_format ?? null)) {
+  const isGauntlet = m.is_playoff_game ?? false;
+  if (!isReadyToPlay(m, m.weeks?.season_phases?.veto_format ?? null)) {
     return NextResponse.json({ error: 'Pick/ban phase not complete' }, { status: 403 });
   }
 

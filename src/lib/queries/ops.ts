@@ -10,7 +10,7 @@ import {
 } from '../jobs';
 import type { OpsErrorEntityType } from '../ops-errors';
 import type { Match, Season } from '../types';
-import { matchLabel, extractSeasonNumber } from '../util';
+import { matchLabel, extractSeasonNumber, seasonPhaseName } from '../util';
 import { asPage, batchedIn, fetchAllPages, getWeekLookup } from './_shared';
 
 
@@ -55,18 +55,19 @@ async function loadMatchJobContext(matchIds: number[]): Promise<Map<number, Matc
     ),
   );
   const { data: seasonRows } = seasonIds.length
-    ? await getAdminClient().from('seasons').select('id, name, is_gauntlet').in('id', seasonIds).throwOnError()
-    : { data: [] as Pick<Season, 'id' | 'name' | 'is_gauntlet'>[] };
-  const seasons = (seasonRows ?? []) as Pick<Season, 'id' | 'name' | 'is_gauntlet'>[];
+    ? await getAdminClient().from('seasons').select('id, name').in('id', seasonIds).throwOnError()
+    : { data: [] as Pick<Season, 'id' | 'name'>[] };
+  const seasons = (seasonRows ?? []) as Pick<Season, 'id' | 'name'>[];
   const seasonById = new Map(seasons.map((s) => [s.id, s]));
 
   for (const m of matches) {
     const w = weekLookup.get(m.week_id) ?? null;
     const s = w ? seasonById.get(w.season_id) ?? null : null;
+    const isGauntlet = w?.phase === 'playoffs';
     out.set(m.id, {
       label: matchLabel({
         matchId: m.id,
-        seasonName: s?.name ?? null,
+        seasonName: s ? seasonPhaseName(s.name, isGauntlet) : null,
         weekNumber: w?.week_number ?? null,
         matchNumber: m.match_number ?? null,
       }),
@@ -75,7 +76,7 @@ async function loadMatchJobContext(matchIds: number[]): Promise<Map<number, Matc
       matchNumber: m.match_number ?? null,
       pickedMap: m.skins_pick ?? null,
       finalScore: m.final_score ?? null,
-      isGauntlet: s?.is_gauntlet ?? false,
+      isGauntlet,
     });
   }
   return out;
@@ -260,11 +261,12 @@ export async function getOpsErrors(): Promise<OpsErrorRow[]> {
   type MatchJoinRow = {
     id: number;
     match_number: number | null;
+    is_playoff_game: boolean;
     weeks: { week_number: number | null; seasons: { name: string | null } | null } | null;
   };
   const [seasonRows, matchRows, playerRows, nightRows] = await Promise.all([
     batchedIn<{ id: number; name: string }>('seasons', 'id', idsOf('season'), 'id, name'),
-    batchedIn<MatchJoinRow>('matches', 'id', idsOf('match'), 'id, match_number, weeks(week_number, seasons(name))'),
+    batchedIn<MatchJoinRow>('matches', 'id', idsOf('match'), 'id, match_number, is_playoff_game, weeks(week_number, seasons(name))'),
     batchedIn<{ id: number; name: string }>('players', 'id', idsOf('player'), 'id, name'),
     batchedIn<{ id: number; starts_at: string }>('scrim_nights', 'id', idsOf('scrim_night'), 'id, starts_at'),
   ]);
@@ -277,7 +279,7 @@ export async function getOpsErrors(): Promise<OpsErrorRow[]> {
       m.id,
       matchLabel({
         matchId: m.id,
-        seasonName: m.weeks?.seasons?.name,
+        seasonName: m.weeks?.seasons?.name && seasonPhaseName(m.weeks.seasons.name, m.is_playoff_game),
         weekNumber: m.weeks?.week_number,
         matchNumber: m.match_number,
       }),

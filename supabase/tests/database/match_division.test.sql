@@ -6,7 +6,8 @@ begin;
 select plan(8);
 
 -- Fixtures: players 1-7 come from supabase/seed.sql; 9301 is an UPCOMING season.
-insert into seasons (id, name, status, is_gauntlet) values (9301, 'pgtap divisions', 'UPCOMING', false);
+insert into seasons (id, name) values
+  (9301, 'pgtap divisions');
 
 select has_column('matches', 'division', 'matches has a division column');
 select has_column('season_schedule_draft_matches', 'division', 'draft matches have a division column');

@@ -12,12 +12,17 @@ select plan(7);
 --   9433 weeks 1, 2 and 4 played, 3 not     → stage 2 has a gap, so it goes
 --   9434 every week played                  → nothing changes
 --   9435 weeks 1-2 played, 3-4 not, no stored format → stays without one
-insert into seasons (id, name, status, is_gauntlet, format_stage_weeks) values
-  (9431, 'pgtap rollback stage 2', 'ACTIVE', false, array[2, 2]),
-  (9432, 'pgtap rollback all', 'ACTIVE', false, array[2, 2]),
-  (9433, 'pgtap rollback gap', 'ACTIVE', false, array[2, 2]),
-  (9434, 'pgtap rollback none', 'ACTIVE', false, array[2, 2]),
-  (9435, 'pgtap rollback unstaged', 'ACTIVE', false, null);
+insert into seasons (id, name) values
+  (9431, 'pgtap rollback stage 2'),
+  (9432, 'pgtap rollback all'),
+  (9433, 'pgtap rollback gap'),
+  (9434, 'pgtap rollback none'),
+  (9435, 'pgtap rollback unstaged');
+update season_phases set status = 'ACTIVE', format_stage_weeks = array[2, 2] where season_id = 9431 and phase = 'regular';
+update season_phases set status = 'ACTIVE', format_stage_weeks = array[2, 2] where season_id = 9432 and phase = 'regular';
+update season_phases set status = 'ACTIVE', format_stage_weeks = array[2, 2] where season_id = 9433 and phase = 'regular';
+update season_phases set status = 'ACTIVE', format_stage_weeks = array[2, 2] where season_id = 9434 and phase = 'regular';
+update season_phases set status = 'ACTIVE' where season_id = 9435 and phase = 'regular';
 insert into weeks (id, season_id, week_number)
 select s * 10 + w, s, w from generate_series(9431, 9435) as s, generate_series(1, 4) as w;
 insert into matches (id, week_id, match_number, final_score)
@@ -31,19 +36,19 @@ from (values
 ) as m(week_id, played);
 
 select is((select rollback_season_schedule_draft(9431) ->> 'weeks_deleted'), '2', 'the unplayed stage''s weeks are deleted');
-select is((select format_stage_weeks from seasons where id = 9431), array[2], 'a stage whose weeks are gone is no longer planned');
+select is((select format_stage_weeks from season_phases where phase = 'regular' and season_id = 9431), array[2], 'a stage whose weeks are gone is no longer planned');
 
 select rollback_season_schedule_draft(9432);
-select is((select format_stage_weeks from seasons where id = 9432), array[2], 'with no stage left whole, the first stage stays planned');
+select is((select format_stage_weeks from season_phases where phase = 'regular' and season_id = 9432), array[2], 'with no stage left whole, the first stage stays planned');
 
 select rollback_season_schedule_draft(9433);
-select is((select format_stage_weeks from seasons where id = 9433), array[2], 'a stage with a gap is no longer planned');
+select is((select format_stage_weeks from season_phases where phase = 'regular' and season_id = 9433), array[2], 'a stage with a gap is no longer planned');
 
 select rollback_season_schedule_draft(9434);
-select is((select format_stage_weeks from seasons where id = 9434), array[2, 2], 'a rollback that deletes nothing keeps every stage');
+select is((select format_stage_weeks from season_phases where phase = 'regular' and season_id = 9434), array[2, 2], 'a rollback that deletes nothing keeps every stage');
 
 select rollback_season_schedule_draft(9435);
-select is((select format_stage_weeks from seasons where id = 9435), null, 'a season without a stored format stays without one');
+select is((select format_stage_weeks from season_phases where phase = 'regular' and season_id = 9435), null, 'a season without a stored format stays without one');
 
 select ok(
   not has_function_privilege('anon', 'public.rollback_season_schedule_draft(integer)', 'execute'),

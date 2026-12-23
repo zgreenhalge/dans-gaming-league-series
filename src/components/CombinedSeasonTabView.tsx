@@ -31,8 +31,7 @@ export default function CombinedSeasonTabView({
   gauntletStarted,
   currentPlayerId,
   isAdmin,
-  regularSeasonId,
-  gauntletSeasonId,
+  seasonId,
   seasonNumber,
   initialView,
   initialLightData,
@@ -42,7 +41,7 @@ export default function CombinedSeasonTabView({
   leaderboard: LeaderboardRowWithId[];
   seasonStartDate: string | null;
   seasonStatus: string;
-  /** The regular season's and the gauntlet's pick/ban formats (`seasons.veto_format`). */
+  /** The regular season's and the gauntlet's pick/ban formats (`season_phases.veto_format`). */
   vetoFormat: string;
   gauntletVetoFormat: string;
   /** The regular season's map pool — feeds the Bans/No-picks columns in the Maps & Sides tab. */
@@ -54,10 +53,7 @@ export default function CombinedSeasonTabView({
   gauntletStarted: boolean;
   currentPlayerId: number | null;
   isAdmin: boolean;
-  /** The paired regular season's own id — the manual bracket editor is always keyed by it, never by
-   *  the gauntlet's own id (`/admin/seasons/gauntlet/manual/[id]`). */
-  regularSeasonId: number;
-  gauntletSeasonId: number;
+  seasonId: number;
   seasonNumber: number | null;
   /** Which tab the server eagerly fetched light data for — the other tab's light data is fetched
    *  client-side, once, the first time it's actually opened. */
@@ -101,7 +97,6 @@ export default function CombinedSeasonTabView({
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setLoadingKind(dataTab);
     setLoadError(null);
-    const seasonId = dataTab === 'regular' ? regularSeasonId : gauntletSeasonId;
     fetch(`/api/seasons/${seasonId}/view?kind=${dataTab}&seasonNumber=${seasonNumber ?? ''}`)
       .then((res) => {
         if (!res.ok) throw new Error('Failed to load');
@@ -126,7 +121,7 @@ export default function CombinedSeasonTabView({
       setLoadingKind((k) => (k === dataTab ? null : k));
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [dataTab, retryNonce, regularSeasonId, gauntletSeasonId, seasonNumber, statsVersion]);
+  }, [dataTab, retryNonce, seasonId, seasonNumber, statsVersion]);
 
   const [statsLoadingKind, setStatsLoadingKind] = useState<DataTab | null>(null);
   const [statsLoadError, setStatsLoadError] = useState<DataTab | null>(null);
@@ -169,7 +164,6 @@ export default function CombinedSeasonTabView({
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setStatsLoadingKind(dataTab);
     setStatsLoadError(null);
-    const seasonId = dataTab === 'regular' ? regularSeasonId : gauntletSeasonId;
     fetch(`/api/seasons/${seasonId}/stats?kind=${dataTab}`)
       .then((res) => {
         if (!res.ok) throw new Error('Failed to load');
@@ -192,7 +186,7 @@ export default function CombinedSeasonTabView({
       setStatsLoadingKind((k) => (k === dataTab ? null : k));
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [subTab, dataTab, statsRetryNonce, regularSeasonId, gauntletSeasonId, activeHasAdvancedStats, statsVersion]);
+  }, [subTab, dataTab, statsRetryNonce, seasonId, activeHasAdvancedStats, statsVersion]);
 
   // Seed number → player name from the regular season's own standings (already canonical-sorted,
   // i.e. seed order) — lets the gauntlet bracket diagram name an unseeded seed slot before the
@@ -213,7 +207,7 @@ export default function CombinedSeasonTabView({
         (regularData ? (
           <SeasonTabView
             kind="regular"
-            hubSeasonId={regularSeasonId}
+            seasonId={seasonId}
             leaderboard={leaderboard}
             schedule={regularData.schedule}
             seasonStartDate={seasonStartDate}
@@ -241,7 +235,7 @@ export default function CombinedSeasonTabView({
       {topTab === 'gauntlet' && isAdmin && !gauntletStarted && (
         <div className="mb-4">
           <Link
-            href={`/admin/seasons/gauntlet/manual/${regularSeasonId}`}
+            href={`/admin/seasons/gauntlet/manual/${seasonId}`}
             className="font-mono text-[11px] text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] underline decoration-dotted"
           >
             Manage Bracket →
@@ -253,7 +247,7 @@ export default function CombinedSeasonTabView({
         (gauntletData ? (
           <SeasonTabView
             kind="gauntlet"
-            hubSeasonId={regularSeasonId}
+            seasonId={seasonId}
             leaderboard={gauntletData.leaderboard}
             rounds={gauntletData.rounds}
             bracketShape={gauntletBracketShape}

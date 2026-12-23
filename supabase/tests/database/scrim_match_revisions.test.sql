@@ -18,7 +18,8 @@ select plan(29);
 --   9009 a league match (week_id, no scrim night)
 delete from scrim_nights;
 insert into scrim_nights (id, starts_at) values (9001, now());
-insert into seasons (id, name, status, is_gauntlet) values (9001, 'pgtap scrim revisions', 'UPCOMING', false);
+insert into seasons (id, name) values
+  (9001, 'pgtap scrim revisions');
 insert into weeks (id, season_id, week_number) values (9001, 9001, 1);
 insert into matches (id, match_number, scrim_night_id, week_id, scrim_side_choice, scrim_revision, final_score) values
   (9001, 1, 9001, null, 'random', 0, null),

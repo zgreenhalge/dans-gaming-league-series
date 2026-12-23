@@ -2,11 +2,11 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { getAdminClient } from '../supabase-admin';
 import { heatmapKey, mapHeatmapKey } from '../r2';
 import { HEATMAP_SCHEMA_VERSION, MAP_HEATMAP_ROLLUP_VERSION, type HeatmapArtifact, type HeatmapKind } from '../replay/heatmap';
-import { isPlayedScore, parseScore, extractSeasonNumber, canonicalSort, compareMatchRefDesc, deriveRates } from '../util';
+import { isPlayedScore, parseScore, extractSeasonNumber, canonicalSort, compareMatchRefDesc, deriveRates, seasonPhase, seasonPhaseName, phaseOf, seasonPhaseKey } from '../util';
 import { classifyMatchVeto, noPickPool } from '../mapSideStats';
 import { mapSlug } from '../maps';
 import { workshopIdFromUrl } from '../workshop';
-import type { MapIndexEntry, LeaderboardRowWithId, Faction, PlayerMatchStat } from '../types';
+import type { MapIndexEntry, LeaderboardRowWithId, Faction, PlayerMatchStat, Season } from '../types';
 import { getPlayersById } from './player';
 import { getSeasons } from './seasons';
 import { fetchAllPages, asPage, batchedIn, missingIds, getVersionedR2Json, getWeekLookup, weekRowsFromLookup, onlyLeagueMatches } from './_shared';
@@ -36,7 +36,7 @@ export interface MapMatchRow {
   season_number: number | null;
   season_name: string;
   is_gauntlet: boolean;
-  /** The season's pick/ban format (`seasons.veto_format`). */
+  /** The season's pick/ban format (`season_phases.veto_format`). */
   veto_format: string;
   final_score: string | null;
   pre_match_win_prob: number | null;
@@ -49,7 +49,7 @@ export interface MapMatchRow {
   shirts_ban2: string | null;
   skins_ban1: string | null;
   skins_ban2: string | null;
-  /** This match's season's regular-season map pool. `null` for gauntlet seasons (no no-pick concept there). */
+  /** This match's season's regular-season map pool. `null` for playoffs matches (no no-pick concept there). */
   map_pool: string[] | null;
 }
 
@@ -122,9 +122,9 @@ export const getAllMatchesWithPickBan = persistentQuery('getAllMatchesWithPickBa
         week_number: week.week_number,
         season_id: season.id,
         season_number: extractSeasonNumber(season.name),
-        season_name: season.name,
-        is_gauntlet: season.is_gauntlet,
-        veto_format: season.veto_format,
+        season_name: seasonPhaseName(season.name, m.is_playoff_game),
+        is_gauntlet: m.is_playoff_game,
+        veto_format: seasonPhase(season, phaseOf(m.is_playoff_game)).veto_format,
         final_score: m.final_score,
         pre_match_win_prob: m.pre_match_win_prob,
         shirts_stats: roster.shirts,
@@ -136,7 +136,7 @@ export const getAllMatchesWithPickBan = persistentQuery('getAllMatchesWithPickBa
         shirts_ban2: m.shirts_ban2,
         skins_ban1: m.skins_ban1,
         skins_ban2: m.skins_ban2,
-        map_pool: noPickPool(season),
+        map_pool: noPickPool(season.map_pool, m.is_playoff_game),
       };
     })
     .filter((r): r is MapMatchRow => r !== null);
@@ -146,6 +146,7 @@ type RawMatch = {
   id: number;
   week_id: number;
   match_number: number;
+  is_playoff_game: boolean;
   final_score: string | null;
   pre_match_win_prob: number | null;
   shirts_pick: string | null;
@@ -158,7 +159,7 @@ type RawMatch = {
 };
 
 type RawWeek = { id: number; season_id: number; week_number: number };
-type RawSeason = { id: number; name: string; is_gauntlet: boolean; veto_format: string; map_pool: string[] | null };
+type RawSeason = Pick<Season, 'id' | 'name' | 'map_pool' | 'regular' | 'playoffs'>;
 
 /** `persistentQuery()`-wrapped so `getAllMatchesWithPickBan()`, `getMapIndex()`, and `getMapDetail()` share
  *  a single paginated read of `matches`/`seasons`, same reasoning as `getMapDetail`
@@ -171,7 +172,7 @@ const fetchMapRawData = persistentQuery('fetchMapRawData', async (): Promise<{
   const [matches, weekLookup, seasons] =
     await Promise.all([
       fetchAllPages<RawMatch>((from, to) =>
-        asPage(onlyLeagueMatches(getAdminClient().from('matches').select('id, week_id, match_number, final_score, pre_match_win_prob, shirts_pick, skins_pick, shirts_ban, shirts_ban2, skins_ban1, skins_ban2, skins_starting_side')).order('id').range(from, to)),
+        asPage(onlyLeagueMatches(getAdminClient().from('matches').select('id, week_id, match_number, is_playoff_game, final_score, pre_match_win_prob, shirts_pick, skins_pick, shirts_ban, shirts_ban2, skins_ban1, skins_ban2, skins_starting_side')).order('id').range(from, to)),
       ),
       getWeekLookup(),
       getSeasons(),
@@ -179,7 +180,7 @@ const fetchMapRawData = persistentQuery('fetchMapRawData', async (): Promise<{
   return {
     matches,
     weeks: weekRowsFromLookup(weekLookup),
-    seasons: seasons.map(({ id, name, is_gauntlet, veto_format, map_pool }): RawSeason => ({ id, name, is_gauntlet, veto_format, map_pool })),
+    seasons: seasons.map(({ id, name, map_pool, regular, playoffs }): RawSeason => ({ id, name, map_pool, regular, playoffs })),
   };
 });
 
@@ -201,6 +202,12 @@ function buildCanonicalNames(matches: RawMatch[], seasons: RawSeason[]): Map<str
   return canonical;
 }
 
+/** A season's entry for each phase it has, under the name that phase's matches are filed under. */
+function phaseEntries(season: Pick<Season, 'id' | 'name' | 'playoffs'>): { id: number; name: string; is_gauntlet: boolean }[] {
+  const flags = season.playoffs ? [false, true] : [false];
+  return flags.map((is_gauntlet) => ({ id: season.id, name: seasonPhaseName(season.name, is_gauntlet), is_gauntlet }));
+}
+
 export const getMapIndex = persistentQuery('getMapIndex', async (): Promise<MapIndexEntry[]> => {
   const { matches, weeks, seasons } = await fetchMapRawData();
   const canonicalName = buildCanonicalNames(matches, seasons);
@@ -211,23 +218,20 @@ export const getMapIndex = persistentQuery('getMapIndex', async (): Promise<MapI
     if (s) weekToSeason.set(w.id, s);
   }
 
-  const seasonById = new Map<number, RawSeason>();
-  for (const s of seasons) seasonById.set(s.id, s);
-
-  // per-map, per-season counts
-  const picksBySeason = new Map<string, Map<number, number>>();
-  const bansBySeason = new Map<string, Map<number, number>>();
-  const noPicksBySeason = new Map<string, Map<number, number>>();
+  // per-map counts, each keyed by a season's phase (`seasonPhaseKey()`)
+  const picksBySeason = new Map<string, Map<string, number>>();
+  const bansBySeason = new Map<string, Map<string, number>>();
+  const noPicksBySeason = new Map<string, Map<string, number>>();
   const pickCount = new Map<string, number>();
   const banCount = new Map<string, number>();
   const noPickCount = new Map<string, number>();
   const matchMapKey = new Map<number, string>();
 
-  function bump(bySeasonMap: Map<string, Map<number, number>>, totalMap: Map<string, number>, key: string, seasonId: number | undefined) {
+  function bump(bySeasonMap: Map<string, Map<string, number>>, totalMap: Map<string, number>, key: string, scope: string | undefined) {
     totalMap.set(key, (totalMap.get(key) ?? 0) + 1);
-    if (seasonId == null) return;
-    const bySid = bySeasonMap.get(key) ?? new Map<number, number>();
-    bySid.set(seasonId, (bySid.get(seasonId) ?? 0) + 1);
+    if (scope == null) return;
+    const bySid = bySeasonMap.get(key) ?? new Map<string, number>();
+    bySid.set(scope, (bySid.get(scope) ?? 0) + 1);
     bySeasonMap.set(key, bySid);
   }
 
@@ -241,32 +245,33 @@ export const getMapIndex = persistentQuery('getMapIndex', async (): Promise<MapI
       shirts_ban2: m.shirts_ban2,
       skins_ban1: m.skins_ban1,
       skins_ban2: m.skins_ban2,
-      map_pool: noPickPool(season),
+      map_pool: noPickPool(season?.map_pool, m.is_playoff_game),
     });
+    const scope = season && seasonPhaseKey(season.id, m.is_playoff_game);
 
     for (const name of picked) {
       const key = name.toLowerCase();
       matchMapKey.set(m.id, key);
-      bump(picksBySeason, pickCount, key, season?.id);
+      bump(picksBySeason, pickCount, key, scope);
     }
-    for (const name of banned) bump(bansBySeason, banCount, name.toLowerCase(), season?.id);
-    for (const name of noPicked) bump(noPicksBySeason, noPickCount, name.toLowerCase(), season?.id);
+    for (const name of banned) bump(bansBySeason, banCount, name.toLowerCase(), scope);
+    for (const name of noPicked) bump(noPicksBySeason, noPickCount, name.toLowerCase(), scope);
   }
 
   // totalKills and pickAndWon: fetch player_match_stats for played matches
   const playedMatchIds = Array.from(matchMapKey.keys());
-  // match_id → season_id (for played matches)
-  const matchSeasonId = new Map<number, number>();
+  // match_id → its season and phase (for played matches)
+  const matchSeasonId = new Map<number, string>();
   for (const m of matches) {
     if (!matchMapKey.has(m.id)) continue;
     const season = weekToSeason.get(m.week_id);
-    if (season) matchSeasonId.set(m.id, season.id);
+    if (season) matchSeasonId.set(m.id, seasonPhaseKey(season.id, m.is_playoff_game));
   }
 
-  const totalKillsBySeason = new Map<string, Map<number, number>>();
-  const totalAssistsBySeason = new Map<string, Map<number, number>>();
-  const totalRoundsBySeason = new Map<string, Map<number, number>>();
-  const pickAndWonBySeason = new Map<string, Map<number, number>>();
+  const totalKillsBySeason = new Map<string, Map<string, number>>();
+  const totalAssistsBySeason = new Map<string, Map<string, number>>();
+  const totalRoundsBySeason = new Map<string, Map<string, number>>();
+  const pickAndWonBySeason = new Map<string, Map<string, number>>();
 
   const matchRounds = new Map<number, number>();
   for (const m of matches) {
@@ -301,19 +306,19 @@ export const getMapIndex = persistentQuery('getMapIndex', async (): Promise<MapI
       const sid = matchSeasonId.get(matchId);
       if (sid == null) continue;
       const kills = matchKills.get(matchId) ?? 0;
-      const kBySid = totalKillsBySeason.get(mapKey) ?? new Map<number, number>();
+      const kBySid = totalKillsBySeason.get(mapKey) ?? new Map<string, number>();
       kBySid.set(sid, (kBySid.get(sid) ?? 0) + kills);
       totalKillsBySeason.set(mapKey, kBySid);
       const assists = matchAssists.get(matchId) ?? 0;
-      const aBySid = totalAssistsBySeason.get(mapKey) ?? new Map<number, number>();
+      const aBySid = totalAssistsBySeason.get(mapKey) ?? new Map<string, number>();
       aBySid.set(sid, (aBySid.get(sid) ?? 0) + assists);
       totalAssistsBySeason.set(mapKey, aBySid);
       const rounds = matchRounds.get(matchId) ?? 0;
-      const rBySid = totalRoundsBySeason.get(mapKey) ?? new Map<number, number>();
+      const rBySid = totalRoundsBySeason.get(mapKey) ?? new Map<string, number>();
       rBySid.set(sid, (rBySid.get(sid) ?? 0) + rounds);
       totalRoundsBySeason.set(mapKey, rBySid);
       if (shirtsWon.get(matchId)) {
-        const wBySid = pickAndWonBySeason.get(mapKey) ?? new Map<number, number>();
+        const wBySid = pickAndWonBySeason.get(mapKey) ?? new Map<string, number>();
         wBySid.set(sid, (wBySid.get(sid) ?? 0) + 1);
         pickAndWonBySeason.set(mapKey, wBySid);
       }
@@ -324,16 +329,14 @@ export const getMapIndex = persistentQuery('getMapIndex', async (): Promise<MapI
   for (const s of seasons) {
     for (const m of s.map_pool ?? []) {
       const key = m.trim().toLowerCase();
-      const slist = mapSeasons.get(key) ?? [];
-      slist.push({ id: s.id, name: s.name, is_gauntlet: s.is_gauntlet });
-      mapSeasons.set(key, slist);
+      mapSeasons.set(key, [...(mapSeasons.get(key) ?? []), ...phaseEntries(s)]);
     }
   }
 
   return Array.from(canonicalName.keys()).map((key) => {
     const name = canonicalName.get(key)!;
 
-    const allSids = new Set<number>([
+    const allScopes = new Set<string>([
       ...Array.from(picksBySeason.get(key)?.keys() ?? []),
       ...Array.from(bansBySeason.get(key)?.keys() ?? []),
       ...Array.from(noPicksBySeason.get(key)?.keys() ?? []),
@@ -341,17 +344,17 @@ export const getMapIndex = persistentQuery('getMapIndex', async (): Promise<MapI
       ...Array.from(totalAssistsBySeason.get(key)?.keys() ?? []),
       ...Array.from(totalRoundsBySeason.get(key)?.keys() ?? []),
     ]);
-    const statsBySeason = Array.from(allSids).map((sid) => ({
-      seasonId: sid,
-      isGauntlet: seasonById.get(sid)?.is_gauntlet ?? false,
-      pickCount: picksBySeason.get(key)?.get(sid) ?? 0,
-      banCount: bansBySeason.get(key)?.get(sid) ?? 0,
-      noPickCount: noPicksBySeason.get(key)?.get(sid) ?? 0,
-      totalKills: totalKillsBySeason.get(key)?.get(sid) ?? 0,
-      totalAssists: totalAssistsBySeason.get(key)?.get(sid) ?? 0,
-      totalRounds: totalRoundsBySeason.get(key)?.get(sid) ?? 0,
-      pickAndWon: pickAndWonBySeason.get(key)?.get(sid) ?? 0,
-    })).sort((a, b) => a.seasonId - b.seasonId);
+    const statsBySeason = Array.from(allScopes).map((scope) => ({
+      seasonId: Number(scope.split(':')[0]),
+      isGauntlet: scope.endsWith(':playoffs'),
+      pickCount: picksBySeason.get(key)?.get(scope) ?? 0,
+      banCount: bansBySeason.get(key)?.get(scope) ?? 0,
+      noPickCount: noPicksBySeason.get(key)?.get(scope) ?? 0,
+      totalKills: totalKillsBySeason.get(key)?.get(scope) ?? 0,
+      totalAssists: totalAssistsBySeason.get(key)?.get(scope) ?? 0,
+      totalRounds: totalRoundsBySeason.get(key)?.get(scope) ?? 0,
+      pickAndWon: pickAndWonBySeason.get(key)?.get(scope) ?? 0,
+    })).sort((a, b) => a.seasonId - b.seasonId || Number(a.isGauntlet) - Number(b.isGauntlet));
 
     return {
       name,
@@ -401,33 +404,27 @@ export const getMapDetail = persistentQuery('getMapDetail', async (slug: string)
       shirts_ban2: m.shirts_ban2,
       skins_ban1: m.skins_ban1,
       skins_ban2: m.skins_ban2,
-      map_pool: noPickPool(season),
+      map_pool: noPickPool(season?.map_pool, m.is_playoff_game),
     });
     if (banned.some((b) => b.toLowerCase() === nameLower)) bans++;
     if (noPicked.some((n) => n.toLowerCase() === nameLower)) noPickCount++;
   }
 
-  // Seasons where this map is in the pool OR had any veto activity
-  const seasonIdsSeen = new Set<number>();
-  for (const s of seasons) {
-    if ((s.map_pool ?? []).some((m) => m.trim().toLowerCase() === nameLower)) {
-      seasonIdsSeen.add(s.id);
-    }
-  }
+  // Season phases where this map is in the pool OR had any veto activity
+  const vetoedIn = new Set<string>();
   for (const m of matches) {
     const sid = weekToSeasonId.get(m.week_id);
     if (sid == null) continue;
     const vetoFields = [m.shirts_pick, m.skins_pick, m.shirts_ban, m.shirts_ban2, m.skins_ban1, m.skins_ban2];
     if (vetoFields.some((v) => v && v.trim().toLowerCase() === nameLower)) {
-      seasonIdsSeen.add(sid);
+      vetoedIn.add(seasonPhaseKey(sid, m.is_playoff_game));
     }
   }
 
   const mapSeasons: { id: number; name: string; is_gauntlet: boolean }[] = [];
   for (const s of seasons) {
-    if (seasonIdsSeen.has(s.id)) {
-      mapSeasons.push({ id: s.id, name: s.name, is_gauntlet: s.is_gauntlet });
-    }
+    const inPool = (s.map_pool ?? []).some((m) => m.trim().toLowerCase() === nameLower);
+    mapSeasons.push(...phaseEntries(s).filter((e) => inPool || vetoedIn.has(seasonPhaseKey(e.id, e.is_gauntlet))));
   }
 
   if (playedMatches.length === 0) {
@@ -475,9 +472,9 @@ export const getMapDetail = persistentQuery('getMapDetail', async (slug: string)
         week_number: week.week_number,
         season_id: season.id,
         season_number: extractSeasonNumber(season.name),
-        season_name: season.name,
-        is_gauntlet: season.is_gauntlet,
-        veto_format: season.veto_format,
+        season_name: seasonPhaseName(season.name, m.is_playoff_game),
+        is_gauntlet: m.is_playoff_game,
+        veto_format: seasonPhase(season, phaseOf(m.is_playoff_game)).veto_format,
         final_score: m.final_score,
         pre_match_win_prob: m.pre_match_win_prob,
         shirts_stats: roster.shirts,
@@ -489,7 +486,7 @@ export const getMapDetail = persistentQuery('getMapDetail', async (slug: string)
         shirts_ban2: m.shirts_ban2,
         skins_ban1: m.skins_ban1,
         skins_ban2: m.skins_ban2,
-        map_pool: noPickPool(season),
+        map_pool: noPickPool(season.map_pool, m.is_playoff_game),
       };
     })
     .filter((r): r is MapMatchRow => r !== null)

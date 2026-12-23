@@ -13,6 +13,7 @@ import { createFakeSupabaseClient } from './test-support/fakeSupabase';
 import type { FakeDb } from './test-support/fakeSupabase';
 import { buildMatchzyConfig, demoBaseName, matchIdFromDemoBaseName } from './matchzy';
 import { test, report } from './test-support/miniTest';
+import { phaseRow } from './test-support/seasonRows';
 
 /** A minimal, valid one-match DB: match 500, shirts/skins each with one rostered player, plus one
  *  known league player who isn't in the roster (a spectator candidate). Overridable per test via
@@ -30,8 +31,8 @@ function buildDb(overrides: Partial<{ match: FakeDb['matches'][number] }> = {}):
         ...overrides.match,
       },
     ],
-    weeks: [{ id: 1, season_id: 1 }],
-    seasons: [{ id: 1, target_win_rounds: 13, is_gauntlet: false, veto_format: 'regular' }],
+    weeks: [{ id: 1, season_id: 1, phase: 'regular' }],
+    season_phases: [phaseRow(1, 'regular')],
     player_match_stats: [
       { match_id: 500, player_id: 10, faction: 'SHIRTS' },
       { match_id: 500, player_id: 11, faction: 'SKINS' },
@@ -91,7 +92,7 @@ async function main() {
 
   await test('map_sides: a gauntlet match plays a knife round even once its side is stored, with no warning', async () => {
     const db = buildDb({ match: { skins_starting_side: 'T' } });
-    db.seasons = [{ id: 1, target_win_rounds: 13, is_gauntlet: true, veto_format: 'gauntlet' }];
+    db.season_phases = [phaseRow(1, 'regular', { veto_format: 'gauntlet' })];
     const { config, warnings } = await buildMatchzyConfig(createFakeSupabaseClient(db), 500);
     assert.deepEqual(config.map_sides, ['knife']);
     assert.ok(!warnings.some((w) => /skins_starting_side/.test(w)), warnings.join('; '));
