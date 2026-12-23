@@ -234,7 +234,8 @@ export function PlayerRow({ player, isSelf }: { player: Player; isSelf: boolean 
           ) : player.steam_id ? (
             <button
               onClick={() => patch('steam', { steam_id: null })}
-              disabled={busy === 'steam'}
+              disabled={busy === 'steam' || isSelf}
+              title={isSelf ? "You can't unlink your own Steam account" : undefined}
               className="font-mono text-[11px] px-2 py-0.5 rounded border border-[var(--color-accent-red-border)] text-[var(--color-accent-red-fg)] hover:bg-[var(--color-accent-red-bg)] transition-colors disabled:opacity-50"
             >
               {busy === 'steam' ? '…' : 'Unlink'}
@@ -253,7 +254,7 @@ export function PlayerRow({ player, isSelf }: { player: Player; isSelf: boolean 
       {error && (
         <tr>
           <td colSpan={6} className="px-3 pb-2">
-            <ErrorText error={error} />
+            <ErrorText error={error} className="break-all" />
           </td>
         </tr>
       )}

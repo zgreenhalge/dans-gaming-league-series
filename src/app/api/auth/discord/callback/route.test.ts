@@ -23,6 +23,8 @@ const PLAYER_ID = 1; // Alice, per test-support/fixtures.ts — no discord_id se
 
 function freshDb(): { db: FakeDb; client: ReturnType<typeof createFakeSupabaseClient> } {
   const db = buildFakeDb();
+  // The fixture's rows are shared between builds, and a successful link writes to one.
+  db.players = db.players.map((p) => ({ ...p }));
   const client = createFakeSupabaseClient(db);
   __setTestAdminClient(client);
   // A successful link's afterBestEffort hook calls syncParticipantRoleForPlayer(), which reads
@@ -115,6 +117,21 @@ async function main() {
     assert.equal(db.players.find((p) => p.id === PLAYER_ID)!.discord_id, 'discord-user-1');
     assert.equal(liveOpsErrors(db, 'player', PLAYER_ID).length, 0);
     __setTestAfterMode(false);
+  });
+
+  await test('a player with a different Discord account linked redirects "already" and keeps it', async () => {
+    const { db } = freshDb();
+    db.players.find((p) => p.id === PLAYER_ID)!.discord_id = 'discord-user-old';
+    process.env.DISCORD_CLIENT_ID = 'test-client-id';
+    process.env.DISCORD_CLIENT_SECRET = 'test-client-secret';
+    stubFetch({
+      'oauth2/token': { ok: true, json: { access_token: 'test-token' } },
+      'users/@me': { ok: true, json: { id: 'discord-user-4' } },
+    });
+    const state = signDiscordLinkState(PLAYER_ID);
+    const res = await GET(new Request(callbackUrl({ code: 'abc', state })));
+    assert.equal(res.headers.get('location'), `http://localhost:3000/players/${PLAYER_ID}?discord=already`);
+    assert.equal(db.players.find((p) => p.id === PLAYER_ID)!.discord_id, 'discord-user-old');
   });
 
   await test('a discord_id already linked to another player redirects "taken", not logged as an error', async () => {

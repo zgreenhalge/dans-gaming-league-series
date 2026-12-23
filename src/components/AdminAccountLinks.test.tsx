@@ -15,7 +15,7 @@ vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 
 const DISCORD_ID = '123456789012345678';
 
-async function openModal(props: { discordId?: string | null; steamId?: string | null } = {}) {
+async function openModal(props: { discordId?: string | null; steamId?: string | null; isSelf?: boolean } = {}) {
   const user = userEvent.setup();
   render(
     <AdminAccountLinks
@@ -24,6 +24,7 @@ async function openModal(props: { discordId?: string | null; steamId?: string | 
       discordId={props.discordId ?? null}
       steamId={props.steamId ?? null}
       steamNickname={null}
+      isSelf={props.isSelf ?? false}
     />,
   );
   await user.click(screen.getByRole('button', { name: 'Manage accounts' }));
@@ -68,6 +69,12 @@ describe('AdminAccountLinks', () => {
     expect(fetchMock).toHaveBeenCalledWith('/api/players/7', expect.objectContaining({
       body: JSON.stringify({ discord_id: null }),
     }));
+  });
+
+  test('offers no Steam unlink on your own profile', async () => {
+    await openModal({ steamId: '76500000000000001', isSelf: true });
+    expect(screen.queryByRole('button', { name: 'Unlink Steam' })).toBeNull();
+    expect(screen.getByText("You can't unlink your own Steam account.")).toBeTruthy();
   });
 
   test('shows the server error when a write is refused', async () => {

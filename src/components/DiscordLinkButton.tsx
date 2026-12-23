@@ -17,6 +17,7 @@ const FEEDBACK: Record<string, { message: string; isError?: boolean }> = {
   linked: { message: 'Discord linked.' },
   denied: { message: 'Discord link cancelled.', isError: true },
   taken: { message: 'That Discord account is already linked to another player.', isError: true },
+  already: { message: 'Unlink your current Discord account before linking another.', isError: true },
   error: { message: 'Something went wrong linking Discord. Try again.', isError: true },
 };
 

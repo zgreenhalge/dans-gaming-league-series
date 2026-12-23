@@ -178,6 +178,7 @@ export default async function PlayerPage({
                   discordId={detail.player.discord_id}
                   steamId={detail.player.steam_id}
                   steamNickname={detail.player.steam_nickname}
+                  isSelf={isSelf}
                 />
               </div>
             )}

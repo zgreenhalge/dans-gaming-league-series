@@ -3,7 +3,8 @@
 // Admin controls on a player's profile: a button that opens a modal for linking or unlinking that
 // player's Discord and Steam accounts by id (`PATCH /api/players/[id]`). An id can only be set while
 // that account is unlinked, so changing one goes through Unlink, which also cleans up after the old
-// account (the Discord name role, the cached Steam nickname and avatar).
+// account (the Discord name role, the cached Steam nickname and avatar). Admins can't unlink their
+// own Steam account, since that is what they sign in with.
 
 import { useId, useState } from 'react';
 import Modal from './Modal';
@@ -26,6 +27,7 @@ function AccountRow({
   idPattern,
   placeholder,
   hint,
+  unlinkBlocked,
 }: {
   playerId: number;
   label: string;
@@ -35,6 +37,8 @@ function AccountRow({
   idPattern: RegExp;
   placeholder: string;
   hint: string;
+  /** Why this account can't be unlinked, shown in place of the Unlink button. */
+  unlinkBlocked?: string;
 }) {
   const { busy, error, act } = useRefreshingAction();
   const [value, setValue] = useState('');
@@ -49,15 +53,18 @@ function AccountRow({
           <SectionLabel>{label}</SectionLabel>
           <div className="flex items-center justify-between gap-3">
             <span className="font-mono text-[12px] min-w-0 truncate">{linkedAs}</span>
-            <ArmedConfirmButton
-              onConfirm={() => patch(null)}
-              busy={busy}
-              triggerLabel={`Unlink ${label}`}
-              confirmLabel="Confirm unlink"
-              busyLabel="Unlinking…"
-              variant="danger"
-            />
+            {!unlinkBlocked && (
+              <ArmedConfirmButton
+                onConfirm={() => patch(null)}
+                busy={busy}
+                triggerLabel={`Unlink ${label}`}
+                confirmLabel="Confirm unlink"
+                busyLabel="Unlinking…"
+                variant="danger"
+              />
+            )}
           </div>
+          {unlinkBlocked && <p className="font-mono text-[11px] text-[var(--color-text-secondary)]">{unlinkBlocked}</p>}
         </>
       ) : (
         <form
@@ -115,7 +122,7 @@ function ClaimLink({ playerId }: { playerId: number }) {
       >
         {busy ? 'Copying…' : copied ? 'Copied ✓' : 'Copy claim link'}
       </button>
-      <ErrorText error={error} />
+      <ErrorText error={error} className="break-all" />
     </div>
   );
 }
@@ -126,12 +133,14 @@ export default function AdminAccountLinks({
   discordId,
   steamId,
   steamNickname,
+  isSelf,
 }: {
   playerId: number;
   playerName: string;
   discordId: string | null;
   steamId: string | null;
   steamNickname: string | null;
+  isSelf: boolean;
 }) {
   const [open, setOpen] = useState(false);
 
@@ -164,6 +173,7 @@ export default function AdminAccountLinks({
             idPattern={STEAM_ID_RE}
             placeholder="SteamID64"
             hint="17 digits."
+            unlinkBlocked={isSelf ? "You can't unlink your own Steam account." : undefined}
           />
           {steamId === null && <ClaimLink playerId={playerId} />}
           <button onClick={() => setOpen(false)} className={`${SMALL_BUTTON_CLS} self-end`}>
