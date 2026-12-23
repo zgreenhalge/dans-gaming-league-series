@@ -169,12 +169,13 @@ async function main() {
 
   await test('PATCH — setting a Steam id clears the cached nickname, avatar and refresh time', async () => {
     const db = installFixture();
-    const res = await call(BOB_ID, ADMIN_ID, { steam_id: '76500000000000009' });
+    playerRow(db, CAROL_ID).steam_nickname = 'stale';
+    const res = await call(CAROL_ID, ADMIN_ID, { steam_id: '76500000000000009' });
     assert.equal(res.status, 200);
-    const bob = playerRow(db, BOB_ID);
-    assert.equal(bob.steam_id, '76500000000000009');
-    assert.equal(bob.steam_nickname, null);
-    assert.equal(bob.steam_refreshed_at, null);
+    const carol = playerRow(db, CAROL_ID);
+    assert.equal(carol.steam_id, '76500000000000009');
+    assert.equal(carol.steam_nickname, null);
+    assert.equal(carol.steam_refreshed_at, null);
   });
 
   await test('PATCH — re-submitting a player\'s own Steam id is not a clash', async () => {
@@ -188,6 +189,23 @@ async function main() {
     const bob = playerRow(db, BOB_ID);
     assert.equal(bob.steam_id, null);
     assert.equal(bob.steam_nickname, null);
+  });
+
+  await test('PATCH — a different id over a linked account is rejected (409): unlink first', async () => {
+    const db = installFixture();
+    for (const body of [{ steam_id: '76500000000000009' }, { discord_id: '100000000000000009' }]) {
+      const res = await call(BOB_ID, ADMIN_ID, body);
+      assert.equal(res.status, 409);
+      assert.match((await res.json()).error, /^Unlink the current/);
+    }
+    assert.equal(playerRow(db, BOB_ID).steam_id, STEAM_B);
+    assert.equal(playerRow(db, BOB_ID).discord_id, DISCORD_B);
+  });
+
+  await test('PATCH — an admin cannot unlink their own Steam account (400)', async () => {
+    const db = installFixture();
+    assert.equal((await call(ADMIN_ID, ADMIN_ID, { steam_id: null })).status, 400);
+    assert.equal(playerRow(db, ADMIN_ID).steam_id, STEAM_A);
   });
 
   await test('PATCH — discord_id must be null or a 17-20 digit snowflake (400)', async () => {

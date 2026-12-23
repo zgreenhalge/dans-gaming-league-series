@@ -18,6 +18,7 @@ import PlayerAvatar from '@/components/PlayerAvatar';
 import EhogBadge from '@/components/EhogBadge';
 import PlayerNameEditor from '@/components/PlayerNameEditor';
 import DiscordLinkButton from '@/components/DiscordLinkButton';
+import AdminAccountLinks from '@/components/AdminAccountLinks';
 
 export async function generateMetadata({
   params,
@@ -79,8 +80,10 @@ export default async function PlayerPage({
     // League-wide ADR sums: the baseline for a partner's ADR lift on the Matchups tab.
     getPlayerSeasonAdrTotals(),
   ]);
-  const isSelf = session?.user?.playerId === playerId;
+  const viewerId = session?.user?.playerId;
+  const isSelf = viewerId === playerId;
   if (!detail) notFound();
+  const isAdmin = viewerId != null && !!playersById.get(viewerId)?.is_admin;
 
   // H2H is computed client-side (see PlayerView) so its Matchups tab honors the season filter —
   // only the id/name/avatar players need for it are passed down (same shape the Statistics page's
@@ -165,6 +168,18 @@ export default async function PlayerPage({
                     <DiscordLinkButton linked={!!detail.player.discord_id} feedback={discordFeedback} />
                   </>
                 )}
+              </div>
+            )}
+            {isAdmin && (
+              <div className="mt-2">
+                <AdminAccountLinks
+                  playerId={detail.player.id}
+                  playerName={detail.player.name}
+                  discordId={detail.player.discord_id}
+                  steamId={detail.player.steam_id}
+                  steamNickname={detail.player.steam_nickname}
+                  isSelf={isSelf}
+                />
               </div>
             )}
           </div>

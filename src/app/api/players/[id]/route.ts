@@ -6,7 +6,7 @@ import { isDiscordIdTaken } from '@/lib/discord-link';
 import { syncParticipantRoleForPlayer, createNameRole, renameNameRole, deleteNameRole, getStoredNameRoleId } from '@/lib/discord-roles';
 import { afterBestEffort } from '@/lib/after';
 import { DISCORD_UNLINK_FIELDS, PlayerIdentityTakenError, updatePlayer, type PlayerUpdate } from '@/lib/player-identity';
-import { parsePlayerName, parseRouteId } from '@/lib/util';
+import { DISCORD_ID_RE, STEAM_ID_RE, parsePlayerName, parseRouteId } from '@/lib/util';
 import { accessDenied } from '@/lib/access-control';
 import { internalError } from '@/lib/route-errors';
 
@@ -15,12 +15,6 @@ import { internalError } from '@/lib/route-errors';
 // same rule as registration and the self-service rename (`parsePlayerName()`). All three edits go
 // through this one route with a whitelisted body — there are no side effects to isolate the way the
 // match /score and /veto routes have, so a single partial-update route is simpler than three.
-
-/** SteamID64: 17 decimal digits. */
-const STEAM_ID_RE = /^\d{17}$/;
-
-/** Discord snowflake id: 17-20 decimal digits. */
-const DISCORD_ID_RE = /^\d{17,20}$/;
 
 export async function PATCH(
   req: NextRequest,
@@ -83,6 +77,25 @@ export async function PATCH(
     }
   }
 
+  // An account id is only set on a player with no different one linked: unlinking first is what
+  // cleans up after the old account (the Discord name role, the cached Steam profile).
+  const linking = (['steam_id', 'discord_id'] as const).filter((f) => typeof body[f] === 'string');
+  if (linking.length > 0) {
+    const { data: current, error: currentError } = await supabaseAdmin
+      .from('players')
+      .select('steam_id, discord_id')
+      .eq('id', targetId)
+      .maybeSingle();
+    if (currentError) return internalError(currentError, 'Could not read the current account links');
+    const linked = current as { steam_id: string | null; discord_id: string | null } | null;
+    for (const field of linking) {
+      if (linked?.[field] && linked[field] !== body[field]) {
+        const account = field === 'steam_id' ? 'Steam' : 'Discord';
+        return NextResponse.json({ error: `Unlink the current ${account} account before linking another.` }, { status: 409 });
+      }
+    }
+  }
+
   // Admin flag — you can't demote yourself (prevents locking every admin out).
   if ('is_admin' in body) {
     if (typeof body.is_admin !== 'boolean') {
@@ -92,6 +105,11 @@ export async function PATCH(
       return NextResponse.json({ error: "You can't remove your own admin access." }, { status: 400 });
     }
     update.is_admin = body.is_admin;
+  }
+
+  // You can't unlink your own Steam account: Steam sign-in resolves to a player through it.
+  if (body.steam_id === null && targetId === callerId) {
+    return NextResponse.json({ error: "You can't unlink your own Steam account." }, { status: 400 });
   }
 
   // Steam link. `null` unlinks; a SteamID64 links by hand. Either way clear the cached
