@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useMemo } from 'react';
-import { dedupeVisibleSeasons, extractSeasonNumber, includesSeasonKind, seasonSelectionPredicate, seasonTitle, seasonsInScope } from '@/lib/util';
+import { extractSeasonNumber, includesSeasonKind, seasonSelectionPredicate, seasonTitle, seasonsInScope, type FilterSeason } from '@/lib/util';
 import { SEASON_ID_ALIASES } from '@/lib/season-id-aliases';
 import { useUrlState } from './useUrlState';
 
@@ -57,7 +57,7 @@ export function Checkbox({
 
 // ─── Hook ─────────────────────────────────────────────────────────────────────
 
-const NO_SEASONS: { id: number; name: string }[] = [];
+const NO_SEASONS: FilterSeason[] = [];
 
 /** The season a `season` URL value names: an aliased id (`SEASON_ID_ALIASES`) reads as its season
  *  unless one of `seasons` has that id itself. */
@@ -88,18 +88,15 @@ export interface SeasonFilterState {
  * (`CareerStatsView`, `PlayerView`, `MapDetailView`, `MapIndexView`), so `reg`/`gnt` are URL-backed
  * for all of them through this one hook rather than a separate migration per view.
  *
- * `regularSeasons`/`gauntletSeasons` — a caller's lists of the seasons with regular-season and with
- * gauntlet data (unfiltered by `reg`/`gnt`), memoized by the caller. A season with both is in each
- * under the same id. When given, `selectedSeason` also clamps to `'all'` on every read whenever the raw URL value doesn't name an id currently `seasonsInScope()` of this hook's own `includeRegular`/`includeGauntlet`
- * flags — a pure derive-at-read fallback, the same shape as `resolveTab()` (`useTabState.ts`).
- * Toggling `reg`/`gnt` needs no special-casing of `season`: the very next render's include-flags
- * already reflect the toggle, so a selection that's no longer in scope self-corrects with no effect
- * and no second navigation.
+ * `seasons` — a caller's season list (unfiltered by `reg`/`gnt`), memoized by the caller. When given,
+ * `selectedSeason` also clamps to `'all'` on every read whenever the raw URL value doesn't name an id
+ * currently `seasonsInScope()` of this hook's own `includeRegular`/`includeGauntlet` flags — a pure
+ * derive-at-read fallback, the same shape as `resolveTab()` (`useTabState.ts`). Toggling `reg`/`gnt`
+ * needs no special-casing of `season`: the very next render's include-flags already reflect the
+ * toggle, so a selection that's no longer in scope self-corrects with no effect and no second
+ * navigation.
  */
-export function useSeasonFilter(options?: {
-  regularSeasons?: { id: number; name: string }[];
-  gauntletSeasons?: { id: number; name: string }[];
-}): SeasonFilterState {
+export function useSeasonFilter(options?: { seasons?: FilterSeason[] }): SeasonFilterState {
   const [regRaw, setRegRaw] = useUrlState<'0' | '1'>('reg', '1');
   const [gntRaw, setGntRaw] = useUrlState<'0' | '1'>('gnt', '1');
   const [seasonRaw, setSeasonRaw] = useUrlState('season', 'all', {
@@ -108,17 +105,16 @@ export function useSeasonFilter(options?: {
 
   const includeRegular = regRaw !== '0';
   const includeGauntlet = gntRaw !== '0';
-  const regularSeasons = options?.regularSeasons ?? NO_SEASONS;
-  const gauntletSeasons = options?.gauntletSeasons ?? NO_SEASONS;
+  const seasons = options?.seasons ?? NO_SEASONS;
   const rawSelectedSeason: number | 'all' =
-    seasonRaw === 'all' ? 'all' : resolveSeasonId(Number(seasonRaw), [...regularSeasons, ...gauntletSeasons]);
+    seasonRaw === 'all' ? 'all' : resolveSeasonId(Number(seasonRaw), seasons);
   const includesKind = useCallback(
     (isGauntlet: boolean) => includesSeasonKind(isGauntlet, includeRegular, includeGauntlet),
     [includeRegular, includeGauntlet],
   );
 
-  const hasValidityInput = options?.regularSeasons !== undefined || options?.gauntletSeasons !== undefined;
-  const inScope = seasonsInScope(regularSeasons, gauntletSeasons, includeRegular, includeGauntlet);
+  const hasValidityInput = options?.seasons !== undefined;
+  const inScope = seasonsInScope(seasons, includeRegular, includeGauntlet);
   const selectedSeason: number | 'all' =
     hasValidityInput && rawSelectedSeason !== 'all' && !inScope.some((s) => s.id === rawSelectedSeason)
       ? 'all'
@@ -130,9 +126,9 @@ export function useSeasonFilter(options?: {
   );
   const selectedSeasonNumber = useMemo(() => {
     if (selectedSeason === 'all') return null;
-    const season = [...regularSeasons, ...gauntletSeasons].find((s) => s.id === selectedSeason);
+    const season = seasons.find((s) => s.id === selectedSeason);
     return season ? extractSeasonNumber(season.name) : null;
-  }, [selectedSeason, regularSeasons, gauntletSeasons]);
+  }, [selectedSeason, seasons]);
 
   function toggleRegular() {
     if (includeRegular && !includeGauntlet) return;
@@ -162,7 +158,7 @@ export function SeasonFilter({
   className = 'flex items-center gap-5',
 }: {
   filter: Pick<SeasonFilterState, 'includeRegular' | 'includeGauntlet' | 'toggleRegular' | 'toggleGauntlet' | 'selectedSeason'>;
-  seasons?: { id: number; name: string; is_gauntlet: boolean }[];
+  seasons?: FilterSeason[];
   onSeasonChange?: (s: number | 'all') => void;
   showRegular?: boolean;
   showGauntlet?: boolean;
@@ -171,35 +167,22 @@ export function SeasonFilter({
   const { includeRegular, includeGauntlet, toggleRegular, toggleGauntlet, selectedSeason } = filter;
 
   const visibleSeasons = useMemo(
-    () =>
-      seasons?.filter((s) => includesSeasonKind(s.is_gauntlet, includeRegular, includeGauntlet)),
+    () => seasons && seasonsInScope(seasons, includeRegular, includeGauntlet),
     [seasons, includeRegular, includeGauntlet],
   );
-
-  // Deduplicate by season title: a season's two phases appear as one entry
-  const uniqueSeasons = useMemo(() => {
-    if (!visibleSeasons) return undefined;
-    const seen = new Set<string>();
-    return visibleSeasons.filter((s) => {
-      const t = seasonTitle(s.name);
-      if (seen.has(t)) return false;
-      seen.add(t);
-      return true;
-    });
-  }, [visibleSeasons]);
 
   return (
     <div className={className}>
       {showRegular && <Checkbox checked={includeRegular} onToggle={toggleRegular} label="Regular Season" />}
       {showGauntlet && <Checkbox checked={includeGauntlet} onToggle={toggleGauntlet} label="Gauntlet" />}
-      {uniqueSeasons && uniqueSeasons.length > 1 && onSeasonChange && (
+      {visibleSeasons && visibleSeasons.length > 1 && onSeasonChange && (
         <select
           value={selectedSeason === 'all' ? 'all' : String(selectedSeason)}
           onChange={(e) => onSeasonChange(e.target.value === 'all' ? 'all' : Number(e.target.value))}
           className="tracked text-[11px] font-semibold border border-[var(--color-border-primary)] px-2.5 py-1 bg-[var(--color-bg-primary)] text-[var(--color-text-primary)] cursor-pointer hover:bg-[var(--color-bg-secondary)] transition-colors"
         >
           <option value="all">All seasons</option>
-          {uniqueSeasons.map((s) => (
+          {visibleSeasons.map((s) => (
             <option key={s.id} value={s.id}>{seasonTitle(s.name)}</option>
           ))}
         </select>
@@ -216,22 +199,13 @@ export function SeasonFilter({
  * own vocabulary for `useSeasonFilter`'s `'all'`. `MapDetailView` doesn't need this variant — it uses
  * `SeasonFilter`'s own built-in `seasons`/`onSeasonChange` dropdown directly, and "All seasons" is the
  * right copy there.
- *
- * Bundles `dedupeVisibleSeasons()` (the "filter by include flags, dedupe by `seasonTitle()`" logic
- * `SeasonFilter`'s own dropdown also does, independently, since the two dropdowns take different input
- * shapes — this one takes already-split `regularSeasons`/`gauntletSeasons`, not a single flagged list)
- * so call sites don't each recompute it themselves just for this control; a call site that also needs
- * the deduplicated list for something else (`PlayerView`'s season recap) computes its own copy via the
- * same `dedupeVisibleSeasons()` — cheap enough that having two independently-memoized copies isn't
- * worth threading through as a prop.
  */
 export function CareerSeasonControls({
   includeRegular,
   includeGauntlet,
   toggleRegular,
   toggleGauntlet,
-  regularSeasons,
-  gauntletSeasons,
+  seasons,
   selectedSeason,
   setSelectedSeason,
 }: {
@@ -239,22 +213,21 @@ export function CareerSeasonControls({
   includeGauntlet: boolean;
   toggleRegular: () => void;
   toggleGauntlet: () => void;
-  regularSeasons: { id: number; name: string }[];
-  gauntletSeasons: { id: number; name: string }[];
+  seasons: FilterSeason[];
   selectedSeason: number | 'all';
   setSelectedSeason: (s: number | 'all') => void;
 }) {
   const activeSeasons = useMemo(
-    () => dedupeVisibleSeasons(regularSeasons, gauntletSeasons, includeRegular, includeGauntlet),
-    [regularSeasons, gauntletSeasons, includeRegular, includeGauntlet],
+    () => seasonsInScope(seasons, includeRegular, includeGauntlet),
+    [seasons, includeRegular, includeGauntlet],
   );
 
   return (
     <>
       <SeasonFilter
         filter={{ includeRegular, includeGauntlet, toggleRegular, toggleGauntlet, selectedSeason: 'all' }}
-        showRegular={regularSeasons.length > 0}
-        showGauntlet={gauntletSeasons.length > 0}
+        showRegular={seasons.some((s) => s.hasRegular)}
+        showGauntlet={seasons.some((s) => s.hasGauntlet)}
       />
       <select
         value={String(selectedSeason)}

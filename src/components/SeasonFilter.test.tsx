@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 /**
  * Component tests for `Checkbox`/`SeasonFilter` (`SeasonFilter.tsx`) — click/keyboard toggling,
- * `aria-checked` state, season-title dedup, and dropdown suppression at ≤1 unique season — plus unit
+ * `aria-checked` state, which seasons the dropdown lists, its suppression at ≤1 season — plus unit
  * tests for `useSeasonFilter()`'s URL state: `reg`/`gnt`/`season` reads and writes, the
- * "don't allow turning off the last remaining filter" guard, and the `regularSeasons`/
- * `gauntletSeasons` validity clamp (a pure derive-at-read fallback to `'all'`, the same shape as
+ * "don't allow turning off the last remaining filter" guard, and the season-list
+ * validity clamp (a pure derive-at-read fallback to `'all'`, the same shape as
  * `resolveTab()` in `useTabState.ts`).
  *
  * Run:  npx vitest run src/components/SeasonFilter.test.tsx
@@ -65,22 +65,23 @@ describe('Checkbox', () => {
 });
 
 describe('SeasonFilter', () => {
-  test('deduplicates a regular+gauntlet pair sharing the same season title into one entry', () => {
+  test('lists each season that has data of an included kind', () => {
     const seasons = [
-      { id: 1, name: 'Season 3', is_gauntlet: false },
-      { id: 2, name: 'Season 3 Gauntlet', is_gauntlet: true },
-      { id: 3, name: 'Season 4', is_gauntlet: false },
+      { id: 1, name: 'Season 3', hasRegular: true, hasGauntlet: true },
+      { id: 3, name: 'Season 4', hasRegular: true, hasGauntlet: false },
     ];
-    render(
+    const { rerender } = render(
       <SeasonFilter filter={baseFilter()} seasons={seasons} onSeasonChange={() => {}} />,
     );
-    const select = screen.getByRole('combobox');
-    // "All seasons" + Season 3 (deduped) + Season 4 = 3 options, not 4.
-    expect(select.querySelectorAll('option')).toHaveLength(3);
+    // "All seasons" + Season 3 + Season 4.
+    expect(screen.getByRole('combobox').querySelectorAll('option')).toHaveLength(3);
+
+    rerender(<SeasonFilter filter={{ ...baseFilter(), includeRegular: false }} seasons={seasons} onSeasonChange={() => {}} />);
+    expect(screen.queryByRole('combobox')).toBeNull();
   });
 
-  test('suppresses the dropdown entirely when there is only one (or zero) unique seasons', () => {
-    const seasons = [{ id: 1, name: 'Season 3', is_gauntlet: false }];
+  test('suppresses the dropdown entirely when there is only one (or zero) seasons', () => {
+    const seasons = [{ id: 1, name: 'Season 3', hasRegular: true, hasGauntlet: false }];
     render(
       <SeasonFilter filter={baseFilter()} seasons={seasons} onSeasonChange={() => {}} />,
     );
@@ -113,9 +114,11 @@ describe('useSeasonFilter', () => {
 
   test('inSelection covers both phases of the selected season and no other', () => {
     nextNavigationMock.setSearchParams('season=3');
-    const regularSeasons = [{ id: 3, name: 'Season 3' }, { id: 4, name: 'Season 4' }];
-    const gauntletSeasons = [{ id: 3, name: 'Season 3 Gauntlet' }];
-    const { result } = renderHook(() => useSeasonFilter({ regularSeasons, gauntletSeasons }), { wrapper: UrlStateProvider });
+    const seasons = [
+      { id: 3, name: 'Season 3', hasRegular: true, hasGauntlet: true },
+      { id: 4, name: 'Season 4', hasRegular: true, hasGauntlet: false },
+    ];
+    const { result } = renderHook(() => useSeasonFilter({ seasons }), { wrapper: UrlStateProvider });
     expect(result.current.inSelection(3, false)).toBe(true);
     expect(result.current.inSelection(3, true)).toBe(true);
     expect(result.current.inSelection(4, false)).toBe(false);
@@ -124,8 +127,8 @@ describe('useSeasonFilter', () => {
 
   test('an aliased season id in the URL selects the season it stands for', () => {
     nextNavigationMock.setSearchParams('season=16');
-    const seasons = [{ id: 3, name: 'Season 3' }];
-    const { result } = renderHook(() => useSeasonFilter({ regularSeasons: seasons, gauntletSeasons: seasons }), { wrapper: UrlStateProvider });
+    const seasons = [{ id: 3, name: 'Season 3', hasRegular: true, hasGauntlet: true }];
+    const { result } = renderHook(() => useSeasonFilter({ seasons }), { wrapper: UrlStateProvider });
     expect(result.current.selectedSeason).toBe(3);
     expect(result.current.selectedSeasonNumber).toBe(3);
   });
@@ -156,20 +159,20 @@ describe('useSeasonFilter', () => {
 
   test('toggling always writes a single key, leaving `season` untouched in the URL', () => {
     nextNavigationMock.setSearchParams('season=5');
-    const { result } = renderHook(() => useSeasonFilter({ regularSeasons: [{ id: 5, name: 'S5' }], gauntletSeasons: [] }), { wrapper: UrlStateProvider });
+    const { result } = renderHook(() => useSeasonFilter({ seasons: [{ id: 5, name: 'S5', hasRegular: true, hasGauntlet: false }] }), { wrapper: UrlStateProvider });
     act(() => result.current.toggleRegular());
 
     expect(nextNavigationMock.replaceState).toHaveBeenCalledTimes(1);
     expect(nextNavigationMock.replaceState.mock.calls[0][2]).toBe('/players/1?season=5&reg=0');
   });
 
-  test('without `regularSeasons`/`gauntletSeasons`, `selectedSeason` reads the raw URL value uncorrected', () => {
+  test('without `seasons`, `selectedSeason` reads the raw URL value uncorrected', () => {
     nextNavigationMock.setSearchParams('reg=0&season=5');
     const { result } = renderHook(() => useSeasonFilter(), { wrapper: UrlStateProvider });
     expect(result.current.selectedSeason).toBe(5);
   });
 
-  test('an options object with neither list set also reads the raw URL value uncorrected', () => {
+  test('an options object with no season list also reads the raw URL value uncorrected', () => {
     // Distinct from omitting `options` entirely — passing `{}` must not force-clamp to 'all' just
     // because an options object exists.
     nextNavigationMock.setSearchParams('reg=0&season=5');
@@ -177,37 +180,37 @@ describe('useSeasonFilter', () => {
     expect(result.current.selectedSeason).toBe(5);
   });
 
-  test('clamps `selectedSeason` to \'all\' when the raw id names no season in the valid lists', () => {
+  test('clamps `selectedSeason` to \'all\' when the raw id names no season in the season list', () => {
     nextNavigationMock.setSearchParams('season=99');
     const { result } = renderHook(
-      () => useSeasonFilter({ regularSeasons: [{ id: 1, name: 'S1' }, { id: 2, name: 'S2' }], gauntletSeasons: [{ id: 3, name: 'S3' }] }),
+      () => useSeasonFilter({ seasons: [{ id: 1, name: 'S1', hasRegular: true, hasGauntlet: false }, { id: 2, name: 'S2', hasRegular: true, hasGauntlet: false }, { id: 3, name: 'S3', hasRegular: false, hasGauntlet: true }] }),
       { wrapper: UrlStateProvider },
     );
     expect(result.current.selectedSeason).toBe('all');
   });
 
-  test('keeps `selectedSeason` when the raw id is in the valid regular or gauntlet list', () => {
+  test('keeps `selectedSeason` when the raw id is in the season list', () => {
     nextNavigationMock.setSearchParams('season=3');
     const { result } = renderHook(
-      () => useSeasonFilter({ regularSeasons: [{ id: 1, name: 'S1' }, { id: 2, name: 'S2' }], gauntletSeasons: [{ id: 3, name: 'S3' }] }),
+      () => useSeasonFilter({ seasons: [{ id: 1, name: 'S1', hasRegular: true, hasGauntlet: false }, { id: 2, name: 'S2', hasRegular: true, hasGauntlet: false }, { id: 3, name: 'S3', hasRegular: false, hasGauntlet: true }] }),
       { wrapper: UrlStateProvider },
     );
     expect(result.current.selectedSeason).toBe(3);
   });
 
-  test('clamps a regular-season selection to \'all\' once `reg=0` excludes its list', () => {
+  test('clamps a regular-season selection to \'all\' once `reg=0` excludes it', () => {
     nextNavigationMock.setSearchParams('reg=0&season=1');
     const { result } = renderHook(
-      () => useSeasonFilter({ regularSeasons: [{ id: 1, name: 'S1' }], gauntletSeasons: [{ id: 2, name: 'S2' }] }),
+      () => useSeasonFilter({ seasons: [{ id: 1, name: 'S1', hasRegular: true, hasGauntlet: false }, { id: 2, name: 'S2', hasRegular: false, hasGauntlet: true }] }),
       { wrapper: UrlStateProvider },
     );
     expect(result.current.selectedSeason).toBe('all');
   });
 
-  test('a selection from the still-included list survives the other flag being off', () => {
+  test('a selection of a still-included kind survives the other flag being off', () => {
     nextNavigationMock.setSearchParams('gnt=0&season=1');
     const { result } = renderHook(
-      () => useSeasonFilter({ regularSeasons: [{ id: 1, name: 'S1' }], gauntletSeasons: [{ id: 2, name: 'S2' }] }),
+      () => useSeasonFilter({ seasons: [{ id: 1, name: 'S1', hasRegular: true, hasGauntlet: false }, { id: 2, name: 'S2', hasRegular: false, hasGauntlet: true }] }),
       { wrapper: UrlStateProvider },
     );
     expect(result.current.selectedSeason).toBe(1);

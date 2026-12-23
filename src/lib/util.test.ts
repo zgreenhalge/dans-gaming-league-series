@@ -36,6 +36,7 @@ import {
   isDateOnly,
   weekWindow,
   matchLabel,
+  toFilterSeasons,
   seasonTitle,
   seasonPhase,
   seasonPhaseName,
@@ -248,6 +249,25 @@ test('formatDuration: renders days/hours, hours/minutes, minutes, and sub-minute
 
 test('formatDuration: negative input clamps to zero instead of going negative', () => {
   assert.equal(formatDuration(-1000), '<1m');
+});
+
+// --- toFilterSeasons: one season per id, flagged with the kinds its rows name ---
+test('toFilterSeasons: merges a season\'s two kinds and orders by id', () => {
+  assert.deepEqual(
+    toFilterSeasons([
+      { id: 4, name: 'Season 4', is_gauntlet: false },
+      { id: 3, name: 'Season 3', is_gauntlet: false },
+      { id: 3, name: 'Season 3', is_gauntlet: true },
+    ]),
+    [
+      { id: 3, name: 'Season 3', hasRegular: true, hasGauntlet: true },
+      { id: 4, name: 'Season 4', hasRegular: true, hasGauntlet: false },
+    ],
+  );
+});
+
+test('matchLabel: names a gauntlet match by the season\'s gauntlet', () => {
+  assert.equal(matchLabel({ matchId: 5, seasonName: 'Season 3 Regular Season', isPlayoffs: true }), 'Season 3 Gauntlet');
 });
 
 // --- matchLabel: "Season · Wk N · Match M", falling back to "Match #id" ---

@@ -1,8 +1,7 @@
 // @vitest-environment jsdom
 /**
  * Component tests for `CareerStatsView.tsx`'s URL state: the tab bar reads from/writes to `tab`
- * (all four tabs, not just `h2h`), the season filter — via `useSeasonFilter({ regularSeasons,
- * gauntletSeasons })` — reads from/writes to `reg`/`gnt`/`season`, self-correcting a `season`
+ * (all four tabs, not just `h2h`), the season filter — via `useSeasonFilter({ seasons })` — reads from/writes to `reg`/`gnt`/`season`, self-correcting a `season`
  * selection that's no longer valid under the current include-flags at read time rather than writing
  * it back out, and the H2H pair reads from and writes back to `a`/`b`/`type`.
  *
@@ -40,8 +39,10 @@ function baseProps(overrides: {
   allMatches?: MapMatchRow[];
 } = {}) {
   return {
-    regularSeasons: [{ id: 1, name: 'Season 1' }],
-    gauntletSeasons: [{ id: 2, name: 'Season 1 Gauntlet' }],
+    seasons: [
+      { id: 1, name: 'Season 1', hasRegular: true, hasGauntlet: false },
+      { id: 2, name: 'Season 1 Gauntlet', hasRegular: false, hasGauntlet: true },
+    ],
     careerRows: [leaderboardRow()],
     bySeason: { 1: [leaderboardRow()] },
     gauntletCareerRows: [],
@@ -106,7 +107,7 @@ describe('CareerStatsView — season filter', () => {
     expect(nextNavigationMock.replaceState).toHaveBeenCalledTimes(1);
     expect(nextNavigationMock.pushState).not.toHaveBeenCalled();
     // `season=1` is left in place — a stale value there self-corrects at read time on the next
-    // render (via `useSeasonFilter`'s `regularSeasons` clamp) instead of being written back out.
+    // render (via `useSeasonFilter`'s season-list clamp) instead of being written back out.
     expect(nextNavigationMock.replaceState.mock.calls[0][2]).toBe('/statistics?tab=leaderboard&season=1&reg=0');
   });
 

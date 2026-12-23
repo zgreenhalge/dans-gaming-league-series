@@ -13,14 +13,14 @@ import type { LeaderboardRowWithId } from '@/lib/types';
 import type { TrophyEntry, EhogSnapshotRow, StatisticsDetail } from '@/lib/queries';
 import EhogTierBar from './EhogTierBar';
 import TabBar from './TabBar';
+import type { FilterSeason } from '@/lib/util';
 
 type Tab = 'leaderboard' | 'stats' | 'advanced' | 'h2h';
 
 const CAREER_TABS: readonly Tab[] = ['leaderboard', 'stats', 'advanced', 'h2h'];
 
 export default function CareerStatsView({
-  regularSeasons,
-  gauntletSeasons,
+  seasons,
   careerRows,
   bySeason,
   gauntletCareerRows,
@@ -30,8 +30,7 @@ export default function CareerStatsView({
   ehogSnapshots = [],
   detail,
 }: {
-  regularSeasons: { id: number; name: string }[];
-  gauntletSeasons: { id: number; name: string }[];
+  seasons: FilterSeason[];
   careerRows: LeaderboardRowWithId[];
   bySeason: Record<number, LeaderboardRowWithId[]>;
   gauntletCareerRows: LeaderboardRowWithId[];
@@ -42,7 +41,7 @@ export default function CareerStatsView({
   /** The Stats, Advanced Stats and H2H tabs' data, still loading while the Leaderboard tab renders. */
   detail: Promise<StatisticsDetail>;
 }) {
-  const { includeRegular, includeGauntlet, includesKind, inSelection, selectedSeason, selectedSeasonNumber, toggleRegular, toggleGauntlet, setSelectedSeason } = useSeasonFilter({ regularSeasons, gauntletSeasons });
+  const { includeRegular, includeGauntlet, includesKind, inSelection, selectedSeason, selectedSeasonNumber, toggleRegular, toggleGauntlet, setSelectedSeason } = useSeasonFilter({ seasons });
   const [tab, setTab] = useTabState(CAREER_TABS, 'leaderboard');
   const [hoveredPlayerId, setHoveredPlayerId] = useState<number | null>(null);
 
@@ -97,8 +96,7 @@ export default function CareerStatsView({
               includeGauntlet={includeGauntlet}
               toggleRegular={toggleRegular}
               toggleGauntlet={toggleGauntlet}
-              regularSeasons={regularSeasons}
-              gauntletSeasons={gauntletSeasons}
+              seasons={seasons}
               selectedSeason={selectedSeason}
               setSelectedSeason={setSelectedSeason}
             />

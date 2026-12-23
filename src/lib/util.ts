@@ -294,11 +294,13 @@ export function formatDuration(ms: number): string {
 export function matchLabel(opts: {
   matchId: number;
   seasonName?: string | null;
+  /** Whether the match is in the season's gauntlet, which names the season accordingly. */
+  isPlayoffs?: boolean | null;
   weekNumber?: number | null;
   matchNumber?: number | null;
 }): string {
   const parts = [
-    opts.seasonName,
+    opts.seasonName && seasonPhaseName(opts.seasonName, opts.isPlayoffs ?? false),
     opts.weekNumber != null ? `Wk ${opts.weekNumber}` : null,
     opts.matchNumber != null ? `Match ${opts.matchNumber}` : null,
   ].filter(Boolean);
@@ -371,12 +373,6 @@ export function seasonPhaseKey(seasonId: number, isPlayoffs: boolean): string {
   return `${seasonId}:${phaseOf(isPlayoffs)}`;
 }
 
-/** `entries` with one per season and phase, in season id order — the list a season filter splits. */
-export function uniqueSeasonPhases<T extends { id: number; is_gauntlet: boolean }>(entries: T[]): T[] {
-  const byKey = new Map(entries.map((e) => [seasonPhaseKey(e.id, e.is_gauntlet), e]));
-  return [...byKey.values()].sort((a, b) => a.id - b.id);
-}
-
 /** `season`'s settings for `phase`. Throws for the playoffs of a season that has none. */
 export function seasonPhase(season: Pick<Season, 'id' | 'regular' | 'playoffs'>, phase: PhaseName): SeasonPhase {
   const settings = season[phase];
@@ -417,57 +413,29 @@ export function seasonSelectionPredicate(
     (selected === 'all' || seasonId === selected) && includesSeasonKind(isGauntlet, includeRegular, includeGauntlet);
 }
 
-/**
- * Concatenates whichever of `regularSeasons`/`gauntletSeasons` the include flags currently admit —
- * the "which seasons are in scope" rule shared by `dedupeVisibleSeasons()` below and
- * `useSeasonFilter()`'s own season-validity clamp (`SeasonFilter.tsx`). Kept undeduplicated: a caller
- * checking whether an id is in scope needs no more than that.
- */
-export function seasonsInScope<T>(
-  regularSeasons: T[],
-  gauntletSeasons: T[],
-  includeRegular: boolean,
-  includeGauntlet: boolean,
-): T[] {
-  return [
-    ...(includeRegular ? regularSeasons : []),
-    ...(includeGauntlet ? gauntletSeasons : []),
-  ];
+/** One entry of a season filter's season list: a season and which kinds it has data for. */
+export interface FilterSeason {
+  id: number;
+  name: string;
+  hasRegular: boolean;
+  hasGauntlet: boolean;
 }
 
-/**
- * Regular and/or gauntlet seasons (gated by the include flags), deduplicated by `seasonTitle()` so a
- * regular+gauntlet pair sharing the same season number appears once — the season list a "Career"
- * season-select offers.
- */
-export function dedupeVisibleSeasons(
-  regularSeasons: { id: number; name: string }[],
-  gauntletSeasons: { id: number; name: string }[],
-  includeRegular: boolean,
-  includeGauntlet: boolean,
-): { id: number; name: string }[] {
-  const seen = new Set<string>();
-  return seasonsInScope(regularSeasons, gauntletSeasons, includeRegular, includeGauntlet).filter((s) => {
-    const title = seasonTitle(s.name);
-    if (seen.has(title)) return false;
-    seen.add(title);
-    return true;
-  });
+/** One `FilterSeason` per season id, in id order, from rows that each name a season and one kind. */
+export function toFilterSeasons(rows: { id: number; name: string; is_gauntlet: boolean }[]): FilterSeason[] {
+  const byId = new Map<number, FilterSeason>();
+  for (const r of rows) {
+    const season = byId.get(r.id) ?? { id: r.id, name: r.name, hasRegular: false, hasGauntlet: false };
+    if (r.is_gauntlet) season.hasGauntlet = true;
+    else season.hasRegular = true;
+    byId.set(r.id, season);
+  }
+  return [...byId.values()].sort((a, b) => a.id - b.id);
 }
 
-/**
- * Splits a flat season list into `regularSeasons`/`gauntletSeasons` by `is_gauntlet` — the shape
- * `useSeasonFilter()`'s season-validity option takes, for callers (`MapDetailView`, `MapIndexView`)
- * that only have a single flagged list rather than already-split ones (`PlayerView`,
- * `CareerStatsView` build theirs directly from per-season source rows instead).
- */
-export function splitSeasonsByGauntlet<T extends { is_gauntlet: boolean }>(
-  seasons: T[],
-): { regularSeasons: T[]; gauntletSeasons: T[] } {
-  return {
-    regularSeasons: seasons.filter((s) => !s.is_gauntlet),
-    gauntletSeasons: seasons.filter((s) => s.is_gauntlet),
-  };
+/** The seasons with data of a kind the include flags admit. */
+export function seasonsInScope(seasons: FilterSeason[], includeRegular: boolean, includeGauntlet: boolean): FilterSeason[] {
+  return seasons.filter((s) => (includeRegular && s.hasRegular) || (includeGauntlet && s.hasGauntlet));
 }
 
 /**

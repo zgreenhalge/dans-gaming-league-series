@@ -15,7 +15,7 @@ import { effectivePickedMap } from './veto';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { mapSlug } from './maps';
 import { workshopIdFromUrl } from './workshop';
-import { matchLabel, isServerOff, isServerLive, playersOnServer, seasonPhaseName } from './util';
+import { matchLabel, isServerOff, isServerLive, playersOnServer } from './util';
 import {
   dathostServerId,
   applyConfigSet,
@@ -551,7 +551,8 @@ export async function getActiveServerMatch(
     matchId: row.match_id,
     label: matchLabel({
       matchId: row.match_id,
-      seasonName: row.matches?.weeks?.seasons?.name && seasonPhaseName(row.matches.weeks.seasons.name, row.matches.is_playoff_game),
+      seasonName: row.matches?.weeks?.seasons?.name,
+      isPlayoffs: row.matches?.is_playoff_game,
       weekNumber: row.matches?.weeks?.week_number,
       matchNumber: row.matches?.match_number ?? null,
     }),

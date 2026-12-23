@@ -6,7 +6,7 @@
  * now URL-backed `useSeasonFilter()` — reads from/writes to `reg`/`gnt`/`season`. Toggling
  * regular/gauntlet writes only its own key; a `season` selection that's no longer valid under the
  * new include-flags self-corrects to "Career" at read time (`useSeasonFilter`'s
- * `regularSeasons`/`gauntletSeasons` clamp), with no write-back to the URL.
+ * season-list clamp), with no write-back to the URL.
  *
  * Run:  npx vitest run src/components/PlayerView.test.tsx
  */
@@ -153,7 +153,7 @@ describe('PlayerView — season filter', () => {
     expect(nextNavigationMock.replaceState).toHaveBeenCalledTimes(1);
     expect(nextNavigationMock.pushState).not.toHaveBeenCalled();
     // `season=1` is left in place — a stale value there self-corrects at read time on the next
-    // render (via `useSeasonFilter`'s `regularSeasons` clamp) instead of being written back out.
+    // render (via `useSeasonFilter`'s season-list clamp) instead of being written back out.
     expect(nextNavigationMock.replaceState.mock.calls[0][2]).toBe('/players/1?tab=stats&season=1&reg=0');
   });
 

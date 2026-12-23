@@ -325,7 +325,8 @@ export const getScheduledUnplayedMatches = persistentQuery('getScheduledUnplayed
       scheduledAt: r.scheduled_at as string,
       label: matchLabel({
         matchId: r.id,
-        seasonName: r.weeks?.seasons?.name && seasonPhaseName(r.weeks.seasons.name, r.is_playoff_game),
+        seasonName: r.weeks?.seasons?.name,
+        isPlayoffs: r.is_playoff_game,
         weekNumber: r.weeks?.week_number,
         matchNumber: r.match_number,
       }),
