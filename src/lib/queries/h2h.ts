@@ -70,7 +70,10 @@ export async function getH2HData(selection: H2HSeasonSelection): Promise<H2HData
     getWeekLookup(seasonIds),
     getPlayersById(),
   ]);
-  if (weekLookup.size === 0) return { duos: [], rivals: [], players: [] };
+  const weekIds = [...weekLookup]
+    .filter(([, w]) => includesSeasonKind(w.phase === 'playoffs', selection.includeRegular, selection.includeGauntlet))
+    .map(([id]) => id);
+  if (weekIds.length === 0) return { duos: [], rivals: [], players: [] };
   const seasonNumberById = new Map(seasons.map((s) => [s.id, extractSeasonNumber(s.name)]));
 
   type MatchRow = {
@@ -87,12 +90,10 @@ export async function getH2HData(selection: H2HSeasonSelection): Promise<H2HData
   const matches = await batchedIn<MatchRow>(
     'matches',
     'week_id',
-    [...weekLookup.keys()],
+    weekIds,
     'id, week_id, match_number, is_playoff_game, final_score, pre_match_win_prob, shirts_pick, skins_pick, skins_starting_side',
   );
-  const playedMatches = matches.filter(
-    (m) => isPlayedScore(m.final_score) && includesSeasonKind(m.is_playoff_game, selection.includeRegular, selection.includeGauntlet),
-  );
+  const playedMatches = matches.filter((m) => isPlayedScore(m.final_score));
   if (playedMatches.length === 0) return { duos: [], rivals: [], players: [] };
 
   const mapFilter = selection.map ? mapSlug(selection.map) : null;

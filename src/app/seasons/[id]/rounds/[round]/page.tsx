@@ -32,7 +32,7 @@ const loadRound = cache(async (idParam: string, roundParam: string) => {
   }
   const [seedNames, matchesFilter] = await Promise.all([
     found.view.groups.some((g) => g.matches.length === 0) ? getSeedNames(found.season.id) : undefined,
-    getSeasonMatchesRealtimeFilter([found.season.id]),
+    getSeasonMatchesRealtimeFilter(found.season.id, 'playoffs'),
   ]);
   return { season: found.season, data: found.data, view: found.view, seedNames, matchesFilter };
 });

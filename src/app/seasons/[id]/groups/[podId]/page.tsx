@@ -25,7 +25,7 @@ const loadGroup = cache(async (idParam: string, podIdParam: string) => {
   if (found.season.id !== seasonId) redirect(groupHref(found.season.id, podId));
   const [seedNames, matchesFilter] = await Promise.all([
     found.view.group.matches.length === 0 ? getSeedNames(found.season.id) : undefined,
-    getSeasonMatchesRealtimeFilter([found.season.id]),
+    getSeasonMatchesRealtimeFilter(found.season.id, 'playoffs'),
   ]);
   return { season: found.season, data: found.data, view: found.view, seedNames, matchesFilter };
 });

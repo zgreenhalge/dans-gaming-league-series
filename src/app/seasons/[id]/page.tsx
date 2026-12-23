@@ -118,9 +118,10 @@ export default async function SeasonPage({
 
   // Independent reads — neither depends on the other's result, so they run together instead of
   // stacking as sequential round trips.
-  const [season, session] = await Promise.all([
+  const [season, session, playersById] = await Promise.all([
     getSeason(seasonId),
     getServerSession(authOptions),
+    getPlayersById(),
   ]);
   if (!season) {
     const alias = SEASON_ID_ALIASES[seasonId];
@@ -146,7 +147,6 @@ export default async function SeasonPage({
   leaderboardPromise.catch(() => {});
   matchSummariesPromise.catch(() => {});
 
-  const playersById = await getPlayersById();
   const { regular, playoffs } = season;
   const isAdmin = currentPlayerId != null ? !!playersById.get(currentPlayerId)?.is_admin : false;
   const isUpcoming = regular.status === 'UPCOMING';
@@ -175,7 +175,7 @@ export default async function SeasonPage({
     matchSummariesPromise,
     getSeasonSurveyView(seasonId, currentPlayerId),
     getSeasonSuperlativesView(seasonId, currentPlayerId),
-    getSeasonMatchesRealtimeFilter([seasonId]),
+    getSeasonMatchesRealtimeFilter(seasonId),
     getStatsVersion(),
   ]);
 

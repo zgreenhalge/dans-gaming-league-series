@@ -1,10 +1,10 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { getAdminClient } from '../supabase-admin';
 import type { Player, Season, Match, PlayerMatchStat, ReplayStatus } from '../types';
-import { extractSeasonNumber, compareMatchRefDesc, isPlayedScore, seasonPhase, seasonPhaseName } from '../util';
+import { extractSeasonNumber, compareMatchRefDesc, isPlayedScore, seasonPhase, phaseOf, seasonPhaseName } from '../util';
 import type { RosterStat } from './schedule';
 import { getAllSeasonMedalists, type TrophyEntry } from './trophies';
-import { asPage, batchedIn, fetchAllPages, getWeekLookup, resolveAllMatches, resolveMatchSeasons } from './_shared';
+import { asPage, batchedIn, fetchAllPages, getWeekLookup, resolveAllMatches } from './_shared';
 import { getSeasons } from './seasons';
 import type { PlayerSeasonAdrTotal } from '../h2h';
 import { effectivePickedMap } from '../veto';
@@ -256,7 +256,7 @@ function toHistory(
       season_number: extractSeasonNumber(se.name),
       season_name: seasonPhaseName(se.name, m.is_playoff_game),
       is_gauntlet: m.is_playoff_game,
-      veto_format: seasonPhase(se, m.is_playoff_game ? 'playoffs' : 'regular').veto_format,
+      veto_format: seasonPhase(se, phaseOf(m.is_playoff_game)).veto_format,
       map: effectivePickedMap(m),
       final_score: m.final_score,
       pre_match_win_prob: m.pre_match_win_prob,
@@ -358,19 +358,18 @@ export const getPlayer = persistentQuery('getPlayer', async (playerId: number): 
  * player's own matches.
  */
 export const getPlayerSeasonAdrTotals = persistentQuery('getPlayerSeasonAdrTotals', async (): Promise<PlayerSeasonAdrTotal[]> => {
-  const [matchSeason, allMatches, statRows] = await Promise.all([
-    resolveMatchSeasons(),
+  const [allMatches, statRows] = await Promise.all([
     resolveAllMatches(),
     fetchAllPages<Pick<PlayerMatchStat, 'match_id' | 'player_id' | 'adr' | 'rounds_played'>>((from, to) =>
       asPage(getAdminClient().from('player_match_stats').select('match_id, player_id, adr, rounds_played').order('id').range(from, to)),
     ),
   ]);
-  const playoffMatchIds = new Set(allMatches.filter((m) => m.is_playoff_game).map((m) => m.id));
+  const playedById = new Map(allMatches.filter((m) => m.played).map((m) => [m.id, m]));
   const totals = new Map<string, PlayerSeasonAdrTotal>();
   for (const r of statRows) {
-    const seasonId = matchSeason.get(r.match_id);
-    if (seasonId == null || !(r.rounds_played > 0)) continue;
-    const isPlayoff = playoffMatchIds.has(r.match_id);
+    const match = playedById.get(r.match_id);
+    if (!match || !(r.rounds_played > 0)) continue;
+    const { season_id: seasonId, is_playoff_game: isPlayoff } = match;
     const key = `${r.player_id}:${seasonId}:${isPlayoff}`;
     const total = totals.get(key) ?? { player_id: r.player_id, season_id: seasonId, is_gauntlet: isPlayoff, games: 0, adr_sum: 0 };
     total.games += 1;

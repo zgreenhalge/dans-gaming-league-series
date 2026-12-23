@@ -361,6 +361,22 @@ export function seasonPhaseName(name: string, isPlayoffs: boolean): string {
   return isPlayoffs ? `${seasonTitle(name)} Gauntlet` : name;
 }
 
+/** The phase a match belongs to, from its `is_playoff_game` flag. */
+export function phaseOf(isPlayoffs: boolean): PhaseName {
+  return isPlayoffs ? 'playoffs' : 'regular';
+}
+
+/** One `phases`-style entry per season and phase played, keyed by both. */
+export function seasonPhaseKey(seasonId: number, isPlayoffs: boolean): string {
+  return `${seasonId}:${phaseOf(isPlayoffs)}`;
+}
+
+/** `entries` with one per season and phase, in season id order — the list a season filter splits. */
+export function uniqueSeasonPhases<T extends { id: number; is_gauntlet: boolean }>(entries: T[]): T[] {
+  const byKey = new Map(entries.map((e) => [seasonPhaseKey(e.id, e.is_gauntlet), e]));
+  return [...byKey.values()].sort((a, b) => a.id - b.id);
+}
+
 /** `season`'s settings for `phase`. Throws for the playoffs of a season that has none. */
 export function seasonPhase(season: Pick<Season, 'id' | 'regular' | 'playoffs'>, phase: PhaseName): SeasonPhase {
   const settings = season[phase];
@@ -404,10 +420,8 @@ export function seasonSelectionPredicate(
 /**
  * Concatenates whichever of `regularSeasons`/`gauntletSeasons` the include flags currently admit —
  * the "which seasons are in scope" rule shared by `dedupeVisibleSeasons()` below and
- * `useSeasonFilter()`'s own season-validity clamp (`SeasonFilter.tsx`). Kept undeduplicated (unlike
- * `dedupeVisibleSeasons()`) so a caller checking *membership* of a specific id isn't tripped up by
- * `dedupeVisibleSeasons()`'s title-based dedup silently dropping the second of a same-titled
- * regular+gauntlet pair.
+ * `useSeasonFilter()`'s own season-validity clamp (`SeasonFilter.tsx`). Kept undeduplicated: a caller
+ * checking whether an id is in scope needs no more than that.
  */
 export function seasonsInScope<T>(
   regularSeasons: T[],

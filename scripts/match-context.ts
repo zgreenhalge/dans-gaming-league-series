@@ -147,12 +147,12 @@ async function buildContext(matchId: number, trophiesByPlayer: Map<number, Troph
   const playerIds = roster.map((r) => r.player_id);
 
   const [sabSeasonRows, ratings, h2h] = await Promise.all([
-    getAllSabremetrics(seasonId),
+    getAllSabremetrics(seasonId, 'regular'),
     getPlayerRatings(playerIds),
     getH2HData({ filter: 'career', includeRegular: true, includeGauntlet: true }),
   ]);
 
-  const seasonRows = sabSeasonRows; // already season-filtered by getAllSabremetrics(seasonId)
+  const seasonRows = sabSeasonRows; // already scoped by getAllSabremetrics(seasonId, 'regular')
   const leagueAggregated = aggregateRows(seasonRows);
   const leagueAverages = computeLeagueAverages(leagueAggregated);
   const aggByPlayer = new Map(leagueAggregated.map((a) => [a.player_id, a]));

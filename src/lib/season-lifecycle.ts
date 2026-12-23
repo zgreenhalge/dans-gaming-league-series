@@ -205,10 +205,8 @@ export async function checkGauntletCompletion(supabaseAdmin: SupabaseClient, sea
   if (outstanding.length === 0) return;
 
   try {
-    for (const phase of outstanding) {
-      const { error } = await setPhaseStatus(supabaseAdmin, seasonId, phase, 'ARCHIVED');
-      if (error) throw error;
-    }
+    const { error } = await supabaseAdmin.from('season_phases').update({ status: 'ARCHIVED' }).eq('season_id', seasonId).in('phase', outstanding);
+    if (error) throw error;
     await clearOpsError(supabaseAdmin, 'season', seasonId, 'gauntlet_archive');
   } catch (err) {
     console.error(`gauntlet auto-archive(season ${seasonId}) failed:`, err);

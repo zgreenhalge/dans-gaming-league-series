@@ -379,7 +379,7 @@ test('resolveHomeSeasons standings: the active regular season, live, with its ru
   ]);
   assert.equal(picked?.season.id, 2);
   assert.equal(picked?.live, true);
-  assert.equal(picked?.gauntletLive, true);
+  assert.equal(picked?.season.playoffs?.status === 'ACTIVE', true);
 });
 
 test('resolveHomeSeasons standings: with nothing active, the latest finished regular season by season number', () => {
@@ -390,12 +390,12 @@ test('resolveHomeSeasons standings: with nothing active, the latest finished reg
   ]);
   assert.equal(picked?.season.id, 3);
   assert.equal(picked?.live, false);
-  assert.equal(picked?.gauntletLive, false);
+  assert.equal(picked?.season.playoffs?.status === 'ACTIVE', false);
 });
 
 test('resolveHomeSeasons standings: a finished season whose gauntlet is not running has no gauntlet pointer; none at all is null', () => {
   const picked = standingsOf([season({ id: 1, name: 'Season 1', playoffs: 'UPCOMING' })]);
-  assert.equal(picked?.gauntletLive, false);
+  assert.equal(picked?.season.playoffs?.status === 'ACTIVE', false);
   assert.equal(standingsOf([season({ id: 1, name: 'Season 1', status: 'UPCOMING' })]), null);
   assert.equal(standingsOf([]), null);
 });

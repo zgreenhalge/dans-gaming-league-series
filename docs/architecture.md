@@ -542,7 +542,7 @@ locks the whole bracket in; it has two modes, chosen by whether the persisted br
   materialization for the pods it's about to touch and skips any that a live match resolved into
   concurrently, with a warning surfaced back to the editor. Afterwards it materializes any pod that
   became fully filled — never while the regular phase still has matches unplayed
-  (`regularSeasonIsDone()`, keyed on match completion rather than the phase's `status`, since a
+  (`isSeasonFullyPlayed()`, keyed on match completion rather than the phase's `status`, since a
   reset-and-rebuilt gauntlet reverts the regular phase to `ACTIVE` via `deleteGauntlet()`
   without its match history changing); it warns instead.
 
@@ -686,7 +686,7 @@ all in `src/lib/season-lifecycle.ts`:
   pod specifically must exist and be played). Once both are true, it archives the playoffs phase
   and the regular phase too if that hasn't already happened.
   The regular phase is normally archived well before this, by its own match completion above, since
-  `regularSeasonIsDone()` blocks any gauntlet pod from materializing until then. This cascade only
+  `isSeasonFullyPlayed()` blocks any gauntlet pod from materializing until then. This cascade only
   does real work for a gauntlet rebuilt after `deleteGauntlet()` reverted the regular
   phase to `ACTIVE` — re-archiving it once the rebuilt bracket finishes. Checking every match
   rather than only the final round matters for manually-built gauntlets (see below) — an automated
@@ -799,8 +799,7 @@ Wired into thirty-three operations today:
 
 Each is cleared automatically the next time that same (entity, operation) succeeds —
 `tryBuildGauntletShape()` and `trySeedGauntlet()` clear their own on success, `checkGauntletCompletion()`
-clears `gauntlet_archive` once both phases are confirmed archived — a run that archived one and
-failed on the other retries only the missing one next time — `deleteGauntlet()`
+clears `gauntlet_archive` once both phases are archived — `deleteGauntlet()`
 clears `gauntlet_build`/`gauntlet_seed`/`gauntlet_archive` and its own `gauntlet_delete` on a successful reset, and the remaining hooks
 clear theirs inline once their surrounding
 try block completes without error — including `generateSeasonScheduleDraft()`/`confirmSeasonScheduleDraft()`,

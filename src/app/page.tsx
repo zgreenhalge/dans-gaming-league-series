@@ -169,7 +169,7 @@ export default async function Home() {
                 title={seasonTitle(standings.season.name)}
                 seasonHref={seasonHref(standings.season.id)}
                 live={standings.live}
-                gauntletHref={standings.gauntletLive ? gauntletHref(standings.season.id) : undefined}
+                gauntletHref={standings.season.playoffs?.status === 'ACTIVE' ? gauntletHref(standings.season.id) : undefined}
                 rows={leaderboards.get(standings.season.id) ?? []}
                 form={form}
                 rankChanges={rankChanges}

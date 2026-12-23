@@ -10,11 +10,8 @@ import { getPlayersById } from './player';
 import { batchedIn, getWeekLookup, weekRowsFromLookup, resolveAllMatches } from './_shared';
 import type { UpcomingGameRow, UpcomingGamesOf } from './schedule';
 import { getSeasonEhogRatings } from './ehog';
-import { getAllSabremetrics, hasSeasonSabremetrics } from './sabremetrics';
-import { getAllMatchRounds } from './rounds';
-import { getAllMatchKills } from './kills';
-import { getAllWeaponClassStats, getAllEconomyStats } from './weaponStats';
-import { getSeasons, type SeasonStatsView } from './seasons';
+import { hasSeasonSabremetrics } from './sabremetrics';
+import { loadSeasonStatsView, getSeasons, type SeasonStatsView } from './seasons';
 import { persistentQuery } from './_persistentCache';
 
 export type { GauntletPlayerStat, GauntletMatch, GauntletRound, BracketSlot, BracketPod };
@@ -446,16 +443,8 @@ export const getGauntletSeasonLightView = persistentQuery('getGauntletSeasonLigh
 
 /** The Gauntlet tab's Stats/Advanced Stats sub-tab fields — see `GauntletSeasonLightView`'s own
  *  doc comment for why these are split out and fetched separately, lazily. */
-export const getGauntletSeasonStatsView = persistentQuery('getGauntletSeasonStatsView', async (seasonId: number): Promise<SeasonStatsView> => {
-  const [sabremetrics, matchRounds, matchKills, matchWeaponClassStats, matchEconomyStats] = await Promise.all([
-    getAllSabremetrics(seasonId, 'playoffs'),
-    getAllMatchRounds(seasonId, 'playoffs'),
-    getAllMatchKills(seasonId, undefined, undefined, 'playoffs'),
-    getAllWeaponClassStats(seasonId, undefined, undefined, 'playoffs'),
-    getAllEconomyStats(seasonId, undefined, undefined, 'playoffs'),
-  ]);
-  return { sabremetrics, matchRounds, matchKills, matchWeaponClassStats, matchEconomyStats };
-});
+export const getGauntletSeasonStatsView = persistentQuery('getGauntletSeasonStatsView', (seasonId: number): Promise<SeasonStatsView> =>
+  loadSeasonStatsView(seasonId, 'playoffs'));
 
 /** A fully materialized pod, as `getGauntletPodForMatch()` resolves it from one of its games. */
 export interface GauntletPodRef {

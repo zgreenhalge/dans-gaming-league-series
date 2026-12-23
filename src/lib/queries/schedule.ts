@@ -40,14 +40,14 @@ function buildRosterStats(roster: RosterStatRow[], faction: Faction, players: Ma
 export const getSeasonSchedule = persistentQuery('getSeasonSchedule', async (
   seasonId: number,
   client?: SupabaseClient,
-  opts?: { throughWeek?: number; onlyWeek?: number; phase?: PhaseName },
+  opts?: { throughWeek?: number; onlyWeek?: number },
 ): Promise<WeekWithMatches[]> => {
   const db = client ?? getAdminClient();
   let weeksQuery = db
     .from('weeks')
     .select('*, week_byes(player_id), matches(*, player_match_stats(*))')
     .eq('season_id', seasonId)
-    .eq('phase', opts?.phase ?? 'regular');
+    .eq('phase', 'regular');
   // Only the weeks up to `throughWeek` — a page that needs everything *so far* (a week's standings
   // movement) skips the rest.
   if (opts?.throughWeek != null) weeksQuery = weeksQuery.lte('week_number', opts.throughWeek);
@@ -88,13 +88,13 @@ export const getSeasonSchedule = persistentQuery('getSeasonSchedule', async (
 
 /** Every week of a season with just its match results (`final_score`) — enough to tell played from
  *  upcoming weeks for navigation, without `getSeasonSchedule()`'s per-match roster embed. */
-export async function getSeasonWeekNav(seasonId: number, client?: SupabaseClient, phase: PhaseName = 'regular'): Promise<SeasonWeekNavEntry[]> {
+export async function getSeasonWeekNav(seasonId: number, client?: SupabaseClient): Promise<SeasonWeekNavEntry[]> {
   const db = client ?? getAdminClient();
   const { data, error } = await db
     .from('weeks')
     .select('id, week_number, matches(final_score)')
     .eq('season_id', seasonId)
-    .eq('phase', phase)
+    .eq('phase', 'regular')
     .order('week_number');
   if (error) throw error;
   return (data ?? []) as unknown as SeasonWeekNavEntry[];
@@ -122,14 +122,13 @@ export interface SeasonMatchSummaries {
 export const getSeasonMatchSummaries = persistentQuery('getSeasonMatchSummaries', async (
   seasonId: number,
   client?: SupabaseClient,
-  phase: PhaseName = 'regular',
 ): Promise<SeasonMatchSummaries> => {
   const db = client ?? getAdminClient();
   const { data: weeks, error: wErr } = await db
     .from('weeks')
     .select('week_number, matches(id, match_number, scheduled_at)')
     .eq('season_id', seasonId)
-    .eq('phase', phase);
+    .eq('phase', 'regular');
   if (wErr) throw wErr;
   // Supabase types embedded to-many relations as arrays already, so no unwrap needed at that level —
   // still cast through unknown since the generated Database type doesn't model this nested select
@@ -146,13 +145,12 @@ export const getSeasonMatchSummaries = persistentQuery('getSeasonMatchSummaries'
   return { weekCount: weekRows.length, matches: summaries };
 });
 
-/** The Realtime row filter on `matches` (`RefreshOnServerState`) covering every match in the given
- *  seasons' weeks, or `null` when they have none. Realtime takes up to 100 values in an `in` filter,
- *  far more weeks than a season's two phases hold. */
-export async function getSeasonMatchesRealtimeFilter(seasonIds: number[]): Promise<string | null> {
-  if (seasonIds.length === 0) return null;
-  const weekIds = [...(await getWeekLookup(seasonIds)).keys()];
-  return weekIds.length > 0 ? `week_id=in.(${weekIds.join(',')})` : null;
+/** The Realtime row filter on `matches` (`RefreshOnServerState`) covering every match in the season's
+ *  weeks — of one `phase` when given — or `null` when there are none. Realtime takes up to 100 values
+ *  in an `in` filter, far more weeks than a season's two phases hold. */
+export async function getSeasonMatchesRealtimeFilter(seasonId: number, phase?: PhaseName): Promise<string | null> {
+  const weeks = [...(await getWeekLookup([seasonId]))].filter(([, w]) => phase === undefined || w.phase === phase);
+  return weeks.length > 0 ? `week_id=in.(${weeks.map(([id]) => id).join(',')})` : null;
 }
 
 /** Fetches `final_score` for every match in the given weeks — the shared fetch shape behind

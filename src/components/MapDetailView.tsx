@@ -10,7 +10,7 @@ import { useH2HPairUrlState } from './useH2HPairUrlState';
 import { useLiveH2HData } from './useLiveH2HData';
 import TabBar from './TabBar';
 import { BasicStatsView } from './BasicStatsView';
-import { tabCls, canonicalSort, deriveRates, splitSeasonsByGauntlet, filterByMatchIds } from '@/lib/util';
+import { tabCls, canonicalSort, deriveRates, splitSeasonsByGauntlet, uniqueSeasonPhases, filterByMatchIds } from '@/lib/util';
 import type { MapMatchRow, MapDetail, MapPlayerStat, MatchRoundRow } from '@/lib/queries';
 import type { LeaderboardRowWithId } from '@/lib/types';
 import H2HSection from './H2HSection';
@@ -115,15 +115,11 @@ export default function MapDetailView({
   players: { id: number; name: string; steam_avatar_url: string | null }[];
   matchRounds?: MatchRoundRow[];
 }) {
-  const uniqueSeasons = useMemo(() => {
-    // One entry per season and phase: a season played in both is in both lists below.
-    const seen = new Map<string, { id: number; name: string; is_gauntlet: boolean }>();
-    for (const m of detail.matches) {
-      const key = `${m.season_id}:${m.is_gauntlet}`;
-      if (!seen.has(key)) seen.set(key, { id: m.season_id, name: m.season_name, is_gauntlet: m.is_gauntlet });
-    }
-    return Array.from(seen.values()).sort((a, b) => a.id - b.id);
-  }, [detail.matches]);
+  // A season played in both phases is in both lists below.
+  const uniqueSeasons = useMemo(
+    () => uniqueSeasonPhases(detail.matches.map((m) => ({ id: m.season_id, name: m.season_name, is_gauntlet: m.is_gauntlet }))),
+    [detail.matches],
+  );
 
   // Split for `useSeasonFilter` — its validity check and season pairing need regular/gauntlet apart,
   // not the single flagged list `SeasonFilter`'s own dropdown takes.

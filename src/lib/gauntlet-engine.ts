@@ -391,27 +391,21 @@ async function getSeedBands(
   };
 }
 
-/** True once every match of the season's regular phase has been played. Gates every materialization
- * path uniformly (`materializeIfReady()`, below) so a pod can never go live with real matches while
- * the standings its seed numbers are resolved from could still change who holds which seed.
- * Deliberately checks match completion (`isSeasonFullyPlayed()`) rather than the regular phase's
- * status: the status is the admin-visible lifecycle stage and can move independently of the match
- * history (a reset gauntlet reverts the regular phase from `ARCHIVED` back to `ACTIVE` via
- * `deleteGauntlet()`, even though every match is still played), so tying this gate to status would
- * deadlock a rebuilt bracket. */
-async function regularSeasonIsDone(supabaseAdmin: SupabaseClient, seasonId: number): Promise<boolean> {
-  return isSeasonFullyPlayed(seasonId, 'regular', supabaseAdmin);
-}
-
 export type MaterializeOutcome = 'materialized' | 'not-ready' | 'already-materialized' | 'regular-season-not-done';
 
 /** Materializes a pod if all four of its slots are now filled and it hasn't been materialized
  * already — shared by the seeding step (which can immediately ready round 1, or any all-bye pod)
  * and the propagation hook (which readies later pods as their feeders resolve). Also shared by the
  * manual editor's save path, which is the one caller that actually needs to know *why* nothing
- * happened (see `regularSeasonIsDone()`) well enough to tell the admin.
+ * happened well enough to tell the admin.
  *
- * `seasonDone`, if passed, skips the `regularSeasonIsDone()` lookup — every current caller loops
+ * Nothing materializes until every match of the season's regular phase has been played, so a pod
+ * never goes live while the standings its seed numbers resolve from could still change who holds
+ * which seed. That checks match completion (`isSeasonFullyPlayed()`), not the phase's status: the
+ * status can move independently of the match history (a reset gauntlet reverts it to `ACTIVE`), and
+ * tying this gate to it would deadlock a rebuilt bracket.
+ *
+ * `seasonDone`, if passed, skips the completion lookup — every current caller loops
  * over multiple pods from the *same* gauntlet in one call, so the answer doesn't change
  * pod-to-pod and each loop computes it once up front instead of re-querying per pod. Omit it (the
  * default) for a one-off call, which still gets the same guard, just computed fresh. */
@@ -433,7 +427,7 @@ async function materializeIfReady(supabaseAdmin: SupabaseClient, podId: number, 
   const pod = podRow as { id: number; season_id: number; round_number: number; match1_id: number | null };
   if (pod.match1_id != null) return 'already-materialized';
 
-  if (!(seasonDone ?? (await regularSeasonIsDone(supabaseAdmin, pod.season_id)))) return 'regular-season-not-done';
+  if (!(seasonDone ?? (await isSeasonFullyPlayed(pod.season_id, 'regular', supabaseAdmin)))) return 'regular-season-not-done';
 
   const seedByPlayer = await getSeedByPlayer(supabaseAdmin, pod.season_id);
   await materializePod(
@@ -481,7 +475,7 @@ async function seedBracket(
 
   const affectedPodIds = [...new Set(slots.map((s) => s.pod_id))];
   if (affectedPodIds.length > 0) {
-    const seasonDone = await regularSeasonIsDone(supabaseAdmin, seasonId);
+    const seasonDone = await isSeasonFullyPlayed(seasonId, 'regular', supabaseAdmin);
     for (const podId of affectedPodIds) {
       await materializeIfReady(supabaseAdmin, podId, seasonDone);
     }
@@ -637,7 +631,7 @@ export async function resolveAndPropagate(supabaseAdmin: SupabaseClient, matchId
   }
 
   if (downstreamPodIds.length > 0) {
-    const seasonDone = await regularSeasonIsDone(supabaseAdmin, pod.season_id);
+    const seasonDone = await isSeasonFullyPlayed(pod.season_id, 'regular', supabaseAdmin);
     for (const downstreamPodId of downstreamPodIds) {
       await materializeIfReady(supabaseAdmin, downstreamPodId, seasonDone);
     }
@@ -855,7 +849,7 @@ export type SaveDraftResult =
  * applied atomically via the `reconcile_gauntlet_draft()` DB function (one Postgres transaction) —
  * see the comment above that RPC call below for why materialization afterward is a separate step.
  * A pod that becomes fully seeded while the season’s regular phase still has matches unplayed is
- * saved but deliberately *not* materialized into real matches yet (`regularSeasonIsDone()`) — the
+ * saved but deliberately *not* materialized into real matches yet — the
  * standings its seed numbers resolve against could still change who holds which seed, so nothing
  * should go live until they're final. Each seed slot it writes holds the seed's current player,
  * resolved at save. */
@@ -1033,8 +1027,7 @@ export async function saveManualDraft(
     const touched = podsNeedingSlotWrite
       .map((pod) => ({ id: keyToId.get(pod.key)!, round_number: pod.round_number }))
       .sort((a, b) => a.round_number - b.round_number);
-    // Computed once here rather than letting materializeIfReady() re-derive it via
-    // regularSeasonIsDone() on every pod in the loop.
+    // Computed once here rather than letting materializeIfReady() re-derive it on every pod.
     const seasonDone = await isSeasonFullyPlayed(seasonId, 'regular', supabaseAdmin);
     let blockedByRegularSeason = false;
     for (const { id } of touched) {

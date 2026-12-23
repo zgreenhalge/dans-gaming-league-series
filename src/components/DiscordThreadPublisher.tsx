@@ -7,7 +7,7 @@
 // `/scheduled` calendar-current week, since out-of-order match entry can put those on a different
 // week than the one that still needs threads. A gauntlet's pods don't share that single-target
 // shape — a bracket's parallel groups within the same round can finalize at different times — so for
-// a gauntlet (`periodLabel="Round"`), "Publish Ready Pods" instead sweeps every round for
+// a gauntlet (`phase="playoffs"`), "Publish Ready Pods" instead sweeps every round for
 // every fully-materialized pod with no thread yet and publishes all of them at once
 // (`publishPodThreads()`'s `round: 'next'`), which is why its result list has no single period number
 // header. The number field, for either phase, covers publishing an arbitrary past/future
@@ -22,6 +22,7 @@ import { ADMIN_PRIMARY_BUTTON_CLS } from './buttonStyles';
 import ErrorText from '@/components/ErrorText';
 import SectionLabel from './SectionLabel';
 import { routeError } from '@/lib/util';
+import type { PhaseName } from '@/lib/types';
 
 interface ThreadResult {
   matchId: number;
@@ -36,7 +37,8 @@ const STATUS_ICON: Record<ThreadResult['status'], string> = {
   failed: '❌',
 };
 
-export function DiscordThreadPublisher({ seasonId, periodLabel = 'Week' }: { seasonId: number; periodLabel?: 'Week' | 'Round' }) {
+export function DiscordThreadPublisher({ seasonId, phase = 'regular' }: { seasonId: number; phase?: PhaseName }) {
+  const periodLabel = phase === 'playoffs' ? 'Round' : 'Week';
   const [periodInput, setPeriodInput] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -50,7 +52,7 @@ export function DiscordThreadPublisher({ seasonId, periodLabel = 'Week' }: { sea
       const res = await fetch(`/api/seasons/${seasonId}/discord-threads`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ week, phase: periodLabel === 'Round' ? 'playoffs' : 'regular' }),
+        body: JSON.stringify({ week, phase }),
       });
       if (!res.ok) {
         setError(await routeError(res, 'Could not publish threads'));
@@ -61,7 +63,7 @@ export function DiscordThreadPublisher({ seasonId, periodLabel = 'Week' }: { sea
       const body = await res.json().catch(() => ({}));
       // A regular season's response carries weekNumber/matches; a gauntlet's carries
       // roundNumber/pods (publishWeekThreads()/publishPodThreads()) — read whichever is present
-      // rather than branching on periodLabel, so the two response shapes can't drift out of sync
+      // rather than branching on the phase, so the two response shapes can't drift out of sync
       // with this component's own prop.
       setPublishedPeriod(body.weekNumber ?? body.roundNumber ?? null);
       setResults((body.matches ?? body.pods ?? []) as ThreadResult[]);

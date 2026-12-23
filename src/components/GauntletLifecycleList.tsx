@@ -290,7 +290,7 @@ function GauntletLifecycleRow({ season }: { season: GauntletRow }) {
 
       {season.seeded && (
         <div className="mt-3 pt-3 border-t border-[var(--color-border-tertiary)]">
-          <DiscordThreadPublisher seasonId={season.seasonId} periodLabel="Round" />
+          <DiscordThreadPublisher seasonId={season.seasonId} phase="playoffs" />
         </div>
       )}
     </div>

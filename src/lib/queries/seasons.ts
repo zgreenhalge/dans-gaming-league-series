@@ -57,8 +57,6 @@ export interface HomeStandingsSeason {
   season: Season;
   /** The regular season is running (`ACTIVE`); otherwise it is the latest finished one. */
   live: boolean;
-  /** The season's gauntlet is running, so the panel can point at it. */
-  gauntletLive: boolean;
 }
 
 /** Which seasons the home page's panels read. */
@@ -87,7 +85,6 @@ export function resolveHomeSeasons(seasons: Season[]): HomeSeasons {
     ? {
         season: standingsSeason,
         live: standingsSeason.regular.status === 'ACTIVE',
-        gauntletLive: standingsSeason.playoffs?.status === 'ACTIVE',
       }
     : null;
   return { regular, gauntlet, standings };
@@ -108,16 +105,9 @@ export async function isSeasonFullyPlayed(seasonId: number, phase: PhaseName, cl
 
 /** `persistentQuery()`-wrapped so a route that reads it from both `generateMetadata` and the page
  *  component (e.g. `seasons/[id]/page.tsx`) shares one Supabase read. */
-export const getSeason = persistentQuery('getSeason', async (id: number, client?: SupabaseClient): Promise<Season | null> => {
-  const db = client ?? getAdminClient();
-  const [{ data, error }, { data: phases, error: phaseError }] = await Promise.all([
-    db.from('seasons').select('*').eq('id', id).maybeSingle(),
-    db.from('season_phases').select('*').eq('season_id', id),
-  ]);
-  if (error) throw error;
-  if (phaseError) throw phaseError;
-  return data ? toSeason(data as SeasonRow, (phases ?? []) as PhaseRow[]) : null;
-});
+export async function getSeason(id: number, client?: SupabaseClient): Promise<Season | null> {
+  return (await getSeasons(client)).find((s) => s.id === id) ?? null;
+}
 
 /** A season's explicit roster (`season_players`) — the pre-match-history source of who's on a
  * season before any matches exist to derive it from. Sorted by player name. */
@@ -270,15 +260,19 @@ export const getRegularSeasonLightView = persistentQuery('getRegularSeasonLightV
   return { schedule, h2hData, ehogRatings, hasAdvancedStats };
 });
 
-/** The Regular Season tab's Stats/Advanced Stats sub-tab fields — see `RegularSeasonLightView`'s
- *  own doc comment for why these are split out and fetched separately, lazily. */
-export const getRegularSeasonStatsView = persistentQuery('getRegularSeasonStatsView', async (seasonId: number): Promise<SeasonStatsView> => {
+/** One phase's `SeasonStatsView`, read by both season kinds' own cached queries. */
+export async function loadSeasonStatsView(seasonId: number, phase: PhaseName): Promise<SeasonStatsView> {
   const [sabremetrics, matchRounds, matchKills, matchWeaponClassStats, matchEconomyStats] = await Promise.all([
-    getAllSabremetrics(seasonId, 'regular'),
-    getAllMatchRounds(seasonId, 'regular'),
-    getAllMatchKills(seasonId, undefined, undefined, 'regular'),
-    getAllWeaponClassStats(seasonId, undefined, undefined, 'regular'),
-    getAllEconomyStats(seasonId, undefined, undefined, 'regular'),
+    getAllSabremetrics(seasonId, phase),
+    getAllMatchRounds(seasonId, phase),
+    getAllMatchKills(seasonId, undefined, undefined, phase),
+    getAllWeaponClassStats(seasonId, undefined, undefined, phase),
+    getAllEconomyStats(seasonId, undefined, undefined, phase),
   ]);
   return { sabremetrics, matchRounds, matchKills, matchWeaponClassStats, matchEconomyStats };
-});
+}
+
+/** The Regular Season tab's Stats/Advanced Stats sub-tab fields — see `RegularSeasonLightView`'s
+ *  own doc comment for why these are split out and fetched separately, lazily. */
+export const getRegularSeasonStatsView = persistentQuery('getRegularSeasonStatsView', (seasonId: number): Promise<SeasonStatsView> =>
+  loadSeasonStatsView(seasonId, 'regular'));
