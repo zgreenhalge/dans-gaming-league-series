@@ -57,6 +57,15 @@ begin
   then
     raise exception 'season_phases: a gauntlet season holds rows that belong on a regular season';
   end if;
+  -- A match's phase is its week's, and `is_playoff_game` says the same.
+  if exists (
+    select 1 from public.matches m
+    join public.weeks w on w.id = m.week_id
+    join public.seasons s on s.id = w.season_id
+    where m.is_playoff_game is distinct from s.is_gauntlet
+  ) then
+    raise exception 'season_phases: a match''s is_playoff_game disagrees with its season';
+  end if;
 end;
 $$;
 

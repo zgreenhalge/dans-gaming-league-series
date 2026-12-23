@@ -5,7 +5,7 @@
  * gauntlet_pods/gauntlet_pod_slots reconciliation, including its `reconcile_gauntlet_draft` RPC).
  *
  * Both `gauntlet-engine.ts` itself (via its `supabaseAdmin` parameter) and the `./queries` helpers
- * it calls into (`getSeason`, `getLinkedGauntlet`, `getSeasonLeaderboard`, etc. — all built on the
+ * it calls into (`getSeason`, `getSeasonLeaderboard`, etc. — all built on the
  * `getAdminClient()` singleton, not `supabaseAdmin`) must point at the *same* fake db, or the
  * two halves of one call would read/write different in-memory databases — hence wiring both
  * `__setTestAdminClient()` and passing the fake as `supabaseAdmin` in every test below.

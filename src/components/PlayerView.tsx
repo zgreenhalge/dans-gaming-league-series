@@ -7,7 +7,7 @@ import { groupRoundsByMatch, isPlayedHistoryRow, lastPlayed, opponentNames, type
 import type { LeaderboardRowWithId } from '@/lib/types';
 import { useLiveH2HData } from './useLiveH2HData';
 import { adrBaselineFor, type PlayerSeasonAdrTotal } from '@/lib/h2h';
-import { dedupeVisibleSeasons, canonicalSortValues, filterByMatchIds, formatStat, isPlayedScore, seasonSelectionPredicate, seasonTitle, tabCls } from '@/lib/util';
+import { dedupeVisibleSeasons, canonicalSortValues, filterByMatchIds, formatStat, isPlayedScore, seasonSelectionPredicate, seasonPhaseKey, seasonTitle, tabCls } from '@/lib/util';
 import { aggregatePlayerStats, aggregatePlayerStatsByMap } from '@/lib/player-stats';
 import { aggregatePlayerMapStats, aggregatePlayerSideStats } from '@/lib/mapSideStats';
 import DevGate from './DevGate';
@@ -688,7 +688,7 @@ export default function PlayerView({
                   const placement = (t.is_gauntlet ? GAUNTLET_PLACEMENTS : REGULAR_PLACEMENTS)[t.rank];
                   return (
                     <Link
-                      key={`${t.season_id}-${t.rank}`}
+                      key={`${seasonPhaseKey(t.season_id, t.is_gauntlet)}:${t.rank}`}
                       href={`/seasons/${t.season_id}`}
                       className="flex items-center justify-between gap-4 px-5 py-3.5 transition-colors hover:opacity-90"
                       style={{

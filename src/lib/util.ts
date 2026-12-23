@@ -164,7 +164,7 @@ export function parseRouteId(id: string): number | null {
 
 /** Whether `value` is a real calendar date written `YYYY-MM-DD`: a string in that form that names a day
  *  that exists (`2027-02-31` is not one). What a route accepts for a date-only column such as
- *  `seasons.start_date`. */
+ *  `season_phases.start_date`. */
 export function isDateOnly(value: unknown): value is string {
   if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
   const date = new Date(`${value}T00:00:00Z`);
@@ -202,7 +202,7 @@ export function fmtWindowDay(dateStr: string): string {
   return fmtWindowDate(new Date(`${dateStr}T12:00:00Z`));
 }
 
-/** A `YYYY-MM-DD` date string (a `seasons.start_date`) with its year: `Nov 5, 2026`, or with `withWeekday`,
+/** A `YYYY-MM-DD` date string (a `season_phases.start_date`) with its year: `Nov 5, 2026`, or with `withWeekday`,
  *  `Thu, Nov 5, 2026`. Read in UTC, so the day never shifts with the viewer's timezone. */
 export function fmtDateOnly(dateStr: string, withWeekday = false): string {
   return new Date(`${dateStr}T00:00:00Z`).toLocaleDateString('en-US', {

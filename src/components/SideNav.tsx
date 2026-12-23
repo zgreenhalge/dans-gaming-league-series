@@ -68,9 +68,7 @@ export function SideNav({ seasons }: Props) {
     setMobileOpen(false);
   }, [pathname, setMobileOpen]);
 
-  const regularSeasons = seasons
-    .filter((s) => !s.name.toLowerCase().includes('gauntlet'))
-    .sort((a, b) => {
+  const sortedSeasons = [...seasons].sort((a, b) => {
       const na = extractSeasonNumber(a.name) ?? 999;
       const nb = extractSeasonNumber(b.name) ?? 999;
       return na - nb;
@@ -100,7 +98,7 @@ export function SideNav({ seasons }: Props) {
         </div>
         {seasonsOpen && (
           <div className="ml-3 border-l border-[var(--color-border-tertiary)] pl-2 mt-0.5 mb-0.5 flex flex-col gap-0">
-            {regularSeasons.map((s) => {
+            {sortedSeasons.map((s) => {
               const num = extractSeasonNumber(s.name);
               return (
                 <NavLink key={s.id} href={`/seasons/${s.id}`}>
