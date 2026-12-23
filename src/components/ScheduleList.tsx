@@ -40,14 +40,14 @@ export function WeekMatchCard({
 
 function WeekBlock({
   week,
-  hubSeasonId,
+  seasonId,
   seasonStartDate,
   currentPlayerId,
   isOpen,
   onToggle,
 }: {
   week: WeekWithMatches;
-  hubSeasonId: number | null;
+  seasonId: number | null;
   seasonStartDate: string | null;
   currentPlayerId: number | null;
   isOpen: boolean;
@@ -68,7 +68,7 @@ function WeekBlock({
           />
         )
       }
-      href={hubSeasonId != null ? weekHref(hubSeasonId, week.id) : undefined}
+      href={seasonId != null ? weekHref(seasonId, week.id) : undefined}
       open={isOpen}
       onToggle={onToggle}
     >
@@ -84,7 +84,7 @@ export default function ScheduleList({
   openWeeks,
   onToggleWeek,
   seasonStartDate,
-  hubSeasonId,
+  seasonId,
   currentPlayerId,
 }: {
   displaySchedule: WeekWithMatches[];
@@ -92,7 +92,7 @@ export default function ScheduleList({
   onToggleWeek: (id: number) => void;
   seasonStartDate: string | null;
   /** The season hub's id, for each week's page link; omit to render without links. */
-  hubSeasonId?: number;
+  seasonId?: number;
   currentPlayerId: number | null;
 }) {
   if (displaySchedule.length === 0) {
@@ -105,7 +105,7 @@ export default function ScheduleList({
         <WeekBlock
           key={w.id}
           week={w}
-          hubSeasonId={hubSeasonId ?? null}
+          seasonId={seasonId ?? null}
           seasonStartDate={seasonStartDate}
           currentPlayerId={currentPlayerId}
           isOpen={openWeeks.has(w.id)}

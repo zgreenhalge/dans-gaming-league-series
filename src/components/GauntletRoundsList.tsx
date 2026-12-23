@@ -152,7 +152,7 @@ function GauntletRoundCard({
   advanceOrdinals,
   seedNames,
   rankMap,
-  hubSeasonId,
+  seasonId,
   currentPlayerId,
   isOpen,
   onToggle,
@@ -166,7 +166,7 @@ function GauntletRoundCard({
   seedNames?: Map<number, string>;
   rankMap: Map<number, number>;
   /** The season hub's id for the round/group page links; `null` renders without links. */
-  hubSeasonId: number | null;
+  seasonId: number | null;
   currentPlayerId: number | null;
   isOpen: boolean;
   onToggle: () => void;
@@ -177,7 +177,7 @@ function GauntletRoundCard({
         (rankMap.get(a.player_id) ?? Infinity) - (rankMap.get(b.player_id) ?? Infinity))
     : unsortedRecords;
   const allPlayed = allMatchesPlayed(round.matches);
-  const roundLink = hubSeasonId != null ? roundHref(hubSeasonId, round.round_number) : null;
+  const roundLink = seasonId != null ? roundHref(seasonId, round.round_number) : null;
   const isFinalRound = round.is_final_round;
 
   const podEntries = useMemo(() => buildPodEntries(round.matches, pendingPods), [round.matches, pendingPods]);
@@ -330,7 +330,7 @@ export default function GauntletRoundsList({
   bracketShape = [],
   rankMap = EMPTY_RANK_MAP,
   seedNames,
-  hubSeasonId,
+  seasonId,
   myGamesOnly = false,
   openRounds,
   onToggleRound,
@@ -350,7 +350,7 @@ export default function GauntletRoundsList({
   rankMap?: Map<number, number>;
   seedNames?: Map<number, string>;
   /** The season hub's id, for each round's and group's page link; omit to render without links. */
-  hubSeasonId?: number;
+  seasonId?: number;
   /** Mirrors the "My games" toggle `displayRounds` was already filtered by — applied here to
    * `bracketShape`'s pending pods too, so a pod nobody-you've-tracked-yet is in doesn't reappear
    * once the toggle is on. A pod with no resolved slots at all is always shown: there's nothing yet
@@ -392,7 +392,7 @@ export default function GauntletRoundsList({
           advanceOrdinals={advanceOrdinals}
           seedNames={seedNames}
           rankMap={rankMap}
-          hubSeasonId={hubSeasonId ?? null}
+          seasonId={seasonId ?? null}
           currentPlayerId={currentPlayerId}
           isOpen={openRounds.has(r.round_number)}
           onToggle={() => onToggleRound(r.round_number)}

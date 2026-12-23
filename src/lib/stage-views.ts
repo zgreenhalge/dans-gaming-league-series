@@ -71,7 +71,7 @@ export function deriveWeekSummary(week: WeekWithMatches): WeekSummary {
  * this one. Week 1 has nothing to move from, so it carries no movement.
  */
 export function deriveWeekView(
-  hubSeasonId: number,
+  seasonId: number,
   schedule: WeekWithMatches[],
   navWeeks: SeasonWeekNavEntry[],
   weekId: number,
@@ -85,7 +85,7 @@ export function deriveWeekView(
   const items = navWeeks.map<StageNavItem>((w) => ({
     chip: String(w.week_number),
     label: weekLabel(w.week_number, false),
-    href: weekHref(hubSeasonId, w.id),
+    href: weekHref(seasonId, w.id),
     played: anyMatchPlayed(w.matches),
     current: w.id === weekId,
   }));
@@ -206,7 +206,7 @@ function bracketSeeds(data: GauntletStageData): Map<number, number> {
   return seedByPlayerId(data.bracketShape.flatMap((p) => p.slots));
 }
 
-export function deriveRoundView(hubSeasonId: number, data: GauntletStageData, roundNumber: number): RoundView | null {
+export function deriveRoundView(seasonId: number, data: GauntletStageData, roundNumber: number): RoundView | null {
   const roundNumbers = roundNumbersOf(data);
   if (!roundNumbers.includes(roundNumber)) return null;
 
@@ -214,7 +214,7 @@ export function deriveRoundView(hubSeasonId: number, data: GauntletStageData, ro
   const items = roundNumbers.map<StageNavItem>((n) => ({
     chip: String(n),
     label: weekLabel(n, true),
-    href: roundHref(hubSeasonId, n),
+    href: roundHref(seasonId, n),
     played: anyMatchPlayed(data.rounds.find((r) => r.round_number === n)?.matches ?? []),
     current: n === roundNumber,
   }));
@@ -235,7 +235,7 @@ export interface GroupPageView {
   nav: StageNavItem[];
 }
 
-export function deriveGroupPageView(hubSeasonId: number, data: GauntletStageData, podId: number): GroupPageView | null {
+export function deriveGroupPageView(seasonId: number, data: GauntletStageData, podId: number): GroupPageView | null {
   const pod = data.bracketShape.find((p) => p.id === podId);
   if (!pod) return null;
   const groups = groupsOfRound(data, pod.round_number, bracketSeeds(data));
@@ -245,7 +245,7 @@ export function deriveGroupPageView(hubSeasonId: number, data: GauntletStageData
   const nav = groups.map<StageNavItem>((g) => ({
     chip: g.label ?? '•',
     label: g.label ?? 'Game',
-    href: g.pod ? groupHref(hubSeasonId, g.pod.id) : null,
+    href: g.pod ? groupHref(seasonId, g.pod.id) : null,
     played: anyMatchPlayed(g.matches),
     current: g.pod?.id === podId,
   }));

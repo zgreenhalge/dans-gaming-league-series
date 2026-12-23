@@ -63,8 +63,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   if (!access.ok) return accessDenied(access);
 
   const { id } = await params;
-  const regularSeasonId = parseRouteId(id);
-  if (regularSeasonId === null) {
+  const seasonId = parseRouteId(id);
+  if (seasonId === null) {
     return NextResponse.json({ error: 'Invalid season ID' }, { status: 400 });
   }
 
@@ -88,8 +88,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   let result;
   try {
     result = repair
-      ? await saveManualDraft(supabaseAdmin, regularSeasonId, pods as DraftPod[])
-      : await lockInCustomBracket(supabaseAdmin, regularSeasonId, pods as DraftPod[], { startDate: start_date });
+      ? await saveManualDraft(supabaseAdmin, seasonId, pods as DraftPod[])
+      : await lockInCustomBracket(supabaseAdmin, seasonId, pods as DraftPod[], { startDate: start_date });
   } catch (err) {
     // saveManualDraft() already records `gauntlet_manual_save` itself for a materialize-step
     // failure partway through the save — this catches everything else (e.g. `getSeason()`, the
@@ -98,7 +98,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     await recordOpsError(
       supabaseAdmin,
       'season',
-      regularSeasonId,
+      seasonId,
       'gauntlet_manual_save',
       `Manual bracket save failed: ${(err as Error).message}. Reload and check the bracket before editing further.`,
     );

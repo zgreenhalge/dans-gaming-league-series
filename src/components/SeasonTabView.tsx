@@ -554,7 +554,7 @@ export default function SeasonTabView(props: SeasonTabViewProps) {
             bracketShape={bracketShape}
             rankMap={gauntletRanking}
             seedNames={seedNames}
-            hubSeasonId={seasonId}
+            seasonId={seasonId}
             myGamesOnly={myGamesOnly}
             openRounds={openItems}
             onToggleRound={toggleItem}
@@ -566,7 +566,7 @@ export default function SeasonTabView(props: SeasonTabViewProps) {
             openWeeks={openItems}
             onToggleWeek={toggleItem}
             seasonStartDate={seasonStartDate}
-            hubSeasonId={seasonId}
+            seasonId={seasonId}
             currentPlayerId={currentPlayerId}
           />
         )

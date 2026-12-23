@@ -76,7 +76,7 @@ export default async function RoundPage({ params }: { params: Promise<Params> })
             <GroupPanel
               key={g.pod?.id ?? `solo-${i}`}
               group={g}
-              hubSeasonId={season.id}
+              seasonId={season.id}
               bracketShape={data.bracketShape}
               seedNames={seedNames}
               currentPlayerId={currentPlayerId}

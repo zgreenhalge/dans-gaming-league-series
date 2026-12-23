@@ -16,14 +16,14 @@ import type { BracketPod } from '@/lib/queries';
  */
 export function GroupPanel({
   group,
-  hubSeasonId,
+  seasonId,
   bracketShape,
   seedNames,
   currentPlayerId,
   standalone = false,
 }: {
   group: GroupView;
-  hubSeasonId: number;
+  seasonId: number;
   bracketShape: BracketPod[];
   seedNames?: Map<number, string>;
   currentPlayerId: number | null;
@@ -59,7 +59,7 @@ export function GroupPanel({
       <CollapsibleSection
         title={title}
         detail={group.isFinal ? undefined : (podKindLabel(false, group.advanceRule) ?? undefined)}
-        href={group.pod ? groupHref(hubSeasonId, group.pod.id) : undefined}
+        href={group.pod ? groupHref(seasonId, group.pod.id) : undefined}
       >
         {group.scorecard.length > 0 && <div className="border-b border-[var(--color-border-primary)]">{scorecard(true)}</div>}
         {games}
