@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 /**
  * Component tests for `AdminAccountLinks`: the modal opens from its button; an unlinked account takes
- * an id and sends it to the player route only once it's well-formed; a linked account offers Unlink
- * instead of an input; a refused write shows the server's error.
+ * an id and sends it to the player route only once it's well-formed; a linked account offers Unlink,
+ * confirmed by a second click, instead of an input; a refused write shows the server's error.
  * Run: npx vitest run src/components/AdminAccountLinks.test.tsx
  */
 
@@ -62,6 +62,8 @@ describe('AdminAccountLinks', () => {
     expect(screen.queryByLabelText('Discord')).toBeNull();
 
     await user.click(screen.getByRole('button', { name: 'Unlink Discord' }));
+    expect(fetchMock).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: 'Confirm unlink' }));
 
     expect(fetchMock).toHaveBeenCalledWith('/api/players/7', expect.objectContaining({
       body: JSON.stringify({ discord_id: null }),

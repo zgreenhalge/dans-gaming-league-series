@@ -30,12 +30,9 @@ export default function DiscordLinkButton({
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  // `feedback` reflects the URL's ?discord= status at load time — it doesn't update itself when
-  // Unlink changes the linked state client-side, so a successful unlink dismisses it locally
-  // rather than leaving a stale "Discord linked." message next to a now-unlinked button.
-  const [dismissed, setDismissed] = useState(false);
-
-  const feedbackEntry = !dismissed && feedback ? FEEDBACK[feedback] : null;
+  // `feedback` is the URL's ?discord= status, which outlives an unlink (here or in the admin's
+  // account modal), so "linked" shows only while the account still is.
+  const feedbackEntry = feedback && (feedback !== 'linked' || linked) ? FEEDBACK[feedback] : null;
 
   async function unlink() {
     setBusy(true);
@@ -46,7 +43,6 @@ export default function DiscordLinkButton({
         setError(await routeError(res, 'Failed to unlink'));
         return;
       }
-      setDismissed(true);
       router.refresh();
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Something went wrong');

@@ -10,7 +10,7 @@ import Modal from './Modal';
 import ErrorText from './ErrorText';
 import FieldLabel from './FieldLabel';
 import SectionLabel from './SectionLabel';
-import { FORM_INPUT_CLS } from './ArmedConfirmButton';
+import { ArmedConfirmButton, FORM_INPUT_CLS } from './ArmedConfirmButton';
 import { SMALL_BUTTON_CLS, SMALL_GREEN_BUTTON_CLS } from './buttonStyles';
 import { copyClaimLink } from './copyClaimLink';
 import { useAsyncAction } from './useAsyncAction';
@@ -49,14 +49,14 @@ function AccountRow({
           <SectionLabel>{label}</SectionLabel>
           <div className="flex items-center justify-between gap-3">
             <span className="font-mono text-[12px] min-w-0 truncate">{linkedAs}</span>
-            <button
-              onClick={() => patch(null)}
-              disabled={busy}
-              aria-label={`Unlink ${label}`}
-              className={`${SMALL_BUTTON_CLS} disabled:opacity-40`}
-            >
-              {busy ? 'Unlinking…' : 'Unlink'}
-            </button>
+            <ArmedConfirmButton
+              onConfirm={() => patch(null)}
+              busy={busy}
+              triggerLabel={`Unlink ${label}`}
+              confirmLabel="Confirm unlink"
+              busyLabel="Unlinking…"
+              variant="danger"
+            />
           </div>
         </>
       ) : (
