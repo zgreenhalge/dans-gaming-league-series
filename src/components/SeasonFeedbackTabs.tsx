@@ -1,7 +1,7 @@
 'use client';
 
 // Top-level tabs for a season page that has no gauntlet tab (`CombinedSeasonTabView` owns the bar
-// when there is one): the season's own content plus the Survey / Superlatives tabs. With no feedback
+// when there is one): the season's own content plus the Recap / Survey / Superlatives tabs. With no feedback
 // tab to show it renders the season content alone, so a season with nothing to ask or show keeps
 // its plain layout.
 
@@ -10,7 +10,7 @@ import TopTabBar, { type FeedbackTab } from './TopTabBar';
 import { resolveTab, useTabState } from './useTabState';
 
 type Key = 'season' | FeedbackTab['key'];
-const KEYS: readonly Key[] = ['season', 'survey', 'superlatives'];
+const KEYS: readonly Key[] = ['season', 'recap', 'survey', 'superlatives'];
 
 export function SeasonFeedbackTabs({ feedbackTabs, children }: { feedbackTabs: FeedbackTab[]; children: ReactNode }) {
   const [rawTab, setTab] = useTabState(KEYS, 'season', 'view');

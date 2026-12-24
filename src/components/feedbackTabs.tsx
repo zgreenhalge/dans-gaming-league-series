@@ -1,9 +1,11 @@
-// Server-side builders for the season page's Survey and Superlatives tabs: each turns one viewer's
-// view (`getSeasonSurveyView()` / `getSeasonSuperlativesView()`) into a ready-rendered tab body for
-// the client tab components. The two are independent — either can exist without the other.
+// Server-side builders for the season page's Recap, Survey and Superlatives tabs: each turns its view
+// (`getSeasonRecap()` / `getSeasonSurveyView()` / `getSeasonSuperlativesView()`) into a ready-rendered
+// tab body for the client tab components. Survey and Superlatives are independent of each other; the
+// recap also needs the superlatives results.
 
 import Link from 'next/link';
-import type { SurveyTabView, SuperlativesTabView } from '@/lib/queries';
+import type { SurveyTabView, SuperlativesTabView, SeasonRecapView } from '@/lib/queries';
+import { SeasonRecapPanel } from './SeasonRecapPanel';
 import type { FeedbackTab } from './TopTabBar';
 import { SurveyForm } from './SurveyForm';
 import { SuperlativesBallot } from './SuperlativesBallot';
@@ -19,6 +21,11 @@ function manageLink(kind: 'survey' | 'superlatives', seasonId: number, isAdmin: 
       Manage →
     </Link>
   );
+}
+
+export function buildRecapTab(recap: SeasonRecapView | null, superlatives: SuperlativesTabView | null): FeedbackTab[] {
+  if (!recap || superlatives?.mode !== 'results') return [];
+  return [{ key: 'recap', label: 'Recap', content: <SeasonRecapPanel recap={recap} superlatives={superlatives.results} /> }];
 }
 
 export function buildSurveyTab(seasonId: number, view: SurveyTabView | null, isAdmin: boolean): FeedbackTab[] {
