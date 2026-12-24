@@ -902,3 +902,45 @@ season shows every scheduled unplayed match plus the unscheduled ones in its cur
 (`getUpcomingGames()`); a gauntlet has no weeks, so every unscheduled bracket match counts. The
 Upcoming heading links to the current week's page (`findCurrentWeek()`) or, for a gauntlet,
 the first round with an unplayed match (`findCurrentGauntletRound()`).
+
+## Season Recap
+
+The Recap tab's figures (`buildSeasonRecap()`, `src/lib/season-recap.ts`). They cover the regular
+season's played matches unless they are the gauntlet's.
+
+**Masthead** — *Players* is everyone who played either phase; *Weeks* counts weeks with a played match;
+the dates are the earliest and latest `scheduled_at` among played games. The champion is
+`getAllGauntletSummaries()`'s.
+
+**Season facts** — *Shirts won* counts games where SHIRTS scored more. *Longest game* has the most
+rounds. A *shutout* is a game the losers won no rounds in. *Longest / shortest map* are by average
+rounds per game, over maps played at least twice, names compared case-insensitively.
+
+**Quick Hits** — each category shows its leader and the next two values; players whose values display
+alike are tied. Totals and [rates](#basic-stats) come from the standings rows. *Most Dmg/Game* is damage
+per match played and *Longest Avg Game* is rounds played per match played. Rate categories and the
+"least" categories take only players with at least half as many matches as the busiest player
+(rounded up).
+
+**Superlatives** — the public vote tallies. Three or more nominees sharing the lowest count, below the
+leader, show as one "N others" bar.
+
+**Gauntlet** — per round and group: each played game, and per-player W-L, RWR% and ADR over that
+group's games, in [canonical order](#canonical-regular-season-ranking). A highlighted player played in
+a later round, or won the title.
+
+**Storylines** — generated cards:
+
+| Card | Rule |
+|---|---|
+| Statement Wins / Down to the Wire | Average winning margin, games won by 9 or more, games within 3, and overtime games (more than 24 rounds). The title follows whichever of the two margin counts is higher |
+| Streaks | The longest winning and losing runs over a player's own games (byes don't break one), 3 games or more, with everyone who holds each |
+| The Marathon | The longest game and its top killer |
+| Road to the Title | The champion's regular-season rank and gauntlet record |
+| Gauntlet Firepower | Highest ADR across all gauntlet games |
+| Second-Half Surge | Biggest ADR gain from the first half to the second, among players whose K/D also rose |
+| Fast Start | Highest first-half K/D, unless that player already has the surge card |
+| Lights Out | Highest single-game ADR |
+
+The season's halves split at half the last played week, rounded down. The half cards take players with
+at least two matches in each half.
