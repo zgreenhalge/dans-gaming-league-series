@@ -1,0 +1,120 @@
+/**
+ * The season recap's derivations (`buildSeasonRecap()`), over a small hand-built season.
+ *
+ * Run:  npx vitest run src/lib/season-recap.test.ts
+ */
+
+import assert from 'node:assert/strict';
+import { test, report } from './test-support/miniTest';
+import { buildSeasonRecap } from './season-recap';
+import { findNextSeason, isSeasonOver } from './queries/recap';
+import type { GauntletRound, RosterStat, WeekWithMatches } from './stage-types';
+import type { LeaderboardRowWithId, Season } from './types';
+
+const NAMES = ['', 'Ana', 'Bo', 'Cy', 'Di'];
+
+function stat(matchId: number, playerId: number, won: boolean, kills: number, rounds: number): RosterStat {
+  return {
+    match_id: matchId, player_id: playerId, player_name: NAMES[playerId], faction: playerId < 3 ? 'SHIRTS' : 'SKINS',
+    kills, assists: 0, deaths: 10, adr: 0, damage: kills * 100, is_win: won, rounds_won: won ? 13 : rounds - 13,
+    rounds_played: rounds,
+  };
+}
+
+/** Week `n`'s one match: players 1 and 2 (SHIRTS) against 3 and 4, on `map`. */
+function week(n: number, score: string, map: string, kills: [number, number, number, number]): WeekWithMatches {
+  const [shirts, skins] = score.split('-').map(Number);
+  const shirtsStats = [1, 2].map((p) => stat(n, p, shirts > skins, kills[p - 1], shirts + skins));
+  const skinsStats = [3, 4].map((p) => stat(n, p, skins > shirts, kills[p - 1], shirts + skins));
+  return {
+    id: n, season_id: 1, week_number: n, phase: 'regular', byes: [],
+    matches: [{
+      id: n, match_number: 1, final_score: score, shirts_pick: map, skins_pick: null, scheduled_at: null,
+      shirts_stats: shirtsStats, skins_stats: skinsStats,
+    } as unknown as WeekWithMatches['matches'][number]],
+  };
+}
+
+function standing(playerId: number, over: Partial<LeaderboardRowWithId>): LeaderboardRowWithId {
+  return {
+    season_id: 1, player_id: playerId, player_name: NAMES[playerId], matches_played: 4, matches_won: 0, matches_lost: 0,
+    win_rate_percentage: 0, total_kills: 0, total_assists: 0, total_deaths: 0, kd_ratio: 0, total_damage: 0,
+    total_rounds_played: 0, total_rounds_won: 0, rwr_percentage: 0, overall_adr: 0, kills_in_wins: 0,
+    deaths_in_wins: 0, kills_in_losses: 0, deaths_in_losses: 0, ...over,
+  };
+}
+
+const weeks = [
+  week(1, '13-5', 'memento', [10, 8, 6, 4]),
+  week(2, '13-0', 'Memento', [12, 8, 6, 4]),
+  week(3, '16-13', 'rooftop', [20, 8, 6, 4]),
+  week(4, '5-13', 'rooftop', [10, 8, 30, 4]),
+];
+
+const standings = [
+  standing(1, { total_kills: 52, total_assists: 9 }),
+  standing(2, { total_kills: 32, total_assists: 7 }),
+  standing(3, { total_kills: 48, total_assists: 5 }),
+  // A substitute with one game: in the counting categories, not the rate ones.
+  standing(4, { matches_played: 1, total_kills: 16, total_assists: 5, kd_ratio: 9 }),
+];
+
+const rounds: GauntletRound[] = [];
+
+async function main() {
+  const recap = buildSeasonRecap({ standings, weeks, rounds, champion: null });
+
+  await test('season facts: games, shutouts, longest game, map lengths compared case-insensitively', () => {
+    assert.equal(recap.regularGames, 4);
+    assert.equal(recap.shirtsWins, 3);
+    assert.equal(recap.longestGame?.matchId, 3);
+    assert.deepEqual(recap.shutouts.map((s) => s.matchId), [2]);
+    assert.deepEqual(recap.longestMap, { map: 'rooftop', avgRounds: 23.5 });
+    assert.deepEqual(recap.shortestMap, { map: 'memento', avgRounds: 15.5 });
+  });
+
+  await test('quick hits list tied players together and keep one-game players off rate stats', () => {
+    const assists = recap.quickHits.find((h) => h.title === 'Assists')!;
+    assert.deepEqual(assists.entries.map((e) => [e.players.map((p) => p.player_name), e.value]), [
+      [['Ana'], '9'], [['Bo'], '7'], [['Cy', 'Di'], '5'],
+    ]);
+    const kd = recap.quickHits.find((h) => h.title === 'K/D')!;
+    assert.ok(kd.entries.every((e) => e.players.every((p) => p.player_name !== 'Di')));
+  });
+
+  await test('the longest winning streak names everyone who holds it, with its weeks', () => {
+    const streaks = recap.stories.season.find((s) => s.title === 'Streaks')!;
+    const text = streaks.paragraphs[0]
+      .map((p) => (typeof p === 'string' ? p : 'player' in p ? p.player.player_name : p.label))
+      .join('');
+    assert.equal(text, 'Longest winning streak, 3 games: Ana (Weeks 1 to 3) and Bo (Weeks 1 to 3).');
+  });
+
+  await test('a season with no played games has no facts or storylines', () => {
+    const empty = buildSeasonRecap({ standings: [], weeks: [], rounds: [], champion: null });
+    assert.equal(empty.longestGame, null);
+    assert.deepEqual(empty.quickHits, []);
+    assert.deepEqual(Object.values(empty.stories).flat(), []);
+  });
+
+  const season = (id: number, status: string, playoffs: string | null) => ({
+    id, name: `Season ${id}`, regular: { status }, playoffs: playoffs ? { status: playoffs } : null,
+  }) as Season;
+
+  await test('isSeasonOver() waits for every phase the season has', () => {
+    assert.equal(isSeasonOver(season(1, 'ARCHIVED', 'ARCHIVED')), true);
+    assert.equal(isSeasonOver(season(1, 'ARCHIVED', null)), true);
+    assert.equal(isSeasonOver(season(1, 'ARCHIVED', 'ACTIVE')), false);
+    assert.equal(isSeasonOver(season(1, 'ACTIVE', null)), false);
+  });
+
+  await test('findNextSeason() picks the nearest later season open for signup', () => {
+    const all = [season(1, 'UPCOMING', null), season(2, 'ARCHIVED', null), season(4, 'UPCOMING', null), season(3, 'UPCOMING', null)];
+    assert.equal(findNextSeason(all[1], all)?.id, 3);
+    assert.equal(findNextSeason(all[2], all), null);
+  });
+
+  report();
+}
+
+main();

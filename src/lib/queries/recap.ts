@@ -1,0 +1,49 @@
+import { buildSeasonRecap, type SeasonRecap } from '../season-recap';
+import type { Season } from '../types';
+import { extractSeasonNumber } from '../util';
+import { getAllGauntletSummaries, getGauntletRounds } from './gauntlet';
+import { getSeasonLeaderboard } from './leaderboard';
+import { getSeasonSchedule } from './schedule';
+import { getSeasons } from './seasons';
+
+export interface SeasonRecapView extends SeasonRecap {
+  /** The season open for signup that follows this one, if there is one. */
+  nextSeason: { id: number; name: string } | null;
+}
+
+/** Whether every phase the season has is finished — one of the recap's two gates, with closed
+ *  superlatives (`getSeasonSuperlativesView()`). */
+export function isSeasonOver(season: Season): boolean {
+  return season.regular.status === 'ARCHIVED' && (!season.playoffs || season.playoffs.status === 'ARCHIVED');
+}
+
+/** The `UPCOMING` season with the lowest season number above `season`'s. */
+export function findNextSeason(season: Season, seasons: Season[]): Season | null {
+  const number = (s: Season) => extractSeasonNumber(s.name) ?? s.id;
+  return (
+    seasons
+      .filter((s) => s.regular.status === 'UPCOMING' && number(s) > number(season))
+      .sort((a, b) => number(a) - number(b))[0] ?? null
+  );
+}
+
+export async function getSeasonRecap(season: Season): Promise<SeasonRecapView> {
+  const [standings, weeks, rounds, summaries, seasons] = await Promise.all([
+    getSeasonLeaderboard(season.id),
+    getSeasonSchedule(season.id),
+    getGauntletRounds(season.id),
+    getAllGauntletSummaries(),
+    getSeasons(),
+  ]);
+  const champion = summaries.get(season.id)?.champion;
+  const next = findNextSeason(season, seasons);
+  return {
+    ...buildSeasonRecap({
+      standings,
+      weeks,
+      rounds,
+      champion: champion ? { player_id: champion.player_id, player_name: champion.name } : null,
+    }),
+    nextSeason: next ? { id: next.id, name: next.name } : null,
+  };
+}
