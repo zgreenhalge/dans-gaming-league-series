@@ -10,7 +10,7 @@ import {
 } from '../jobs';
 import type { OpsErrorEntityType } from '../ops-errors';
 import type { Match, Season } from '../types';
-import { matchLabel, extractSeasonNumber, seasonPhaseName } from '../util';
+import { matchLabel, extractSeasonNumber } from '../util';
 import { asPage, batchedIn, fetchAllPages, getWeekLookup } from './_shared';
 
 
@@ -67,7 +67,8 @@ async function loadMatchJobContext(matchIds: number[]): Promise<Map<number, Matc
     out.set(m.id, {
       label: matchLabel({
         matchId: m.id,
-        seasonName: s ? seasonPhaseName(s.name, isGauntlet) : null,
+        seasonName: s?.name,
+        isPlayoffs: isGauntlet,
         weekNumber: w?.week_number ?? null,
         matchNumber: m.match_number ?? null,
       }),
@@ -279,7 +280,8 @@ export async function getOpsErrors(): Promise<OpsErrorRow[]> {
       m.id,
       matchLabel({
         matchId: m.id,
-        seasonName: m.weeks?.seasons?.name && seasonPhaseName(m.weeks.seasons.name, m.is_playoff_game),
+        seasonName: m.weeks?.seasons?.name,
+          isPlayoffs: m.is_playoff_game,
         weekNumber: m.weeks?.week_number,
         matchNumber: m.match_number,
       }),

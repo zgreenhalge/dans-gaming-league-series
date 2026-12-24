@@ -20,14 +20,14 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   if (!access.ok) return accessDenied(access);
 
   const { id } = await params;
-  const regularSeasonId = parseRouteId(id);
-  if (regularSeasonId === null) {
+  const seasonId = parseRouteId(id);
+  if (seasonId === null) {
     return NextResponse.json({ error: 'Invalid season ID' }, { status: 400 });
   }
 
   let result;
   try {
-    result = await trySeedGauntlet(supabaseAdmin, regularSeasonId);
+    result = await trySeedGauntlet(supabaseAdmin, seasonId);
   } catch (err) {
     return NextResponse.json({ error: (err as Error).message }, { status: 500 });
   }

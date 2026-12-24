@@ -77,7 +77,7 @@ export default async function GroupPage({ params }: { params: Promise<Params> })
         </div>
         <GroupPanel
           group={group}
-          hubSeasonId={season.id}
+          seasonId={season.id}
           bracketShape={data.bracketShape}
           seedNames={seedNames}
           currentPlayerId={currentPlayerId}

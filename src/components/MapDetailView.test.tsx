@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 /**
  * Component tests for `MapDetailView.tsx`'s URL state: the tab bar reads from/writes to `tab`, and
- * the season filter — via `useSeasonFilter({ regularSeasons, gauntletSeasons })`, both derived from
- * `detail.matches` split by `is_gauntlet` — reads from/writes to `reg`/`gnt`/`season`. Toggling
+ * the season filter — via `useSeasonFilter({ seasons })`, derived from
+ * `detail.matches` — reads from/writes to `reg`/`gnt`/`season`. Toggling
  * regular/gauntlet writes only its own key, never touching `season`; a `season` selection that's no
  * longer valid under the current include-flags self-corrects to "all" at read time, on the very same
  * render as the toggle, with no write-back to the URL.

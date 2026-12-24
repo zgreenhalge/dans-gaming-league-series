@@ -38,22 +38,22 @@ export function scrimMatchHref(matchId: number): string {
   return `/scrims/matches/${matchId}`;
 }
 
-export function seasonHref(hubSeasonId: number): string {
-  return `/seasons/${hubSeasonId}`;
+export function seasonHref(seasonId: number): string {
+  return `/seasons/${seasonId}`;
 }
 
-export function gauntletHref(hubSeasonId: number): string {
-  return `/seasons/${hubSeasonId}?view=gauntlet`;
+export function gauntletHref(seasonId: number): string {
+  return `/seasons/${seasonId}?view=gauntlet`;
 }
 
 /** The season hub's Schedule tab. */
-export function seasonScheduleHref(hubSeasonId: number): string {
-  return `${seasonHref(hubSeasonId)}?tab=schedule`;
+export function seasonScheduleHref(seasonId: number): string {
+  return `${seasonHref(seasonId)}?tab=schedule`;
 }
 
 /** The season hub's Gauntlet view opened on its Schedule tab. */
-export function gauntletScheduleHref(hubSeasonId: number): string {
-  return `${gauntletHref(hubSeasonId)}&tab=schedule`;
+export function gauntletScheduleHref(seasonId: number): string {
+  return `${gauntletHref(seasonId)}&tab=schedule`;
 }
 
 /** The Statistics page's H2H tab — the career-wide H2H overview. */
@@ -69,21 +69,21 @@ export function h2hPairHref(basePath: string, aName: string, bName: string, type
   return `${basePath}?${params.toString()}`;
 }
 
-export function weekHref(hubSeasonId: number, weekId: number): string {
-  return `/seasons/${hubSeasonId}/weeks/${weekId}`;
+export function weekHref(seasonId: number, weekId: number): string {
+  return `/seasons/${seasonId}/weeks/${weekId}`;
 }
 
 /** The season hub's Schedule tab opened at a week — where a week page's heading links back to. */
-export function seasonWeekHref(hubSeasonId: number, weekId: number): string {
-  return `${seasonHref(hubSeasonId)}?tab=schedule&week=${weekId}`;
+export function seasonWeekHref(seasonId: number, weekId: number): string {
+  return `${seasonHref(seasonId)}?tab=schedule&week=${weekId}`;
 }
 
-export function roundHref(hubSeasonId: number, roundNumber: number): string {
-  return `/seasons/${hubSeasonId}/rounds/${roundNumber}`;
+export function roundHref(seasonId: number, roundNumber: number): string {
+  return `/seasons/${seasonId}/rounds/${roundNumber}`;
 }
 
-export function groupHref(hubSeasonId: number, podId: number): string {
-  return `/seasons/${hubSeasonId}/groups/${podId}`;
+export function groupHref(seasonId: number, podId: number): string {
+  return `/seasons/${seasonId}/groups/${podId}`;
 }
 
 /** "Group N" (1-indexed) or "Final" for the bracket's one final pod — the one label for a pod
@@ -178,6 +178,6 @@ export function regularSeasonLink(seasonId: number): StageNavLink {
 
 /** The week page's way into the gauntlet, at its first round; none while the season has no gauntlet
  *  round (`firstRound` is `null`). */
-export function gauntletLink(hubSeasonId: number, firstRound: number | null): StageNavLink | undefined {
-  return firstRound == null ? undefined : { label: 'Gauntlet →', href: roundHref(hubSeasonId, firstRound), direction: 'forward' };
+export function gauntletLink(seasonId: number, firstRound: number | null): StageNavLink | undefined {
+  return firstRound == null ? undefined : { label: 'Gauntlet →', href: roundHref(seasonId, firstRound), direction: 'forward' };
 }

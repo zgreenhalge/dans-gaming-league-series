@@ -1,6 +1,6 @@
 import { getAdminClient } from '../supabase-admin';
 import type { Match, PhaseName, Player } from '../types';
-import { matchLabel, extractSeasonNumber, compareMatchRefDesc, weekWindow, seasonPhase, seasonPhaseName } from '../util';
+import { matchLabel, extractSeasonNumber, compareMatchRefDesc, weekWindow, seasonPhase } from '../util';
 import { podGames } from '../gauntlet-pod';
 import { DEFAULT_VETO_FORMAT } from '../veto';
 import { getSeasons } from './seasons';
@@ -83,7 +83,8 @@ export async function getAdminMatches(): Promise<AdminMatchRow[]> {
       match: match as Match,
       label: matchLabel({
         matchId: r.id,
-        seasonName: season ? seasonPhaseName(season.name, match.is_playoff_game ?? false) : null,
+        seasonName: season?.name,
+        isPlayoffs: match.is_playoff_game,
         weekNumber,
         matchNumber: r.match_number,
       }),

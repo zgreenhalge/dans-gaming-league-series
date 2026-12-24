@@ -16,12 +16,12 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   if (!access.ok) return accessDenied(access);
 
   const { id } = await params;
-  const regularSeasonId = parseRouteId(id);
-  if (regularSeasonId === null) {
+  const seasonId = parseRouteId(id);
+  if (seasonId === null) {
     return NextResponse.json({ error: 'Invalid season ID' }, { status: 400 });
   }
 
-  const regularSeason = await getSeason(regularSeasonId);
+  const regularSeason = await getSeason(seasonId);
   if (!regularSeason) {
     return NextResponse.json({ error: 'Regular season not found' }, { status: 404 });
   }
@@ -33,7 +33,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     return NextResponse.json({ error: 'This season already has a gauntlet' }, { status: 409 });
   }
 
-  const fieldSize = (await getSeasonLeaderboard(regularSeasonId)).length;
+  const fieldSize = (await getSeasonLeaderboard(seasonId)).length;
   const settings = defaultPlayoffsSettings(fieldSize);
   if (!settings) {
     return NextResponse.json(

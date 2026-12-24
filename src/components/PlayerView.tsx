@@ -7,7 +7,7 @@ import { groupRoundsByMatch, isPlayedHistoryRow, lastPlayed, opponentNames, type
 import type { LeaderboardRowWithId } from '@/lib/types';
 import { useLiveH2HData } from './useLiveH2HData';
 import { adrBaselineFor, type PlayerSeasonAdrTotal } from '@/lib/h2h';
-import { dedupeVisibleSeasons, canonicalSortValues, filterByMatchIds, formatStat, isPlayedScore, seasonSelectionPredicate, seasonPhaseKey, seasonTitle, tabCls } from '@/lib/util';
+import { seasonsInScope, toFilterSeasons, canonicalSortValues, filterByMatchIds, formatStat, isPlayedScore, seasonSelectionPredicate, seasonPhaseKey, seasonTitle, tabCls } from '@/lib/util';
 import { aggregatePlayerStats, aggregatePlayerStatsByMap } from '@/lib/player-stats';
 import { aggregatePlayerMapStats, aggregatePlayerSideStats } from '@/lib/mapSideStats';
 import DevGate from './DevGate';
@@ -139,18 +139,12 @@ export default function PlayerView({
     return '';
   }, [history, playerId]);
 
-  const { regularSeasons, gauntletSeasons } = useMemo(() => {
-    const regMap = new Map<number, { id: number; name: string }>();
-    const gntMap = new Map<number, { id: number; name: string }>();
-    for (const r of history) {
-      (r.is_gauntlet ? gntMap : regMap).set(r.season_id, { id: r.season_id, name: r.season_name });
-    }
-    const reg = Array.from(regMap.values()).sort((a, b) => a.id - b.id);
-    const gnt = Array.from(gntMap.values()).sort((a, b) => a.id - b.id);
-    return { regularSeasons: reg, gauntletSeasons: gnt };
-  }, [history]);
+  const seasons = useMemo(
+    () => toFilterSeasons(history.map((r) => ({ id: r.season_id, name: r.season_name, is_gauntlet: r.is_gauntlet }))),
+    [history],
+  );
 
-  const { includeRegular, includeGauntlet, includesKind, inSelection, selectedSeason, selectedSeasonNumber, toggleRegular, toggleGauntlet, setSelectedSeason } = useSeasonFilter({ regularSeasons, gauntletSeasons });
+  const { includeRegular, includeGauntlet, includesKind, inSelection, selectedSeason, selectedSeasonNumber, toggleRegular, toggleGauntlet, setSelectedSeason } = useSeasonFilter({ seasons });
 
   const [rawTab, setTab] = useTabState(PLAYER_TABS, 'stats');
   const [rawMatchesSubTab, setMatchesSubTab] = useTabState(MATCHES_SUB_TABS, 'history', 'msub');
@@ -159,8 +153,8 @@ export default function PlayerView({
   const mapSortState = { col: mapSort, asc: mapAsc };
 
   const activeSeasons = useMemo(
-    () => dedupeVisibleSeasons(regularSeasons, gauntletSeasons, includeRegular, includeGauntlet),
-    [regularSeasons, gauntletSeasons, includeRegular, includeGauntlet],
+    () => seasonsInScope(seasons, includeRegular, includeGauntlet),
+    [seasons, includeRegular, includeGauntlet],
   );
 
   function clickMapSort(col: string) {
@@ -364,8 +358,7 @@ export default function PlayerView({
             includeGauntlet={includeGauntlet}
             toggleRegular={toggleRegular}
             toggleGauntlet={toggleGauntlet}
-            regularSeasons={regularSeasons}
-            gauntletSeasons={gauntletSeasons}
+            seasons={seasons}
             selectedSeason={selectedSeason}
             setSelectedSeason={setSelectedSeason}
           />

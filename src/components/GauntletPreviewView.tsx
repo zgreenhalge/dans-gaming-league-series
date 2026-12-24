@@ -18,8 +18,8 @@ const FATE_LABEL: Record<SeedFate, string> = { bye: 'Bye to the final', plays: '
 export function GauntletPreviewView({ seasons }: { seasons: GauntletPreviewSeason[] }) {
   // Only regular seasons are offered (seeds always come from one), so the Regular/Gauntlet
   // checkboxes are hidden and `selectedSeason: 'all'` means no season is loaded: numbered seeds.
-  const filterSeasons = useMemo(() => seasons.map((s) => ({ id: s.seasonId, name: s.label, is_gauntlet: false })), [seasons]);
-  const filter = useSeasonFilter({ regularSeasons: filterSeasons });
+  const filterSeasons = useMemo(() => seasons.map((s) => ({ id: s.seasonId, name: s.label, hasRegular: true, hasGauntlet: false })), [seasons]);
+  const filter = useSeasonFilter({ seasons: filterSeasons });
   const [qualifierOverride, setQualifierOverride] = useState<number | null>(null);
   const seedNamesLabelId = useId();
 

@@ -3,7 +3,7 @@ import { notFound, permanentRedirect } from 'next/navigation';
 import { getServerSession } from 'next-auth';
 import type { Metadata } from 'next';
 import { TopbarShell } from '@/components/TopbarShell';
-import { buildCrumbs } from '@/lib/crumbs';
+import { buildCrumbs, gauntletHref, gauntletScheduleHref } from '@/lib/crumbs';
 import {
   getSeason,
   getSeasonLeaderboard,
@@ -104,7 +104,7 @@ export default async function SeasonPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ view?: string }>;
+  searchParams: Promise<{ view?: string; tab?: string }>;
 }) {
   const { id } = await params;
   const seasonId = parseRouteId(id);
@@ -125,7 +125,11 @@ export default async function SeasonPage({
   ]);
   if (!season) {
     const alias = SEASON_ID_ALIASES[seasonId];
-    if (alias !== undefined) permanentRedirect(`/seasons/${alias}`);
+    // An aliased id names a gauntlet, so it lands on that tab.
+    if (alias !== undefined) {
+      const { tab } = await searchParams;
+      permanentRedirect(tab === 'schedule' ? gauntletScheduleHref(alias) : gauntletHref(alias));
+    }
     notFound();
   }
 
