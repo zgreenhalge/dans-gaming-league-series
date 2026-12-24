@@ -10,12 +10,12 @@ import { afterBestEffort } from "@/lib/after";
 // Completes the Discord account-linking OAuth2 flow started by /api/auth/discord/link:
 // exchanges the auth code for a token, reads the caller's Discord user id via /users/@me, and
 // writes it to players.discord_id for the player named in the signed `state` param. Every outcome
-// (success, denial, config error, id already linked elsewhere) redirects back to that player's own
+// (success, denial, config error, id already linked elsewhere, another account already linked) redirects back to that player's own
 // profile with a `?discord=` status the page reads to show feedback — that's enough visibility for
 // the one player it happened to, but not for an admin: if the flow breaks systemically (e.g. a
 // rotated DISCORD_CLIENT_SECRET), every affected player would just see "something went wrong" and
 // quietly give up, with nothing surfaced anywhere an admin would look. A genuine failure (not the
-// expected "denied"/"taken" outcomes) is recorded to ops_errors — operation 'discord_link' — so a
+// expected "denied"/"taken"/"already" outcomes) is recorded to ops_errors — operation 'discord_link' — so a
 // pattern of these becomes visible in the admin console's Activity feed.
 
 function redirectToProfile(playerId: number, status: string) {
@@ -84,6 +84,16 @@ export async function GET(request: Request) {
     if (!userRes.ok) return redirectWithError(playerId, `/users/@me returned ${userRes.status}`);
     const discordUser = (await userRes.json()) as { id?: string };
     if (!discordUser.id) return redirectWithError(playerId, "/users/@me returned no id");
+
+    // A linked account is only replaced by unlinking first, which also removes its name role.
+    const { data: current, error: currentError } = await supabaseAdmin
+      .from("players")
+      .select("discord_id")
+      .eq("id", playerId)
+      .maybeSingle();
+    if (currentError) return redirectWithError(playerId, `players read failed: ${currentError.message}`);
+    const currentId = (current as { discord_id: string | null } | null)?.discord_id;
+    if (currentId && currentId !== discordUser.id) return redirectToProfile(playerId, "already");
 
     // discord_id must be unique — a duplicate would make role sync and @mentions ambiguous.
     if (await isDiscordIdTaken(supabaseAdmin, discordUser.id, playerId)) {
