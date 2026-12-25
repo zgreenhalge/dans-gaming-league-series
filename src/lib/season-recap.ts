@@ -105,6 +105,8 @@ export interface SeasonRecapInput {
   weeks: WeekWithMatches[];
   rounds: GauntletRound[];
   champion: RecapPlayer | null;
+  /** The regular phase's `target_win_rounds`. */
+  targetWinRounds: number;
 }
 
 interface PlayedGame {
@@ -118,8 +120,6 @@ interface PlayedGame {
   stats: RosterStat[];
 }
 
-/** Rounds a regulation game can't exceed (13-11); more means overtime. */
-const REGULATION_ROUNDS = 24;
 /** A winning margin at or above this is a blowout, at or below `CLOSE_MARGIN` a close game. */
 const BLOWOUT_MARGIN = 9;
 const CLOSE_MARGIN = 3;
@@ -326,12 +326,12 @@ function gauntletRounds(rounds: GauntletRound[], champion: RecapPlayer | null): 
 
 // ─── Storylines ───────────────────────────────────────────────────────────────
 
-function marginStory(games: PlayedGame[]): RecapStory | null {
+function marginStory(games: PlayedGame[], targetWinRounds: number): RecapStory | null {
   if (games.length === 0) return null;
   const avg = games.reduce((sum, g) => sum + margin(g), 0) / games.length;
   const blowouts = games.filter((g) => margin(g) >= BLOWOUT_MARGIN).length;
   const close = games.filter((g) => margin(g) <= CLOSE_MARGIN).length;
-  const overtime = games.filter((g) => g.rounds > REGULATION_ROUNDS).length;
+  const overtime = games.filter((g) => g.rounds > 2 * (targetWinRounds - 1)).length;
   return {
     title: close > blowouts ? 'Down to the Wire' : 'Statement Wins',
     paragraphs: [[
@@ -511,7 +511,7 @@ function gauntletStories(
 
 // ─── Recap ────────────────────────────────────────────────────────────────────
 
-export function buildSeasonRecap({ standings, weeks, rounds, champion }: SeasonRecapInput): SeasonRecap {
+export function buildSeasonRecap({ standings, weeks, rounds, champion, targetWinRounds }: SeasonRecapInput): SeasonRecap {
   const games = playedGames(weeks);
   const played = standings.filter((r) => r.matches_played > 0);
   const gauntletMatches = rounds.flatMap((r) => r.matches).filter((m) => isPlayedScore(m.final_score));
@@ -559,7 +559,7 @@ export function buildSeasonRecap({ standings, weeks, rounds, champion }: SeasonR
     gauntlet: gauntletRounds(rounds, champion),
     quickHits: quickHits(played),
     stories: {
-      season: compact([marginStory(games), streakStory(games), marathonStory(games)]),
+      season: compact([marginStory(games, targetWinRounds), streakStory(games), marathonStory(games)]),
       gauntlet: gauntletStories(rounds, played, champion),
       halves: halfStories(games),
       performances: compact([bestGameStory(games)]),

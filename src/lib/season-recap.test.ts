@@ -62,7 +62,7 @@ const standings = [
 const rounds: GauntletRound[] = [];
 
 async function main() {
-  const recap = buildSeasonRecap({ standings, weeks, rounds, champion: null });
+  const recap = buildSeasonRecap({ standings, weeks, rounds, champion: null, targetWinRounds: 13 });
 
   await test('season facts: games, shutouts, longest game, map lengths compared case-insensitively', () => {
     assert.equal(recap.regularGames, 4);
@@ -91,7 +91,7 @@ async function main() {
   });
 
   await test('a season with no played games has no facts or storylines', () => {
-    const empty = buildSeasonRecap({ standings: [], weeks: [], rounds: [], champion: null });
+    const empty = buildSeasonRecap({ standings: [], weeks: [], rounds: [], champion: null, targetWinRounds: 13 });
     assert.equal(empty.longestGame, null);
     assert.deepEqual(empty.quickHits, []);
     assert.deepEqual(Object.values(empty.stories).flat(), []);

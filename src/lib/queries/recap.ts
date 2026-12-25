@@ -7,6 +7,7 @@ import { getSeasonSchedule } from './schedule';
 import { getSeasons } from './seasons';
 
 export interface SeasonRecapView extends SeasonRecap {
+  seasonName: string;
   /** The season open for signup that follows this one, if there is one. */
   nextSeason: { id: number; name: string } | null;
 }
@@ -43,7 +44,9 @@ export async function getSeasonRecap(season: Season): Promise<SeasonRecapView> {
       weeks,
       rounds,
       champion: champion ? { player_id: champion.player_id, player_name: champion.name } : null,
+      targetWinRounds: season.regular.target_win_rounds,
     }),
+    seasonName: season.name,
     nextSeason: next ? { id: next.id, name: next.name } : null,
   };
 }

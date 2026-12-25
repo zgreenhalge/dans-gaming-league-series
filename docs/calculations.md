@@ -933,7 +933,7 @@ a later round, or won the title.
 
 | Card | Rule |
 |---|---|
-| Statement Wins / Down to the Wire | Average winning margin, games won by 9 or more, games within 3, and overtime games (more than 24 rounds). The title follows whichever of the two margin counts is higher |
+| Statement Wins / Down to the Wire | Average winning margin, games won by 9 or more, games within 3, and overtime games (more rounds than regulation allows at the season's `target_win_rounds`). The title follows whichever of the two margin counts is higher |
 | Streaks | The longest winning and losing runs over a player's own games (byes don't break one), 3 games or more, with everyone who holds each |
 | The Marathon | The longest game and its top killer |
 | Road to the Title | The champion's regular-season rank and gauntlet record |
