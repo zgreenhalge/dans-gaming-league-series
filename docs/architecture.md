@@ -583,7 +583,8 @@ link to the next `UPCOMING` season when there is one. The tab exists for every v
 the superlatives vote is closed with at least one vote, and every phase the season has is `ARCHIVED`
 (`isSeasonOver()`). `getSeasonRecap()` (`queries/recap.ts`) reads the data, `buildSeasonRecap()`
 (`src/lib/season-recap.ts`) derives it ([`calculations.md`](./calculations.md#season-recap)) and
-`SeasonRecapPanel` renders it. It stores nothing of its own.
+the layouts in `src/components/recap/` render it, switched by
+`?layout=` (`broadcast`, `trophy`, `slides`). It stores nothing of its own.
 
 ### Post-season survey and superlatives
 

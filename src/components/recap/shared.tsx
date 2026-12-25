@@ -1,5 +1,4 @@
-// The season hub's Recap tab: what a finished season came to, top to bottom, with storyline cards
-// between the stat sections. It renders what `getSeasonRecap()` and the superlatives results hand it.
+// The pieces the recap layouts compose. Each renders what it is handed.
 
 import { Fragment } from 'react';
 import Link from 'next/link';
@@ -11,21 +10,20 @@ import type {
   RecapText,
   SeasonRecapView,
   SuperlativeResult,
-  SuperlativeResults,
 } from '@/lib/queries';
 import { formatStat, seasonTitle } from '@/lib/util';
 import { toSentenceCase } from '@/lib/maps';
 import { seasonHref } from '@/lib/crumbs';
-import { PlayerLink } from './PlayerLink';
-import { LocalTime } from './LocalTime';
-import { PlayerCell, StatTable, Td, Tr } from './StatTable';
-import Th from './Th';
-import { CompactTable, CompactTd, CompactTh, CompactTr } from './CompactTable';
-import SectionLabel from './SectionLabel';
+import { PlayerLink } from '../PlayerLink';
+import { LocalTime } from '../LocalTime';
+import { PlayerCell, StatTable, Td, Tr } from '../StatTable';
+import Th from '../Th';
+import { CompactTable, CompactTd, CompactTh, CompactTr } from '../CompactTable';
+import SectionLabel from '../SectionLabel';
 
-const CARD_CLS = 'border border-[var(--color-border-primary)] bg-[var(--color-bg-primary)] min-w-0';
+export const CARD_CLS = 'border border-[var(--color-border-primary)] bg-[var(--color-bg-primary)] min-w-0';
 
-function Name({ player, className = '' }: { player: RecapPlayer; className?: string }) {
+export function Name({ player, className = '' }: { player: RecapPlayer; className?: string }) {
   return (
     <PlayerLink playerId={player.player_id} className={`hover:underline ${className}`}>
       {player.player_name}
@@ -33,7 +31,7 @@ function Name({ player, className = '' }: { player: RecapPlayer; className?: str
   );
 }
 
-function Names({ players, className }: { players: RecapPlayer[]; className?: string }) {
+export function Names({ players, className }: { players: RecapPlayer[]; className?: string }) {
   return players.map((p, i) => (
     <Fragment key={p.player_id}>
       {i > 0 && ', '}
@@ -42,7 +40,7 @@ function Names({ players, className }: { players: RecapPlayer[]; className?: str
   ));
 }
 
-function MatchLink({ matchId, children }: { matchId: number; children: React.ReactNode }) {
+export function MatchLink({ matchId, children }: { matchId: number; children: React.ReactNode }) {
   return (
     <Link href={`/matches/${matchId}`} className="underline decoration-[var(--color-border-primary)] underline-offset-2 hover:text-[var(--color-site-accent)]">
       {children}
@@ -50,7 +48,7 @@ function MatchLink({ matchId, children }: { matchId: number; children: React.Rea
   );
 }
 
-function Text({ parts }: { parts: RecapText[] }) {
+export function Text({ parts }: { parts: RecapText[] }) {
   return parts.map((part, i) => {
     if (typeof part === 'string') return <Fragment key={i}>{part}</Fragment>;
     if ('player' in part) return <Name key={i} player={part.player} className="font-semibold" />;
@@ -58,7 +56,7 @@ function Text({ parts }: { parts: RecapText[] }) {
   });
 }
 
-function Stories({ stories }: { stories: RecapStory[] }) {
+export function Stories({ stories }: { stories: RecapStory[] }) {
   if (stories.length === 0) return null;
   return (
     <div className="grid gap-4 md:grid-cols-[repeat(auto-fit,minmax(260px,1fr))]">
@@ -76,7 +74,7 @@ function Stories({ stories }: { stories: RecapStory[] }) {
   );
 }
 
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
+export function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <section className="flex flex-col gap-4">
       <h2 className="flex items-center gap-3 font-display text-[26px] font-bold uppercase">
@@ -88,7 +86,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
   );
 }
 
-function Masthead({ recap }: { recap: SeasonRecapView }) {
+export function Masthead({ recap }: { recap: SeasonRecapView }) {
   const { champion, firstPlayedAt, lastPlayedAt } = recap;
   const tiles: { label: string; value: React.ReactNode }[] = [
     { label: 'Players', value: recap.playerCount },
@@ -135,7 +133,7 @@ function Masthead({ recap }: { recap: SeasonRecapView }) {
   );
 }
 
-function Chips({ recap }: { recap: SeasonRecapView }) {
+export function Chips({ recap }: { recap: SeasonRecapView }) {
   const { regularGames, shirtsWins, longestGame, shutouts, longestMap, shortestMap } = recap;
   const chips: React.ReactNode[] = [];
   if (regularGames > 0) {
@@ -173,7 +171,7 @@ function Chips({ recap }: { recap: SeasonRecapView }) {
   );
 }
 
-function Standings({ recap }: { recap: SeasonRecapView }) {
+export function Standings({ recap }: { recap: SeasonRecapView }) {
   return (
     <StatTable>
       <thead>
@@ -200,7 +198,7 @@ function Standings({ recap }: { recap: SeasonRecapView }) {
   );
 }
 
-function Gauntlet({ rounds }: { rounds: RecapRound[] }) {
+export function Gauntlet({ rounds }: { rounds: RecapRound[] }) {
   return (
     <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3 items-start">
       {rounds.map((round) => (
@@ -253,7 +251,7 @@ function Gauntlet({ rounds }: { rounds: RecapRound[] }) {
 type Nominee = SuperlativeResult['nominees'][number];
 
 /** A long tail of one-vote-count nominees below the leaders collapses into one "N others" bar. */
-function Superlative({ superlative }: { superlative: SuperlativeResult }) {
+export function Superlative({ superlative }: { superlative: SuperlativeResult }) {
   const top = superlative.nominees[0].votes;
   const last = superlative.nominees[superlative.nominees.length - 1].votes;
   const tail = last < top ? superlative.nominees.filter((n) => n.votes === last) : [];
@@ -284,11 +282,11 @@ function Superlative({ superlative }: { superlative: SuperlativeResult }) {
   );
 }
 
-function Leader({ leader }: { leader: RecapLeader }) {
+export function Leader({ leader }: { leader: RecapLeader }) {
   return <Names players={leader.players} />;
 }
 
-function QuickHits({ recap }: { recap: SeasonRecapView }) {
+export function QuickHits({ recap }: { recap: SeasonRecapView }) {
   return (
     <div className="grid gap-4 grid-cols-[repeat(auto-fill,minmax(230px,1fr))]">
       {recap.quickHits.map(({ title, entries, note }) => {
@@ -320,44 +318,20 @@ function QuickHits({ recap }: { recap: SeasonRecapView }) {
   );
 }
 
-export function SeasonRecapPanel({ recap, superlatives }: { recap: SeasonRecapView; superlatives: SuperlativeResults }) {
-  const voted = superlatives.superlatives.filter((s) => s.totalVotes > 0);
+/** The closing card: thanks, and the way to sign up for the next season when one is open. */
+export function Thanks({ recap }: { recap: SeasonRecapView }) {
   const { nextSeason } = recap;
   return (
-    <div className="flex flex-col gap-10">
-      <Masthead recap={recap} />
-      <Section title="The Season">
-        <Chips recap={recap} />
-        <Standings recap={recap} />
-      </Section>
-      <Stories stories={recap.stories.season} />
-      {recap.gauntlet.length > 0 && (
-        <Section title="The Gauntlet">
-          <Gauntlet rounds={recap.gauntlet} />
-        </Section>
+    <div className={`${CARD_CLS} border-l-4 border-l-[var(--color-site-accent)] px-5 py-5 flex flex-wrap items-center justify-between gap-4`}>
+      <h3 className="font-display text-[28px] font-bold uppercase">Thanks for playing!</h3>
+      {nextSeason && (
+        <Link
+          href={seasonHref(nextSeason.id)}
+          className="lift-card font-display text-[17px] font-bold uppercase px-5 py-3 bg-[var(--color-site-accent)] text-[var(--color-bg-primary)]"
+        >
+          Sign up for {seasonTitle(nextSeason.name)}
+        </Link>
       )}
-      <Stories stories={recap.stories.gauntlet} />
-      <Section title="Superlatives">
-        <div className="grid gap-4 grid-cols-[repeat(auto-fill,minmax(250px,1fr))] items-start">
-          {voted.map((s) => <Superlative key={s.id} superlative={s} />)}
-        </div>
-      </Section>
-      <Stories stories={recap.stories.halves} />
-      <Section title="Quick Hits">
-        <QuickHits recap={recap} />
-      </Section>
-      <Stories stories={recap.stories.performances} />
-      <div className={`${CARD_CLS} border-l-4 border-l-[var(--color-site-accent)] px-5 py-5 flex flex-wrap items-center justify-between gap-4`}>
-        <h3 className="font-display text-[28px] font-bold uppercase">Thanks for playing!</h3>
-        {nextSeason && (
-          <Link
-            href={seasonHref(nextSeason.id)}
-            className="lift-card font-display text-[17px] font-bold uppercase px-5 py-3 bg-[var(--color-site-accent)] text-[var(--color-bg-primary)]"
-          >
-            Sign up for {seasonTitle(nextSeason.name)}
-          </Link>
-        )}
-      </div>
     </div>
   );
 }
