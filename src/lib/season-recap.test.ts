@@ -95,6 +95,12 @@ async function main() {
     assert.equal(recap.stories.season[0].title, 'Top of the Table');
   });
 
+  await test('single-game highs rank player lines and link a value set in one game', () => {
+    const kills = recap.quickHits.find((h) => h.title === 'Kills in a Game')!;
+    assert.deepEqual(kills.entries[0], { players: [{ player_id: 3, player_name: 'Cy' }], value: '30', matchId: 4 });
+    assert.deepEqual(kills.entries[1].value, '20');
+  });
+
   await test('a season with no played games has no facts or storylines', () => {
     const empty = buildSeasonRecap({ standings: [], weeks: [], rounds: [], champion: null, targetWinRounds: 13 });
     assert.equal(empty.longestGame, null);

@@ -59,6 +59,8 @@ export interface RecapLeader {
   /** Everyone tied on this value. */
   players: RecapPlayer[];
   value: string;
+  /** The game the value was set in, for a single-game category with one holder. */
+  matchId?: number;
 }
 
 export interface RecapPodiumPlace extends RecapPlayer {
@@ -134,6 +136,8 @@ const BLOWOUT_MARGIN = 9;
 const CLOSE_MARGIN = 3;
 /** A streak shorter than this isn't a storyline. */
 const MIN_STREAK = 3;
+/** Runs this long are listed even when a longer one exists. */
+const NOTABLE_STREAK = 5;
 /** A player needs this many games in each half for a first-half vs second-half comparison. */
 const MIN_HALF_GAMES = 2;
 
@@ -245,6 +249,36 @@ function quickHits(standings: LeaderboardRowWithId[]): RecapQuickHit[] {
       note: { label: 'Shortest', leader: leaders(regulars, avgRounds, oneDp, 'low')[0] },
     },
   ];
+}
+
+/** The best single-game lines: the top value and the next two, one entry per value. */
+function gameLeaders(games: PlayedGame[], value: (s: RosterStat) => number, only: (s: RosterStat) => boolean = () => true): RecapLeader[] {
+  const lines = games
+    .flatMap((g) => g.stats.filter(only).map((s) => ({ g, s, n: value(s) })))
+    .sort((a, b) => b.n - a.n);
+  const groups: { n: number; players: RecapPlayer[]; matchIds: number[] }[] = [];
+  for (const { g, s, n } of lines) {
+    const player = { player_id: s.player_id, player_name: s.player_name };
+    const last = groups.at(-1);
+    if (last?.n === n) {
+      if (!last.players.some((p) => p.player_id === s.player_id)) last.players.push(player);
+      last.matchIds.push(g.matchId);
+    } else if (groups.length === 3) break;
+    else groups.push({ n, players: [player], matchIds: [g.matchId] });
+  }
+  return groups.map(({ n, players, matchIds }) => ({
+    players,
+    value: n.toLocaleString('en-US'),
+    ...(matchIds.length === 1 && { matchId: matchIds[0] }),
+  }));
+}
+
+function singleGameHits(games: PlayedGame[]): RecapQuickHit[] {
+  return [
+    { title: 'Kills in a Game', entries: gameLeaders(games, (s) => s.kills) },
+    { title: 'Damage in a Game', entries: gameLeaders(games, (s) => s.damage) },
+    { title: 'Deaths in a Win', entries: gameLeaders(games, (s) => s.deaths, (s) => s.is_win) },
+  ].filter((h) => h.entries.length > 0);
 }
 
 // ─── Gauntlet ─────────────────────────────────────────────────────────────────
@@ -424,12 +458,23 @@ function streakStory(games: PlayedGame[]): RecapStory | null {
     const all = streaks(games, win);
     const longest = Math.max(0, ...all.map((s) => s.length));
     if (longest < MIN_STREAK) return [];
-    const holders = all.filter((s) => s.length === longest);
-    return [[
+    const span = (s: Streak): RecapText[] => [ref(s.player), ` (Weeks ${s.from} to ${s.to})`];
+    const paragraph: RecapText[] = [
       `Longest ${win ? 'winning' : 'losing'} streak, ${longest} games: `,
-      ...listed(holders.map((s) => [ref(s.player), ` (Weeks ${s.from} to ${s.to})`])),
+      ...listed(all.filter((s) => s.length === longest).map(span)),
       '.',
-    ] as RecapText[]];
+    ];
+    const others = all
+      .filter((s) => s.length < longest && s.length >= NOTABLE_STREAK)
+      .sort((a, b) => b.length - a.length || a.from - b.from);
+    if (others.length > 0) {
+      paragraph.push(
+        ` Also ${NOTABLE_STREAK} or more: `,
+        ...listed(others.map((s) => [ref(s.player), ` (${s.length}, Weeks ${s.from} to ${s.to})`])),
+        '.',
+      );
+    }
+    return [paragraph];
   });
   return paragraphs.length ? { title: 'Streaks', stat: String(longestWin), paragraphs } : null;
 }
@@ -476,13 +521,14 @@ function bestGameStory(games: PlayedGame[]): RecapStory | null {
 function halfSplits(games: PlayedGame[]) {
   const lastWeek = Math.max(0, ...games.map((g) => g.weekNumber));
   const splitWeek = Math.floor(lastWeek / 2);
-  const blank = () => ({ games: 0, kills: 0, deaths: 0, damage: 0, rounds: 0 });
+  const blank = () => ({ games: 0, wins: 0, kills: 0, deaths: 0, damage: 0, rounds: 0 });
   const byPlayer = new Map<number, { player: RecapPlayer; halves: ReturnType<typeof blank>[] }>();
   for (const g of games) {
     for (const s of g.stats) {
       const entry = byPlayer.get(s.player_id) ?? { player: s, halves: [blank(), blank()] };
       const half = entry.halves[g.weekNumber <= splitWeek ? 0 : 1];
       half.games += 1;
+      half.wins += s.is_win ? 1 : 0;
       half.kills += s.kills;
       half.deaths += s.deaths;
       half.damage += s.damage;
@@ -491,6 +537,7 @@ function halfSplits(games: PlayedGame[]) {
     }
   }
   const rates = (h: ReturnType<typeof blank>) => ({
+    record: `${h.wins}-${h.games - h.wins}`,
     kd: h.deaths > 0 ? h.kills / h.deaths : h.kills,
     adr: h.rounds > 0 ? h.damage / h.rounds : 0,
   });
@@ -507,8 +554,8 @@ function halfStories(games: PlayedGame[]): RecapStory[] {
   const stories: RecapStory[] = [];
   const line = (p: (typeof players)[number]): RecapText[] => [
     ref(p.player),
-    ` went from ${p.first.adr.toFixed(1)} ADR and a ${p.first.kd.toFixed(2)} K/D through Week ${splitWeek} to ` +
-    `${p.second.adr.toFixed(1)} ADR and ${p.second.kd.toFixed(2)} after it.`,
+    ` went ${p.first.record} with ${p.first.adr.toFixed(1)} ADR and a ${p.first.kd.toFixed(2)} K/D through Week ${splitWeek}, ` +
+    `then ${p.second.record} with ${p.second.adr.toFixed(1)} ADR and a ${p.second.kd.toFixed(2)} K/D after it.`,
   ];
   // A surge is up on both figures; the biggest ADR gain among those wins.
   const surge = players
@@ -611,7 +658,7 @@ export function buildSeasonRecap({ standings, weeks, rounds, champion, targetWin
     standings: played,
     podium: podium(gauntlet, played, champion),
     gauntlet,
-    quickHits: quickHits(played),
+    quickHits: [...quickHits(played), ...singleGameHits(games)],
     stories: {
       season: compact([leaderStory(played), marginStory(games, targetWinRounds), streakStory(games), marathonStory(games)]),
       gauntlet: gauntletStories(rounds, played, champion),

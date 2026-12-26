@@ -1,4 +1,4 @@
-// The pieces the recap layouts compose. Each renders what it is handed.
+// The pieces `SeasonRecapPanel` composes. Each renders what it is handed.
 
 import { Fragment } from 'react';
 import Link from 'next/link';
@@ -15,6 +15,7 @@ import type {
 import { extractSeasonNumber, formatStat, seasonTitle } from '@/lib/util';
 import { toSentenceCase } from '@/lib/maps';
 import { seasonHref } from '@/lib/crumbs';
+import { ehogColorFor } from '../EhogBadge';
 import { PlayerLink } from '../PlayerLink';
 import { LocalTime } from '../LocalTime';
 import { PlayerCell, StatTable, Td, Tr } from '../StatTable';
@@ -184,6 +185,11 @@ export function Chips({ recap }: { recap: SeasonRecapView }) {
   );
 }
 
+function EhogCell({ rating }: { rating: number | undefined }) {
+  if (rating === undefined) return <Td muted>—</Td>;
+  return <Td bold style={{ color: ehogColorFor(rating) }}>{rating.toFixed(1)}</Td>;
+}
+
 export function Standings({ recap }: { recap: SeasonRecapView }) {
   return (
     <StatTable>
@@ -195,6 +201,7 @@ export function Standings({ recap }: { recap: SeasonRecapView }) {
           <Th align="right">RWR%</Th>
           <Th align="right">K/D</Th>
           <Th align="right">ADR</Th>
+          <Th align="right" title="EHOG rating at the season's end">EHOG</Th>
         </tr>
       </thead>
       <tbody>
@@ -206,6 +213,7 @@ export function Standings({ recap }: { recap: SeasonRecapView }) {
             <Td>{formatStat(r.rwr_percentage, 1)}</Td>
             <Td>{formatStat(r.kd_ratio, 2)}</Td>
             <Td>{formatStat(r.overall_adr, 2)}</Td>
+            <EhogCell rating={recap.ehogRatings[r.player_id]} />
           </Tr>
         ))}
       </tbody>
@@ -301,6 +309,11 @@ export function Leader({ leader }: { leader: RecapLeader }) {
   return <Names players={leader.players} />;
 }
 
+/** A leader's figure, linked to its game when it names one. */
+function Value({ leader }: { leader: RecapLeader }) {
+  return leader.matchId ? <MatchLink matchId={leader.matchId}>{leader.value}</MatchLink> : leader.value;
+}
+
 export function QuickHits({ recap }: { recap: SeasonRecapView }) {
   return (
     <div className="grid gap-4 grid-cols-[repeat(auto-fill,minmax(230px,1fr))]">
@@ -311,13 +324,13 @@ export function QuickHits({ recap }: { recap: SeasonRecapView }) {
             <h3 className="font-display text-[22px] font-bold uppercase leading-tight">{title}</h3>
             <div className="flex items-baseline justify-between gap-3 my-2">
               <span className="font-display text-[16px] font-semibold uppercase"><Leader leader={first} /></span>
-              <span className="font-mono text-[17px] font-semibold text-[var(--color-site-accent)] tnum">{first.value}</span>
+              <span className="font-mono text-[17px] font-semibold text-[var(--color-site-accent)] tnum"><Value leader={first} /></span>
             </div>
             <ol className="text-[12px] text-[var(--color-text-secondary)]">
               {rest.map((entry) => (
                 <li key={entry.value} className="flex justify-between gap-3 border-t border-[var(--color-border-tertiary)] py-1">
                   <span><Leader leader={entry} /></span>
-                  <span className="font-mono tnum">{entry.value}</span>
+                  <span className="font-mono tnum"><Value leader={entry} /></span>
                 </li>
               ))}
             </ol>
@@ -351,34 +364,24 @@ export function Thanks({ recap }: { recap: SeasonRecapView }) {
   );
 }
 
-export const BIG = 'font-display font-bold uppercase leading-none';
-
 const TINTS = ['var(--color-site-accent)', 'var(--color-ct)', 'var(--color-t)', 'var(--color-accent-green-fg)'];
 
-export function Slide({ tint, eyebrow, children }: { tint: number; eyebrow: string; children: React.ReactNode }) {
+/** A storyline's headline figure and text, as a large tinted card. */
+export function StorySlide({ story, tint }: { story: RecapStory; tint: number }) {
   const color = TINTS[tint % TINTS.length];
   return (
     <section
       className="border-2 px-5 py-8 flex flex-col justify-center gap-3 min-h-[260px]"
       style={{ borderColor: color, background: `linear-gradient(150deg, color-mix(in srgb, ${color} 28%, var(--color-bg-primary)), var(--color-bg-primary) 75%)` }}
     >
-      <div className="tracked text-[11px] font-semibold text-[var(--color-text-secondary)]">{eyebrow}</div>
-      {children}
-    </section>
-  );
-}
-
-/** A storyline's headline figure and text, as a slide. */
-export function StorySlide({ story, tint }: { story: RecapStory; tint: number }) {
-  return (
-    <Slide tint={tint} eyebrow={story.title}>
-      <div className={`${BIG} text-[64px] sm:text-[80px] tnum`}>{story.stat}</div>
+      <div className="tracked text-[11px] font-semibold text-[var(--color-text-secondary)]">{story.title}</div>
+      <div className="font-display font-bold uppercase leading-none text-[64px] sm:text-[80px] tnum">{story.stat}</div>
       {story.paragraphs.map((p, i) => (
         <p key={i} className="font-display text-[20px] leading-snug">
           <Text parts={p} />
         </p>
       ))}
-    </Slide>
+    </section>
   );
 }
 

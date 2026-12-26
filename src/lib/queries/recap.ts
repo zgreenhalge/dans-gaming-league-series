@@ -1,6 +1,7 @@
 import { buildSeasonRecap, type SeasonRecap } from '../season-recap';
 import type { Season } from '../types';
 import { extractSeasonNumber } from '../util';
+import { getSeasonEhogRatings } from './ehog';
 import { getAllGauntletSummaries, getGauntletRounds } from './gauntlet';
 import { getSeasonLeaderboard } from './leaderboard';
 import { getSeasonSchedule } from './schedule';
@@ -8,6 +9,8 @@ import { getSeasons } from './seasons';
 
 export interface SeasonRecapView extends SeasonRecap {
   seasonName: string;
+  /** Each player's EHOG rating after their last rated match of the season, either phase. */
+  ehogRatings: Record<number, number>;
   /** The season open for signup that follows this one, if there is one. */
   nextSeason: { id: number; name: string } | null;
 }
@@ -29,12 +32,13 @@ export function findNextSeason(season: Season, seasons: Season[]): Season | null
 }
 
 export async function getSeasonRecap(season: Season): Promise<SeasonRecapView> {
-  const [standings, weeks, rounds, summaries, seasons] = await Promise.all([
+  const [standings, weeks, rounds, summaries, seasons, ehogRatings] = await Promise.all([
     getSeasonLeaderboard(season.id),
     getSeasonSchedule(season.id),
     getGauntletRounds(season.id),
     getAllGauntletSummaries(),
     getSeasons(),
+    getSeasonEhogRatings(season.id),
   ]);
   const champion = summaries.get(season.id)?.champion;
   const next = findNextSeason(season, seasons);
@@ -47,6 +51,7 @@ export async function getSeasonRecap(season: Season): Promise<SeasonRecapView> {
       targetWinRounds: season.regular.target_win_rounds,
     }),
     seasonName: season.name,
+    ehogRatings,
     nextSeason: next ? { id: next.id, name: next.name } : null,
   };
 }

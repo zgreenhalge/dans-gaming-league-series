@@ -1,10 +1,10 @@
-// The recap as a broadcast package: every section stacked in order, each led by a slide of its
-// standout figure, with the remaining storyline cards after it.
+// The season recap: every section stacked in order, each led by a slide of its standout figure,
+// with the remaining storyline cards after it.
 
 import type { RecapStory, SeasonRecapView, SuperlativeResults } from '@/lib/queries';
 import { Chips, Gauntlet, Masthead, QuickHits, Section, Standings, Stories, StorySlide, Superlative, Thanks } from './shared';
 
-export function BroadcastLayout({ recap, superlatives }: { recap: SeasonRecapView; superlatives: SuperlativeResults }) {
+export function SeasonRecapPanel({ recap, superlatives }: { recap: SeasonRecapView; superlatives: SuperlativeResults }) {
   const voted = superlatives.superlatives.filter((s) => s.totalVotes > 0);
   const { season, gauntlet, halves, performances } = recap.stories;
   const lead = (stories: RecapStory[], tint: number) => stories[0] && <StorySlide story={stories[0]} tint={tint} />;

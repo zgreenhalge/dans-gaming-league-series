@@ -5,10 +5,7 @@
 
 import Link from 'next/link';
 import type { SurveyTabView, SuperlativesTabView, SeasonRecapView } from '@/lib/queries';
-import { RecapLayoutPicker } from './recap/RecapLayoutPicker';
-import { BroadcastLayout } from './recap/BroadcastLayout';
-import { TrophyLayout } from './recap/TrophyLayout';
-import { SlidesLayout } from './recap/SlidesLayout';
+import { SeasonRecapPanel } from './recap/SeasonRecapPanel';
 import type { FeedbackTab } from './TopTabBar';
 import { SurveyForm } from './SurveyForm';
 import { SuperlativesBallot } from './SuperlativesBallot';
@@ -28,17 +25,7 @@ function manageLink(kind: 'survey' | 'superlatives', seasonId: number, isAdmin: 
 
 export function buildRecapTab(recap: SeasonRecapView | null, superlatives: SuperlativesTabView | null): FeedbackTab[] {
   if (!recap || superlatives?.mode !== 'results') return [];
-  const props = { recap, superlatives: superlatives.results };
-  const content = (
-    <RecapLayoutPicker
-      layouts={[
-        { key: 'broadcast', label: 'Broadcast', content: <BroadcastLayout {...props} /> },
-        { key: 'trophy', label: 'Trophy room', content: <TrophyLayout {...props} /> },
-        { key: 'slides', label: 'Slides', content: <SlidesLayout {...props} /> },
-      ]}
-    />
-  );
-  return [{ key: 'recap', label: 'Recap', content }];
+  return [{ key: 'recap', label: 'Recap', content: <SeasonRecapPanel recap={recap} superlatives={superlatives.results} /> }];
 }
 
 export function buildSurveyTab(seasonId: number, view: SurveyTabView | null, isAdmin: boolean): FeedbackTab[] {

@@ -925,6 +925,11 @@ per match played and *Longest Avg Game* is rounds played per match played. Rate 
 "least" categories take only players with at least half as many matches as the busiest player
 (rounded up).
 
+**Single-game highs** — *Kills*, *Damage* and *Deaths in a Win* rank single player lines: the top value and
+the next two. A value set in exactly one game links to it.
+
+**EHOG** — each player's rating after their last rated match of the season, either phase.
+
 **Superlatives** — the public vote tallies. Three or more nominees sharing the lowest count, below the
 leader, show as one "N others" bar.
 
@@ -938,7 +943,7 @@ a later round, or won the title.
 |---|---|
 | Top of the Table | The first-placed player of the regular season, with their W-L, ADR and RWR% |
 | Statement Wins / Down to the Wire | Average winning margin, games won by 9 or more, games within 3, and overtime games (more rounds than regulation allows at the season's `target_win_rounds`). The title follows whichever of the two margin counts is higher |
-| Streaks | The longest winning and losing runs over a player's own games (byes don't break one), 3 games or more, with everyone who holds each |
+| Streaks | The longest winning and losing runs over a player's own games (byes don't break one), 3 games or more, with everyone who holds each, then any other run of 5 or more |
 | The Marathon | The longest game and its top killer |
 | Road to the Title | The champion's regular-season rank and gauntlet record |
 | Gauntlet Firepower | Highest ADR across all gauntlet games |
@@ -946,5 +951,5 @@ a later round, or won the title.
 | Fast Start | Highest first-half K/D, unless that player already has the surge card |
 | Lights Out | Highest single-game ADR |
 
-The season's halves split at half the last played week, rounded down. The half cards take players with
-at least two matches in each half.
+The season's halves split at half the last played week, rounded down. The half cards give each half's
+W-L, ADR and K/D, and take players with at least two matches in each half.
