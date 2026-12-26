@@ -919,7 +919,8 @@ season's top three.
 rounds. A *shutout* is a game the losers won no rounds in. *Longest / shortest map* are by average
 rounds per game, over maps played at least twice, names compared case-insensitively.
 
-**Quick Hits** — each category shows its leader and the next two values; players whose values display
+**Quick Hits** — each category says whether its values are totals, averages or single-game figures, and
+shows its leader and the next two values; players whose values display
 alike are tied. Totals and [rates](#basic-stats) come from the standings rows. *Most Dmg/Game* is damage
 per match played and *Longest Avg Game* is rounds played per match played. Rate categories and the
 "least" categories take only players with at least half as many matches as the busiest player
@@ -937,7 +938,7 @@ leader, show as one "N others" bar.
 group's games, in [canonical order](#canonical-regular-season-ranking). A highlighted player played in
 a later round, or won the title.
 
-**Storylines** — generated cards, each with a headline figure:
+**Storylines** — generated cards, each with a headline figure labelled with what it measures:
 
 | Card | Rule |
 |---|---|

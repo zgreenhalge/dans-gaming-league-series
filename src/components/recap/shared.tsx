@@ -174,8 +174,8 @@ export function Chips({ recap }: { recap: SeasonRecapView }) {
       </>,
     );
   }
-  if (longestMap) chips.push(`Longest map: ${toSentenceCase(longestMap.map)}, ${longestMap.avgRounds.toFixed(1)} rounds`);
-  if (shortestMap) chips.push(`Shortest map: ${toSentenceCase(shortestMap.map)}, ${shortestMap.avgRounds.toFixed(1)} rounds`);
+  if (longestMap) chips.push(`Longest map: ${toSentenceCase(longestMap.map)}, ${longestMap.avgRounds.toFixed(1)} rounds a game on average`);
+  if (shortestMap) chips.push(`Shortest map: ${toSentenceCase(shortestMap.map)}, ${shortestMap.avgRounds.toFixed(1)} rounds a game on average`);
   return (
     <ul className="flex flex-wrap gap-2">
       {chips.map((chip, i) => (
@@ -192,32 +192,37 @@ function EhogCell({ rating }: { rating: number | undefined }) {
 
 export function Standings({ recap }: { recap: SeasonRecapView }) {
   return (
-    <StatTable>
-      <thead>
-        <tr>
-          <Th className="w-6">#</Th>
-          <Th sticky>Player</Th>
-          <Th align="right">W-L</Th>
-          <Th align="right">RWR%</Th>
-          <Th align="right">K/D</Th>
-          <Th align="right">ADR</Th>
-          <Th align="right" title="EHOG rating at the season's end">EHOG</Th>
-        </tr>
-      </thead>
-      <tbody>
-        {recap.standings.map((r, i) => (
-          <Tr key={r.player_id}>
-            <Td align="left" muted>{i + 1}</Td>
-            <PlayerCell id={r.player_id} name={r.player_name} />
-            <Td>{r.matches_won}-{r.matches_lost}</Td>
-            <Td>{formatStat(r.rwr_percentage, 1)}</Td>
-            <Td>{formatStat(r.kd_ratio, 2)}</Td>
-            <Td>{formatStat(r.overall_adr, 2)}</Td>
-            <EhogCell rating={recap.ehogRatings[r.player_id]} />
-          </Tr>
-        ))}
-      </tbody>
-    </StatTable>
+    <div className="flex flex-col gap-2">
+      <StatTable>
+        <thead>
+          <tr>
+            <Th className="w-6">#</Th>
+            <Th sticky>Player</Th>
+            <Th align="right">W-L</Th>
+            <Th align="right">RWR%</Th>
+            <Th align="right">K/D</Th>
+            <Th align="right">ADR</Th>
+            <Th align="right" title="EHOG rating at the season's end">EHOG</Th>
+          </tr>
+        </thead>
+        <tbody>
+          {recap.standings.map((r, i) => (
+            <Tr key={r.player_id}>
+              <Td align="left" muted>{i + 1}</Td>
+              <PlayerCell id={r.player_id} name={r.player_name} />
+              <Td>{r.matches_won}-{r.matches_lost}</Td>
+              <Td>{formatStat(r.rwr_percentage, 1)}</Td>
+              <Td>{formatStat(r.kd_ratio, 2)}</Td>
+              <Td>{formatStat(r.overall_adr, 2)}</Td>
+              <EhogCell rating={recap.ehogRatings[r.player_id]} />
+            </Tr>
+          ))}
+        </tbody>
+      </StatTable>
+      <p className="font-mono text-[11px] text-[var(--color-text-secondary)]">
+        W-L counts games. RWR%, K/D and ADR are rates over every round played. EHOG is the rating at the season&apos;s end.
+      </p>
+    </div>
   );
 }
 
@@ -317,11 +322,12 @@ function Value({ leader }: { leader: RecapLeader }) {
 export function QuickHits({ recap }: { recap: SeasonRecapView }) {
   return (
     <div className="grid gap-4 grid-cols-[repeat(auto-fill,minmax(230px,1fr))]">
-      {recap.quickHits.map(({ title, entries, note }) => {
+      {recap.quickHits.map(({ title, basis, entries, note }) => {
         const [first, ...rest] = entries;
         return (
           <div key={title} className={`${CARD_CLS} px-4 py-3`}>
             <h3 className="font-display text-[22px] font-bold uppercase leading-tight">{title}</h3>
+            <div className="tracked text-[10px] text-[var(--color-text-secondary)] mt-0.5">{basis}</div>
             <div className="flex items-baseline justify-between gap-3 my-2">
               <span className="font-display text-[16px] font-semibold uppercase"><Leader leader={first} /></span>
               <span className="font-mono text-[17px] font-semibold text-[var(--color-site-accent)] tnum"><Value leader={first} /></span>
@@ -376,6 +382,7 @@ export function StorySlide({ story, tint }: { story: RecapStory; tint: number })
     >
       <div className="tracked text-[11px] font-semibold text-[var(--color-text-secondary)]">{story.title}</div>
       <div className="font-display font-bold uppercase leading-none text-[64px] sm:text-[80px] tnum">{story.stat}</div>
+      <div className="font-mono text-[12px] text-[var(--color-text-secondary)] -mt-2">{story.statLabel}</div>
       {story.paragraphs.map((p, i) => (
         <p key={i} className="font-display text-[20px] leading-snug">
           <Text parts={p} />

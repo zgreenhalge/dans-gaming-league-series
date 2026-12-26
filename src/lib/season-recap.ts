@@ -22,8 +22,9 @@ export interface RecapStory {
   title: string;
   /** One paragraph per entry. */
   paragraphs: RecapText[][];
-  /** The card's headline figure. */
+  /** The card's headline figure, and what it measures. */
   stat: string;
+  statLabel: string;
 }
 
 export interface RecapGame {
@@ -70,6 +71,8 @@ export interface RecapPodiumPlace extends RecapPlayer {
 
 export interface RecapQuickHit {
   title: string;
+  /** What the values are: a total, an average, or one game's figure. */
+  basis: string;
   /** The leader(s), then the next two values. */
   entries: RecapLeader[];
   note?: { label: string; leader: RecapLeader };
@@ -230,21 +233,23 @@ function quickHits(standings: LeaderboardRowWithId[]): RecapQuickHit[] {
   const oneDp = (n: number) => n.toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
   const twoDp = (n: number) => n.toFixed(2);
   const avgRounds = (r: LeaderboardRowWithId) => r.total_rounds_played / r.matches_played;
-  const hit = (title: string, entries: RecapLeader[]): RecapQuickHit => ({ title, entries });
+  const hit = (title: string, basis: string, entries: RecapLeader[]): RecapQuickHit => ({ title, basis, entries });
+  const total = 'Season total';
 
   return [
-    hit('Kills', leaders(standings, (r) => r.total_kills, whole)),
-    hit('Assists', leaders(standings, (r) => r.total_assists, whole)),
-    hit('Least Deaths', leaders(regulars, (r) => r.total_deaths, whole, 'low')),
-    hit('K/D', leaders(regulars, (r) => r.kd_ratio, twoDp)),
-    hit('Most Rounds Played', leaders(standings, (r) => r.total_rounds_played, whole)),
-    hit('Least Rounds Played', leaders(regulars, (r) => r.total_rounds_played, whole, 'low')),
-    hit('Best Round WR%', leaders(regulars, (r) => r.rwr_percentage, (n) => `${oneDp(n)}%`)),
-    hit('Most Damage', leaders(standings, (r) => r.total_damage, whole)),
-    hit('Most Dmg/Game', leaders(regulars, (r) => r.total_damage / r.matches_played, oneDp)),
-    hit('Best ADR', leaders(regulars, (r) => r.overall_adr, twoDp)),
+    hit('Kills', total, leaders(standings, (r) => r.total_kills, whole)),
+    hit('Assists', total, leaders(standings, (r) => r.total_assists, whole)),
+    hit('Least Deaths', total, leaders(regulars, (r) => r.total_deaths, whole, 'low')),
+    hit('K/D', 'Season kills ÷ deaths', leaders(regulars, (r) => r.kd_ratio, twoDp)),
+    hit('Most Rounds Played', total, leaders(standings, (r) => r.total_rounds_played, whole)),
+    hit('Least Rounds Played', total, leaders(regulars, (r) => r.total_rounds_played, whole, 'low')),
+    hit('Best Round WR%', 'Share of all rounds played', leaders(regulars, (r) => r.rwr_percentage, (n) => `${oneDp(n)}%`)),
+    hit('Most Damage', total, leaders(standings, (r) => r.total_damage, whole)),
+    hit('Most Dmg/Game', 'Average per game', leaders(regulars, (r) => r.total_damage / r.matches_played, oneDp)),
+    hit('Best ADR', 'Average damage per round', leaders(regulars, (r) => r.overall_adr, twoDp)),
     {
       title: 'Longest Avg Game',
+      basis: 'Average rounds per game',
       entries: leaders(regulars, avgRounds, oneDp),
       note: { label: 'Shortest', leader: leaders(regulars, avgRounds, oneDp, 'low')[0] },
     },
@@ -275,9 +280,9 @@ function gameLeaders(games: PlayedGame[], value: (s: RosterStat) => number, only
 
 function singleGameHits(games: PlayedGame[]): RecapQuickHit[] {
   return [
-    { title: 'Kills in a Game', entries: gameLeaders(games, (s) => s.kills) },
-    { title: 'Damage in a Game', entries: gameLeaders(games, (s) => s.damage) },
-    { title: 'Deaths in a Win', entries: gameLeaders(games, (s) => s.deaths, (s) => s.is_win) },
+    { title: 'Kills in a Game', basis: 'Single game', entries: gameLeaders(games, (s) => s.kills) },
+    { title: 'Damage in a Game', basis: 'Single game', entries: gameLeaders(games, (s) => s.damage) },
+    { title: 'Deaths in a Win', basis: 'Single game', entries: gameLeaders(games, (s) => s.deaths, (s) => s.is_win) },
   ].filter((h) => h.entries.length > 0);
 }
 
@@ -395,6 +400,7 @@ function leaderStory(standings: LeaderboardRowWithId[]): RecapStory | null {
   return {
     title: 'Top of the Table',
     stat: `${first.matches_won}-${first.matches_lost}`,
+    statLabel: 'Regular season record',
     paragraphs: [[
       ref(first),
       ` finished first in the regular season, with ${first.overall_adr.toFixed(1)} ADR and ` +
@@ -412,6 +418,7 @@ function marginStory(games: PlayedGame[], targetWinRounds: number): RecapStory |
   return {
     title: close > blowouts ? 'Down to the Wire' : 'Statement Wins',
     stat: avg.toFixed(1),
+    statLabel: 'Average winning margin, rounds',
     paragraphs: [[
       `The average game was decided by ${avg.toFixed(1)} rounds. ${blowouts} of ${games.length} were won by ${BLOWOUT_MARGIN} or more, ` +
       `${close} finished within ${CLOSE_MARGIN} rounds and ${overtime === 0 ? 'none' : overtime} went to overtime.`,
@@ -476,7 +483,7 @@ function streakStory(games: PlayedGame[]): RecapStory | null {
     }
     return [paragraph];
   });
-  return paragraphs.length ? { title: 'Streaks', stat: String(longestWin), paragraphs } : null;
+  return paragraphs.length ? { title: 'Streaks', stat: String(longestWin), statLabel: 'Games in the longest winning run', paragraphs } : null;
 }
 
 function marathonStory(games: PlayedGame[]): RecapStory | null {
@@ -494,7 +501,7 @@ function marathonStory(games: PlayedGame[]): RecapStory | null {
     '.',
   ];
   if (topKills) paragraph.push(' ', ref(topKills), ` led the server with ${plural(topKills.kills, 'kill')}.`);
-  return { title: 'The Marathon', stat: String(longest.rounds), paragraphs: [paragraph] };
+  return { title: 'The Marathon', stat: String(longest.rounds), statLabel: 'Rounds in one game', paragraphs: [paragraph] };
 }
 
 function bestGameStory(games: PlayedGame[]): RecapStory | null {
@@ -506,6 +513,7 @@ function bestGameStory(games: PlayedGame[]): RecapStory | null {
   return {
     title: 'Lights Out',
     stat: best.adr.toFixed(1),
+    statLabel: 'ADR in a single game',
     paragraphs: [[
       ref(best.s),
       ` put up ${plural(best.s.kills, 'kill')} and ${plural(best.s.deaths, 'death')} in ${best.s.rounds_played} rounds for a ` +
@@ -568,15 +576,20 @@ function halfStories(games: PlayedGame[]): RecapStory[] {
   const surge = players
     .filter((p) => p.second.winRate > p.first.winRate && p.second.rwr > p.first.rwr)
     .sort((a, b) => resultsGain(b) - resultsGain(a) || adrGain(b) - adrGain(a))[0];
-  if (surge) stories.push({ title: 'Second-Half Surge', stat: surge.second.record, paragraphs: [line(surge)] });
+  if (surge) stories.push({ title: 'Second-Half Surge', stat: surge.second.record, statLabel: 'Second-half record', paragraphs: [line(surge)] });
   // The same comparison on individual play, for someone the surge card doesn't already name.
   const sharper = players
     .filter((p) => p !== surge && p.second.adr > p.first.adr && p.second.kd > p.first.kd)
     .sort((a, b) => adrGain(b) - adrGain(a))[0];
-  if (sharper) stories.push({ title: 'Leveled Up', stat: `+${adrGain(sharper).toFixed(1)}`, paragraphs: [line(sharper)] });
+  if (sharper) stories.push({
+    title: 'Leveled Up',
+    stat: `+${adrGain(sharper).toFixed(1)}`,
+    statLabel: 'Gain in average damage per round',
+    paragraphs: [line(sharper)],
+  });
   const start = [...players].sort((a, b) => b.first.kd - a.first.kd)[0];
   if (start && start !== surge && start !== sharper) {
-    stories.push({ title: 'Fast Start', stat: start.first.kd.toFixed(2), paragraphs: [line(start)] });
+    stories.push({ title: 'Fast Start', stat: start.first.kd.toFixed(2), statLabel: 'First-half K/D', paragraphs: [line(start)] });
   }
   return stories;
 }
@@ -595,6 +608,7 @@ function gauntletStories(
       stories.push({
         title: 'Road to the Title',
         stat: `#${seed}`,
+        statLabel: 'Gauntlet seed',
         paragraphs: [[
           ref(champion),
           ` entered the gauntlet as the #${seed} seed and finished it ${run.matches_won}-${run.matches_played - run.matches_won}.`,
@@ -607,6 +621,7 @@ function gauntletStories(
     stories.push({
       title: 'Gauntlet Firepower',
       stat: top.overall_adr.toFixed(1),
+      statLabel: 'Average damage per round, all gauntlet games',
       paragraphs: [[
         ref(top),
         ` averaged ${top.overall_adr.toFixed(1)} ADR across ${plural(top.matches_played, 'game')}, the highest of anyone in the gauntlet.`,
