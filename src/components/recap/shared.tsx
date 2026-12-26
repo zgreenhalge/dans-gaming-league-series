@@ -11,7 +11,7 @@ import type {
   SeasonRecapView,
   SuperlativeResult,
 } from '@/lib/queries';
-import { formatStat, seasonTitle } from '@/lib/util';
+import { extractSeasonNumber, formatStat, seasonTitle } from '@/lib/util';
 import { toSentenceCase } from '@/lib/maps';
 import { seasonHref } from '@/lib/crumbs';
 import { PlayerLink } from '../PlayerLink';
@@ -107,8 +107,18 @@ export function Masthead({ recap }: { recap: SeasonRecapView }) {
       ),
     });
   }
+  const number = extractSeasonNumber(recap.seasonName);
   return (
     <header className="flex flex-col gap-4">
+      <div>
+        <SectionLabel>Dan&apos;s Gaming League Series</SectionLabel>
+        <div className="flex flex-wrap items-end gap-x-5 gap-y-2">
+          <h2 className="font-display text-[44px] sm:text-[72px] font-bold uppercase leading-none">Season Recap</h2>
+          {number !== null && (
+            <span className="display-numeral ghost-accent text-[96px] sm:text-[160px] font-bold">{number}</span>
+          )}
+        </div>
+      </div>
       {champion && (
         <div className={`${CARD_CLS} overflow-hidden`}>
           <div className="accent-stripe h-[3px]" />
@@ -176,6 +186,7 @@ export function Standings({ recap }: { recap: SeasonRecapView }) {
     <StatTable>
       <thead>
         <tr>
+          <Th className="w-6">#</Th>
           <Th sticky>Player</Th>
           <Th align="right">W-L</Th>
           <Th align="right">RWR%</Th>
@@ -184,8 +195,9 @@ export function Standings({ recap }: { recap: SeasonRecapView }) {
         </tr>
       </thead>
       <tbody>
-        {recap.standings.map((r) => (
+        {recap.standings.map((r, i) => (
           <Tr key={r.player_id}>
+            <Td align="left" muted>{i + 1}</Td>
             <PlayerCell id={r.player_id} name={r.player_name} />
             <Td>{r.matches_won}-{r.matches_lost}</Td>
             <Td>{formatStat(r.rwr_percentage, 1)}</Td>
