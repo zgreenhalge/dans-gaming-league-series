@@ -3,6 +3,8 @@
 // intentionally not re-exported here — they're plumbing imported directly by the code that pages a read.
 export * from './seasons';
 export * from './feedback';
+export * from './recap';
+export type * from '../season-recap';
 export * from './season-schedule-draft';
 export * from './schedule';
 export * from './schedule-lab';

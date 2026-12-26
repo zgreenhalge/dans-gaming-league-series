@@ -21,6 +21,8 @@ import {
   getSeasonSuperlativesView,
   getSeasonMatchesRealtimeFilter,
   getStatsVersion,
+  getSeasonRecap,
+  isSeasonOver,
   type RegularSeasonLightView,
   type GauntletSeasonLightView,
 } from '@/lib/queries';
@@ -38,7 +40,7 @@ import { PlanNextStage } from '@/components/PlanNextStage';
 import { SeasonFormatSettingsForm } from '@/components/SeasonFormatSettingsForm';
 import { FeedbackBanner } from '@/components/FeedbackBanner';
 import { SeasonFeedbackTabs } from '@/components/SeasonFeedbackTabs';
-import { buildSurveyTab, buildSuperlativesTab } from '@/components/feedbackTabs';
+import { buildRecapTab, buildSurveyTab, buildSuperlativesTab } from '@/components/feedbackTabs';
 import { authOptions } from '@/lib/authOptions';
 import { stageCount, storedFormat } from '@/lib/season-format';
 import { seasonTitle, weekWindow, matchTitle, extractSeasonNumber, parseRouteId } from '@/lib/util';
@@ -200,7 +202,10 @@ export default async function SeasonPage({
 
   const canPlanNextStage = format !== null && regular.status === 'ACTIVE' && format.plannedWeeks.length < stageCount(format.settings);
 
-  const feedbackTabs = [...buildSurveyTab(season.id, surveyView, isAdmin), ...buildSuperlativesTab(season.id, superlativesView, isAdmin)];
+  // The recap is read only once it can show: the season over and the superlatives results public.
+  const recap = superlativesView?.mode === 'results' && isSeasonOver(season) ? await getSeasonRecap(season) : null;
+
+  const feedbackTabs = [...buildRecapTab(recap, superlativesView), ...buildSurveyTab(season.id, surveyView, isAdmin), ...buildSuperlativesTab(season.id, superlativesView, isAdmin)];
 
   const matchCount = matchSummaries.matches.length;
   // `matchSummaries.matches` is already sorted ascending by week/match number, so the last entry's

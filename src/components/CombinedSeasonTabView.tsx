@@ -9,12 +9,12 @@ import { TabLoadingSkeleton, TabLoadError } from './Skeleton';
 import type { BracketPod, RegularSeasonLightView, GauntletSeasonLightView, SeasonStatsView } from '@/lib/queries';
 import type { LeaderboardRowWithId } from '@/lib/types';
 
-// The two tabs backed by lazily-fetched season data; the Survey/Superlatives tabs (`FeedbackTab`) are
+// The two tabs backed by lazily-fetched season data; the Recap/Survey/Superlatives tabs (`FeedbackTab`) are
 // server-rendered and need no fetching here.
 type DataTab = 'regular' | 'gauntlet';
 type TopTab = DataTab | FeedbackTab['key'];
 const NO_FEEDBACK_TABS: FeedbackTab[] = [];
-const TOP_TABS: readonly TopTab[] = ['regular', 'gauntlet', 'survey', 'superlatives'];
+const TOP_TABS: readonly TopTab[] = ['regular', 'gauntlet', 'recap', 'survey', 'superlatives'];
 
 type LightCache = { regular?: RegularSeasonLightView; gauntlet?: GauntletSeasonLightView };
 type StatsCache = { regular?: SeasonStatsView; gauntlet?: SeasonStatsView };

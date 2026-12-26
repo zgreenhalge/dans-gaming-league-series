@@ -44,6 +44,8 @@ import {
   getSeasonParticipants,
   getMyStats,
   getAllUtilityThrows,
+  getSeason,
+  getSeasonRecap,
 } from './queries';
 
 const SOURCE_MATCH_ID = 100;
@@ -122,6 +124,7 @@ const READS: Record<string, () => Promise<unknown>> = {
   'getSeasonSchedule(1)': () => getSeasonSchedule(1),
   'getSeasonPlayedPlayers(1)': () => getSeasonPlayedPlayers(1),
   'getSeasonParticipants(1)': () => getSeasonParticipants(1),
+  'getSeasonRecap(1)': async () => getSeasonRecap((await getSeason(1))!),
 };
 
 async function readAll(db: FakeDb): Promise<Record<string, unknown>> {
