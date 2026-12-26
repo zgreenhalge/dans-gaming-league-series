@@ -516,12 +516,12 @@ function bestGameStory(games: PlayedGame[]): RecapStory | null {
   };
 }
 
-/** Each player's K/D and ADR in the first and second half of the season, for those with enough games
+/** Each player's record, RWR%, K/D and ADR in the first and second half of the season, for those with enough games
  *  in both. */
 function halfSplits(games: PlayedGame[]) {
   const lastWeek = Math.max(0, ...games.map((g) => g.weekNumber));
   const splitWeek = Math.floor(lastWeek / 2);
-  const blank = () => ({ games: 0, wins: 0, kills: 0, deaths: 0, damage: 0, rounds: 0 });
+  const blank = () => ({ games: 0, wins: 0, kills: 0, deaths: 0, damage: 0, rounds: 0, roundsWon: 0 });
   const byPlayer = new Map<number, { player: RecapPlayer; halves: ReturnType<typeof blank>[] }>();
   for (const g of games) {
     for (const s of g.stats) {
@@ -533,11 +533,14 @@ function halfSplits(games: PlayedGame[]) {
       half.deaths += s.deaths;
       half.damage += s.damage;
       half.rounds += s.rounds_played;
+      half.roundsWon += s.rounds_won;
       byPlayer.set(s.player_id, entry);
     }
   }
   const rates = (h: ReturnType<typeof blank>) => ({
     record: `${h.wins}-${h.games - h.wins}`,
+    winRate: h.games > 0 ? (h.wins / h.games) * 100 : 0,
+    rwr: h.rounds > 0 ? (h.roundsWon / h.rounds) * 100 : 0,
     kd: h.deaths > 0 ? h.kills / h.deaths : h.kills,
     adr: h.rounds > 0 ? h.damage / h.rounds : 0,
   });
@@ -552,21 +555,27 @@ function halfSplits(games: PlayedGame[]) {
 function halfStories(games: PlayedGame[]): RecapStory[] {
   const { splitWeek, players } = halfSplits(games);
   const stories: RecapStory[] = [];
-  const line = (p: (typeof players)[number]): RecapText[] => [
+  type Split = (typeof players)[number];
+  const line = (p: Split): RecapText[] => [
     ref(p.player),
-    ` went ${p.first.record} with ${p.first.adr.toFixed(1)} ADR and a ${p.first.kd.toFixed(2)} K/D through Week ${splitWeek}, ` +
-    `then ${p.second.record} with ${p.second.adr.toFixed(1)} ADR and a ${p.second.kd.toFixed(2)} K/D after it.`,
+    ` went ${p.first.record} with ${p.first.rwr.toFixed(1)}% of rounds won, ${p.first.adr.toFixed(1)} ADR and a ` +
+    `${p.first.kd.toFixed(2)} K/D through Week ${splitWeek}, then ${p.second.record} with ${p.second.rwr.toFixed(1)}%, ` +
+    `${p.second.adr.toFixed(1)} ADR and a ${p.second.kd.toFixed(2)} K/D after it.`,
   ];
-  // A surge is up on both figures; the biggest ADR gain among those wins.
+  const adrGain = (p: Split) => p.second.adr - p.first.adr;
+  // Results decide the surge: points of win rate plus points of RWR%, with ADR only separating ties.
+  const resultsGain = (p: Split) => p.second.winRate - p.first.winRate + (p.second.rwr - p.first.rwr);
   const surge = players
-    .filter((p) => p.second.adr > p.first.adr && p.second.kd > p.first.kd)
-    .sort((a, b) => b.second.adr - b.first.adr - (a.second.adr - a.first.adr))[0];
-  if (surge) {
-    const gain = surge.second.adr - surge.first.adr;
-    stories.push({ title: 'Second-Half Surge', stat: `+${gain.toFixed(1)}`, paragraphs: [line(surge)] });
-  }
+    .filter((p) => p.second.winRate > p.first.winRate && p.second.rwr > p.first.rwr)
+    .sort((a, b) => resultsGain(b) - resultsGain(a) || adrGain(b) - adrGain(a))[0];
+  if (surge) stories.push({ title: 'Second-Half Surge', stat: surge.second.record, paragraphs: [line(surge)] });
+  // The same comparison on individual play, for someone the surge card doesn't already name.
+  const sharper = players
+    .filter((p) => p !== surge && p.second.adr > p.first.adr && p.second.kd > p.first.kd)
+    .sort((a, b) => adrGain(b) - adrGain(a))[0];
+  if (sharper) stories.push({ title: 'Leveled Up', stat: `+${adrGain(sharper).toFixed(1)}`, paragraphs: [line(sharper)] });
   const start = [...players].sort((a, b) => b.first.kd - a.first.kd)[0];
-  if (start && start.player.player_id !== surge?.player.player_id) {
+  if (start && start !== surge && start !== sharper) {
     stories.push({ title: 'Fast Start', stat: start.first.kd.toFixed(2), paragraphs: [line(start)] });
   }
   return stories;

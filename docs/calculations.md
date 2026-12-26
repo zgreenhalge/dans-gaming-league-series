@@ -947,9 +947,10 @@ a later round, or won the title.
 | The Marathon | The longest game and its top killer |
 | Road to the Title | The champion's regular-season rank and gauntlet record |
 | Gauntlet Firepower | Highest ADR across all gauntlet games |
-| Second-Half Surge | Biggest ADR gain from the first half to the second, among players whose K/D also rose |
-| Fast Start | Highest first-half K/D, unless that player already has the surge card |
+| Second-Half Surge | Biggest gain from the first half to the second in win rate plus RWR% (percentage points), among players who rose in both; ADR gain separates ties |
+| Leveled Up | Biggest ADR gain among players whose K/D also rose, other than the surge card's |
+| Fast Start | Highest first-half K/D, unless that player already has a card above |
 | Lights Out | Highest single-game ADR |
 
 The season's halves split at half the last played week, rounded down. The half cards give each half's
-W-L, ADR and K/D, and take players with at least two matches in each half.
+W-L, RWR%, ADR and K/D, and take players with at least two matches in each half.
