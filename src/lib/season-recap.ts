@@ -22,6 +22,8 @@ export interface RecapStory {
   title: string;
   /** One paragraph per entry. */
   paragraphs: RecapText[][];
+  /** The card's headline figure. */
+  stat: string;
 }
 
 export interface RecapGame {
@@ -59,6 +61,11 @@ export interface RecapLeader {
   value: string;
 }
 
+export interface RecapPodiumPlace extends RecapPlayer {
+  /** The record this place was earned with, e.g. "3-0 in the final". */
+  detail: string;
+}
+
 export interface RecapQuickHit {
   title: string;
   /** The leader(s), then the next two values. */
@@ -89,6 +96,8 @@ export interface SeasonRecap {
   longestMap: { map: string; avgRounds: number } | null;
   shortestMap: { map: string; avgRounds: number } | null;
   standings: LeaderboardRowWithId[];
+  /** The top three in finishing order: the gauntlet final's, else the regular season's. */
+  podium: RecapPodiumPlace[];
   gauntlet: RecapRound[];
   quickHits: RecapQuickHit[];
   stories: {
@@ -324,7 +333,41 @@ function gauntletRounds(rounds: GauntletRound[], champion: RecapPlayer | null): 
   });
 }
 
+function podium(
+  gauntlet: RecapRound[],
+  standings: LeaderboardRowWithId[],
+  champion: RecapPlayer | null,
+): RecapPodiumPlace[] {
+  const final = gauntlet.at(-1)?.groups[0]?.table;
+  if (champion && final) {
+    // The title decides first place; the final's table orders the rest.
+    return [...final]
+      .sort((a, b) => Number(b.player_id === champion.player_id) - Number(a.player_id === champion.player_id))
+      .slice(0, 3)
+      .map((r) => ({ player_id: r.player_id, player_name: r.player_name, detail: `${r.wins}-${r.losses} in the final` }));
+  }
+  return standings.slice(0, 3).map((r) => ({
+    player_id: r.player_id,
+    player_name: r.player_name,
+    detail: `${r.matches_won}-${r.matches_lost} regular season`,
+  }));
+}
+
 // ─── Storylines ───────────────────────────────────────────────────────────────
+
+function leaderStory(standings: LeaderboardRowWithId[]): RecapStory | null {
+  const first = standings[0];
+  if (!first) return null;
+  return {
+    title: 'Top of the Table',
+    stat: `${first.matches_won}-${first.matches_lost}`,
+    paragraphs: [[
+      ref(first),
+      ` finished first in the regular season, with ${first.overall_adr.toFixed(1)} ADR and ` +
+      `${first.rwr_percentage.toFixed(1)}% of rounds won.`,
+    ]],
+  };
+}
 
 function marginStory(games: PlayedGame[], targetWinRounds: number): RecapStory | null {
   if (games.length === 0) return null;
@@ -334,6 +377,7 @@ function marginStory(games: PlayedGame[], targetWinRounds: number): RecapStory |
   const overtime = games.filter((g) => g.rounds > 2 * (targetWinRounds - 1)).length;
   return {
     title: close > blowouts ? 'Down to the Wire' : 'Statement Wins',
+    stat: avg.toFixed(1),
     paragraphs: [[
       `The average game was decided by ${avg.toFixed(1)} rounds. ${blowouts} of ${games.length} were won by ${BLOWOUT_MARGIN} or more, ` +
       `${close} finished within ${CLOSE_MARGIN} rounds and ${overtime === 0 ? 'none' : overtime} went to overtime.`,
@@ -375,6 +419,7 @@ function streaks(games: PlayedGame[], win: boolean): Streak[] {
 }
 
 function streakStory(games: PlayedGame[]): RecapStory | null {
+  const longestWin = Math.max(0, ...streaks(games, true).map((s) => s.length));
   const paragraphs = [true, false].flatMap((win) => {
     const all = streaks(games, win);
     const longest = Math.max(0, ...all.map((s) => s.length));
@@ -386,7 +431,7 @@ function streakStory(games: PlayedGame[]): RecapStory | null {
       '.',
     ] as RecapText[]];
   });
-  return paragraphs.length ? { title: 'Streaks', paragraphs } : null;
+  return paragraphs.length ? { title: 'Streaks', stat: String(longestWin), paragraphs } : null;
 }
 
 function marathonStory(games: PlayedGame[]): RecapStory | null {
@@ -404,7 +449,7 @@ function marathonStory(games: PlayedGame[]): RecapStory | null {
     '.',
   ];
   if (topKills) paragraph.push(' ', ref(topKills), ` led the server with ${plural(topKills.kills, 'kill')}.`);
-  return { title: 'The Marathon', paragraphs: [paragraph] };
+  return { title: 'The Marathon', stat: String(longest.rounds), paragraphs: [paragraph] };
 }
 
 function bestGameStory(games: PlayedGame[]): RecapStory | null {
@@ -415,6 +460,7 @@ function bestGameStory(games: PlayedGame[]): RecapStory | null {
   if (!best) return null;
   return {
     title: 'Lights Out',
+    stat: best.adr.toFixed(1),
     paragraphs: [[
       ref(best.s),
       ` put up ${plural(best.s.kills, 'kill')} and ${plural(best.s.deaths, 'death')} in ${best.s.rounds_played} rounds for a ` +
@@ -468,10 +514,13 @@ function halfStories(games: PlayedGame[]): RecapStory[] {
   const surge = players
     .filter((p) => p.second.adr > p.first.adr && p.second.kd > p.first.kd)
     .sort((a, b) => b.second.adr - b.first.adr - (a.second.adr - a.first.adr))[0];
-  if (surge) stories.push({ title: 'Second-Half Surge', paragraphs: [line(surge)] });
+  if (surge) {
+    const gain = surge.second.adr - surge.first.adr;
+    stories.push({ title: 'Second-Half Surge', stat: `+${gain.toFixed(1)}`, paragraphs: [line(surge)] });
+  }
   const start = [...players].sort((a, b) => b.first.kd - a.first.kd)[0];
   if (start && start.player.player_id !== surge?.player.player_id) {
-    stories.push({ title: 'Fast Start', paragraphs: [line(start)] });
+    stories.push({ title: 'Fast Start', stat: start.first.kd.toFixed(2), paragraphs: [line(start)] });
   }
   return stories;
 }
@@ -489,6 +538,7 @@ function gauntletStories(
     if (seed > 0 && run) {
       stories.push({
         title: 'Road to the Title',
+        stat: `#${seed}`,
         paragraphs: [[
           ref(champion),
           ` entered the gauntlet as the #${seed} seed and finished it ${run.matches_won}-${run.matches_played - run.matches_won}.`,
@@ -500,6 +550,7 @@ function gauntletStories(
   if (top) {
     stories.push({
       title: 'Gauntlet Firepower',
+      stat: top.overall_adr.toFixed(1),
       paragraphs: [[
         ref(top),
         ` averaged ${top.overall_adr.toFixed(1)} ADR across ${plural(top.matches_played, 'game')}, the highest of anyone in the gauntlet.`,
@@ -537,6 +588,8 @@ export function buildSeasonRecap({ standings, weeks, rounds, champion, targetWin
 
   const compact = (stories: (RecapStory | null)[]) => stories.filter((s): s is RecapStory => s !== null);
 
+  const gauntlet = gauntletRounds(rounds, champion);
+
   return {
     champion: championRecap,
     playerCount: new Set([...games.flatMap((g) => g.stats), ...gauntletMatches.flatMap(allStats)].map((s) => s.player_id)).size,
@@ -556,10 +609,11 @@ export function buildSeasonRecap({ standings, weeks, rounds, champion, targetWin
     longestMap: lengths[0] ?? null,
     shortestMap: lengths.length > 1 ? lengths[lengths.length - 1] : null,
     standings: played,
-    gauntlet: gauntletRounds(rounds, champion),
+    podium: podium(gauntlet, played, champion),
+    gauntlet,
     quickHits: quickHits(played),
     stories: {
-      season: compact([marginStory(games, targetWinRounds), streakStory(games), marathonStory(games)]),
+      season: compact([leaderStory(played), marginStory(games, targetWinRounds), streakStory(games), marathonStory(games)]),
       gauntlet: gauntletStories(rounds, played, champion),
       halves: halfStories(games),
       performances: compact([bestGameStory(games)]),

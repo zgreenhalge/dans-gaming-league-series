@@ -3,22 +3,7 @@
 
 import type { SeasonRecapView, SuperlativeResults } from '@/lib/queries';
 import { seasonTitle } from '@/lib/util';
-import { CARD_CLS, Gauntlet, Name, Names, Standings, Text, Thanks, Chips, Superlative } from './shared';
-
-const TINTS = ['var(--color-site-accent)', 'var(--color-ct)', 'var(--color-t)', 'var(--color-accent-green-fg)'];
-
-function Slide({ tint, eyebrow, children }: { tint: number; eyebrow: string; children: React.ReactNode }) {
-  const color = TINTS[tint % TINTS.length];
-  return (
-    <section
-      className="border-2 px-5 py-8 flex flex-col justify-center gap-3 min-h-[260px]"
-      style={{ borderColor: color, background: `linear-gradient(150deg, color-mix(in srgb, ${color} 28%, var(--color-bg-primary)), var(--color-bg-primary) 75%)` }}
-    >
-      <div className="tracked text-[11px] font-semibold text-[var(--color-text-secondary)]">{eyebrow}</div>
-      {children}
-    </section>
-  );
-}
+import { BIG, CARD_CLS, Gauntlet, Name, Names, Slide, Standings, Text, Thanks, Chips, Superlative } from './shared';
 
 /** A row that scrolls sideways and snaps to a card, so the page itself never does. */
 function Swipe({ title, children }: { title: string; children: React.ReactNode }) {
@@ -42,8 +27,6 @@ function Fold({ title, children }: { title: string; children: React.ReactNode })
     </details>
   );
 }
-
-const BIG = 'font-display font-bold uppercase leading-none';
 
 export function SlidesLayout({ recap, superlatives }: { recap: SeasonRecapView; superlatives: SuperlativeResults }) {
   const { champion, stories } = recap;

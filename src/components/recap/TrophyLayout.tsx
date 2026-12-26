@@ -4,7 +4,7 @@
 import type { RecapPlayer, RecapStory, SeasonRecapView, SuperlativeResults } from '@/lib/queries';
 import { extractSeasonNumber, formatStat } from '@/lib/util';
 import {
-  CARD_CLS, Chips, Gauntlet, Name, Names, Section, Standings, Text, Thanks,
+  CARD_CLS, Chips, Gauntlet, Name, Names, Podium, Section, Standings, Text, Thanks,
 } from './shared';
 
 function Hero({ recap }: { recap: SeasonRecapView }) {
@@ -37,32 +37,6 @@ function Hero({ recap }: { recap: SeasonRecapView }) {
   );
 }
 
-/** The regular season's top three: second, first, third, each block as tall as its place. */
-function Podium({ recap }: { recap: SeasonRecapView }) {
-  const [first, second, third] = recap.standings;
-  if (!first || !second || !third) return null;
-  const places = [
-    { row: second, place: 2, height: 'h-24' },
-    { row: first, place: 1, height: 'h-32' },
-    { row: third, place: 3, height: 'h-16' },
-  ];
-  return (
-    <div className="grid grid-cols-3 items-end gap-2">
-      {places.map(({ row, place, height }) => (
-        <div key={row.player_id} className="flex flex-col items-center gap-1 min-w-0">
-          <Name player={row} className="font-display text-[18px] font-bold uppercase max-w-full truncate" />
-          <span className="font-mono text-[11px] text-[var(--color-text-secondary)] text-center">
-            {row.matches_won}-{row.matches_lost} · {formatStat(row.overall_adr, 1)} ADR
-          </span>
-          <div className={`${CARD_CLS} ${height} w-full flex items-center justify-center ${place === 1 ? 'border-t-4 border-t-[var(--color-site-accent)]' : ''}`}>
-            <span className="display-numeral text-[44px] font-bold">{place}</span>
-          </div>
-        </div>
-      ))}
-    </div>
-  );
-}
-
 function Quotes({ stories }: { stories: RecapStory[] }) {
   return stories.map((s) => (
     <blockquote key={s.title} className="mx-auto max-w-[640px] text-center px-2">
@@ -84,7 +58,13 @@ export function TrophyLayout({ recap, superlatives }: { recap: SeasonRecapView; 
     <div className="flex flex-col gap-12">
       <Hero recap={recap} />
       <Section title="The Podium">
-        <Podium recap={recap} />
+        <Podium
+          places={recap.standings.slice(0, 3).map((r) => ({
+            player_id: r.player_id,
+            player_name: r.player_name,
+            detail: `${r.matches_won}-${r.matches_lost} · ${formatStat(r.overall_adr, 1)} ADR`,
+          }))}
+        />
         <Standings recap={recap} />
         <Chips recap={recap} />
       </Section>

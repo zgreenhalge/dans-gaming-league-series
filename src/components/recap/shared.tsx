@@ -10,6 +10,7 @@ import type {
   RecapText,
   SeasonRecapView,
   SuperlativeResult,
+  RecapPodiumPlace,
 } from '@/lib/queries';
 import { extractSeasonNumber, formatStat, seasonTitle } from '@/lib/util';
 import { toSentenceCase } from '@/lib/maps';
@@ -119,15 +120,17 @@ export function Masthead({ recap }: { recap: SeasonRecapView }) {
           )}
         </div>
       </div>
-      {champion && (
+      {recap.podium.length > 0 && (
         <div className={`${CARD_CLS} overflow-hidden`}>
           <div className="accent-stripe h-[3px]" />
-          <div className="px-4 py-4 flex flex-wrap items-baseline gap-x-4 gap-y-1">
-            <SectionLabel as="span">Gauntlet champion</SectionLabel>
-            <Name player={champion} className="font-display text-[34px] font-bold uppercase leading-none" />
-            <span className="font-mono text-[12px] text-[var(--color-text-secondary)]">
-              {champion.regularRecord && `Regular season ${champion.regularRecord} · `}Gauntlet {champion.gauntletRecord}
-            </span>
+          <div className="px-3 py-5 flex flex-col gap-3">
+            <SectionLabel className="text-center">{champion ? 'Gauntlet champion' : 'Top of the table'}</SectionLabel>
+            <Podium places={recap.podium} />
+            {champion && (
+              <p className="text-center font-mono text-[12px] text-[var(--color-text-secondary)]">
+                Champion: {champion.regularRecord && `regular season ${champion.regularRecord} · `}gauntlet {champion.gauntletRecord}
+              </p>
+            )}
           </div>
         </div>
       )}
@@ -344,6 +347,60 @@ export function Thanks({ recap }: { recap: SeasonRecapView }) {
           Sign up for {seasonTitle(nextSeason.name)}
         </Link>
       )}
+    </div>
+  );
+}
+
+export const BIG = 'font-display font-bold uppercase leading-none';
+
+const TINTS = ['var(--color-site-accent)', 'var(--color-ct)', 'var(--color-t)', 'var(--color-accent-green-fg)'];
+
+export function Slide({ tint, eyebrow, children }: { tint: number; eyebrow: string; children: React.ReactNode }) {
+  const color = TINTS[tint % TINTS.length];
+  return (
+    <section
+      className="border-2 px-5 py-8 flex flex-col justify-center gap-3 min-h-[260px]"
+      style={{ borderColor: color, background: `linear-gradient(150deg, color-mix(in srgb, ${color} 28%, var(--color-bg-primary)), var(--color-bg-primary) 75%)` }}
+    >
+      <div className="tracked text-[11px] font-semibold text-[var(--color-text-secondary)]">{eyebrow}</div>
+      {children}
+    </section>
+  );
+}
+
+/** A storyline's headline figure and text, as a slide. */
+export function StorySlide({ story, tint }: { story: RecapStory; tint: number }) {
+  return (
+    <Slide tint={tint} eyebrow={story.title}>
+      <div className={`${BIG} text-[64px] sm:text-[80px] tnum`}>{story.stat}</div>
+      {story.paragraphs.map((p, i) => (
+        <p key={i} className="font-display text-[20px] leading-snug">
+          <Text parts={p} />
+        </p>
+      ))}
+    </Slide>
+  );
+}
+
+/** Up to three places, given in finishing order, stood second, first, third. */
+export function Podium({ places }: { places: RecapPodiumPlace[] }) {
+  const blocks = [
+    { entry: places[1], place: 2, height: 'h-20' },
+    { entry: places[0], place: 1, height: 'h-28' },
+    { entry: places[2], place: 3, height: 'h-14' },
+  ];
+  return (
+    <div className="grid grid-cols-3 items-end gap-2">
+      {blocks.map(({ entry, place, height }) => entry && (
+        <div key={place} className="flex flex-col items-center gap-1 min-w-0" style={{ gridColumnStart: place === 1 ? 2 : place === 2 ? 1 : 3 }}>
+          {place === 1 && <div className="text-[40px] leading-none" aria-hidden>🏆</div>}
+          <Name player={entry} className={`font-display font-bold uppercase max-w-full truncate ${place === 1 ? 'text-[28px] sm:text-[40px]' : 'text-[18px]'}`} />
+          <span className="font-mono text-[11px] text-[var(--color-text-secondary)] text-center">{entry.detail}</span>
+          <div className={`${CARD_CLS} ${height} w-full flex items-center justify-center ${place === 1 ? 'border-t-4 border-t-[var(--color-site-accent)]' : ''}`}>
+            <span className="display-numeral text-[44px] font-bold">{place}</span>
+          </div>
+        </div>
+      ))}
     </div>
   );
 }

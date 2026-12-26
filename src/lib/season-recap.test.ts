@@ -90,6 +90,11 @@ async function main() {
     assert.equal(text, 'Longest winning streak, 3 games: Ana (Weeks 1 to 3) and Bo (Weeks 1 to 3).');
   });
 
+  await test('the podium falls back to the regular season, and the standings leader gets a card', () => {
+    assert.deepEqual(recap.podium.map((p) => p.player_name), ['Ana', 'Bo', 'Cy']);
+    assert.equal(recap.stories.season[0].title, 'Top of the Table');
+  });
+
   await test('a season with no played games has no facts or storylines', () => {
     const empty = buildSeasonRecap({ standings: [], weeks: [], rounds: [], champion: null, targetWinRounds: 13 });
     assert.equal(empty.longestGame, null);

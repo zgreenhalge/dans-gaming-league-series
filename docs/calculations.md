@@ -912,6 +912,9 @@ season's played matches unless they are the gauntlet's.
 the dates are the earliest and latest `scheduled_at` among played games. The champion is
 `getAllGauntletSummaries()`'s.
 
+**Podium** — the champion, then the next two in the gauntlet final's table; with no gauntlet, the regular
+season's top three.
+
 **Season facts** — *Shirts won* counts games where SHIRTS scored more. *Longest game* has the most
 rounds. A *shutout* is a game the losers won no rounds in. *Longest / shortest map* are by average
 rounds per game, over maps played at least twice, names compared case-insensitively.
@@ -929,10 +932,11 @@ leader, show as one "N others" bar.
 group's games, in [canonical order](#canonical-regular-season-ranking). A highlighted player played in
 a later round, or won the title.
 
-**Storylines** — generated cards:
+**Storylines** — generated cards, each with a headline figure:
 
 | Card | Rule |
 |---|---|
+| Top of the Table | The first-placed player of the regular season, with their W-L, ADR and RWR% |
 | Statement Wins / Down to the Wire | Average winning margin, games won by 9 or more, games within 3, and overtime games (more rounds than regulation allows at the season's `target_win_rounds`). The title follows whichever of the two margin counts is higher |
 | Streaks | The longest winning and losing runs over a player's own games (byes don't break one), 3 games or more, with everyone who holds each |
 | The Marathon | The longest game and its top killer |
