@@ -229,6 +229,7 @@ function quickHits(standings: LeaderboardRowWithId[]): RecapQuickHit[] {
   const minGames = Math.ceil(Math.max(...standings.map((r) => r.matches_played)) / 2);
   const regulars = standings.filter((r) => r.matches_played >= minGames);
   const whole = (n: number) => n.toLocaleString('en-US');
+  const twoDp = (n: number) => n.toFixed(2);
   const oneDp = (n: number) => n.toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
   const avgRounds = (r: LeaderboardRowWithId) => r.total_rounds_played / r.matches_played;
   const hit = (title: string, basis: string, entries: RecapLeader[]): RecapQuickHit => ({ title, basis, entries });
@@ -238,7 +239,13 @@ function quickHits(standings: LeaderboardRowWithId[]): RecapQuickHit[] {
     hit('Kills', total, leaders(standings, (r) => r.total_kills, whole)),
     hit('Assists', total, leaders(standings, (r) => r.total_assists, whole)),
     hit('Fewest Deaths', total, leaders(regulars, (r) => r.total_deaths, whole, 'low')),
+    hit('K/D', 'Season kills ÷ deaths', leaders(regulars, (r) => r.kd_ratio, twoDp)),
+    hit('Most Rounds Played', total, leaders(standings, (r) => r.total_rounds_played, whole)),
+    hit('Least Rounds Played', total, leaders(regulars, (r) => r.total_rounds_played, whole, 'low')),
+    hit('Best Round WR%', 'Share of all rounds played', leaders(regulars, (r) => r.rwr_percentage, (n) => `${oneDp(n)}%`)),
     hit('Most Damage', total, leaders(standings, (r) => r.total_damage, whole)),
+    hit('Most Dmg/Game', 'Average per game', leaders(regulars, (r) => r.total_damage / r.matches_played, oneDp)),
+    hit('Best ADR', 'Average damage per round', leaders(regulars, (r) => r.overall_adr, twoDp)),
     {
       title: 'Longest Avg Game',
       basis: 'Average rounds per game',

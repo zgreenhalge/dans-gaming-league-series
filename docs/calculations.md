@@ -921,8 +921,9 @@ twice, names compared case-insensitively.
 
 **Quick Hits** — each category says whether its values are totals, averages or single-game figures, and
 shows its leader and the next two values; players whose values display
-alike are tied. Totals come from the standings rows. *Longest Avg Game* is rounds played per match played. *Fewest Deaths* and
-*Longest Avg Game* take only players with at least half as many matches as the busiest player
+alike are tied. Totals and [rates](#basic-stats) come from the standings rows. *Most Dmg/Game* is damage
+per match played and *Longest Avg Game* is rounds played per match played. Rate categories and the
+"least" categories take only players with at least half as many matches as the busiest player
 (rounded up).
 
 **Single-game highs** — *Kills*, *Damage* and *Deaths in a Win* rank single player lines: the top value and
