@@ -915,15 +915,14 @@ the dates are the earliest and latest `scheduled_at` among played games. The cha
 **Podium** — the champion, then the next two in the gauntlet final's table; with no gauntlet, the regular
 season's top three.
 
-**Season facts** — *Shirts won* counts games where SHIRTS scored more. *Longest game* has the most
-rounds. A *shutout* is a game the losers won no rounds in. *Longest / shortest map* are by average
-rounds per game, over maps played at least twice, names compared case-insensitively.
+**Season facts** — *Shirts won* counts games where SHIRTS scored more. A *shutout* is a game the losers
+won no rounds in. *Longest / shortest map* are by average rounds per game, over maps played at least
+twice, names compared case-insensitively.
 
 **Quick Hits** — each category says whether its values are totals, averages or single-game figures, and
 shows its leader and the next two values; players whose values display
-alike are tied. Totals and [rates](#basic-stats) come from the standings rows. *Most Dmg/Game* is damage
-per match played and *Longest Avg Game* is rounds played per match played. Rate categories and the
-"least" categories take only players with at least half as many matches as the busiest player
+alike are tied. Totals come from the standings rows. *Longest Avg Game* is rounds played per match played. *Fewest Deaths* and
+*Longest Avg Game* take only players with at least half as many matches as the busiest player
 (rounded up).
 
 **Single-game highs** — *Kills*, *Damage* and *Deaths in a Win* rank single player lines: the top value and
@@ -942,11 +941,9 @@ a later round, or won the title.
 
 | Card | Rule |
 |---|---|
-| Top of the Table | The first-placed player of the regular season, with their W-L, ADR and RWR% |
 | Statement Wins / Down to the Wire | Average winning margin, games won by 9 or more, games within 3, and overtime games (more rounds than regulation allows at the season's `target_win_rounds`). The title follows whichever of the two margin counts is higher |
-| Streaks | The longest winning and losing runs over a player's own games (byes don't break one), 3 games or more, with everyone who holds each, then any other run of 5 or more |
-| The Marathon | The longest game and its top killer |
-| Road to the Title | The champion's regular-season rank and gauntlet record |
+| Streaks | The longest winning and losing runs over a player's own games (byes don't break one), 3 games or more, with everyone who holds each and any other run of 5 or more |
+| The Marathon | The longest game |
 | Gauntlet Firepower | Highest ADR across all gauntlet games |
 | Second-Half Surge | Biggest gain from the first half to the second in win rate plus RWR% (percentage points), among players who rose in both; ADR gain separates ties |
 | Leveled Up | Biggest ADR gain among players whose K/D also rose, other than the surge card's |

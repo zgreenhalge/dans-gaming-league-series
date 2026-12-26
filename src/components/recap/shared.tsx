@@ -101,7 +101,7 @@ export function Masthead({ recap }: { recap: SeasonRecapView }) {
   if (firstPlayedAt && lastPlayedAt) {
     const day = { month: 'short', day: 'numeric' } as const;
     tiles.push({
-      label: 'First game to last',
+      label: 'Dates',
       value: (
         <>
           <LocalTime iso={firstPlayedAt} opts={day} /> – <LocalTime iso={lastPlayedAt} opts={day} />
@@ -127,11 +127,6 @@ export function Masthead({ recap }: { recap: SeasonRecapView }) {
           <div className="px-3 py-5 flex flex-col gap-3">
             <SectionLabel className="text-center">{champion ? 'Gauntlet champion' : 'Top of the table'}</SectionLabel>
             <Podium places={recap.podium} />
-            {champion && (
-              <p className="text-center font-mono text-[12px] text-[var(--color-text-secondary)]">
-                Champion: {champion.regularRecord && `regular season ${champion.regularRecord} · `}gauntlet {champion.gauntletRecord}
-              </p>
-            )}
           </div>
         </div>
       )}
@@ -148,21 +143,10 @@ export function Masthead({ recap }: { recap: SeasonRecapView }) {
 }
 
 export function Chips({ recap }: { recap: SeasonRecapView }) {
-  const { regularGames, shirtsWins, longestGame, shutouts, longestMap, shortestMap } = recap;
+  const { regularGames, shirtsWins, shutouts, longestMap, shortestMap } = recap;
   const chips: React.ReactNode[] = [];
   if (regularGames > 0) {
     chips.push(`Shirts won ${shirtsWins} of ${regularGames} (${Math.round((shirtsWins / regularGames) * 100)}%)`);
-  }
-  if (longestGame) {
-    chips.push(
-      <>
-        Longest game:{' '}
-        <MatchLink matchId={longestGame.matchId}>
-          Week {longestGame.weekNumber} {longestGame.map && toSentenceCase(longestGame.map)}, {longestGame.score}
-        </MatchLink>
-        , {longestGame.rounds} rounds
-      </>,
-    );
   }
   for (const s of shutouts) {
     chips.push(
@@ -174,8 +158,8 @@ export function Chips({ recap }: { recap: SeasonRecapView }) {
       </>,
     );
   }
-  if (longestMap) chips.push(`Longest map: ${toSentenceCase(longestMap.map)}, ${longestMap.avgRounds.toFixed(1)} rounds a game on average`);
-  if (shortestMap) chips.push(`Shortest map: ${toSentenceCase(shortestMap.map)}, ${shortestMap.avgRounds.toFixed(1)} rounds a game on average`);
+  if (longestMap) chips.push(`Longest map: ${toSentenceCase(longestMap.map)}, ${longestMap.avgRounds.toFixed(1)} rounds per game`);
+  if (shortestMap) chips.push(`Shortest map: ${toSentenceCase(shortestMap.map)}, ${shortestMap.avgRounds.toFixed(1)} rounds per game`);
   return (
     <ul className="flex flex-wrap gap-2">
       {chips.map((chip, i) => (
@@ -220,7 +204,7 @@ export function Standings({ recap }: { recap: SeasonRecapView }) {
         </tbody>
       </StatTable>
       <p className="font-mono text-[11px] text-[var(--color-text-secondary)]">
-        W-L counts games. RWR%, K/D and ADR are rates over every round played. EHOG is the rating at the season&apos;s end.
+        W-L: games. RWR%, K/D, ADR: season rates. EHOG: end of season.
       </p>
     </div>
   );

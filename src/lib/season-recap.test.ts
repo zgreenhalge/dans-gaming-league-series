@@ -64,10 +64,9 @@ const rounds: GauntletRound[] = [];
 async function main() {
   const recap = buildSeasonRecap({ standings, weeks, rounds, champion: null, targetWinRounds: 13 });
 
-  await test('season facts: games, shutouts, longest game, map lengths compared case-insensitively', () => {
+  await test('season facts: games, shutouts, map lengths compared case-insensitively', () => {
     assert.equal(recap.regularGames, 4);
     assert.equal(recap.shirtsWins, 3);
-    assert.equal(recap.longestGame?.matchId, 3);
     assert.deepEqual(recap.shutouts.map((s) => s.matchId), [2]);
     assert.deepEqual(recap.longestMap, { map: 'rooftop', avgRounds: 23.5 });
     assert.deepEqual(recap.shortestMap, { map: 'memento', avgRounds: 15.5 });
@@ -78,21 +77,21 @@ async function main() {
     assert.deepEqual(assists.entries.map((e) => [e.players.map((p) => p.player_name), e.value]), [
       [['Ana'], '9'], [['Bo'], '7'], [['Cy', 'Di'], '5'],
     ]);
-    const kd = recap.quickHits.find((h) => h.title === 'K/D')!;
+    const kd = recap.quickHits.find((h) => h.title === 'Fewest Deaths')!;
     assert.ok(kd.entries.every((e) => e.players.every((p) => p.player_name !== 'Di')));
   });
 
-  await test('the longest winning streak names everyone who holds it, with its weeks', () => {
+  await test("the longest winning streak leads the season's cards and names everyone who holds it", () => {
     const streaks = recap.stories.season.find((s) => s.title === 'Streaks')!;
     const text = streaks.paragraphs[0]
       .map((p) => (typeof p === 'string' ? p : 'player' in p ? p.player.player_name : p.label))
       .join('');
-    assert.equal(text, 'Longest winning streak, 3 games: Ana (Weeks 1 to 3) and Bo (Weeks 1 to 3).');
+    assert.equal(text, 'Wins: Ana 3 (Weeks 1 to 3) and Bo 3 (Weeks 1 to 3).');
   });
 
-  await test('the podium falls back to the regular season, and the standings leader gets a card', () => {
+  await test('the podium falls back to the regular season', () => {
     assert.deepEqual(recap.podium.map((p) => p.player_name), ['Ana', 'Bo', 'Cy']);
-    assert.equal(recap.stories.season[0].title, 'Top of the Table');
+    assert.equal(recap.stories.season[0].title, 'Streaks');
   });
 
   await test('single-game highs rank player lines and link a value set in one game', () => {
@@ -103,7 +102,7 @@ async function main() {
 
   await test('a season with no played games has no facts or storylines', () => {
     const empty = buildSeasonRecap({ standings: [], weeks: [], rounds: [], champion: null, targetWinRounds: 13 });
-    assert.equal(empty.longestGame, null);
+    assert.deepEqual(empty.shutouts, []);
     assert.deepEqual(empty.quickHits, []);
     assert.deepEqual(Object.values(empty.stories).flat(), []);
   });
