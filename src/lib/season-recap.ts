@@ -314,11 +314,25 @@ function podium(rounds: GauntletRound[], standings: LeaderboardRowWithId[], cham
 
 // ─── Timeline ─────────────────────────────────────────────────────────────────
 
-/** A change of leader, with the outgoing leader's loss that week when they had one. */
-function leadChange(next: RecapPlayer, previous: RecapPlayer, weekGames: PlayedGame[]): RecapText[] {
+type Tally = ReturnType<typeof tally>[number];
+
+/** The figure that puts `next` ahead of `previous`: the first canonical sort key they differ on. */
+function edge(next: Tally, previous: Tally): RecapText[] {
+  if (next.matches_won !== previous.matches_won) {
+    return [` with ${plural(next.matches_won, 'win')} to `, ref(previous), `'s ${previous.matches_won}`];
+  }
+  const rwr = next.rwr_percentage !== previous.rwr_percentage;
+  const [a, b] = rwr ? [next.rwr_percentage, previous.rwr_percentage] : [next.overall_adr, previous.overall_adr];
+  const format = (n: number) => (rwr ? `${n.toFixed(1)}%` : n.toFixed(1));
+  return [' ahead of ', ref(previous), ` on ${rwr ? 'round win rate' : 'ADR'}, ${format(a)} to ${format(b)}`];
+}
+
+/** A change of leader: the outgoing leader's loss that week when they had one, else the figure that
+ *  decided it. */
+function leadChange(next: Tally, previous: Tally, weekGames: PlayedGame[]): RecapText[] {
   const line: RecapText[] = [ref(next), ' takes first place'];
   const lost = weekGames.find((g) => g.stats.some((s) => s.player_id === previous.player_id && !s.is_win));
-  if (!lost) return [...line, '.'];
+  if (!lost) return [...line, ...edge(next, previous), '.'];
   const map = lost.map ? ` on ${toSentenceCase(lost.map)}` : '';
   return [
     ...line,
@@ -336,13 +350,16 @@ function leadChange(next: RecapPlayer, previous: RecapPlayer, weekGames: PlayedG
 function weekEvents(games: PlayedGame[]): RecapEvent[] {
   const longest = longestGame(games);
   const events: RecapEvent[] = [];
-  let leader: RecapPlayer | null = null;
+  let leader: number | null = null;
   for (const week of new Set(games.map((g) => g.weekNumber))) {
     const lines: RecapText[][] = [];
-    const first = tally(games.filter((g) => g.weekNumber <= week).flatMap((g) => g.stats))[0];
-    if (first && first.player_id !== leader?.player_id) {
-      lines.push(leader ? leadChange(first, leader, games.filter((g) => g.weekNumber === week)) : [ref(first), ' leads after the opening week.']);
-      leader = first;
+    const table = tally(games.filter((g) => g.weekNumber <= week).flatMap((g) => g.stats));
+    const first = table[0];
+    if (first && first.player_id !== leader) {
+      // The outgoing leader's totals as of this week, to compare like with like.
+      const previous = table.find((t) => t.player_id === leader);
+      lines.push(previous ? leadChange(first, previous, games.filter((g) => g.weekNumber === week)) : [ref(first), ' leads after the opening week.']);
+      leader = first.player_id;
     }
     for (const g of games.filter((g) => g.weekNumber === week)) {
       const winners = listed(g.stats.filter((s) => s.is_win).map((s) => [ref(s)]));

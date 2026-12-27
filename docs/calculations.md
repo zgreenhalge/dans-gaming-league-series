@@ -935,7 +935,8 @@ leader, show as one "N others" bar.
 
 **Timeline** — a week appears when the standings' leader changes (canonical order over the games so
 far), or it holds the longest game (the first with the most rounds) or a *shutout*, a game the losers won
-no rounds in. A change of leader names the outgoing leader's first loss that week, when they had one.
+no rounds in. A change of leader names the outgoing leader's first loss that week, when they had one, and otherwise the
+first canonical key the two differ on (wins, RWR%, ADR) with both values.
 Every gauntlet round follows with each group's W-L, split into who played in a later round and who went
 out; the final lists its records and names the champion.
 
