@@ -327,13 +327,18 @@ function edge(next: Tally, previous: Tally): RecapText[] {
   return [' ahead of ', ref(previous), ` on ${rwr ? 'round win rate' : 'ADR'}, ${format(a)} to ${format(b)}`];
 }
 
+/** How the timeline names a match, everywhere it mentions one: "13-7 on Memento", linked. */
+const timelineMatch = (g: PlayedGame): RecapText => ({
+  matchId: g.matchId,
+  label: `${gameScore(g)}${g.map ? ` on ${toSentenceCase(g.map)}` : ''}`,
+});
+
 /** A change of leader: the outgoing leader's loss that week when they had one, else the figure that
  *  decided it. */
 function leadChange(next: Tally, previous: Tally, weekGames: PlayedGame[]): RecapText[] {
   const line: RecapText[] = [ref(next), ' takes first place'];
   const lost = weekGames.find((g) => g.stats.some((s) => s.player_id === previous.player_id && !s.is_win));
   if (!lost) return [...line, ...edge(next, previous), '.'];
-  const map = lost.map ? ` on ${toSentenceCase(lost.map)}` : '';
   return [
     ...line,
     ' as ',
@@ -341,7 +346,7 @@ function leadChange(next: Tally, previous: Tally, weekGames: PlayedGame[]): Reca
     ' loses to ',
     ...listed(lost.stats.filter((s) => s.is_win).map((s) => [ref(s)])),
     ', ',
-    { matchId: lost.matchId, label: `${gameScore(lost)}${map}` },
+    timelineMatch(lost),
     '.',
   ];
 }
@@ -364,11 +369,11 @@ function weekEvents(games: PlayedGame[]): RecapEvent[] {
     for (const g of games.filter((g) => g.weekNumber === week)) {
       const winners = listed(g.stats.filter((s) => s.is_win).map((s) => [ref(s)]));
       const losers = listed(g.stats.filter((s) => !s.is_win).map((s) => [ref(s)]));
-      const score: RecapText = { matchId: g.matchId, label: gameScore(g) };
+      const match = timelineMatch(g);
       if (g === longest) {
-        lines.push(['The marathon: ', ...winners, ' beat ', ...losers, ' ', score, `, ${g.rounds} rounds.`]);
+        lines.push(['The marathon: ', ...winners, ' beat ', ...losers, ' ', match, `, ${g.rounds} rounds.`]);
       }
-      if (Math.min(g.shirts, g.skins) === 0) lines.push(['Shutout: ', ...winners, ' beat ', ...losers, ' ', score, '.']);
+      if (Math.min(g.shirts, g.skins) === 0) lines.push(['Shutout: ', ...winners, ' beat ', ...losers, ' ', match, '.']);
     }
     if (lines.length > 0) events.push({ when: `Week ${week}`, lines });
   }
