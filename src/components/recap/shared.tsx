@@ -5,12 +5,11 @@ import Link from 'next/link';
 import type {
   RecapLeader,
   RecapPlayer,
-  RecapRound,
+  RecapEvent,
   RecapStory,
   RecapText,
   SeasonRecapView,
   SuperlativeResult,
-  RecapPodiumPlace,
 } from '@/lib/queries';
 import { extractSeasonNumber, formatStat, seasonTitle } from '@/lib/util';
 import { toSentenceCase } from '@/lib/maps';
@@ -20,7 +19,6 @@ import { PlayerLink } from '../PlayerLink';
 import { LocalTime } from '../LocalTime';
 import { PlayerCell, StatTable, Td, Tr } from '../StatTable';
 import Th from '../Th';
-import { CompactTable, CompactTd, CompactTh, CompactTr } from '../CompactTable';
 import SectionLabel from '../SectionLabel';
 
 export const CARD_CLS = 'border border-[var(--color-border-primary)] bg-[var(--color-bg-primary)] min-w-0';
@@ -143,20 +141,10 @@ export function Masthead({ recap }: { recap: SeasonRecapView }) {
 }
 
 export function Chips({ recap }: { recap: SeasonRecapView }) {
-  const { regularGames, shirtsWins, shutouts, longestMap, shortestMap } = recap;
+  const { regularGames, shirtsWins, longestMap, shortestMap } = recap;
   const chips: React.ReactNode[] = [];
   if (regularGames > 0) {
     chips.push(`Shirts won ${shirtsWins} of ${regularGames} (${Math.round((shirtsWins / regularGames) * 100)}%)`);
-  }
-  for (const s of shutouts) {
-    chips.push(
-      <>
-        Shutout: <Names players={s.winners} />,{' '}
-        <MatchLink matchId={s.matchId}>
-          Week {s.weekNumber} {s.map && toSentenceCase(s.map)}, {s.score}
-        </MatchLink>
-      </>,
-    );
   }
   if (longestMap) chips.push(`Longest map: ${toSentenceCase(longestMap.map)}, ${longestMap.avgRounds.toFixed(1)} rounds per game`);
   if (shortestMap) chips.push(`Shortest map: ${toSentenceCase(shortestMap.map)}, ${shortestMap.avgRounds.toFixed(1)} rounds per game`);
@@ -210,53 +198,21 @@ export function Standings({ recap }: { recap: SeasonRecapView }) {
   );
 }
 
-export function Gauntlet({ rounds }: { rounds: RecapRound[] }) {
+export function Timeline({ events }: { events: RecapEvent[] }) {
   return (
-    <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3 items-start">
-      {rounds.map((round) => (
-        <div key={round.label} className={`${CARD_CLS} px-4 py-3 flex flex-col gap-3`}>
-          <h3 className="font-display text-[20px] font-semibold uppercase">{round.label}</h3>
-          {round.groups.map((group) => (
-            <div key={group.label ?? round.label} className="flex flex-col gap-2 border-t border-[var(--color-border-secondary)] pt-2">
-              {group.label && <SectionLabel>{group.label}</SectionLabel>}
-              {group.games.map((g) => (
-                <div key={g.matchId} className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 text-[13px] leading-snug">
-                  <div className="flex flex-col font-semibold min-w-0">
-                    {g.winners.map((p) => <Name key={p.player_id} player={p} className="truncate" />)}
-                  </div>
-                  <span className="font-mono text-[12px] font-semibold tnum"><MatchLink matchId={g.matchId}>{g.score}</MatchLink></span>
-                  <div className="flex flex-col items-end text-[var(--color-text-secondary)] min-w-0">
-                    {g.losers.map((p) => <Name key={p.player_id} player={p} className="truncate" />)}
-                  </div>
-                </div>
-              ))}
-              <CompactTable>
-                <thead>
-                  <tr>
-                    <CompactTh>Player</CompactTh>
-                    <CompactTh align="right">W-L</CompactTh>
-                    <CompactTh align="right">RWR%</CompactTh>
-                    <CompactTh align="right">ADR</CompactTh>
-                  </tr>
-                </thead>
-                <tbody>
-                  {group.table.map((r) => (
-                    <CompactTr key={r.player_id}>
-                      <td className={`px-2 py-1 font-display text-[12px] font-semibold ${r.advanced ? 'text-[var(--color-site-accent)]' : ''}`}>
-                        <Name player={r} />
-                      </td>
-                      <CompactTd>{r.wins}-{r.losses}</CompactTd>
-                      <CompactTd>{formatStat(r.rwr, 1)}</CompactTd>
-                      <CompactTd>{formatStat(r.adr, 2)}</CompactTd>
-                    </CompactTr>
-                  ))}
-                </tbody>
-              </CompactTable>
-            </div>
+    <ol className="ml-1.5 border-l-2 border-[var(--color-border-primary)]">
+      {events.map((e) => (
+        <li key={e.when} className="relative pl-5 pb-5 last:pb-0">
+          <span aria-hidden className="absolute -left-[7px] top-1 size-3 bg-[var(--color-site-accent)]" />
+          <div className="font-display text-[18px] font-bold uppercase leading-tight">{e.when}</div>
+          {e.lines.map((line, i) => (
+            <p key={i} className="text-[14px] leading-relaxed mt-1">
+              <Text parts={line} />
+            </p>
           ))}
-        </div>
+        </li>
       ))}
-    </div>
+    </ol>
   );
 }
 
@@ -376,8 +332,8 @@ export function StorySlide({ story, tint }: { story: RecapStory; tint: number })
   );
 }
 
-/** Up to three places, given in finishing order, stood second, first, third. */
-export function Podium({ places }: { places: RecapPodiumPlace[] }) {
+/** Up to three players, given in finishing order, stood second, first, third. */
+export function Podium({ places }: { places: RecapPlayer[] }) {
   const blocks = [
     { entry: places[1], place: 2, height: 'h-20' },
     { entry: places[0], place: 1, height: 'h-28' },
@@ -389,7 +345,6 @@ export function Podium({ places }: { places: RecapPodiumPlace[] }) {
         <div key={place} className="flex flex-col items-center gap-1 min-w-0" style={{ gridColumnStart: place === 1 ? 2 : place === 2 ? 1 : 3 }}>
           {place === 1 && <div className="text-[40px] leading-none" aria-hidden>🏆</div>}
           <Name player={entry} className={`font-display font-bold uppercase max-w-full truncate ${place === 1 ? 'text-[28px] sm:text-[40px]' : 'text-[18px]'}`} />
-          <span className="font-mono text-[11px] text-[var(--color-text-secondary)] text-center">{entry.detail}</span>
           <div className={`${CARD_CLS} ${height} w-full flex items-center justify-center ${place === 1 ? 'border-t-4 border-t-[var(--color-site-accent)]' : ''}`}>
             <span className="display-numeral text-[44px] font-bold">{place}</span>
           </div>

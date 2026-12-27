@@ -86,7 +86,7 @@ async function main() {
     const text = streaks.paragraphs[0]
       .map((p) => (typeof p === 'string' ? p : 'player' in p ? p.player.player_name : p.label))
       .join('');
-    assert.equal(text, 'Wins: Ana 3 (Weeks 1 to 3) and Bo 3 (Weeks 1 to 3).');
+    assert.equal(text, 'Longest winning streak, 3 games: Ana (Weeks 1 to 3) and Bo (Weeks 1 to 3).');
   });
 
   await test('the podium falls back to the regular season', () => {
@@ -98,6 +98,10 @@ async function main() {
     const kills = recap.quickHits.find((h) => h.title === 'Kills in a Game')!;
     assert.deepEqual(kills.entries[0], { players: [{ player_id: 3, player_name: 'Cy' }], value: '30', matchId: 4 });
     assert.deepEqual(kills.entries[1].value, '20');
+  });
+
+  await test('the timeline marks lead changes, the longest game and shutouts by week', () => {
+    assert.deepEqual(recap.timeline.map((e) => [e.when, e.lines.length]), [['Week 1', 1], ['Week 2', 1], ['Week 3', 1]]);
   });
 
   await test('a season with no played games has no facts or storylines', () => {

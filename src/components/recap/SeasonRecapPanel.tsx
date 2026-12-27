@@ -2,11 +2,11 @@
 // with the remaining storyline cards after it.
 
 import type { RecapStory, SeasonRecapView, SuperlativeResults } from '@/lib/queries';
-import { Chips, Gauntlet, Masthead, QuickHits, Section, Standings, Stories, StorySlide, Superlative, Thanks } from './shared';
+import { Chips, Masthead, QuickHits, Section, Standings, Stories, StorySlide, Superlative, Thanks, Timeline } from './shared';
 
 export function SeasonRecapPanel({ recap, superlatives }: { recap: SeasonRecapView; superlatives: SuperlativeResults }) {
   const voted = superlatives.superlatives.filter((s) => s.totalVotes > 0);
-  const { season, gauntlet, halves, performances } = recap.stories;
+  const { season, halves, performances } = recap.stories;
   const lead = (stories: RecapStory[], tint: number) => stories[0] && <StorySlide story={stories[0]} tint={tint} />;
   return (
     <div className="flex flex-col gap-10">
@@ -17,14 +17,10 @@ export function SeasonRecapPanel({ recap, superlatives }: { recap: SeasonRecapVi
         <Standings recap={recap} />
       </Section>
       <Stories stories={season.slice(1)} />
-      {recap.gauntlet.length > 0 && (
-        <>
-          {lead(gauntlet, 1)}
-          <Section title="The Gauntlet">
-            <Gauntlet rounds={recap.gauntlet} />
-          </Section>
-          <Stories stories={gauntlet.slice(1)} />
-        </>
+      {recap.timeline.length > 0 && (
+        <Section title="How It Unfolded">
+          <Timeline events={recap.timeline} />
+        </Section>
       )}
       {lead(halves, 2)}
       <Section title="Superlatives">
