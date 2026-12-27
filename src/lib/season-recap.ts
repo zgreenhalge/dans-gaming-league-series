@@ -5,6 +5,7 @@
 
 import { toSentenceCase } from './maps';
 import { effectivePickedMap } from './veto';
+import { groupName } from './crumbs';
 import { canonicalSort, deriveRates, isPlayedScore, parseScore, weekLabel } from './util';
 import type { GauntletMatch, GauntletPlayerStat, GauntletRound, RosterStat, WeekWithMatches } from './stage-types';
 import type { LeaderboardRowWithId } from './types';
@@ -313,17 +314,35 @@ function podium(rounds: GauntletRound[], standings: LeaderboardRowWithId[], cham
 
 // ─── Timeline ─────────────────────────────────────────────────────────────────
 
+/** A change of leader, with the outgoing leader's loss that week when they had one. */
+function leadChange(next: RecapPlayer, previous: RecapPlayer, weekGames: PlayedGame[]): RecapText[] {
+  const line: RecapText[] = [ref(next), ' takes first place'];
+  const lost = weekGames.find((g) => g.stats.some((s) => s.player_id === previous.player_id && !s.is_win));
+  if (!lost) return [...line, '.'];
+  const map = lost.map ? ` on ${toSentenceCase(lost.map)}` : '';
+  return [
+    ...line,
+    ' as ',
+    ref(previous),
+    ' loses to ',
+    ...listed(lost.stats.filter((s) => s.is_win).map((s) => [ref(s)])),
+    ', ',
+    { matchId: lost.matchId, label: `${gameScore(lost)}${map}` },
+    '.',
+  ];
+}
+
 /** Each week that changes the standings' leader, or holds the longest game or a shutout. */
 function weekEvents(games: PlayedGame[]): RecapEvent[] {
   const longest = longestGame(games);
   const events: RecapEvent[] = [];
-  let leader: number | null = null;
+  let leader: RecapPlayer | null = null;
   for (const week of new Set(games.map((g) => g.weekNumber))) {
     const lines: RecapText[][] = [];
     const first = tally(games.filter((g) => g.weekNumber <= week).flatMap((g) => g.stats))[0];
-    if (first && first.player_id !== leader) {
-      lines.push([ref(first), leader === null ? ' leads after the opening week.' : ' takes first place.']);
-      leader = first.player_id;
+    if (first && first.player_id !== leader?.player_id) {
+      lines.push(leader ? leadChange(first, leader, games.filter((g) => g.weekNumber === week)) : [ref(first), ' leads after the opening week.']);
+      leader = first;
     }
     for (const g of games.filter((g) => g.weekNumber === week)) {
       const winners = listed(g.stats.filter((s) => s.is_win).map((s) => [ref(s)]));
@@ -339,19 +358,36 @@ function weekEvents(games: PlayedGame[]): RecapEvent[] {
   return events;
 }
 
-/** Every gauntlet round's results; the final also names the champion. */
+/** A round's games by pod, in pod order. A round with no pod data is one pod. */
+function roundPods(round: GauntletRound): [number, GauntletMatch[]][] {
+  const pods = new Map<number, GauntletMatch[]>();
+  for (const m of round.matches) {
+    const key = m.pod_index ?? 0;
+    pods.set(key, [...(pods.get(key) ?? []), m]);
+  }
+  return [...pods];
+}
+
+/** Who came through each gauntlet round and who went out, by pod. The final lists its records and
+ *  names the champion. */
 function gauntletEvents(rounds: GauntletRound[], champion: RecapPlayer | null): RecapEvent[] {
-  return rounds.map((round) => {
-    const lines = round.matches.map((m): RecapText[] => {
-      const score = parseScore(m.final_score!)!;
-      const side = (won: boolean) => listed(allStats(m).filter((s) => s.is_win === won).map((s) => [ref(s)]));
+  return rounds.map((round, i) => {
+    const later = new Set(rounds.slice(i + 1).flatMap((r) => r.matches.flatMap(allStats).map((s) => s.player_id)));
+    const pods = roundPods(round);
+    const records = (table: ReturnType<typeof tally>) =>
+      listed(table.map((t) => [ref(t), ` ${t.matches_won}-${t.matches_played - t.matches_won}`]));
+    const lines = pods.map(([podIndex, matches]): RecapText[] => {
+      const table = tally(matches.flatMap(allStats));
+      const label = pods.length > 1 ? `${groupName(podIndex, false)}: ` : '';
+      if (round.is_final_round) return [label, ...records(table), '.'];
+      const through = table.filter((t) => later.has(t.player_id));
+      const out = table.filter((t) => !later.has(t.player_id));
       return [
-        ...side(true),
-        ' beat ',
-        ...side(false),
-        ' ',
-        { matchId: m.id, label: `${Math.max(score.shirts, score.skins)}-${Math.min(score.shirts, score.skins)}` },
-        '.',
+        label,
+        ...records(through),
+        through.length === 1 ? ' advances. ' : ' advance. ',
+        ...records(out),
+        out.length === 1 ? ' is out.' : ' are out.',
       ];
     });
     if (round.is_final_round && champion) lines.push([ref(champion), ' wins the championship.']);
