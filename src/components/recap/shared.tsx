@@ -247,6 +247,19 @@ function GroupColumns({ group }: { group: RecapGroup }) {
   );
 }
 
+export function StoryCard({ story }: { story: RecapStory }) {
+  return (
+    <article className={`${CARD_CLS} border-l-4 border-l-[var(--color-site-accent)] px-4 py-3`}>
+      <h3 className="font-display text-[20px] font-semibold uppercase leading-tight mb-2">{story.title}</h3>
+      {story.paragraphs?.map((p, i) => (
+        <p key={i} className="text-[14px] leading-relaxed mt-1.5">
+          <Text parts={p} />
+        </p>
+      ))}
+    </article>
+  );
+}
+
 export function Timeline({ events }: { events: RecapEvent[] }) {
   return (
     <ol className="ml-1.5 border-l-2 border-[var(--color-border-primary)]">

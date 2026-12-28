@@ -110,6 +110,8 @@ export interface SeasonRecap {
   timeline: RecapEvent[];
   quickHits: RecapQuickHit[];
   stories: RecapStory[];
+  /** The winning-margin card, shown on its own. */
+  margin: RecapStory | null;
 }
 
 export interface SeasonRecapInput {
@@ -676,15 +678,13 @@ function halfStories(games: PlayedGame[]): RecapStory[] {
 }
 
 /** The storylines in the order their slides are shown. */
-function storySlides(games: PlayedGame[], targetWinRounds: number): RecapStory[] {
+function storySlides(games: PlayedGame[]): RecapStory[] {
   const halves = halfStories(games);
-  const fastStart = halves.filter((s) => s.title === FAST_START);
   return [
-    ...fastStart,
     streakStory(games),
+    ...halves.filter((s) => s.title === FAST_START),
     ...halves.filter((s) => s.title !== FAST_START),
     bestGameStory(games),
-    marginStory(games, targetWinRounds),
   ].filter((s): s is RecapStory => s !== null);
 }
 
@@ -724,6 +724,7 @@ export function buildSeasonRecap({ standings, weeks, rounds, champion, targetWin
     podium: podium(gauntlet, played, champion),
     timeline: [...weekEvents(games, targetWinRounds), ...gauntletEvents(gauntlet, champion, gauntletTargetWinRounds)],
     quickHits: [...quickHits(played), ...singleGameHits(games)],
-    stories: storySlides(games, targetWinRounds),
+    stories: storySlides(games),
+    margin: marginStory(games, targetWinRounds),
   };
 }

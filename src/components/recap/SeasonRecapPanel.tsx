@@ -1,7 +1,8 @@
-// The season recap: every section stacked in order, the storyline slides gathered into one stack.
+// The season recap: every section stacked in order, the storyline slides gathered into one stack
+// and the winning margin on its own card.
 
 import type { SeasonRecapView, SuperlativeResults } from '@/lib/queries';
-import { Chips, Masthead, QuickHits, Section, Standings, StorySlide, Superlative, Thanks, Timeline } from './shared';
+import { Chips, Masthead, QuickHits, Section, Standings, StoryCard, StorySlide, Superlative, Thanks, Timeline } from './shared';
 import { SlideStack } from './SlideStack';
 
 export function SeasonRecapPanel({ recap, superlatives }: { recap: SeasonRecapView; superlatives: SuperlativeResults }) {
@@ -18,6 +19,7 @@ export function SeasonRecapPanel({ recap, superlatives }: { recap: SeasonRecapVi
           <Timeline events={recap.timeline} />
         </Section>
       )}
+      {recap.margin && <StoryCard story={recap.margin} />}
       <Section title="Quick Hits">
         <QuickHits recap={recap} />
       </Section>
