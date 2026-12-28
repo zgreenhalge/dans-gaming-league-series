@@ -146,10 +146,10 @@ export function Masthead({ recap }: { recap: SeasonRecapView }) {
     <header className="flex flex-col gap-4">
       <div>
         <SectionLabel>Dan&apos;s Gaming League Series</SectionLabel>
-        <div className="flex flex-wrap items-end gap-x-5 gap-y-2">
-          <h2 className="font-display text-[44px] sm:text-[72px] font-bold uppercase leading-none">Season Recap</h2>
+        <div className="flex flex-wrap items-end gap-x-3 sm:gap-x-5 gap-y-2">
+          <h2 className="font-display text-[36px] sm:text-[72px] font-bold uppercase leading-none">Season Recap</h2>
           {number !== null && (
-            <span className="display-numeral ghost-accent text-[96px] sm:text-[160px] font-bold">{number}</span>
+            <span className="display-numeral ghost-accent text-[64px] sm:text-[160px] font-bold">{number}</span>
           )}
         </div>
         {firstPlayedAt && lastPlayedAt && (
