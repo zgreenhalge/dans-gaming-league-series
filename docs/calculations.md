@@ -935,12 +935,12 @@ leader, show as one "N others" bar.
 
 **Timeline** — a week appears when the standings' leader changes (canonical order over the games so
 far) or it holds a notable game. Notable games are marked: ⏱️ overtime (more rounds than regulation
-allows), 🏃 marathon (the first game with the most rounds) and 🧹 shutout (the losers won no rounds). A
+allows), 🏃 marathon (the first game with the most rounds) and 🧹 shutout (the losers won no rounds). The marathon isn't also marked overtime. A
 change of leader names the new leader's win that week and the outgoing leader's loss; when the outgoing
 leader didn't lose, it gives the first canonical key the two differ on (wins, RWR%, ADR) with both
 values. A match the timeline mentions is linked and written as score and map. The gauntlet follows the
 weeks as one stop: each round's groups with every player's W-L, those who played in a later round or won
-the title first and highlighted, with 🏆 on the champion.
+the title first and highlighted, with 🏆 on the champion and an ⏱️ line under a group for each of its overtime games.
 
 **Storylines** — generated cards, each with a headline figure labelled with what it measures:
 
