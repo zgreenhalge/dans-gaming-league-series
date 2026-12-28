@@ -62,7 +62,7 @@ const standings = [
 const rounds: GauntletRound[] = [];
 
 async function main() {
-  const recap = buildSeasonRecap({ standings, weeks, rounds, champion: null, targetWinRounds: 13 });
+  const recap = buildSeasonRecap({ standings, weeks, rounds, champion: null, targetWinRounds: 13, gauntletTargetWinRounds: 13 });
 
   await test('season facts: games, shutouts, map lengths compared case-insensitively', () => {
     assert.equal(recap.regularGames, 4);
@@ -113,7 +113,7 @@ async function main() {
         skins_stats: [stat(9, 3, true, 9, 20), stat(9, 4, true, 9, 20)] }],
     } as unknown as GauntletRound;
     const gauntlet = buildSeasonRecap({
-      standings, weeks: [], rounds: [final], champion: { player_id: 4, player_name: 'Di' }, targetWinRounds: 13,
+      standings, weeks: [], rounds: [final], champion: { player_id: 4, player_name: 'Di' }, targetWinRounds: 13, gauntletTargetWinRounds: 13,
     }).timeline;
     assert.deepEqual(gauntlet.map((e) => e.when), ['Gauntlet']);
     const [group] = gauntlet[0].groups!;
@@ -121,8 +121,20 @@ async function main() {
     assert.deepEqual([group.tiles[0].player_name, group.tiles[0].record, group.tiles[0].champion], ['Di', '1-0', true]);
   });
 
+  await test('overtime is marked on gauntlet games, and not doubled on the marathon', () => {
+    const marks = recap.timeline.flatMap((e) => e.lines).flatMap((l) => l.flatMap((p) => (typeof p === 'object' && 'strong' in p ? [p.strong] : [])));
+    assert.ok(marks.includes('🏃 Marathon') && !marks.some((m) => m.includes('Overtime')));
+    const match = { id: 9, match_number: 1, final_score: '15-13', scheduled_at: null, pod_index: 0,
+      shirts_stats: [stat(9, 1, true, 5, 28)], skins_stats: [stat(9, 3, false, 5, 28)] };
+    const rounds = [{ round_number: 1, is_final_round: true, matches: [match] }] as unknown as GauntletRound[];
+    const [gauntlet] = buildSeasonRecap({
+      standings, weeks: [], rounds, champion: null, targetWinRounds: 13, gauntletTargetWinRounds: 13,
+    }).timeline;
+    assert.equal(gauntlet.groups![0].lines.length, 1);
+  });
+
   await test('a season with no played games has no facts or storylines', () => {
-    const empty = buildSeasonRecap({ standings: [], weeks: [], rounds: [], champion: null, targetWinRounds: 13 });
+    const empty = buildSeasonRecap({ standings: [], weeks: [], rounds: [], champion: null, targetWinRounds: 13, gauntletTargetWinRounds: 13 });
     assert.deepEqual(empty.shutouts, []);
     assert.deepEqual(empty.quickHits, []);
     assert.deepEqual(Object.values(empty.stories).flat(), []);

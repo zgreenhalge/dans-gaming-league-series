@@ -46,6 +46,8 @@ export interface RecapTile extends RecapPlayer {
 export interface RecapGroup {
   label: string;
   tiles: RecapTile[];
+  /** Callouts for the group's notable games. */
+  lines: RecapText[][];
 }
 
 /** One stop on the season's timeline, a week or the gauntlet, and what happened in it. */
@@ -106,6 +108,8 @@ export interface SeasonRecapInput {
   champion: RecapPlayer | null;
   /** The regular phase's `target_win_rounds`. */
   targetWinRounds: number;
+  /** The playoffs phase's. */
+  gauntletTargetWinRounds: number;
 }
 
 interface PlayedGame {
@@ -162,7 +166,7 @@ function playedGames(weeks: WeekWithMatches[]): PlayedGame[] {
 const gameScore = (g: PlayedGame) => `${Math.max(g.shirts, g.skins)}-${Math.min(g.shirts, g.skins)}`;
 const margin = (g: PlayedGame) => Math.abs(g.shirts - g.skins);
 /** More rounds than regulation allows at `targetWinRounds`. */
-const isOvertime = (g: PlayedGame, targetWinRounds: number) => g.rounds > 2 * (targetWinRounds - 1);
+const isOvertime = (rounds: number, targetWinRounds: number) => rounds > 2 * (targetWinRounds - 1);
 const longestGame = (games: PlayedGame[]) =>
   games.reduce<PlayedGame | null>((best, g) => (!best || g.rounds > best.rounds ? g : best), null);
 
@@ -346,16 +350,20 @@ function edge(next: Tally, previous: Tally): RecapText[] {
 }
 
 /** How the timeline names a match, everywhere it mentions one: "13-7 on Memento", linked. */
-const timelineMatch = (g: PlayedGame): RecapText => ({
-  matchId: g.matchId,
-  label: `${gameScore(g)}${g.map ? ` on ${toSentenceCase(g.map)}` : ''}`,
+const matchLink = (matchId: number, score: string, map: string | null): RecapText => ({
+  matchId,
+  label: `${score}${map ? ` on ${toSentenceCase(map)}` : ''}`,
 });
+const timelineMatch = (g: PlayedGame) => matchLink(g.matchId, gameScore(g), g.map);
 
-/** What makes a game notable, as the marks the timeline puts on it. */
+const OVERTIME = { icon: '⏱️', name: 'Overtime' };
+const MARATHON = { icon: '🏃', name: 'Marathon' };
+
+/** What makes a game notable, as the marks the timeline puts on it. The marathon isn't also marked
+ *  overtime. */
 function callouts(g: PlayedGame, longest: PlayedGame | null, targetWinRounds: number) {
   return [
-    ...(isOvertime(g, targetWinRounds) ? [{ icon: '⏱️', name: 'Overtime' }] : []),
-    ...(g === longest ? [{ icon: '🏃', name: 'Marathon' }] : []),
+    ...(g === longest ? [MARATHON] : isOvertime(g.rounds, targetWinRounds) ? [OVERTIME] : []),
     ...(Math.min(g.shirts, g.skins) === 0 ? [{ icon: '🧹', name: 'Shutout' }] : []),
   ];
 }
@@ -407,7 +415,7 @@ function weekEvents(games: PlayedGame[], targetWinRounds: number): RecapEvent[] 
         ...side(g, false),
         ' ',
         timelineMatch(g),
-        g === longest || isOvertime(g, targetWinRounds) ? `, ${g.rounds} rounds.` : '.',
+        g === longest || isOvertime(g.rounds, targetWinRounds) ? `, ${g.rounds} rounds.` : '.',
       ]);
     }
     if (lines.length > 0) events.push({ when: `Week ${week}`, lines });
@@ -425,9 +433,27 @@ function roundPods(round: GauntletRound): [number, GauntletMatch[]][] {
   return [...pods];
 }
 
+/** The callout for a gauntlet game that went to overtime; none otherwise. */
+function overtimeLine(m: GauntletMatch, targetWinRounds: number): RecapText[][] {
+  const score = parseScore(m.final_score!)!;
+  if (!isOvertime(score.shirts + score.skins, targetWinRounds)) return [];
+  const names = (won: boolean) => listed(allStats(m).filter((s) => s.is_win === won).map((s) => [ref(s)]));
+  const map = effectivePickedMap(m);
+  return [[
+    { strong: `${OVERTIME.icon} ${OVERTIME.name}` },
+    ': ',
+    ...names(true),
+    ' beat ',
+    ...names(false),
+    ' ',
+    matchLink(m.id, `${Math.max(score.shirts, score.skins)}-${Math.min(score.shirts, score.skins)}`, map),
+    '.',
+  ]];
+}
+
 /** The whole gauntlet as one stop: each round's groups with every player's record, those who advanced
  *  first. */
-function gauntletEvents(rounds: GauntletRound[], champion: RecapPlayer | null): RecapEvent[] {
+function gauntletEvents(rounds: GauntletRound[], champion: RecapPlayer | null, targetWinRounds: number): RecapEvent[] {
   if (rounds.length === 0) return [];
   const groups = rounds.flatMap((round, i) => {
     const later = new Set(rounds.slice(i + 1).flatMap((r) => r.matches.flatMap(allStats).map((s) => s.player_id)));
@@ -447,6 +473,7 @@ function gauntletEvents(rounds: GauntletRound[], champion: RecapPlayer | null): 
       return {
         label: pods.length > 1 ? `${name}, ${groupName(podIndex, false)}` : name,
         tiles: tiles.sort((a, b) => Number(b.advanced) - Number(a.advanced)),
+        lines: matches.flatMap((m) => overtimeLine(m, targetWinRounds)),
       };
     });
   });
@@ -460,7 +487,7 @@ function marginStory(games: PlayedGame[], targetWinRounds: number): RecapStory |
   const avg = games.reduce((sum, g) => sum + margin(g), 0) / games.length;
   const blowouts = games.filter((g) => margin(g) >= BLOWOUT_MARGIN).length;
   const close = games.filter((g) => margin(g) <= CLOSE_MARGIN).length;
-  const overtime = games.filter((g) => isOvertime(g, targetWinRounds)).length;
+  const overtime = games.filter((g) => isOvertime(g.rounds, targetWinRounds)).length;
   return {
     title: close > blowouts ? 'Down to the Wire' : 'Statement Wins',
     stat: avg.toFixed(1),
@@ -626,7 +653,7 @@ function halfStories(games: PlayedGame[]): RecapStory[] {
 
 // ─── Recap ────────────────────────────────────────────────────────────────────
 
-export function buildSeasonRecap({ standings, weeks, rounds, champion, targetWinRounds }: SeasonRecapInput): SeasonRecap {
+export function buildSeasonRecap({ standings, weeks, rounds, champion, targetWinRounds, gauntletTargetWinRounds }: SeasonRecapInput): SeasonRecap {
   const games = playedGames(weeks);
   const played = standings.filter((r) => r.matches_played > 0);
   const gauntlet = playedRounds(rounds);
@@ -660,7 +687,7 @@ export function buildSeasonRecap({ standings, weeks, rounds, champion, targetWin
     shortestMap: lengths.length > 1 ? lengths[lengths.length - 1] : null,
     standings: played,
     podium: podium(gauntlet, played, champion),
-    timeline: [...weekEvents(games, targetWinRounds), ...gauntletEvents(gauntlet, champion)],
+    timeline: [...weekEvents(games, targetWinRounds), ...gauntletEvents(gauntlet, champion, gauntletTargetWinRounds)],
     quickHits: [...quickHits(played), ...singleGameHits(games)],
     stories: {
       season: compact([streakStory(games), marginStory(games, targetWinRounds)]),

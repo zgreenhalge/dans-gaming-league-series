@@ -49,6 +49,7 @@ export async function getSeasonRecap(season: Season): Promise<SeasonRecapView> {
       rounds,
       champion: champion ? { player_id: champion.player_id, player_name: champion.name } : null,
       targetWinRounds: season.regular.target_win_rounds,
+      gauntletTargetWinRounds: (season.playoffs ?? season.regular).target_win_rounds,
     }),
     seasonName: season.name,
     ehogRatings,

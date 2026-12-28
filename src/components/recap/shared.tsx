@@ -209,6 +209,11 @@ function GroupColumns({ group }: { group: RecapGroup }) {
           </li>
         ))}
       </ul>
+      {group.lines.map((line, i) => (
+        <p key={i} className="text-[14px] leading-relaxed mt-1">
+          <Text parts={line} />
+        </p>
+      ))}
     </div>
   );
 }
