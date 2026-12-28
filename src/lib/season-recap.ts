@@ -33,8 +33,8 @@ export interface RecapStory {
   /** A headline figure, and what it measures. */
   stat?: string;
   statLabel?: string;
-  /** Why the headline matters, in a few words. */
-  claim?: string;
+  /** What the title means, in a few words. */
+  subtitle?: string;
   tables?: RecapTable[];
   /** One paragraph per entry. */
   paragraphs?: RecapText[][];
@@ -140,7 +140,7 @@ interface PlayedGame {
 /** A winning margin at or above this is a blowout, at or below `CLOSE_MARGIN` a close game. */
 const FAST_START = 'Fast Start';
 /** Rows in the Lights Out table. */
-const BEST_GAMES = 4;
+const BEST_GAMES = 5;
 const BLOWOUT_MARGIN = 9;
 const CLOSE_MARGIN = 3;
 /** A streak shorter than this isn't a storyline. */
@@ -576,7 +576,7 @@ function bestGameStory(games: PlayedGame[]): RecapStory | null {
   return {
     title: 'Lights Out',
     player: playerOf(performances[0].s),
-    claim: 'The best single game of the season',
+    subtitle: 'The best single game performance of the season',
     tables: [{
       caption: 'Best games',
       columns: [

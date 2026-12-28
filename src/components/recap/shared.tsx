@@ -390,7 +390,10 @@ export function StorySlide({ story, tint }: { story: RecapStory; tint: number })
       className="border-2 px-5 py-8 flex flex-col justify-center gap-3 min-h-[260px]"
       style={{ borderColor: color, background: `linear-gradient(150deg, color-mix(in srgb, ${color} 28%, var(--color-bg-primary)), var(--color-bg-primary) 75%)` }}
     >
-      <h3 className="tracked text-[18px] font-bold">{story.title}</h3>
+      <div>
+        <h3 className="tracked text-[18px] font-bold">{story.title}</h3>
+        {story.subtitle && <p className="font-mono text-[12px] text-[var(--color-text-secondary)]">{story.subtitle}</p>}
+      </div>
       {story.player ? (
         <div className="font-display text-[24px] font-semibold leading-tight -mt-1">
           <Name player={story.player} />
@@ -401,7 +404,6 @@ export function StorySlide({ story, tint }: { story: RecapStory; tint: number })
           <div className="font-mono text-[12px] text-[var(--color-text-secondary)] -mt-2">{story.statLabel}</div>
         </>
       )}
-      {story.claim && <p className="font-display text-[18px] leading-snug">{story.claim}</p>}
       {story.tables?.map((t, i) => <StoryTable key={i} table={t} />)}
       {story.paragraphs?.map((p, i) => (
         <p key={i} className="font-display text-[20px] leading-snug">
