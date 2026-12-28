@@ -124,27 +124,23 @@ export function Section({ title, subtitle, children }: { title: string; subtitle
   );
 }
 
+/** Headline figures in ruled tiles, two across on a phone. */
+export function StatTiles({ tiles }: { tiles: { label: string; value: React.ReactNode }[] }) {
+  return (
+    <dl className="grid grid-cols-2 sm:grid-cols-4 gap-px border border-[var(--color-border-primary)] bg-[var(--color-border-secondary)]">
+      {tiles.map((t) => (
+        <div key={t.label} className="bg-[var(--color-bg-primary)] px-3 py-3 flex flex-col gap-1">
+          <dd className="font-display text-[24px] font-bold leading-none tnum">{t.value}</dd>
+          <dt><SectionLabel as="span">{t.label}</SectionLabel></dt>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
 export function Masthead({ recap }: { recap: SeasonRecapView }) {
   const { champion, firstPlayedAt, lastPlayedAt } = recap;
-  const tiles: { label: string; value: React.ReactNode }[] = [
-    { label: 'Players', value: recap.playerCount },
-    { label: 'Weeks', value: recap.weekCount },
-    {
-      label: recap.gauntletGames ? 'Season + gauntlet games' : 'Games',
-      value: recap.gauntletGames ? `${recap.regularGames} + ${recap.gauntletGames}` : recap.regularGames,
-    },
-  ];
-  if (firstPlayedAt && lastPlayedAt) {
-    const day = { month: 'short', day: 'numeric' } as const;
-    tiles.push({
-      label: 'Dates',
-      value: (
-        <>
-          <LocalTime iso={firstPlayedAt} opts={day} /> – <LocalTime iso={lastPlayedAt} opts={day} />
-        </>
-      ),
-    });
-  }
+  const day = { month: 'short', day: 'numeric' } as const;
   const number = extractSeasonNumber(recap.seasonName);
   return (
     <header className="flex flex-col gap-4">
@@ -156,6 +152,11 @@ export function Masthead({ recap }: { recap: SeasonRecapView }) {
             <span className="display-numeral ghost-accent text-[96px] sm:text-[160px] font-bold">{number}</span>
           )}
         </div>
+        {firstPlayedAt && lastPlayedAt && (
+          <p className="font-mono text-[13px] text-[var(--color-text-secondary)] mt-1">
+            <LocalTime iso={firstPlayedAt} opts={day} /> – <LocalTime iso={lastPlayedAt} opts={day} />
+          </p>
+        )}
       </div>
       {recap.podium.length > 0 && (
         <div className={`${CARD_CLS} overflow-hidden`}>
@@ -166,14 +167,6 @@ export function Masthead({ recap }: { recap: SeasonRecapView }) {
           </div>
         </div>
       )}
-      <dl className="grid grid-cols-2 sm:grid-cols-4 gap-px border border-[var(--color-border-primary)] bg-[var(--color-border-secondary)]">
-        {tiles.map((t) => (
-          <div key={t.label} className="bg-[var(--color-bg-primary)] px-3 py-3 flex flex-col gap-1">
-            <dd className="font-display text-[24px] font-bold leading-none tnum">{t.value}</dd>
-            <dt><SectionLabel as="span">{t.label}</SectionLabel></dt>
-          </div>
-        ))}
-      </dl>
     </header>
   );
 }
@@ -251,19 +244,6 @@ function GroupColumns({ group }: { group: RecapGroup }) {
         </p>
       ))}
     </div>
-  );
-}
-
-export function StoryCard({ story }: { story: RecapStory }) {
-  return (
-    <article className={`${CARD_CLS} border-l-4 border-l-[var(--color-site-accent)] px-4 py-3`}>
-      <h3 className="font-display text-[20px] font-semibold uppercase leading-tight mb-2">{story.title}</h3>
-      {story.paragraphs?.map((p, i) => (
-        <p key={i} className="text-[14px] leading-relaxed mt-1.5">
-          <Text parts={p} />
-        </p>
-      ))}
-    </article>
   );
 }
 

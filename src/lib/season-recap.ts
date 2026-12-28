@@ -26,18 +26,16 @@ export interface RecapTable {
   rows: { label: RecapText; detail?: RecapText; cells: string[]; muted?: boolean }[];
 }
 
-/** A card or slide: it may headline a player, followed by tables or sentences. */
+/** A card or slide: it may headline a player, followed by figures and tables. */
 export interface RecapStory {
   title: string;
   player?: RecapPlayer;
   /** What the title means, in a few words. */
   subtitle?: string;
-  /** The headline player's own figures, and where they were set. */
+  /** Headline figures, and where the headline player set theirs. */
   figures?: { label: string; title?: string; value: string }[];
   detail?: RecapText;
   tables?: RecapTable[];
-  /** One paragraph per entry. */
-  paragraphs?: RecapText[][];
 }
 
 export interface RecapLeader {
@@ -90,10 +88,7 @@ export interface RecapGameRef {
 
 export interface SeasonRecap {
   champion: RecapPlayer | null;
-  playerCount: number;
-  weekCount: number;
   regularGames: number;
-  gauntletGames: number;
   /** The earliest and latest scheduled time of a played game; null when none has one. */
   firstPlayedAt: string | null;
   lastPlayedAt: string | null;
@@ -107,7 +102,7 @@ export interface SeasonRecap {
   timeline: RecapEvent[];
   quickHits: RecapQuickHit[];
   stories: RecapStory[];
-  /** The winning-margin card, shown on its own. */
+  /** The winning-margin figures, shown on their own. */
   margin: RecapStory | null;
 }
 
@@ -500,10 +495,13 @@ function marginStory(games: PlayedGame[], targetWinRounds: number): RecapStory |
   const overtime = games.filter((g) => isOvertime(g.rounds, targetWinRounds)).length;
   return {
     title: close > blowouts ? 'Down to the Wire' : 'Statement Wins',
-    paragraphs: [[
-      `Average margin: ${avg.toFixed(1)} rounds. ${blowouts} of ${games.length} games were won by ${BLOWOUT_MARGIN} or more, ${close} by ${CLOSE_MARGIN} or fewer, ` +
-      `and ${overtime === 0 ? 'none' : overtime} in overtime.`,
-    ]],
+    subtitle: `Winning margins across ${games.length} games`,
+    figures: [
+      { label: 'Average margin, rounds', value: avg.toFixed(1) },
+      { label: `Won by ${BLOWOUT_MARGIN} or more`, value: String(blowouts) },
+      { label: `Won by ${CLOSE_MARGIN} or fewer`, value: String(close) },
+      { label: 'Went to overtime', value: String(overtime) },
+    ],
   };
 }
 
@@ -700,10 +698,7 @@ export function buildSeasonRecap({ standings, weeks, rounds, champion, targetWin
 
   return {
     champion,
-    playerCount: new Set([...games.flatMap((g) => g.stats), ...gauntletMatches.flatMap(allStats)].map((s) => s.player_id)).size,
-    weekCount: new Set(games.map((g) => g.weekNumber)).size,
     regularGames: games.length,
-    gauntletGames: gauntletMatches.length,
     firstPlayedAt: times[0] ?? null,
     lastPlayedAt: times.at(-1) ?? null,
     shirtsWins: games.filter((g) => g.shirts > g.skins).length,

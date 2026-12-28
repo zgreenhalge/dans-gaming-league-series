@@ -908,9 +908,8 @@ the first round with an unplayed match (`findCurrentGauntletRound()`).
 The Recap tab's figures (`buildSeasonRecap()`, `src/lib/season-recap.ts`). They cover the regular
 season's played matches unless they are the gauntlet's.
 
-**Masthead** — *Players* is everyone who played either phase; *Weeks* counts weeks with a played match;
-the dates are the earliest and latest `scheduled_at` among played games. The champion is
-`getAllGauntletSummaries()`'s.
+**Masthead** — the dates are the earliest and latest `scheduled_at` among played games of either phase.
+The champion is `getAllGauntletSummaries()`'s.
 
 **Podium** — the champion, then the next two by [canonical order](#canonical-regular-season-ranking) over
 the gauntlet final's games; with no gauntlet, the regular season's top three.
@@ -943,11 +942,11 @@ weeks as one stop: each round's groups with every player's W-L, those who played
 the title first and highlighted, with 🏆 on the champion and an ⏱️ line under a group for each of its overtime games.
 
 **Storylines** — generated slides, in the order Streaks, Fast Start, Second-Half Surge, Leveled Up, Lights
-Out, each with its figures in a table, and a separate winning-margin card:
+Out, each with its figures in a table, and a separate winning-margin section:
 
 | Card | Rule |
 |---|---|
-| Statement Wins / Down to the Wire | Average winning margin, games won by 9 or more, games within 3, and overtime games (more rounds than regulation allows at the season's `target_win_rounds`). The title follows whichever of the two margin counts is higher |
+| Statement Wins / Down to the Wire | Average winning margin, games won by 9 or more, games within 3, and overtime games (more rounds than regulation allows at the season's `target_win_rounds`), shown as figure tiles. The title follows whichever of the two margin counts is higher |
 | Streaks | The longest winning and losing runs over a player's own games (byes don't break one), 3 games or more, with everyone who holds each and any other run of 5 or more |
 | Second-Half Surge | Biggest gain from the first half to the second in win rate plus RWR% (percentage points), among players who rose in both; ADR gain separates ties |
 | Leveled Up | Biggest ADR gain among players whose K/D also rose, other than the surge card's |
