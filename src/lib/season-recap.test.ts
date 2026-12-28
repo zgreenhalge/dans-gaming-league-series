@@ -84,7 +84,7 @@ async function main() {
   await test("the longest winning streak leads the season's cards and names everyone who holds it", () => {
     const streaks = recap.stories.season.find((s) => s.title === 'Streaks')!;
     const text = streaks.paragraphs[0]
-      .map((p) => (typeof p === 'string' ? p : 'player' in p ? p.player.player_name : p.label))
+      .map((p) => (typeof p === 'string' ? p : 'player' in p ? p.player.player_name : 'label' in p ? p.label : p.strong))
       .join('');
     assert.equal(text, 'Longest winning streak, 3 games: Ana (Weeks 1 to 3) and Bo (Weeks 1 to 3).');
   });
@@ -100,7 +100,7 @@ async function main() {
     assert.deepEqual(kills.entries[1].value, '20');
   });
 
-  await test('the timeline marks lead changes, the longest game and shutouts by week', () => {
+  await test('the timeline marks lead changes and notable games by week', () => {
     assert.deepEqual(recap.timeline.map((e) => [e.when, e.lines.length]), [['Week 1', 1], ['Week 2', 1], ['Week 3', 1]]);
   });
 

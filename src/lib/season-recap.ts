@@ -15,8 +15,8 @@ export interface RecapPlayer {
   player_name: string;
 }
 
-/** A piece of a storyline's text: plain words, a player (linked) or a match (linked). */
-export type RecapText = string | { player: RecapPlayer } | { matchId: number; label: string };
+/** A piece of a storyline's text: plain words, emphasised words, a player (linked) or a match (linked). */
+export type RecapText = string | { strong: string } | { player: RecapPlayer } | { matchId: number; label: string };
 
 export interface RecapStory {
   title: string;
@@ -161,6 +161,8 @@ function playedGames(weeks: WeekWithMatches[]): PlayedGame[] {
 
 const gameScore = (g: PlayedGame) => `${Math.max(g.shirts, g.skins)}-${Math.min(g.shirts, g.skins)}`;
 const margin = (g: PlayedGame) => Math.abs(g.shirts - g.skins);
+/** More rounds than regulation allows at `targetWinRounds`. */
+const isOvertime = (g: PlayedGame, targetWinRounds: number) => g.rounds > 2 * (targetWinRounds - 1);
 const longestGame = (games: PlayedGame[]) =>
   games.reduce<PlayedGame | null>((best, g) => (!best || g.rounds > best.rounds ? g : best), null);
 
@@ -331,15 +333,16 @@ function podium(rounds: GauntletRound[], standings: LeaderboardRowWithId[], cham
 
 type Tally = ReturnType<typeof tally>[number];
 
-/** The figure that puts `next` ahead of `previous`: the first canonical sort key they differ on. */
+/** How `next` got ahead of `previous`: the first canonical sort key they differ on. */
 function edge(next: Tally, previous: Tally): RecapText[] {
-  if (next.matches_won !== previous.matches_won) {
-    return [` with ${plural(next.matches_won, 'win')} to `, ref(previous), `'s ${previous.matches_won}`];
-  }
-  const rwr = next.rwr_percentage !== previous.rwr_percentage;
-  const [a, b] = rwr ? [next.rwr_percentage, previous.rwr_percentage] : [next.overall_adr, previous.overall_adr];
-  const format = (n: number) => (rwr ? `${n.toFixed(1)}%` : n.toFixed(1));
-  return [' ahead of ', ref(previous), ` on ${rwr ? 'round win rate' : 'ADR'}, ${format(a)} to ${format(b)}`];
+  const keys = [
+    { name: 'wins', value: (t: Tally) => t.matches_won, format: String },
+    { name: 'round win rate', value: (t: Tally) => t.rwr_percentage, format: (n: number) => `${n.toFixed(1)}%` },
+    { name: 'ADR', value: (t: Tally) => t.overall_adr, format: (n: number) => n.toFixed(1) },
+  ];
+  const key = keys.find((k) => k.value(next) !== k.value(previous));
+  if (!key) return [', moving ahead of ', ref(previous)];
+  return [', moving ahead of ', ref(previous), ` on ${key.name}, ${key.format(key.value(next))} to ${key.format(key.value(previous))}`];
 }
 
 /** How the timeline names a match, everywhere it mentions one: "13-7 on Memento", linked. */
@@ -348,47 +351,64 @@ const timelineMatch = (g: PlayedGame): RecapText => ({
   label: `${gameScore(g)}${g.map ? ` on ${toSentenceCase(g.map)}` : ''}`,
 });
 
-/** A change of leader: the outgoing leader's loss that week when they had one, else the figure that
- *  decided it. */
-function leadChange(next: Tally, previous: Tally, weekGames: PlayedGame[]): RecapText[] {
-  const line: RecapText[] = [ref(next), ' takes first place'];
-  const lost = weekGames.find((g) => g.stats.some((s) => s.player_id === previous.player_id && !s.is_win));
-  if (!lost) return [...line, ...edge(next, previous), '.'];
+/** What makes a game notable, as the marks the timeline puts on it. */
+function callouts(g: PlayedGame, longest: PlayedGame | null, targetWinRounds: number) {
   return [
-    ...line,
-    ' as ',
-    ref(previous),
-    ' loses to ',
-    ...listed(lost.stats.filter((s) => s.is_win).map((s) => [ref(s)])),
-    ', ',
-    timelineMatch(lost),
-    '.',
+    ...(isOvertime(g, targetWinRounds) ? [{ icon: '⏱️', name: 'Overtime' }] : []),
+    ...(g === longest ? [{ icon: '🏃', name: 'Marathon' }] : []),
+    ...(Math.min(g.shirts, g.skins) === 0 ? [{ icon: '🧹', name: 'Shutout' }] : []),
   ];
 }
 
-/** Each week that changes the standings' leader, or holds the longest game or a shutout. */
-function weekEvents(games: PlayedGame[]): RecapEvent[] {
+const side = (g: PlayedGame, won: boolean) => listed(g.stats.filter((s) => s.is_win === won).map((s) => [ref(s)]));
+
+/** A change of leader: the new leader's win that week, then the outgoing leader's loss, or the figure
+ *  that decided it when they didn't lose. */
+function leadChange(next: Tally, previous: Tally, weekGames: PlayedGame[], mention: (g: PlayedGame) => RecapText[]): RecapText[] {
+  const played = (g: PlayedGame, id: number, won: boolean) => g.stats.some((s) => s.player_id === id && s.is_win === won);
+  const won = weekGames.find((g) => played(g, next.player_id, true));
+  const lost = weekGames.find((g) => played(g, previous.player_id, false));
+  const line: RecapText[] = [ref(next), ' takes first place'];
+  if (won) line.push(' with a win over ', ...side(won, false), ', ', ...mention(won));
+  // One game can be both, and then the win already says it.
+  if (lost && lost !== won) line.push(`${won ? ',' : ''} as `, ref(previous), ' loses to ', ...side(lost, true), ', ', ...mention(lost));
+  if (!lost) line.push(...edge(next, previous));
+  return [...line, '.'];
+}
+
+/** Each week that changes the standings' leader or holds a notable game. */
+function weekEvents(games: PlayedGame[], targetWinRounds: number): RecapEvent[] {
   const longest = longestGame(games);
+  const mention = (g: PlayedGame): RecapText[] => {
+    const icons = callouts(g, longest, targetWinRounds).map((c) => c.icon).join('');
+    return icons ? [timelineMatch(g), ` ${icons}`] : [timelineMatch(g)];
+  };
   const events: RecapEvent[] = [];
   let leader: number | null = null;
   for (const week of new Set(games.map((g) => g.weekNumber))) {
     const lines: RecapText[][] = [];
+    const weekGames = games.filter((g) => g.weekNumber === week);
     const table = tally(games.filter((g) => g.weekNumber <= week).flatMap((g) => g.stats));
     const first = table[0];
     if (first && first.player_id !== leader) {
       // The outgoing leader's totals as of this week, to compare like with like.
       const previous = table.find((t) => t.player_id === leader);
-      lines.push(previous ? leadChange(first, previous, games.filter((g) => g.weekNumber === week)) : [ref(first), ' leads after the opening week.']);
+      lines.push(previous ? leadChange(first, previous, weekGames, mention) : [ref(first), ' leads after the opening week.']);
       leader = first.player_id;
     }
-    for (const g of games.filter((g) => g.weekNumber === week)) {
-      const winners = listed(g.stats.filter((s) => s.is_win).map((s) => [ref(s)]));
-      const losers = listed(g.stats.filter((s) => !s.is_win).map((s) => [ref(s)]));
-      const match = timelineMatch(g);
-      if (g === longest) {
-        lines.push(['The marathon: ', ...winners, ' beat ', ...losers, ' ', match, `, ${g.rounds} rounds.`]);
-      }
-      if (Math.min(g.shirts, g.skins) === 0) lines.push(['Shutout: ', ...winners, ' beat ', ...losers, ' ', match, '.']);
+    for (const g of weekGames) {
+      const marks = callouts(g, longest, targetWinRounds);
+      if (marks.length === 0) continue;
+      lines.push([
+        { strong: marks.map((c) => `${c.icon} ${c.name}`).join(' · ') },
+        ': ',
+        ...side(g, true),
+        ' beat ',
+        ...side(g, false),
+        ' ',
+        timelineMatch(g),
+        g === longest || isOvertime(g, targetWinRounds) ? `, ${g.rounds} rounds.` : '.',
+      ]);
     }
     if (lines.length > 0) events.push({ when: `Week ${week}`, lines });
   }
@@ -406,7 +426,7 @@ function roundPods(round: GauntletRound): [number, GauntletMatch[]][] {
 }
 
 /** The whole gauntlet as one stop: each round's groups with every player's record, those who advanced
- *  first, and the champion named after them. */
+ *  first. */
 function gauntletEvents(rounds: GauntletRound[], champion: RecapPlayer | null): RecapEvent[] {
   if (rounds.length === 0) return [];
   const groups = rounds.flatMap((round, i) => {
@@ -430,8 +450,7 @@ function gauntletEvents(rounds: GauntletRound[], champion: RecapPlayer | null): 
       };
     });
   });
-  const lines = champion ? [[ref(champion), ' wins the championship.']] : [];
-  return [{ when: 'Gauntlet', lines, groups }];
+  return [{ when: 'Gauntlet', lines: [], groups }];
 }
 
 // ─── Storylines ───────────────────────────────────────────────────────────────
@@ -441,7 +460,7 @@ function marginStory(games: PlayedGame[], targetWinRounds: number): RecapStory |
   const avg = games.reduce((sum, g) => sum + margin(g), 0) / games.length;
   const blowouts = games.filter((g) => margin(g) >= BLOWOUT_MARGIN).length;
   const close = games.filter((g) => margin(g) <= CLOSE_MARGIN).length;
-  const overtime = games.filter((g) => g.rounds > 2 * (targetWinRounds - 1)).length;
+  const overtime = games.filter((g) => isOvertime(g, targetWinRounds)).length;
   return {
     title: close > blowouts ? 'Down to the Wire' : 'Statement Wins',
     stat: avg.toFixed(1),
@@ -641,7 +660,7 @@ export function buildSeasonRecap({ standings, weeks, rounds, champion, targetWin
     shortestMap: lengths.length > 1 ? lengths[lengths.length - 1] : null,
     standings: played,
     podium: podium(gauntlet, played, champion),
-    timeline: [...weekEvents(games), ...gauntletEvents(gauntlet, champion)],
+    timeline: [...weekEvents(games, targetWinRounds), ...gauntletEvents(gauntlet, champion)],
     quickHits: [...quickHits(played), ...singleGameHits(games)],
     stories: {
       season: compact([streakStory(games), marginStory(games, targetWinRounds)]),

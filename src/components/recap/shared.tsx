@@ -52,6 +52,7 @@ export function MatchLink({ matchId, children }: { matchId: number; children: Re
 export function Text({ parts }: { parts: RecapText[] }) {
   return parts.map((part, i) => {
     if (typeof part === 'string') return <Fragment key={i}>{part}</Fragment>;
+    if ('strong' in part) return <strong key={i}>{part.strong}</strong>;
     if ('player' in part) return <Name key={i} player={part.player} className="font-semibold" />;
     return <MatchLink key={i} matchId={part.matchId}>{part.label}</MatchLink>;
   });
@@ -165,55 +166,46 @@ function EhogCell({ rating }: { rating: number | undefined }) {
 
 export function Standings({ recap }: { recap: SeasonRecapView }) {
   return (
-    <div className="flex flex-col gap-2">
-      <StatTable>
-        <thead>
-          <tr>
-            <Th className="w-6">#</Th>
-            <Th sticky>Player</Th>
-            <Th align="right">W-L</Th>
-            <Th align="right">RWR%</Th>
-            <Th align="right">K/D</Th>
-            <Th align="right">ADR</Th>
-            <Th align="right" title="EHOG rating at the season's end">EHOG</Th>
-          </tr>
-        </thead>
-        <tbody>
-          {recap.standings.map((r, i) => (
-            <Tr key={r.player_id}>
-              <Td align="left" muted>{i + 1}</Td>
-              <PlayerCell id={r.player_id} name={r.player_name} />
-              <Td>{r.matches_won}-{r.matches_lost}</Td>
-              <Td>{formatStat(r.rwr_percentage, 1)}</Td>
-              <Td>{formatStat(r.kd_ratio, 2)}</Td>
-              <Td>{formatStat(r.overall_adr, 2)}</Td>
-              <EhogCell rating={recap.ehogRatings[r.player_id]} />
-            </Tr>
-          ))}
-        </tbody>
-      </StatTable>
-      <p className="font-mono text-[11px] text-[var(--color-text-secondary)]">
-        W-L: games. RWR%, K/D, ADR: season rates. EHOG: end of season.
-      </p>
-    </div>
+    <StatTable>
+      <thead>
+        <tr>
+          <Th className="w-6">#</Th>
+          <Th sticky>Player</Th>
+          <Th align="right" title="Match Record (Wins–Losses)">W-L</Th>
+          <Th align="right" title="Round Win Rate">RWR%</Th>
+          <Th align="right" title="Kill/Death Ratio">K/D</Th>
+          <Th align="right" title="Average Damage per Round">ADR</Th>
+          <Th align="right" title="EHOG rating at the season's end">EHOG</Th>
+        </tr>
+      </thead>
+      <tbody>
+        {recap.standings.map((r, i) => (
+          <Tr key={r.player_id}>
+            <Td align="left" muted>{i + 1}</Td>
+            <PlayerCell id={r.player_id} name={r.player_name} />
+            <Td>{r.matches_won}-{r.matches_lost}</Td>
+            <Td>{formatStat(r.rwr_percentage, 1)}</Td>
+            <Td>{formatStat(r.kd_ratio, 2)}</Td>
+            <Td>{formatStat(r.overall_adr, 2)}</Td>
+            <EhogCell rating={recap.ehogRatings[r.player_id]} />
+          </Tr>
+        ))}
+      </tbody>
+    </StatTable>
   );
 }
 
-/** A gauntlet group as one row of equal tiles, so it never wraps. */
-function GroupTiles({ group }: { group: RecapGroup }) {
+/** A gauntlet group as equal columns of text, name over record, so it never wraps. Those who advanced
+ *  are in the accent colour. */
+function GroupColumns({ group }: { group: RecapGroup }) {
   return (
-    <div className="mt-2">
+    <div className="mt-3">
       <SectionLabel>{group.label}</SectionLabel>
       <ul className="mt-1 grid gap-1" style={{ gridTemplateColumns: `repeat(${group.tiles.length}, minmax(0, 1fr))` }}>
         {group.tiles.map((t) => (
-          <li
-            key={t.player_id}
-            className={`${CARD_CLS} flex flex-col items-center gap-0.5 px-0.5 py-2 text-center ${
-              t.advanced ? 'border-t-4 border-t-[var(--color-site-accent)]' : 'border-t-4 text-[var(--color-text-secondary)]'
-            }`}
-          >
-            <Name player={t} className="max-w-full truncate font-display text-[12px] font-semibold uppercase" />
-            <span className="font-mono text-[12px] tnum">{t.champion && <span aria-label="Champion">🏆 </span>}{t.record}</span>
+          <li key={t.player_id} className={`min-w-0 ${t.advanced ? 'text-[var(--color-site-accent)] font-semibold' : 'text-[var(--color-text-secondary)]'}`}>
+            <Name player={t} className="block truncate text-[14px]" />
+            <span className="block font-mono text-[12px] tnum">{t.record}{t.champion && <span aria-label="Champion"> 🏆</span>}</span>
           </li>
         ))}
       </ul>
@@ -228,7 +220,7 @@ export function Timeline({ events }: { events: RecapEvent[] }) {
         <li key={e.when} className="relative pl-5 pb-5 last:pb-0">
           <span aria-hidden className="absolute -left-[7px] top-1 size-3 bg-[var(--color-site-accent)]" />
           <div className="font-display text-[18px] font-bold uppercase leading-tight">{e.when}</div>
-          {e.groups?.map((group) => <GroupTiles key={group.label} group={group} />)}
+          {e.groups?.map((group) => <GroupColumns key={group.label} group={group} />)}
           {e.lines.map((line, i) => (
             <p key={i} className="text-[14px] leading-relaxed mt-1">
               <Text parts={line} />
