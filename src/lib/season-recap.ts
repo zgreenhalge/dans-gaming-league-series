@@ -75,7 +75,6 @@ export interface RecapQuickHit {
   basis: string;
   /** The leader(s), then the next two values. */
   entries: RecapLeader[];
-  note?: { label: string; leader: RecapLeader };
 }
 
 export interface RecapGameRef {
@@ -245,12 +244,8 @@ function quickHits(standings: LeaderboardRowWithId[]): RecapQuickHit[] {
     hit('Most Damage', total, leaders(standings, (r) => r.total_damage, whole)),
     hit('Most Dmg/Game', 'Average per game', leaders(regulars, (r) => r.total_damage / r.matches_played, oneDp)),
     hit('Best ADR', 'Average damage per round', leaders(regulars, (r) => r.overall_adr, twoDp)),
-    {
-      title: 'Longest Avg Game',
-      basis: 'Average rounds per game',
-      entries: leaders(regulars, avgRounds, oneDp),
-      note: { label: 'Shortest', leader: leaders(regulars, avgRounds, oneDp, 'low')[0] },
-    },
+    hit('Longest Avg Game', 'Average rounds per game', leaders(regulars, avgRounds, oneDp)),
+    hit('Shortest Avg Game', 'Average rounds per game', leaders(regulars, avgRounds, oneDp, 'low')),
   ];
 }
 

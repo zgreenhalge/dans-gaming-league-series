@@ -315,7 +315,7 @@ function Value({ leader }: { leader: RecapLeader }) {
 export function QuickHits({ recap }: { recap: SeasonRecapView }) {
   return (
     <div className="grid gap-4 grid-cols-[repeat(auto-fill,minmax(230px,1fr))]">
-      {recap.quickHits.map(({ title, basis, entries, note }) => {
+      {recap.quickHits.map(({ title, basis, entries }) => {
         const [first, ...rest] = entries;
         return (
           <div key={title} className={`${CARD_CLS} px-4 py-3`}>
@@ -333,11 +333,6 @@ export function QuickHits({ recap }: { recap: SeasonRecapView }) {
                 </li>
               ))}
             </ol>
-            {note && (
-              <p className="text-[12px] text-[var(--color-text-secondary)] mt-1">
-                {note.label}: <Leader leader={note.leader} />, {note.leader.value}
-              </p>
-            )}
           </div>
         );
       })}
