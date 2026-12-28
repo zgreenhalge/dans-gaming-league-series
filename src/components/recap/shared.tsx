@@ -8,6 +8,7 @@ import type {
   RecapEvent,
   RecapGroup,
   RecapStory,
+  RecapTable,
   RecapText,
   SeasonRecapView,
   SuperlativeResult,
@@ -58,6 +59,49 @@ export function Text({ parts }: { parts: RecapText[] }) {
   });
 }
 
+/** A story's figures as plain ruled rows, one line per label. */
+function StoryTable({ table }: { table: RecapTable }) {
+  const headed = table.caption || table.columns.some((c) => c.label);
+  return (
+    <table className="w-full border-collapse">
+      {headed && (
+        <thead>
+          <tr className="border-b border-[var(--color-border-primary)]">
+            <th className="text-left align-bottom">{table.caption && <SectionLabel>{table.caption}</SectionLabel>}</th>
+            {table.columns.map((c, i) => (
+              <th key={i} title={c.title} className="pl-3 text-right align-bottom font-normal">
+                <SectionLabel>{c.label}</SectionLabel>
+              </th>
+            ))}
+          </tr>
+        </thead>
+      )}
+      <tbody>
+        {table.rows.map((row, i) => (
+          <tr key={i} className={`border-b border-[var(--color-border-primary)] last:border-b-0 ${row.muted ? 'text-[var(--color-text-secondary)]' : ''}`}>
+            <th scope="row" className="py-1.5 text-left font-normal text-[14px]">
+              <Text parts={[row.label]} />
+              {row.detail && (
+                <div className="font-mono text-[11px] whitespace-nowrap">
+                  <Text parts={[row.detail]} />
+                </div>
+              )}
+            </th>
+            {row.cells.map((cell, j) => (
+              <td
+                key={j}
+                className={`py-1.5 pl-3 text-right whitespace-nowrap font-mono tnum ${table.columns.length > 2 ? 'text-[14px]' : 'text-[16px]'} ${table.columns[j].muted ? 'text-[var(--color-text-secondary)]' : 'font-semibold'}`}
+              >
+                {cell}
+              </td>
+            ))}
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
 export function Stories({ stories }: { stories: RecapStory[] }) {
   if (stories.length === 0) return null;
   return (
@@ -65,7 +109,9 @@ export function Stories({ stories }: { stories: RecapStory[] }) {
       {stories.map((s) => (
         <article key={s.title} className={`${CARD_CLS} border-l-4 border-l-[var(--color-site-accent)] px-4 py-3`}>
           <h3 className="font-display text-[20px] font-semibold uppercase leading-tight mb-2">{s.title}</h3>
-          {s.paragraphs.map((p, i) => (
+          {s.player && <div className="font-display text-[28px] font-bold uppercase leading-none mb-2"><Name player={s.player} /></div>}
+          {s.tables?.map((t, i) => <StoryTable key={i} table={t} />)}
+          {s.paragraphs?.map((p, i) => (
             <p key={i} className="text-[14px] leading-relaxed mt-1.5">
               <Text parts={p} />
             </p>
@@ -342,9 +388,19 @@ export function StorySlide({ story, tint }: { story: RecapStory; tint: number })
       style={{ borderColor: color, background: `linear-gradient(150deg, color-mix(in srgb, ${color} 28%, var(--color-bg-primary)), var(--color-bg-primary) 75%)` }}
     >
       <div className="tracked text-[11px] font-semibold text-[var(--color-text-secondary)]">{story.title}</div>
-      <div className="font-display font-bold uppercase leading-none text-[64px] sm:text-[80px] tnum">{story.stat}</div>
-      <div className="font-mono text-[12px] text-[var(--color-text-secondary)] -mt-2">{story.statLabel}</div>
-      {story.paragraphs.map((p, i) => (
+      {story.player ? (
+        <div className="font-display font-bold uppercase leading-none text-[56px] sm:text-[72px] break-words">
+          <Name player={story.player} />
+        </div>
+      ) : story.stat && (
+        <>
+          <div className="font-display font-bold uppercase leading-none text-[64px] sm:text-[80px] tnum">{story.stat}</div>
+          <div className="font-mono text-[12px] text-[var(--color-text-secondary)] -mt-2">{story.statLabel}</div>
+        </>
+      )}
+      {story.claim && <p className="font-display text-[18px] leading-snug">{story.claim}</p>}
+      {story.tables?.map((t, i) => <StoryTable key={i} table={t} />)}
+      {story.paragraphs?.map((p, i) => (
         <p key={i} className="font-display text-[20px] leading-snug">
           <Text parts={p} />
         </p>

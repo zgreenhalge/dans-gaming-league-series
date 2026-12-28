@@ -1,5 +1,5 @@
-// The season recap: every section stacked in order, each led by a slide of its standout figure,
-// with the remaining storyline cards after it.
+// The season recap: every section stacked in order, with a slide of a standout storyline ahead of it
+// and any storyline cards after it.
 
 import type { RecapStory, SeasonRecapView, SuperlativeResults } from '@/lib/queries';
 import { Chips, Masthead, QuickHits, Section, Standings, Stories, StorySlide, Superlative, Thanks, Timeline } from './shared';
@@ -22,13 +22,13 @@ export function SeasonRecapPanel({ recap, superlatives }: { recap: SeasonRecapVi
           <Timeline events={recap.timeline} />
         </Section>
       )}
-      {lead(halves, 2)}
+      {/* The half-season comparisons sit together. */}
+      {halves.map((story, i) => <StorySlide key={story.title} story={story} tint={[2, 1, 0][i]} />)}
       <Section title="Superlatives">
         <div className="grid gap-4 grid-cols-[repeat(auto-fill,minmax(250px,1fr))] items-start">
           {voted.map((s) => <Superlative key={s.id} superlative={s} />)}
         </div>
       </Section>
-      <Stories stories={halves.slice(1)} />
       {lead(performances, 3)}
       <Section title="Quick Hits">
         <QuickHits recap={recap} />

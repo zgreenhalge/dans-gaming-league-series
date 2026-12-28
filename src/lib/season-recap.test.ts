@@ -83,10 +83,11 @@ async function main() {
 
   await test("the longest winning streak leads the season's cards and names everyone who holds it", () => {
     const streaks = recap.stories.season.find((s) => s.title === 'Streaks')!;
-    const text = streaks.paragraphs[0]
-      .map((p) => (typeof p === 'string' ? p : 'player' in p ? p.player.player_name : 'label' in p ? p.label : p.strong))
-      .join('');
-    assert.equal(text, 'Longest winning streak, 3 games: Ana (Weeks 1 to 3) and Bo (Weeks 1 to 3).');
+    const [wins] = streaks.tables!;
+    assert.deepEqual(
+      wins.rows.map((r) => [typeof r.label === 'object' && 'player' in r.label && r.label.player.player_name, ...r.cells]),
+      [['Ana', '3', 'Wk 1–3'], ['Bo', '3', 'Wk 1–3']],
+    );
   });
 
   await test('the podium falls back to the regular season', () => {

@@ -942,7 +942,8 @@ values. A match the timeline mentions is linked and written as score and map. Th
 weeks as one stop: each round's groups with every player's W-L, those who played in a later round or won
 the title first and highlighted, with 🏆 on the champion and an ⏱️ line under a group for each of its overtime games.
 
-**Storylines** — generated cards, each with a headline figure labelled with what it measures:
+**Storylines** — generated slides and cards, headlined by a player or a labelled figure, with their figures
+in a table:
 
 | Card | Rule |
 |---|---|
@@ -950,8 +951,8 @@ the title first and highlighted, with 🏆 on the champion and an ⏱️ line un
 | Streaks | The longest winning and losing runs over a player's own games (byes don't break one), 3 games or more, with everyone who holds each and any other run of 5 or more |
 | Second-Half Surge | Biggest gain from the first half to the second in win rate plus RWR% (percentage points), among players who rose in both; ADR gain separates ties |
 | Leveled Up | Biggest ADR gain among players whose K/D also rose, other than the surge card's |
-| Fast Start | Highest first-half K/D, unless that player already has a card above |
-| Lights Out | Highest single-game ADR |
+| Fast Start | Highest first-half K/D, unless that player already has a slide above |
+| Lights Out | The four highest single-game ADRs, each with K-D, that game's RWR% and its match; headlined by the first |
 
-The season's halves split at half the last played week, rounded down. The half cards give each half's
-W-L, RWR%, ADR and K/D, and take players with at least two matches in each half.
+The season's halves split at half the last played week, rounded down. The half cards compare each half's
+W-L, win rate, RWR%, K/D and ADR, and take players with at least two matches in each half.

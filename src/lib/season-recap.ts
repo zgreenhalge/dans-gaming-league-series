@@ -18,13 +18,26 @@ export interface RecapPlayer {
 /** A piece of a storyline's text: plain words, emphasised words, a player (linked) or a match (linked). */
 export type RecapText = string | { strong: string } | { player: RecapPlayer } | { matchId: number; label: string };
 
+/** A storyline's figures: a label column, then one column per figure. */
+export interface RecapTable {
+  /** Heading over the label column. */
+  caption?: string;
+  columns: { label: string; title?: string; muted?: boolean }[];
+  rows: { label: RecapText; detail?: RecapText; cells: string[]; muted?: boolean }[];
+}
+
+/** A card or slide: its headline is a player or a figure, followed by tables or sentences. */
 export interface RecapStory {
   title: string;
+  player?: RecapPlayer;
+  /** A headline figure, and what it measures. */
+  stat?: string;
+  statLabel?: string;
+  /** Why the headline matters, in a few words. */
+  claim?: string;
+  tables?: RecapTable[];
   /** One paragraph per entry. */
-  paragraphs: RecapText[][];
-  /** The card's headline figure, and what it measures. */
-  stat: string;
-  statLabel: string;
+  paragraphs?: RecapText[][];
 }
 
 export interface RecapLeader {
@@ -124,6 +137,8 @@ interface PlayedGame {
 }
 
 /** A winning margin at or above this is a blowout, at or below `CLOSE_MARGIN` a close game. */
+/** Rows in the Lights Out table. */
+const BEST_GAMES = 4;
 const BLOWOUT_MARGIN = 9;
 const CLOSE_MARGIN = 3;
 /** A streak shorter than this isn't a storyline. */
@@ -133,8 +148,8 @@ const NOTABLE_STREAK = 5;
 /** A player needs this many games in each half for a first-half vs second-half comparison. */
 const MIN_HALF_GAMES = 2;
 
-const ref = (p: RecapPlayer): RecapText => ({ player: { player_id: p.player_id, player_name: p.player_name } });
-const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
+const playerOf = (p: RecapPlayer): RecapPlayer => ({ player_id: p.player_id, player_name: p.player_name });
+const ref = (p: RecapPlayer): RecapText => ({ player: playerOf(p) });
 
 /** `items` as a sentence list: "A", "A and B", "A, B and C". */
 function listed(items: RecapText[][]): RecapText[] {
@@ -174,10 +189,6 @@ function gameRef(g: PlayedGame): RecapGameRef {
   return { matchId: g.matchId, weekNumber: g.weekNumber, map: g.map, score: gameScore(g), rounds: g.rounds };
 }
 
-const matchText = (g: PlayedGame): RecapText => ({
-  matchId: g.matchId,
-  label: `Week ${g.weekNumber}${g.map ? ` ${toSentenceCase(g.map)}` : ''}, ${gameScore(g)}`,
-});
 
 /** Average rounds per game for each map played at least twice, longest first. Map names compare
  *  case-insensitively. */
@@ -533,51 +544,51 @@ function streaks(games: PlayedGame[], win: boolean): Streak[] {
 }
 
 function streakStory(games: PlayedGame[]): RecapStory | null {
-  let longestWin = 0;
-  const paragraphs = [true, false].flatMap((win) => {
+  const tables = [true, false].flatMap((win): RecapTable[] => {
     const all = streaks(games, win);
     const longest = Math.max(0, ...all.map((s) => s.length));
-    if (win) longestWin = longest;
     if (longest < MIN_STREAK) return [];
-    const span = (s: Streak): RecapText[] => [ref(s.player), ` (Weeks ${s.from} to ${s.to})`];
-    const paragraph: RecapText[] = [
-      `Longest ${win ? 'winning' : 'losing'} streak, ${longest} games: `,
-      ...listed(all.filter((s) => s.length === longest).map(span)),
-      '.',
-    ];
-    const others = all
-      .filter((s) => s.length < longest && s.length >= NOTABLE_STREAK)
+    const shown = all
+      .filter((s) => s.length === longest || s.length >= NOTABLE_STREAK)
       .sort((a, b) => b.length - a.length || a.from - b.from);
-    if (others.length > 0) {
-      paragraph.push(
-        ` Also ${NOTABLE_STREAK} or more: `,
-        ...listed(others.map((s) => [ref(s.player), ` (${s.length}, Weeks ${s.from} to ${s.to})`])),
-        '.',
-      );
-    }
-    return [paragraph];
+    return [{
+      caption: win ? 'Wins in a row' : 'Losses in a row',
+      columns: [{ label: '' }, { label: '' }],
+      rows: shown.map((s) => ({
+        label: ref(s.player),
+        cells: [String(s.length), s.from === s.to ? `Wk ${s.from}` : `Wk ${s.from}–${s.to}`],
+        muted: s.length < longest,
+      })),
+    }];
   });
-  if (paragraphs.length === 0) return null;
-  return { title: 'Streaks', stat: String(longestWin), statLabel: 'Games in the longest winning run', paragraphs };
+  return tables.length > 0 ? { title: 'Streaks', tables } : null;
 }
 
+/** The season's best single games by ADR. */
 function bestGameStory(games: PlayedGame[]): RecapStory | null {
-  const performances = games.flatMap((g) =>
-    g.stats.filter((s) => s.rounds_played > 0).map((s) => ({ g, s, adr: s.damage / s.rounds_played })),
-  );
-  const best = performances.sort((a, b) => b.adr - a.adr)[0];
-  if (!best) return null;
+  const performances = games
+    .flatMap((g) => g.stats.filter((s) => s.rounds_played > 0).map((s) => ({ g, s, adr: s.damage / s.rounds_played })))
+    .sort((a, b) => b.adr - a.adr)
+    .slice(0, BEST_GAMES);
+  if (performances.length === 0) return null;
   return {
     title: 'Lights Out',
-    stat: best.adr.toFixed(1),
-    statLabel: 'ADR in a single game',
-    paragraphs: [[
-      ref(best.s),
-      ` put up ${plural(best.s.kills, 'kill')} and ${plural(best.s.deaths, 'death')} in ${best.s.rounds_played} rounds for a ` +
-      `${best.adr.toFixed(1)} ADR, the best single game of the season: `,
-      matchText(best.g),
-      '.',
-    ]],
+    player: playerOf(performances[0].s),
+    claim: 'The best single game of the season',
+    tables: [{
+      caption: 'Best games',
+      columns: [
+        { label: 'K-D', title: 'Kills–Deaths' },
+        { label: 'ADR', title: 'Average Damage per Round' },
+        { label: 'RWR%', title: 'Round Win Rate' },
+      ],
+      rows: performances.map(({ g, s, adr }, i) => ({
+        label: ref(s),
+        detail: timelineMatch(g),
+        cells: [`${s.kills}-${s.deaths}`, adr.toFixed(1), ((s.rounds_won / s.rounds_played) * 100).toFixed(1)],
+        muted: i > 0,
+      })),
+    }],
   };
 }
 
@@ -621,33 +632,42 @@ function halfStories(games: PlayedGame[]): RecapStory[] {
   const { splitWeek, players } = halfSplits(games);
   const stories: RecapStory[] = [];
   type Split = (typeof players)[number];
-  const line = (p: Split): RecapText[] => [
-    ref(p.player),
-    ` went ${p.first.record} with ${p.first.rwr.toFixed(1)}% of rounds won, ${p.first.adr.toFixed(1)} ADR and a ` +
-    `${p.first.kd.toFixed(2)} K/D through Week ${splitWeek}, then ${p.second.record} with ${p.second.rwr.toFixed(1)}%, ` +
-    `${p.second.adr.toFixed(1)} ADR and a ${p.second.kd.toFixed(2)} K/D after it.`,
-  ];
+  const lastWeek = Math.max(0, ...games.map((g) => g.weekNumber));
+  /** `told` is the half the story is about; the other one is muted. */
+  const story = (title: string, p: Split, told: 'first' | 'second' = 'second'): RecapStory => {
+    const row = (label: string, value: (h: Split['first']) => string) => ({ label, cells: [value(p.first), value(p.second)] });
+    return {
+      title,
+      player: playerOf(p.player),
+      tables: [{
+        columns: [
+          { label: `Wk 1–${splitWeek}`, muted: told !== 'first' },
+          { label: `Wk ${splitWeek + 1}–${lastWeek}`, muted: told !== 'second' },
+        ],
+        rows: [
+          row('Record', (h) => h.record),
+          row('Win %', (h) => h.winRate.toFixed(1)),
+          row('Round win %', (h) => h.rwr.toFixed(1)),
+          row('K/D', (h) => h.kd.toFixed(2)),
+          row('ADR', (h) => h.adr.toFixed(1)),
+        ],
+      }],
+    };
+  };
   const adrGain = (p: Split) => p.second.adr - p.first.adr;
   // Results decide the surge: points of win rate plus points of RWR%, with ADR only separating ties.
   const resultsGain = (p: Split) => p.second.winRate - p.first.winRate + (p.second.rwr - p.first.rwr);
   const surge = players
     .filter((p) => p.second.winRate > p.first.winRate && p.second.rwr > p.first.rwr)
     .sort((a, b) => resultsGain(b) - resultsGain(a) || adrGain(b) - adrGain(a))[0];
-  if (surge) stories.push({ title: 'Second-Half Surge', stat: surge.second.record, statLabel: 'Second-half record', paragraphs: [line(surge)] });
+  if (surge) stories.push(story('Second-Half Surge', surge));
   // The same comparison on individual play, for someone the surge card doesn't already name.
   const sharper = players
     .filter((p) => p !== surge && p.second.adr > p.first.adr && p.second.kd > p.first.kd)
     .sort((a, b) => adrGain(b) - adrGain(a))[0];
-  if (sharper) stories.push({
-    title: 'Leveled Up',
-    stat: `+${adrGain(sharper).toFixed(1)}`,
-    statLabel: 'Gain in average damage per round',
-    paragraphs: [line(sharper)],
-  });
+  if (sharper) stories.push(story('Leveled Up', sharper));
   const start = [...players].sort((a, b) => b.first.kd - a.first.kd)[0];
-  if (start && start !== surge && start !== sharper) {
-    stories.push({ title: 'Fast Start', stat: start.first.kd.toFixed(2), statLabel: 'First-half K/D', paragraphs: [line(start)] });
-  }
+  if (start && start !== surge && start !== sharper) stories.push(story('Fast Start', start, 'first'));
   return stories;
 }
 
