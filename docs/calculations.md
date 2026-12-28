@@ -943,8 +943,7 @@ weeks as one stop: each round's groups with every player's W-L, those who played
 the title first and highlighted, with 🏆 on the champion and an ⏱️ line under a group for each of its overtime games.
 
 **Storylines** — generated slides, in the order Streaks, Fast Start, Second-Half Surge, Leveled Up, Lights
-Out, and a separate winning-margin card, headlined by a player or a labelled figure, with their figures
-in a table:
+Out, each with its figures in a table, and a separate winning-margin card:
 
 | Card | Rule |
 |---|---|

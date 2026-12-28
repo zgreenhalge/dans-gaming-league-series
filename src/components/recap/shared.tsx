@@ -61,44 +61,51 @@ export function Text({ parts }: { parts: RecapText[] }) {
 
 /** A story's figures as plain ruled rows, one line per label. */
 function StoryTable({ table }: { table: RecapTable }) {
-  const headed = table.caption || table.columns.some((c) => c.label);
+  const headed = table.columns.some((c) => c.label);
   return (
-    <table className="w-full border-collapse">
-      {headed && (
-        <thead>
-          <tr className="border-b border-[var(--color-border-primary)]">
-            <th className="text-left align-bottom">{table.caption && <SectionLabel>{table.caption}</SectionLabel>}</th>
-            {table.columns.map((c, i) => (
-              <th key={i} title={c.title} className="pl-3 text-right align-bottom font-normal">
-                <SectionLabel>{c.label}</SectionLabel>
-              </th>
-            ))}
-          </tr>
-        </thead>
+    <div>
+      {table.caption && (
+        <div className={headed ? '' : 'border-b border-[var(--color-border-primary)]'}>
+          <SectionLabel>{table.caption}</SectionLabel>
+        </div>
       )}
-      <tbody>
-        {table.rows.map((row, i) => (
-          <tr key={i} className={`border-b border-[var(--color-border-primary)] last:border-b-0 ${row.muted ? 'text-[var(--color-text-secondary)]' : ''}`}>
-            <th scope="row" className="py-1.5 text-left font-normal text-[14px]">
-              <Text parts={[row.label]} />
-              {row.detail && (
-                <div className="font-mono text-[11px] whitespace-nowrap">
-                  <Text parts={[row.detail]} />
-                </div>
-              )}
-            </th>
-            {row.cells.map((cell, j) => (
-              <td
-                key={j}
-                className={`py-1.5 pl-3 text-right whitespace-nowrap font-mono tnum ${table.columns.length > 2 ? 'text-[14px]' : 'text-[16px]'} ${table.columns[j].muted ? 'text-[var(--color-text-secondary)]' : 'font-semibold'}`}
-              >
-                {cell}
-              </td>
-            ))}
-          </tr>
-        ))}
-      </tbody>
-    </table>
+      <table className="w-full border-collapse">
+        {headed && (
+          <thead>
+            <tr className="border-b border-[var(--color-border-primary)]">
+              <th />
+              {table.columns.map((c, i) => (
+                <th key={i} title={c.title} className="pl-2 text-right align-bottom font-normal">
+                  <SectionLabel>{c.label}</SectionLabel>
+                </th>
+              ))}
+            </tr>
+          </thead>
+        )}
+        <tbody>
+          {table.rows.map((row, i) => (
+            <tr key={i} className={`border-b border-[var(--color-border-primary)] last:border-b-0 ${row.muted ? 'text-[var(--color-text-secondary)]' : ''}`}>
+              <th scope="row" className="py-1.5 text-left font-normal text-[14px]">
+                <Text parts={[row.label]} />
+                {row.detail && (
+                  <div className="font-mono text-[10px] whitespace-nowrap">
+                    <Text parts={[row.detail]} />
+                  </div>
+                )}
+              </th>
+              {row.cells.map((cell, j) => (
+                <td
+                  key={j}
+                  className={`py-1.5 text-right whitespace-nowrap font-mono tnum ${table.columns.length > 2 ? 'pl-2 text-[13px]' : 'pl-3 text-[16px]'} ${table.columns[j].muted ? 'text-[var(--color-text-secondary)]' : 'font-semibold'}`}
+                >
+                  {cell}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }
 
@@ -373,51 +380,40 @@ export function Thanks({ recap }: { recap: SeasonRecapView }) {
   );
 }
 
-const TINTS = ['var(--color-site-accent)', 'var(--color-ct)', 'var(--color-t)', 'var(--color-accent-green-fg)'];
-
-/** A storyline's headline figure and text, as a large tinted card. */
-export function StorySlide({ story, tint }: { story: RecapStory; tint: number }) {
-  const color = TINTS[tint % TINTS.length];
+/** One card of the highlights deck: its title on an accent bar with its place in the deck. */
+export function StorySlide({ story, position, total }: { story: RecapStory; position: number; total: number }) {
   return (
-    <section
-      className="border-2 px-5 py-8 flex flex-col gap-3 min-h-[260px] min-w-0"
-      style={{ borderColor: color, background: `linear-gradient(150deg, color-mix(in srgb, ${color} 28%, var(--color-bg-primary)), var(--color-bg-primary) 75%)` }}
-    >
-      <div>
-        <h3 className="tracked text-[18px] font-bold">{story.title}</h3>
-        {story.subtitle && <p className="font-mono text-[12px] text-[var(--color-text-secondary)]">{story.subtitle}</p>}
-      </div>
-      {story.player ? (
-        <div className="font-display text-[24px] font-semibold leading-tight -mt-1">
-          <Name player={story.player} />
+    <section className="border-[3px] border-[var(--color-site-accent)] bg-[var(--color-bg-primary)] flex flex-col min-h-[260px] min-w-0">
+      <header className="bg-[var(--color-site-accent)] text-[var(--color-bg-primary)] px-4 py-3">
+        <div className="flex items-center justify-between gap-3">
+          <h3 className="font-display text-[21px] font-bold uppercase leading-tight">{story.title}</h3>
+          <span className="font-mono text-[12px] tnum">{position}/{total}</span>
         </div>
-      ) : story.stat && (
-        <>
-          <div className="font-display font-bold uppercase leading-none text-[64px] sm:text-[80px] tnum">{story.stat}</div>
-          <div className="font-mono text-[12px] text-[var(--color-text-secondary)] -mt-2">{story.statLabel}</div>
-        </>
-      )}
-      {story.figures && (
-        <dl className="grid grid-cols-3 gap-2">
-          {story.figures.map((f) => (
-            <div key={f.label} title={f.title}>
-              <dt><SectionLabel>{f.label}</SectionLabel></dt>
-              <dd className="font-mono text-[24px] font-semibold whitespace-nowrap tnum">{f.value}</dd>
-            </div>
-          ))}
-        </dl>
-      )}
-      {story.detail && (
-        <p className="font-mono text-[12px] -mt-2">
-          <Text parts={[story.detail]} />
-        </p>
-      )}
-      {story.tables?.map((t, i) => <StoryTable key={i} table={t} />)}
-      {story.paragraphs?.map((p, i) => (
-        <p key={i} className="font-display text-[20px] leading-snug">
-          <Text parts={p} />
-        </p>
-      ))}
+        {story.subtitle && <p className="font-mono text-[11px]">{story.subtitle}</p>}
+      </header>
+      <div className="px-5 py-4 flex flex-col gap-3">
+        {story.player && (
+          <div className="font-display text-[28px] font-bold leading-tight">
+            <Name player={story.player} />
+          </div>
+        )}
+        {story.figures && (
+          <dl className="grid grid-cols-3 gap-2">
+            {story.figures.map((f) => (
+              <div key={f.label} title={f.title}>
+                <dt><SectionLabel>{f.label}</SectionLabel></dt>
+                <dd className="font-mono text-[22px] font-semibold whitespace-nowrap tnum text-[var(--color-site-accent)]">{f.value}</dd>
+              </div>
+            ))}
+          </dl>
+        )}
+        {story.detail && (
+          <p className="font-mono text-[12px] -mt-2">
+            <Text parts={[story.detail]} />
+          </p>
+        )}
+        {story.tables?.map((t, i) => <StoryTable key={i} table={t} />)}
+      </div>
     </section>
   );
 }

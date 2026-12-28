@@ -26,13 +26,10 @@ export interface RecapTable {
   rows: { label: RecapText; detail?: RecapText; cells: string[]; muted?: boolean }[];
 }
 
-/** A card or slide: its headline is a player or a figure, followed by tables or sentences. */
+/** A card or slide: it may headline a player, followed by tables or sentences. */
 export interface RecapStory {
   title: string;
   player?: RecapPlayer;
-  /** A headline figure, and what it measures. */
-  stat?: string;
-  statLabel?: string;
   /** What the title means, in a few words. */
   subtitle?: string;
   /** The headline player's own figures, and where they were set. */
@@ -503,8 +500,6 @@ function marginStory(games: PlayedGame[], targetWinRounds: number): RecapStory |
   const overtime = games.filter((g) => isOvertime(g.rounds, targetWinRounds)).length;
   return {
     title: close > blowouts ? 'Down to the Wire' : 'Statement Wins',
-    stat: avg.toFixed(1),
-    statLabel: 'Average winning margin, rounds',
     paragraphs: [[
       `Average margin: ${avg.toFixed(1)} rounds. ${blowouts} of ${games.length} games were won by ${BLOWOUT_MARGIN} or more, ${close} by ${CLOSE_MARGIN} or fewer, ` +
       `and ${overtime === 0 ? 'none' : overtime} in overtime.`,

@@ -20,16 +20,18 @@ export function SeasonRecapPanel({ recap, superlatives }: { recap: SeasonRecapVi
         </Section>
       )}
       {recap.margin && <StoryCard story={recap.margin} />}
-      <Section title="Quick Hits">
-        <QuickHits recap={recap} />
-      </Section>
       {recap.stories.length > 0 && (
         <Section title="Highlights">
           <SlideStack labels={recap.stories.map((s) => s.title)}>
-            {recap.stories.map((story, i) => <StorySlide key={story.title} story={story} tint={i} />)}
+            {recap.stories.map((story, i) => (
+              <StorySlide key={story.title} story={story} position={i + 1} total={recap.stories.length} />
+            ))}
           </SlideStack>
         </Section>
       )}
+      <Section title="Quick Hits">
+        <QuickHits recap={recap} />
+      </Section>
       <Section title="Superlatives" subtitle="Voted for by the players">
         <div className="grid gap-4 grid-cols-[repeat(auto-fill,minmax(250px,1fr))] items-start">
           {voted.map((s) => <Superlative key={s.id} superlative={s} />)}
