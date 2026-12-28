@@ -24,7 +24,7 @@ export function SeasonRecapPanel({ recap, superlatives }: { recap: SeasonRecapVi
       )}
       {/* The half-season comparisons sit together. */}
       {halves.map((story, i) => <StorySlide key={story.title} story={story} tint={[2, 1, 0][i]} />)}
-      <Section title="Superlatives">
+      <Section title="Superlatives" subtitle="Voted for by the players">
         <div className="grid gap-4 grid-cols-[repeat(auto-fill,minmax(250px,1fr))] items-start">
           {voted.map((s) => <Superlative key={s.id} superlative={s} />)}
         </div>

@@ -122,13 +122,16 @@ export function Stories({ stories }: { stories: RecapStory[] }) {
   );
 }
 
-export function Section({ title, children }: { title: string; children: React.ReactNode }) {
+export function Section({ title, subtitle, children }: { title: string; subtitle?: string; children: React.ReactNode }) {
   return (
     <section className="flex flex-col gap-4">
-      <h2 className="flex items-center gap-3 font-display text-[26px] font-bold uppercase">
-        {title}
-        <span className="flex-1 h-px bg-[var(--color-border-primary)]" />
-      </h2>
+      <div>
+        <h2 className="flex items-center gap-3 font-display text-[26px] font-bold uppercase">
+          {title}
+          <span className="flex-1 h-px bg-[var(--color-border-primary)]" />
+        </h2>
+        {subtitle && <p className="font-mono text-[12px] text-[var(--color-text-secondary)]">{subtitle}</p>}
+      </div>
       {children}
     </section>
   );
@@ -362,17 +365,17 @@ export function QuickHits({ recap }: { recap: SeasonRecapView }) {
 /** The closing card: thanks, and the way to sign up for the next season when one is open. */
 export function Thanks({ recap }: { recap: SeasonRecapView }) {
   const { nextSeason } = recap;
+  const heading = <h3 className="font-display text-[24px] font-bold uppercase whitespace-nowrap">Thanks for playing!</h3>;
+  if (!nextSeason) return <div className={`${CARD_CLS} px-5 py-5 text-center`}>{heading}</div>;
   return (
-    <div className={`${CARD_CLS} border-l-4 border-l-[var(--color-site-accent)] px-5 py-5 flex flex-wrap items-center justify-between gap-4`}>
-      <h3 className="font-display text-[28px] font-bold uppercase">Thanks for playing!</h3>
-      {nextSeason && (
-        <Link
-          href={seasonHref(nextSeason.id)}
-          className="lift-card font-display text-[17px] font-bold uppercase px-5 py-3 bg-[var(--color-site-accent)] text-[var(--color-bg-primary)]"
-        >
-          Sign up for {seasonTitle(nextSeason.name)}
-        </Link>
-      )}
+    <div className="mt-10 border-4 border-[var(--color-site-accent)] px-5 py-10 flex flex-col items-center gap-5 text-center bg-[color-mix(in_srgb,var(--color-site-accent)_16%,var(--color-bg-primary))]">
+      {heading}
+      <Link
+        href={seasonHref(nextSeason.id)}
+        className="lift-card w-full max-w-sm font-display text-[18px] font-bold uppercase px-3 py-4 bg-[var(--color-site-accent)] text-[var(--color-bg-primary)]"
+      >
+        Sign up for {seasonTitle(nextSeason.name)}
+      </Link>
     </div>
   );
 }
@@ -387,9 +390,9 @@ export function StorySlide({ story, tint }: { story: RecapStory; tint: number })
       className="border-2 px-5 py-8 flex flex-col justify-center gap-3 min-h-[260px]"
       style={{ borderColor: color, background: `linear-gradient(150deg, color-mix(in srgb, ${color} 28%, var(--color-bg-primary)), var(--color-bg-primary) 75%)` }}
     >
-      <div className="tracked text-[11px] font-semibold text-[var(--color-text-secondary)]">{story.title}</div>
+      <h3 className="tracked text-[18px] font-bold">{story.title}</h3>
       {story.player ? (
-        <div className="font-display font-bold uppercase leading-none text-[56px] sm:text-[72px] break-words">
+        <div className="font-display font-bold uppercase leading-none text-[40px] sm:text-[52px] break-words">
           <Name player={story.player} />
         </div>
       ) : story.stat && (
