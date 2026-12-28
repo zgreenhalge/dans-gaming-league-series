@@ -104,6 +104,23 @@ async function main() {
     assert.deepEqual(recap.timeline.map((e) => [e.when, e.lines.length]), [['Week 1', 1], ['Week 2', 1], ['Week 3', 1]]);
   });
 
+  await test('the gauntlet is one timeline stop, with the champion first in the final', () => {
+    const final = {
+      round_number: 1,
+      is_final_round: true,
+      matches: [{ id: 9, match_number: 1, final_score: '13-7', scheduled_at: null, pod_index: 0,
+        shirts_stats: [stat(9, 1, false, 5, 20), stat(9, 2, false, 5, 20)],
+        skins_stats: [stat(9, 3, true, 9, 20), stat(9, 4, true, 9, 20)] }],
+    } as unknown as GauntletRound;
+    const gauntlet = buildSeasonRecap({
+      standings, weeks: [], rounds: [final], champion: { player_id: 4, player_name: 'Di' }, targetWinRounds: 13,
+    }).timeline;
+    assert.deepEqual(gauntlet.map((e) => e.when), ['Gauntlet']);
+    const [group] = gauntlet[0].groups!;
+    assert.equal(group.label, 'Final');
+    assert.deepEqual([group.tiles[0].player_name, group.tiles[0].record, group.tiles[0].champion], ['Di', '1-0', true]);
+  });
+
   await test('a season with no played games has no facts or storylines', () => {
     const empty = buildSeasonRecap({ standings: [], weeks: [], rounds: [], champion: null, targetWinRounds: 13 });
     assert.deepEqual(empty.shutouts, []);

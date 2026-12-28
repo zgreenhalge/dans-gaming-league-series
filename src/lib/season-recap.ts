@@ -35,10 +35,25 @@ export interface RecapLeader {
   matchId?: number;
 }
 
-/** One stop on the season's timeline: a week or a gauntlet round, and what happened in it. */
+/** One player's result in one gauntlet group. */
+export interface RecapTile extends RecapPlayer {
+  record: string;
+  /** Played in a later round, or won the title. */
+  advanced: boolean;
+  champion: boolean;
+}
+
+export interface RecapGroup {
+  label: string;
+  tiles: RecapTile[];
+}
+
+/** One stop on the season's timeline, a week or the gauntlet, and what happened in it. */
 export interface RecapEvent {
   when: string;
   lines: RecapText[][];
+  /** The gauntlet's groups, round by round. */
+  groups?: RecapGroup[];
 }
 
 export interface RecapQuickHit {
@@ -390,31 +405,33 @@ function roundPods(round: GauntletRound): [number, GauntletMatch[]][] {
   return [...pods];
 }
 
-/** Who came through each gauntlet round and who went out, by pod. The final lists its records and
- *  names the champion. */
+/** The whole gauntlet as one stop: each round's groups with every player's record, those who advanced
+ *  first, and the champion named after them. */
 function gauntletEvents(rounds: GauntletRound[], champion: RecapPlayer | null): RecapEvent[] {
-  return rounds.map((round, i) => {
+  if (rounds.length === 0) return [];
+  const groups = rounds.flatMap((round, i) => {
     const later = new Set(rounds.slice(i + 1).flatMap((r) => r.matches.flatMap(allStats).map((s) => s.player_id)));
+    const name = round.is_final_round ? 'Final' : weekLabel(round.round_number, true);
     const pods = roundPods(round);
-    const records = (table: ReturnType<typeof tally>) =>
-      listed(table.map((t) => [ref(t), ` ${t.matches_won}-${t.matches_played - t.matches_won}`]));
-    const lines = pods.map(([podIndex, matches]): RecapText[] => {
-      const table = tally(matches.flatMap(allStats));
-      const label = pods.length > 1 ? `${groupName(podIndex, false)}: ` : '';
-      if (round.is_final_round) return [label, ...records(table), '.'];
-      const through = table.filter((t) => later.has(t.player_id));
-      const out = table.filter((t) => !later.has(t.player_id));
-      return [
-        label,
-        ...records(through),
-        through.length === 1 ? ' advances. ' : ' advance. ',
-        ...records(out),
-        out.length === 1 ? ' is out.' : ' are out.',
-      ];
+    return pods.map(([podIndex, matches]): RecapGroup => {
+      const tiles = tally(matches.flatMap(allStats)).map((t) => {
+        const isChampion = round.is_final_round && champion?.player_id === t.player_id;
+        return {
+          player_id: t.player_id,
+          player_name: t.player_name,
+          record: `${t.matches_won}-${t.matches_played - t.matches_won}`,
+          advanced: isChampion || later.has(t.player_id),
+          champion: isChampion,
+        };
+      });
+      return {
+        label: pods.length > 1 ? `${name}, ${groupName(podIndex, false)}` : name,
+        tiles: tiles.sort((a, b) => Number(b.advanced) - Number(a.advanced)),
+      };
     });
-    if (round.is_final_round && champion) lines.push([ref(champion), ' wins the championship.']);
-    return { when: round.is_final_round ? 'Final' : `Gauntlet ${weekLabel(round.round_number, true)}`, lines };
   });
+  const lines = champion ? [[ref(champion), ' wins the championship.']] : [];
+  return [{ when: 'Gauntlet', lines, groups }];
 }
 
 // ─── Storylines ───────────────────────────────────────────────────────────────

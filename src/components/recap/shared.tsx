@@ -6,6 +6,7 @@ import type {
   RecapLeader,
   RecapPlayer,
   RecapEvent,
+  RecapGroup,
   RecapStory,
   RecapText,
   SeasonRecapView,
@@ -198,6 +199,28 @@ export function Standings({ recap }: { recap: SeasonRecapView }) {
   );
 }
 
+/** A gauntlet group as one row of equal tiles, so it never wraps. */
+function GroupTiles({ group }: { group: RecapGroup }) {
+  return (
+    <div className="mt-2">
+      <SectionLabel>{group.label}</SectionLabel>
+      <ul className="mt-1 grid gap-1" style={{ gridTemplateColumns: `repeat(${group.tiles.length}, minmax(0, 1fr))` }}>
+        {group.tiles.map((t) => (
+          <li
+            key={t.player_id}
+            className={`${CARD_CLS} flex flex-col items-center gap-0.5 px-0.5 py-2 text-center ${
+              t.advanced ? 'border-t-4 border-t-[var(--color-site-accent)]' : 'border-t-4 text-[var(--color-text-secondary)]'
+            }`}
+          >
+            <Name player={t} className="max-w-full truncate font-display text-[12px] font-semibold uppercase" />
+            <span className="font-mono text-[12px] tnum">{t.champion && <span aria-label="Champion">🏆 </span>}{t.record}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 export function Timeline({ events }: { events: RecapEvent[] }) {
   return (
     <ol className="ml-1.5 border-l-2 border-[var(--color-border-primary)]">
@@ -205,6 +228,7 @@ export function Timeline({ events }: { events: RecapEvent[] }) {
         <li key={e.when} className="relative pl-5 pb-5 last:pb-0">
           <span aria-hidden className="absolute -left-[7px] top-1 size-3 bg-[var(--color-site-accent)]" />
           <div className="font-display text-[18px] font-bold uppercase leading-tight">{e.when}</div>
+          {e.groups?.map((group) => <GroupTiles key={group.label} group={group} />)}
           {e.lines.map((line, i) => (
             <p key={i} className="text-[14px] leading-relaxed mt-1">
               <Text parts={line} />
