@@ -404,6 +404,21 @@ export function StorySlide({ story, tint }: { story: RecapStory; tint: number })
           <div className="font-mono text-[12px] text-[var(--color-text-secondary)] -mt-2">{story.statLabel}</div>
         </>
       )}
+      {story.figures && (
+        <dl className="grid grid-cols-3 gap-2">
+          {story.figures.map((f) => (
+            <div key={f.label} title={f.title}>
+              <dt><SectionLabel>{f.label}</SectionLabel></dt>
+              <dd className="font-mono text-[24px] font-semibold whitespace-nowrap tnum">{f.value}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
+      {story.detail && (
+        <p className="font-mono text-[12px] -mt-2">
+          <Text parts={[story.detail]} />
+        </p>
+      )}
       {story.tables?.map((t, i) => <StoryTable key={i} table={t} />)}
       {story.paragraphs?.map((p, i) => (
         <p key={i} className="font-display text-[20px] leading-snug">

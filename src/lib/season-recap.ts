@@ -35,6 +35,9 @@ export interface RecapStory {
   statLabel?: string;
   /** What the title means, in a few words. */
   subtitle?: string;
+  /** The headline player's own figures, and where they were set. */
+  figures?: { label: string; title?: string; value: string }[];
+  detail?: RecapText;
   tables?: RecapTable[];
   /** One paragraph per entry. */
   paragraphs?: RecapText[][];
@@ -572,24 +575,28 @@ function bestGameStory(games: PlayedGame[]): RecapStory | null {
     .flatMap((g) => g.stats.filter((s) => s.rounds_played > 0).map((s) => ({ g, s, adr: s.damage / s.rounds_played })))
     .sort((a, b) => b.adr - a.adr)
     .slice(0, BEST_GAMES);
-  if (performances.length === 0) return null;
+  const [best, ...others] = performances;
+  if (!best) return null;
+  const columns = [
+    { label: 'K-D', title: 'Kills–Deaths' },
+    { label: 'ADR', title: 'Average Damage per Round' },
+    { label: 'RWR%', title: 'Round Win Rate' },
+  ];
+  const figures = ({ s, adr }: (typeof performances)[number]) => [
+    `${s.kills}-${s.deaths}`,
+    adr.toFixed(1),
+    ((s.rounds_won / s.rounds_played) * 100).toFixed(1),
+  ];
   return {
     title: 'Lights Out',
-    player: playerOf(performances[0].s),
+    player: playerOf(best.s),
     subtitle: 'The best single game performance of the season',
-    tables: [{
-      caption: 'Best games',
-      columns: [
-        { label: 'K-D', title: 'Kills–Deaths' },
-        { label: 'ADR', title: 'Average Damage per Round' },
-        { label: 'RWR%', title: 'Round Win Rate' },
-      ],
-      rows: performances.map(({ g, s, adr }, i) => ({
-        label: ref(s),
-        detail: timelineMatch(g),
-        cells: [`${s.kills}-${s.deaths}`, adr.toFixed(1), ((s.rounds_won / s.rounds_played) * 100).toFixed(1)],
-        muted: i > 0,
-      })),
+    figures: figures(best).map((value, i) => ({ ...columns[i], value })),
+    detail: timelineMatch(best.g),
+    tables: others.length === 0 ? [] : [{
+      caption: 'Other notable performances',
+      columns,
+      rows: others.map((p) => ({ label: ref(p.s), detail: timelineMatch(p.g), cells: figures(p) })),
     }],
   };
 }
