@@ -108,6 +108,7 @@ export interface SeasonRecap {
   quickHits: RecapQuickHit[];
   stories: {
     season: RecapStory[];
+    opening: RecapStory[];
     halves: RecapStory[];
     performances: RecapStory[];
   };
@@ -137,6 +138,7 @@ interface PlayedGame {
 }
 
 /** A winning margin at or above this is a blowout, at or below `CLOSE_MARGIN` a close game. */
+const FAST_START = 'Fast Start';
 /** Rows in the Lights Out table. */
 const BEST_GAMES = 4;
 const BLOWOUT_MARGIN = 9;
@@ -667,7 +669,7 @@ function halfStories(games: PlayedGame[]): RecapStory[] {
     .sort((a, b) => adrGain(b) - adrGain(a))[0];
   if (sharper) stories.push(story('Leveled Up', sharper));
   const start = [...players].sort((a, b) => b.first.kd - a.first.kd)[0];
-  if (start && start !== surge && start !== sharper) stories.push(story('Fast Start', start, 'first'));
+  if (start && start !== surge && start !== sharper) stories.push(story(FAST_START, start, 'first'));
   return stories;
 }
 
@@ -711,7 +713,9 @@ export function buildSeasonRecap({ standings, weeks, rounds, champion, targetWin
     quickHits: [...quickHits(played), ...singleGameHits(games)],
     stories: {
       season: compact([streakStory(games), marginStory(games, targetWinRounds)]),
-      halves: halfStories(games),
+      // The fast start opens the recap; the second-half comparisons come after the season's story.
+      opening: halfStories(games).filter((s) => s.title === FAST_START),
+      halves: halfStories(games).filter((s) => s.title !== FAST_START),
       performances: compact([bestGameStory(games)]),
     },
   };

@@ -951,7 +951,7 @@ in a table:
 | Streaks | The longest winning and losing runs over a player's own games (byes don't break one), 3 games or more, with everyone who holds each and any other run of 5 or more |
 | Second-Half Surge | Biggest gain from the first half to the second in win rate plus RWR% (percentage points), among players who rose in both; ADR gain separates ties |
 | Leveled Up | Biggest ADR gain among players whose K/D also rose, other than the surge card's |
-| Fast Start | Highest first-half K/D, unless that player already has a slide above |
+| Fast Start | Highest first-half K/D, unless that player has the surge or Leveled Up slide |
 | Lights Out | The four highest single-game ADRs, each with K-D, that game's RWR% and its match; headlined by the first |
 
 The season's halves split at half the last played week, rounded down. The half cards compare each half's

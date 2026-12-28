@@ -392,7 +392,7 @@ export function StorySlide({ story, tint }: { story: RecapStory; tint: number })
     >
       <h3 className="tracked text-[18px] font-bold">{story.title}</h3>
       {story.player ? (
-        <div className="font-display font-bold uppercase leading-none text-[40px] sm:text-[52px] break-words">
+        <div className="font-display text-[24px] font-semibold leading-tight -mt-1">
           <Name player={story.player} />
         </div>
       ) : story.stat && (
