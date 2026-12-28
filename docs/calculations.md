@@ -946,7 +946,7 @@ Out, each with its figures in a table, and a separate winning-margin section:
 
 | Card | Rule |
 |---|---|
-| Statement Wins / Down to the Wire | Average winning margin, games won by 9 or more, games within 3, and overtime games (more rounds than regulation allows at the season's `target_win_rounds`), shown as figure tiles. The title follows whichever of the two margin counts is higher |
+| The Games | Average winning margin, games won by 9 or more, games within 3, and overtime games (more rounds than regulation allows at the season's `target_win_rounds`), shown as figure tiles |
 | Streaks | The longest winning and losing runs over a player's own games (byes don't break one), 3 games or more, with everyone who holds each and any other run of 5 or more |
 | Second-Half Surge | Biggest gain from the first half to the second in win rate plus RWR% (percentage points), among players who rose in both; ADR gain separates ties |
 | Leveled Up | Biggest ADR gain among players whose K/D also rose, other than the surge card's |

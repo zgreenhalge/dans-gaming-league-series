@@ -33,7 +33,7 @@ export interface RecapStory {
   /** What the title means, in a few words. */
   subtitle?: string;
   /** Headline figures, and where the headline player set theirs. */
-  figures?: { label: string; title?: string; value: string }[];
+  figures?: { label: string; title?: string; value: string; unit?: string }[];
   detail?: RecapText;
   tables?: RecapTable[];
 }
@@ -493,14 +493,15 @@ function marginStory(games: PlayedGame[], targetWinRounds: number): RecapStory |
   const blowouts = games.filter((g) => margin(g) >= BLOWOUT_MARGIN).length;
   const close = games.filter((g) => margin(g) <= CLOSE_MARGIN).length;
   const overtime = games.filter((g) => isOvertime(g.rounds, targetWinRounds)).length;
+  const unit = (count: number) => (count === 1 ? 'game' : 'games');
   return {
-    title: close > blowouts ? 'Down to the Wire' : 'Statement Wins',
+    title: 'The Games',
     subtitle: `Winning margins across ${games.length} games`,
     figures: [
-      { label: 'Average margin, rounds', value: avg.toFixed(1) },
-      { label: `Won by ${BLOWOUT_MARGIN} or more`, value: String(blowouts) },
-      { label: `Won by ${CLOSE_MARGIN} or fewer`, value: String(close) },
-      { label: 'Went to overtime', value: String(overtime) },
+      { label: 'Average margin', value: avg.toFixed(1), unit: 'rounds' },
+      { label: `Won by ${BLOWOUT_MARGIN} or more`, value: String(blowouts), unit: unit(blowouts) },
+      { label: `Won by ${CLOSE_MARGIN} or fewer`, value: String(close), unit: unit(close) },
+      { label: 'Went to overtime', value: String(overtime), unit: unit(overtime) },
     ],
   };
 }

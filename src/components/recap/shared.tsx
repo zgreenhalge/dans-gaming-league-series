@@ -125,12 +125,15 @@ export function Section({ title, subtitle, children }: { title: string; subtitle
 }
 
 /** Headline figures in ruled tiles, two across on a phone. */
-export function StatTiles({ tiles }: { tiles: { label: string; value: React.ReactNode }[] }) {
+export function StatTiles({ tiles }: { tiles: { label: string; value: string; unit?: string }[] }) {
   return (
     <dl className="grid grid-cols-2 sm:grid-cols-4 gap-px border border-[var(--color-border-primary)] bg-[var(--color-border-secondary)]">
       {tiles.map((t) => (
         <div key={t.label} className="bg-[var(--color-bg-primary)] px-3 py-3 flex flex-col gap-1">
-          <dd className="font-display text-[24px] font-bold leading-none tnum">{t.value}</dd>
+          <dd className="font-display text-[24px] font-bold leading-none tnum">
+            {t.value}
+            {t.unit && <span className="ml-1.5 text-[15px] font-semibold text-[var(--color-text-secondary)]">{t.unit}</span>}
+          </dd>
           <dt><SectionLabel as="span">{t.label}</SectionLabel></dt>
         </div>
       ))}
