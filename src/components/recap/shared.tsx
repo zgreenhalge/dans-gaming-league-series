@@ -102,26 +102,6 @@ function StoryTable({ table }: { table: RecapTable }) {
   );
 }
 
-export function Stories({ stories }: { stories: RecapStory[] }) {
-  if (stories.length === 0) return null;
-  return (
-    <div className="grid gap-4 md:grid-cols-[repeat(auto-fit,minmax(260px,1fr))]">
-      {stories.map((s) => (
-        <article key={s.title} className={`${CARD_CLS} border-l-4 border-l-[var(--color-site-accent)] px-4 py-3`}>
-          <h3 className="font-display text-[20px] font-semibold uppercase leading-tight mb-2">{s.title}</h3>
-          {s.player && <div className="font-display text-[28px] font-bold uppercase leading-none mb-2"><Name player={s.player} /></div>}
-          {s.tables?.map((t, i) => <StoryTable key={i} table={t} />)}
-          {s.paragraphs?.map((p, i) => (
-            <p key={i} className="text-[14px] leading-relaxed mt-1.5">
-              <Text parts={p} />
-            </p>
-          ))}
-        </article>
-      ))}
-    </div>
-  );
-}
-
 export function Section({ title, subtitle, children }: { title: string; subtitle?: string; children: React.ReactNode }) {
   return (
     <section className="flex flex-col gap-4">
@@ -387,7 +367,7 @@ export function StorySlide({ story, tint }: { story: RecapStory; tint: number })
   const color = TINTS[tint % TINTS.length];
   return (
     <section
-      className="border-2 px-5 py-8 flex flex-col justify-center gap-3 min-h-[260px]"
+      className="border-2 px-5 py-8 flex flex-col gap-3 min-h-[260px] min-w-0"
       style={{ borderColor: color, background: `linear-gradient(150deg, color-mix(in srgb, ${color} 28%, var(--color-bg-primary)), var(--color-bg-primary) 75%)` }}
     >
       <div>

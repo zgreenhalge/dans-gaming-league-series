@@ -1,39 +1,38 @@
-// The season recap: every section stacked in order, with a slide of a standout storyline ahead of it
-// and any storyline cards after it.
+// The season recap: every section stacked in order, the storyline slides gathered into one stack.
 
-import type { RecapStory, SeasonRecapView, SuperlativeResults } from '@/lib/queries';
-import { Chips, Masthead, QuickHits, Section, Standings, Stories, StorySlide, Superlative, Thanks, Timeline } from './shared';
+import type { SeasonRecapView, SuperlativeResults } from '@/lib/queries';
+import { Chips, Masthead, QuickHits, Section, Standings, StorySlide, Superlative, Thanks, Timeline } from './shared';
+import { SlideStack } from './SlideStack';
 
 export function SeasonRecapPanel({ recap, superlatives }: { recap: SeasonRecapView; superlatives: SuperlativeResults }) {
   const voted = superlatives.superlatives.filter((s) => s.totalVotes > 0);
-  const { opening, season, halves, performances } = recap.stories;
-  const lead = (stories: RecapStory[], tint: number) => stories[0] && <StorySlide story={stories[0]} tint={tint} />;
   return (
     <div className="flex flex-col gap-10">
       <Masthead recap={recap} />
-      {lead(opening, 0)}
       <Section title="The Season">
         <Chips recap={recap} />
         <Standings recap={recap} />
       </Section>
-      {lead(season, 1)}
       {recap.timeline.length > 0 && (
         <Section title="How It Unfolded">
           <Timeline events={recap.timeline} />
         </Section>
       )}
-      <Stories stories={season.slice(1)} />
-      {halves.map((story, i) => <StorySlide key={story.title} story={story} tint={[2, 1][i]} />)}
+      <Section title="Quick Hits">
+        <QuickHits recap={recap} />
+      </Section>
+      {recap.stories.length > 0 && (
+        <Section title="Highlights">
+          <SlideStack labels={recap.stories.map((s) => s.title)}>
+            {recap.stories.map((story, i) => <StorySlide key={story.title} story={story} tint={i} />)}
+          </SlideStack>
+        </Section>
+      )}
       <Section title="Superlatives" subtitle="Voted for by the players">
         <div className="grid gap-4 grid-cols-[repeat(auto-fill,minmax(250px,1fr))] items-start">
           {voted.map((s) => <Superlative key={s.id} superlative={s} />)}
         </div>
       </Section>
-      {lead(performances, 3)}
-      <Section title="Quick Hits">
-        <QuickHits recap={recap} />
-      </Section>
-      <Stories stories={performances.slice(1)} />
       <Thanks recap={recap} />
     </div>
   );

@@ -109,12 +109,7 @@ export interface SeasonRecap {
   podium: RecapPlayer[];
   timeline: RecapEvent[];
   quickHits: RecapQuickHit[];
-  stories: {
-    season: RecapStory[];
-    opening: RecapStory[];
-    halves: RecapStory[];
-    performances: RecapStory[];
-  };
+  stories: RecapStory[];
 }
 
 export interface SeasonRecapInput {
@@ -680,6 +675,19 @@ function halfStories(games: PlayedGame[]): RecapStory[] {
   return stories;
 }
 
+/** The storylines in the order their slides are shown. */
+function storySlides(games: PlayedGame[], targetWinRounds: number): RecapStory[] {
+  const halves = halfStories(games);
+  const fastStart = halves.filter((s) => s.title === FAST_START);
+  return [
+    ...fastStart,
+    streakStory(games),
+    ...halves.filter((s) => s.title !== FAST_START),
+    bestGameStory(games),
+    marginStory(games, targetWinRounds),
+  ].filter((s): s is RecapStory => s !== null);
+}
+
 // ─── Recap ────────────────────────────────────────────────────────────────────
 
 export function buildSeasonRecap({ standings, weeks, rounds, champion, targetWinRounds, gauntletTargetWinRounds }: SeasonRecapInput): SeasonRecap {
@@ -694,8 +702,6 @@ export function buildSeasonRecap({ standings, weeks, rounds, champion, targetWin
     .sort();
 
   const lengths = mapLengths(games);
-
-  const compact = (stories: (RecapStory | null)[]) => stories.filter((s): s is RecapStory => s !== null);
 
   return {
     champion,
@@ -718,12 +724,6 @@ export function buildSeasonRecap({ standings, weeks, rounds, champion, targetWin
     podium: podium(gauntlet, played, champion),
     timeline: [...weekEvents(games, targetWinRounds), ...gauntletEvents(gauntlet, champion, gauntletTargetWinRounds)],
     quickHits: [...quickHits(played), ...singleGameHits(games)],
-    stories: {
-      season: compact([streakStory(games), marginStory(games, targetWinRounds)]),
-      // The fast start opens the recap; the second-half comparisons come after the season's story.
-      opening: halfStories(games).filter((s) => s.title === FAST_START),
-      halves: halfStories(games).filter((s) => s.title !== FAST_START),
-      performances: compact([bestGameStory(games)]),
-    },
+    stories: storySlides(games, targetWinRounds),
   };
 }
