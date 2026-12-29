@@ -334,6 +334,8 @@ function callouts(g: PlayedGame, longest: PlayedGame | null, targetWinRounds: nu
 
 const side = (stats: (RosterStat | GauntletPlayerStat)[], won: boolean) => listed(stats.filter((s) => s.is_win === won).map((s) => [ref(s)]));
 
+const markNames = (marks: { icon: string; name: string }[]) => marks.map((c) => `${c.icon} ${c.name}`).join(' · ');
+
 /** A notable game's line: its marks, who beat whom, and the match. */
 const resultLine = (
   marks: { icon: string; name: string }[],
@@ -341,7 +343,7 @@ const resultLine = (
   link: RecapText,
   tail = '.',
 ): RecapText[] => [
-  { strong: marks.map((c) => `${c.icon} ${c.name}`).join(' · ') },
+  { strong: markNames(marks) },
   ': ',
   ...side(stats, true),
   ' beat ',
@@ -352,25 +354,46 @@ const resultLine = (
 ];
 
 /** A change of leader: the new leader's win that week, then the outgoing leader's loss, or the figure
- *  that decided it when they didn't lose. */
-function leadChange(next: PlayerRecord, previous: PlayerRecord, weekGames: PlayedGame[], mention: (g: PlayedGame) => RecapText[]): RecapText[] {
+ *  that decided it when they didn't lose. A notable game carries its callout here: both sides are named
+ *  in full and `note` follows the match. */
+function leadChange(
+  next: PlayerRecord,
+  previous: PlayerRecord,
+  weekGames: PlayedGame[],
+  note: (g: PlayedGame) => RecapText[],
+): { line: RecapText[]; told: PlayedGame[] } {
   const played = (g: PlayedGame, id: number, won: boolean) => g.stats.some((s) => s.player_id === id && s.is_win === won);
   const won = weekGames.find((g) => played(g, next.player_id, true));
   const lost = weekGames.find((g) => played(g, previous.player_id, false));
+  /** The subject's side-mates in a notable game; a plain game doesn't list them. */
+  const mates = (g: PlayedGame, id: number, won: boolean) =>
+    note(g).length > 0 ? listed(g.stats.filter((s) => s.is_win === won && s.player_id !== id).map((s) => [ref(s)])) : [];
   const line: RecapText[] = [ref(next), ' takes first place'];
-  if (won) line.push(' with a win over ', ...side(won.stats, false), ', ', ...mention(won));
+  if (won) {
+    const beside = mates(won, next.player_id, true);
+    line.push(' with a win ', ...(beside.length > 0 ? ['alongside ', ...beside, ' '] : []), 'over ', ...side(won.stats, false), ', ', timelineMatch(won), ...note(won));
+  }
   // One game can be both, and then the win already says it.
-  if (lost && lost !== won) line.push(`${won ? ',' : ''} as `, ref(previous), ' loses to ', ...side(lost.stats, true), ', ', ...mention(lost));
+  if (lost && lost !== won) {
+    const beside = mates(lost, previous.player_id, false);
+    line.push(
+      `${won ? ',' : ''} as `, ref(previous), ' loses ',
+      ...(beside.length > 0 ? ['alongside ', ...beside, ' '] : []),
+      'to ', ...side(lost.stats, true), ', ', timelineMatch(lost), ...note(lost),
+    );
+  }
   if (!lost) line.push(...edge(next, previous));
-  return [...line, '.'];
+  return { line: [...line, '.'], told: [won, lost].filter((g) => g !== undefined) };
 }
 
 /** Each week that changes the standings' leader or holds a notable game. */
 function weekEvents(games: PlayedGame[], targetWinRounds: number): RecapEvent[] {
   const longest = longestGame(games);
-  const mention = (g: PlayedGame): RecapText[] => {
-    const icons = callouts(g, longest, targetWinRounds).map((c) => c.icon).join('');
-    return icons ? [timelineMatch(g), ` ${icons}`] : [timelineMatch(g)];
+  const roundCount = (g: PlayedGame) => (g === longest || isOvertime(g.rounds, targetWinRounds) ? `, ${g.rounds} rounds` : '');
+  /** A notable game's callout where another line already names it: " (🧹 Shutout)". */
+  const note = (g: PlayedGame): RecapText[] => {
+    const marks = callouts(g, longest, targetWinRounds);
+    return marks.length === 0 ? [] : [' (', { strong: markNames(marks) }, `${roundCount(g)})`];
   };
   const events: RecapEvent[] = [];
   let leader: number | null = null;
@@ -379,17 +402,22 @@ function weekEvents(games: PlayedGame[], targetWinRounds: number): RecapEvent[] 
     const weekGames = games.filter((g) => g.weekNumber === week);
     const table = deriveGroupScorecard(games.filter((g) => g.weekNumber <= week).map((g) => g.match), 'wins');
     const first = table[0];
+    // Games the lead change already names, callouts included.
+    let told: PlayedGame[] = [];
     if (first && first.player_id !== leader) {
       // The outgoing leader's totals as of this week, to compare like with like.
       const previous = table.find((t) => t.player_id === leader);
-      lines.push(previous ? leadChange(first, previous, weekGames, mention) : [ref(first), ' leads after the opening week.']);
+      if (previous) {
+        const change = leadChange(first, previous, weekGames, note);
+        lines.push(change.line);
+        told = change.told;
+      } else lines.push([ref(first), ' leads after the opening week.']);
       leader = first.player_id;
     }
     for (const g of weekGames) {
       const marks = callouts(g, longest, targetWinRounds);
-      if (marks.length === 0) continue;
-      const rounds = g === longest || isOvertime(g.rounds, targetWinRounds) ? `, ${g.rounds} rounds.` : '.';
-      lines.push(resultLine(marks, g.stats, timelineMatch(g), rounds));
+      if (marks.length === 0 || told.includes(g)) continue;
+      lines.push(resultLine(marks, g.stats, timelineMatch(g), `${roundCount(g)}.`));
     }
     if (lines.length > 0) events.push({ when: `Week ${week}`, lines });
   }

@@ -103,6 +103,17 @@ async function main() {
     assert.deepEqual(recap.timeline.map((e) => [e.when, e.lines.length]), [['Week 1', 1], ['Week 2', 1], ['Week 3', 1]]);
   });
 
+  await test('a game the lead change names gets no second line', () => {
+    // Week 2's shutout is also the game that hands Cy first place.
+    const flip = buildSeasonRecap({
+      standings, weeks: [week(1, '13-5', 'memento', [1, 1, 1, 1]), week(2, '0-13', 'rooftop', [1, 1, 1, 1])],
+      rounds: [], champion: null, targetWinRounds: 13, gauntletTargetWinRounds: 13,
+    }).timeline[1];
+    assert.equal(flip.lines.length, 1);
+    const text = flip.lines[0].map((p) => (typeof p === 'string' ? p : 'strong' in p ? p.strong : 'player' in p ? p.player.player_name : p.label)).join('');
+    assert.equal(text, 'Cy takes first place with a win alongside Di over Ana and Bo, 13-0 on Rooftop (🧹 Shutout).');
+  });
+
   await test('the gauntlet is one timeline stop, with the champion first in the final', () => {
     const final = {
       round_number: 1,
