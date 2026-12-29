@@ -20,12 +20,6 @@ export function isSeasonOver(season: Season): boolean {
   return season.regular.status === 'ARCHIVED' && (!season.playoffs || season.playoffs.status === 'ARCHIVED');
 }
 
-/** The recap shows for a finished season, held back while its superlatives vote is still open so it
- *  lands with the results. */
-export function isRecapReady(season: Season, poll: { isOpen: boolean } | null): boolean {
-  return isSeasonOver(season) && !poll?.isOpen;
-}
-
 /** The `UPCOMING` season with the lowest season number above `season`'s. */
 export function findNextSeason(season: Season, seasons: Season[]): Season | null {
   const number = (s: Season) => extractSeasonNumber(s.name) ?? s.id;
