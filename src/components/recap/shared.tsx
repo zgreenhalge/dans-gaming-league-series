@@ -149,7 +149,7 @@ export function Masthead({ recap }: { recap: SeasonRecapView }) {
     <header className="flex flex-col gap-4">
       <div>
         <SectionLabel>Dan&apos;s Gaming League Series</SectionLabel>
-        <div className="flex items-center gap-3 sm:gap-6 mt-1.5">
+        <div className="flex items-start gap-3 sm:gap-6 mt-1.5">
           <div className={number === null ? '' : 'border-r-[3px] border-[var(--color-border-primary)] pr-3 sm:pr-6'}>
             <h2 aria-label={number === null ? undefined : `Season ${number} Recap`} className="font-display text-[44px] sm:text-[72px] font-bold uppercase leading-[0.95]">
               Season<br />Recap
@@ -161,7 +161,7 @@ export function Masthead({ recap }: { recap: SeasonRecapView }) {
             )}
           </div>
           {number !== null && (
-            <span aria-hidden className="font-display text-[120px] sm:text-[180px] font-bold leading-[0.8] tnum text-[var(--color-site-accent)]">
+            <span aria-hidden className="font-display text-[120px] sm:text-[180px] font-bold leading-[0.8] -mt-0.5 sm:-mt-1 tnum text-[var(--color-site-accent)]">
               {number}
             </span>
           )}
