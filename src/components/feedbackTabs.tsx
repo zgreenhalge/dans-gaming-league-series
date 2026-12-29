@@ -1,7 +1,7 @@
 // Server-side builders for the season page's Recap, Survey and Superlatives tabs: each turns its view
 // (`getSeasonRecap()` / `getSeasonSurveyView()` / `getSeasonSuperlativesView()`) into a ready-rendered
 // tab body for the client tab components. Survey and Superlatives are independent of each other; the
-// recap also needs the superlatives results.
+// recap includes the superlatives results when they're public.
 
 import Link from 'next/link';
 import type { SurveyTabView, SuperlativesTabView, SeasonRecapView } from '@/lib/queries';

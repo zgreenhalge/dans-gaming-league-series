@@ -15,8 +15,8 @@ export function SeasonRecapPanel({ recap, superlatives }: { recap: SeasonRecapVi
         <Standings recap={recap} />
       </Section>
       {recap.margin && (
-        <Section title={recap.margin.title} subtitle={recap.margin.subtitle}>
-          <StatTiles tiles={recap.margin.figures ?? []} />
+        <Section title="The Games" subtitle={recap.margin.subtitle}>
+          <StatTiles tiles={recap.margin.tiles} />
         </Section>
       )}
       {recap.timeline.length > 0 && (

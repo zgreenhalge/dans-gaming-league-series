@@ -166,7 +166,7 @@ export default async function SeasonPage({
   // tab `initialView` names (the other tab's light view is fetched lazily, client-side, once it's
   // actually opened — see CombinedSeasonTabView; either tab's own Stats/Advanced Stats data is a
   // further lazy fetch on top of that, owned by SeasonTabView itself).
-  const [gauntletBracketShape, gauntletSeasonProgress, hasSchedule, scheduleGenerated, roster, formatRosterSize, knownMaps, initialLight, leaderboard, matchSummaries, surveyView, superlativesView, matchesFilter, statsVersion] = await Promise.all([
+  const [gauntletBracketShape, gauntletSeasonProgress, hasSchedule, scheduleGenerated, roster, formatRosterSize, knownMaps, initialLight, leaderboard, matchSummaries, surveyView, superlativesView, matchesFilter, statsVersion, recap] = await Promise.all([
     playoffs ? getGauntletBracketShape(seasonId) : Promise.resolve([]),
     playoffs ? getGauntletSeasonProgress(seasonId) : Promise.resolve({ seeded: false, started: false }),
     isUpcoming && isAdmin ? hasSeasonScheduleDraft(seasonId) : Promise.resolve(false),
@@ -183,6 +183,8 @@ export default async function SeasonPage({
     getSeasonSuperlativesView(seasonId, currentPlayerId),
     getSeasonMatchesRealtimeFilter(seasonId),
     getStatsVersion(),
+    // Read only once the season is over.
+    isSeasonOver(season) ? getSeasonRecap(season) : Promise.resolve(null),
   ]);
 
   // A playoffs phase can exist with no bracket shape yet (manual shell) and no seeded matches, in
@@ -201,9 +203,6 @@ export default async function SeasonPage({
   }
 
   const canPlanNextStage = format !== null && regular.status === 'ACTIVE' && format.plannedWeeks.length < stageCount(format.settings);
-
-  // The recap is read only once the season is over.
-  const recap = isSeasonOver(season) ? await getSeasonRecap(season) : null;
 
   const feedbackTabs = [...buildRecapTab(recap, superlativesView), ...buildSurveyTab(season.id, surveyView, isAdmin), ...buildSuperlativesTab(season.id, superlativesView, isAdmin)];
 

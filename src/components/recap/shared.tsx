@@ -13,7 +13,7 @@ import type {
   SeasonRecapView,
   SuperlativeResult,
 } from '@/lib/queries';
-import { extractSeasonNumber, formatStat, seasonTitle } from '@/lib/util';
+import { extractSeasonNumber, formatStat, seasonTitle, winRatePct } from '@/lib/util';
 import { toSentenceCase } from '@/lib/maps';
 import { seasonHref } from '@/lib/crumbs';
 import { ehogColorFor } from '../EhogBadge';
@@ -23,9 +23,9 @@ import { PlayerCell, StatTable, Td, Tr } from '../StatTable';
 import Th from '../Th';
 import SectionLabel from '../SectionLabel';
 
-export const CARD_CLS = 'border border-[var(--color-border-primary)] bg-[var(--color-bg-primary)] min-w-0';
+const CARD_CLS = 'border border-[var(--color-border-primary)] bg-[var(--color-bg-primary)] min-w-0';
 
-export function Name({ player, className = '' }: { player: RecapPlayer; className?: string }) {
+function Name({ player, className = '' }: { player: RecapPlayer; className?: string }) {
   return (
     <PlayerLink playerId={player.player_id} className={`hover:underline ${className}`}>
       {player.player_name}
@@ -33,7 +33,7 @@ export function Name({ player, className = '' }: { player: RecapPlayer; classNam
   );
 }
 
-export function Names({ players, className }: { players: RecapPlayer[]; className?: string }) {
+function Names({ players, className }: { players: RecapPlayer[]; className?: string }) {
   return players.map((p, i) => (
     <Fragment key={p.player_id}>
       {i > 0 && ', '}
@@ -42,7 +42,7 @@ export function Names({ players, className }: { players: RecapPlayer[]; classNam
   ));
 }
 
-export function MatchLink({ matchId, children }: { matchId: number; children: React.ReactNode }) {
+function MatchLink({ matchId, children }: { matchId: number; children: React.ReactNode }) {
   return (
     <Link href={`/matches/${matchId}`} className="underline decoration-[var(--color-border-primary)] underline-offset-2 hover:text-[var(--color-site-accent)]">
       {children}
@@ -50,7 +50,7 @@ export function MatchLink({ matchId, children }: { matchId: number; children: Re
   );
 }
 
-export function Text({ parts }: { parts: RecapText[] }) {
+function Text({ parts }: { parts: RecapText[] }) {
   return parts.map((part, i) => {
     if (typeof part === 'string') return <Fragment key={i}>{part}</Fragment>;
     if ('strong' in part) return <strong key={i}>{part.strong}</strong>;
@@ -184,7 +184,7 @@ export function Chips({ recap }: { recap: SeasonRecapView }) {
   const { regularGames, shirtsWins, longestMap, shortestMap } = recap;
   const chips: React.ReactNode[] = [];
   if (regularGames > 0) {
-    chips.push(`Shirts won ${shirtsWins} of ${regularGames} (${Math.round((shirtsWins / regularGames) * 100)}%)`);
+    chips.push(`Shirts won ${shirtsWins} of ${regularGames} (${winRatePct(shirtsWins, regularGames)}%)`);
   }
   if (longestMap) chips.push(`Longest map: ${toSentenceCase(longestMap.map)}, ${longestMap.avgRounds.toFixed(1)} rounds per game`);
   if (shortestMap) chips.push(`Shortest map: ${toSentenceCase(shortestMap.map)}, ${shortestMap.avgRounds.toFixed(1)} rounds per game`);
@@ -309,10 +309,6 @@ export function Superlative({ superlative }: { superlative: SuperlativeResult })
   );
 }
 
-export function Leader({ leader }: { leader: RecapLeader }) {
-  return <Names players={leader.players} />;
-}
-
 /** A leader's figure, linked to its game when it names one. */
 function Value({ leader }: { leader: RecapLeader }) {
   return leader.matchId ? <MatchLink matchId={leader.matchId}>{leader.value}</MatchLink> : leader.value;
@@ -328,13 +324,13 @@ export function QuickHits({ recap }: { recap: SeasonRecapView }) {
             <h3 className="font-display text-[22px] font-bold uppercase leading-tight">{title}</h3>
             <div className="tracked text-[10px] text-[var(--color-text-secondary)] mt-0.5">{basis}</div>
             <div className="flex items-baseline justify-between gap-3 my-2">
-              <span className="font-display text-[16px] font-semibold uppercase"><Leader leader={first} /></span>
+              <span className="font-display text-[16px] font-semibold uppercase"><Names players={first.players} /></span>
               <span className="font-mono text-[17px] font-semibold text-[var(--color-site-accent)] tnum"><Value leader={first} /></span>
             </div>
             <ol className="text-[12px] text-[var(--color-text-secondary)]">
               {rest.map((entry) => (
                 <li key={entry.value} className="flex justify-between gap-3 border-t border-[var(--color-border-tertiary)] py-1">
-                  <span><Leader leader={entry} /></span>
+                  <span><Names players={entry.players} /></span>
                   <span className="font-mono tnum"><Value leader={entry} /></span>
                 </li>
               ))}
@@ -403,7 +399,7 @@ export function StorySlide({ story, position, total }: { story: RecapStory; posi
 }
 
 /** Up to three players, given in finishing order, stood second, first, third. */
-export function Podium({ places }: { places: RecapPlayer[] }) {
+function Podium({ places }: { places: RecapPlayer[] }) {
   const blocks = [
     { entry: places[1], place: 2, height: 'h-20' },
     { entry: places[0], place: 1, height: 'h-28' },

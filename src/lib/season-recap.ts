@@ -6,7 +6,8 @@
 import { toSentenceCase } from './maps';
 import { effectivePickedMap } from './veto';
 import { groupName } from './crumbs';
-import { canonicalSort, deriveRates, isPlayedScore, parseScore, weekLabel } from './util';
+import { aggregatePlayerRecords, deriveGroupScorecard, type PlayerRecord } from './group-scorecard';
+import { deriveAdr, deriveRwr, isPlayedScore, parseScore, weekLabel } from './util';
 import type { GauntletMatch, GauntletPlayerStat, GauntletRound, RosterStat, WeekWithMatches } from './stage-types';
 import type { LeaderboardRowWithId } from './types';
 
@@ -33,7 +34,7 @@ export interface RecapStory {
   /** What the title means, in a few words. */
   subtitle?: string;
   /** Headline figures, and where the headline player set theirs. */
-  figures?: { label: string; title?: string; value: string; unit?: string }[];
+  figures?: { label: string; title?: string; value: string }[];
   detail?: RecapText;
   tables?: RecapTable[];
 }
@@ -93,7 +94,7 @@ export interface SeasonRecap {
   quickHits: RecapQuickHit[];
   stories: RecapStory[];
   /** The winning-margin figures, shown on their own. */
-  margin: RecapStory | null;
+  margin: { subtitle: string; tiles: { label: string; value: string; unit: string }[] } | null;
 }
 
 export interface SeasonRecapInput {
@@ -117,12 +118,13 @@ interface PlayedGame {
   skins: number;
   rounds: number;
   stats: RosterStat[];
+  /** The match itself, for the scorecard rollup. */
+  match: WeekWithMatches['matches'][number];
 }
 
-/** A winning margin at or above this is a blowout, at or below `CLOSE_MARGIN` a close game. */
-const FAST_START = 'Fast Start';
 /** Rows in the Lights Out table. */
 const BEST_GAMES = 5;
+/** A winning margin at or above this is a blowout, at or below `CLOSE_MARGIN` a close game. */
 const BLOWOUT_MARGIN = 9;
 const CLOSE_MARGIN = 3;
 /** A streak shorter than this isn't a storyline. */
@@ -157,12 +159,13 @@ function playedGames(weeks: WeekWithMatches[]): PlayedGame[] {
         skins: score.skins,
         rounds: score.shirts + score.skins,
         stats: [...m.shirts_stats, ...m.skins_stats],
+        match: m,
       }];
     }),
   ).sort((a, b) => a.weekNumber - b.weekNumber || a.matchNumber - b.matchNumber);
 }
 
-const gameScore = (g: PlayedGame) => `${Math.max(g.shirts, g.skins)}-${Math.min(g.shirts, g.skins)}`;
+const gameScore = (g: { shirts: number; skins: number }) => `${Math.max(g.shirts, g.skins)}-${Math.min(g.shirts, g.skins)}`;
 const margin = (g: PlayedGame) => Math.abs(g.shirts - g.skins);
 /** More rounds than regulation allows at `targetWinRounds`. */
 const isOvertime = (rounds: number, targetWinRounds: number) => rounds > 2 * (targetWinRounds - 1);
@@ -199,9 +202,9 @@ function leaders(
   for (const r of sorted) {
     const formatted = format(value(r));
     const last = groups.at(-1);
-    if (last?.value === formatted) last.players.push({ player_id: r.player_id, player_name: r.player_name });
+    if (last?.value === formatted) last.players.push(playerOf(r));
     else if (groups.length === 3) break;
-    else groups.push({ players: [{ player_id: r.player_id, player_name: r.player_name }], value: formatted });
+    else groups.push({ players: [playerOf(r)], value: formatted });
   }
   return groups;
 }
@@ -242,7 +245,7 @@ function gameLeaders(games: PlayedGame[], value: (s: RosterStat) => number, only
     .sort((a, b) => b.n - a.n);
   const groups: { n: number; players: RecapPlayer[]; matchIds: number[] }[] = [];
   for (const { g, s, n } of lines) {
-    const player = { player_id: s.player_id, player_name: s.player_name };
+    const player = playerOf(s);
     const last = groups.at(-1);
     if (last?.n === n) {
       if (!last.players.some((p) => p.player_id === s.player_id)) last.players.push(player);
@@ -269,33 +272,6 @@ function singleGameHits(games: PlayedGame[]): RecapQuickHit[] {
 
 const allStats = (m: GauntletMatch): GauntletPlayerStat[] => [...m.shirts_stats, ...m.skins_stats];
 
-/** Per-player totals over a set of games' stat lines, canonically sorted. */
-function tally(stats: (GauntletPlayerStat | RosterStat)[]) {
-  const byPlayer = new Map<number, Parameters<typeof deriveRates>[0] & RecapPlayer>();
-  for (const s of stats) {
-    const t = byPlayer.get(s.player_id) ?? {
-      player_id: s.player_id,
-      player_name: s.player_name,
-      matches_played: 0,
-      matches_won: 0,
-      total_kills: 0,
-      total_deaths: 0,
-      total_rounds_played: 0,
-      total_rounds_won: 0,
-      total_damage: 0,
-    };
-    t.matches_played += 1;
-    t.matches_won += s.is_win ? 1 : 0;
-    t.total_kills += s.kills;
-    t.total_deaths += s.deaths;
-    t.total_rounds_played += s.rounds_played;
-    t.total_rounds_won += s.rounds_won;
-    t.total_damage += s.damage;
-    byPlayer.set(s.player_id, t);
-  }
-  return [...byPlayer.values()].map((t) => ({ ...t, ...deriveRates(t) })).sort(canonicalSort);
-}
-
 /** The gauntlet's rounds that have a result, in order, each holding its played games only. */
 function playedRounds(rounds: GauntletRound[]): GauntletRound[] {
   return [...rounds]
@@ -313,22 +289,20 @@ function podium(rounds: GauntletRound[], standings: LeaderboardRowWithId[], cham
   const final = rounds.at(-1);
   // The title decides first place; the final's totals order the rest.
   const places = champion && final
-    ? tally(final.matches.flatMap(allStats))
+    ? deriveGroupScorecard(final.matches, 'wins')
       .sort((a, b) => Number(b.player_id === champion.player_id) - Number(a.player_id === champion.player_id))
     : standings;
-  return places.slice(0, 3).map((p) => ({ player_id: p.player_id, player_name: p.player_name }));
+  return places.slice(0, 3).map(playerOf);
 }
 
 // ─── Timeline ─────────────────────────────────────────────────────────────────
 
-type Tally = ReturnType<typeof tally>[number];
-
 /** How `next` got ahead of `previous`: the first canonical sort key they differ on. */
-function edge(next: Tally, previous: Tally): RecapText[] {
+function edge(next: PlayerRecord, previous: PlayerRecord): RecapText[] {
   const keys = [
-    { name: 'wins', value: (t: Tally) => t.matches_won, format: String },
-    { name: 'round win rate', value: (t: Tally) => t.rwr_percentage, format: (n: number) => `${n.toFixed(1)}%` },
-    { name: 'ADR', value: (t: Tally) => t.overall_adr, format: (n: number) => n.toFixed(1) },
+    { name: 'wins', value: (t: PlayerRecord) => t.wins, format: String },
+    { name: 'round win rate', value: (t: PlayerRecord) => t.rwr_percentage, format: (n: number) => `${n.toFixed(1)}%` },
+    { name: 'ADR', value: (t: PlayerRecord) => t.adr, format: (n: number) => n.toFixed(1) },
   ];
   const key = keys.find((k) => k.value(next) !== k.value(previous));
   if (!key) return [', moving ahead of ', ref(previous)];
@@ -354,18 +328,35 @@ function callouts(g: PlayedGame, longest: PlayedGame | null, targetWinRounds: nu
   ];
 }
 
-const side = (g: PlayedGame, won: boolean) => listed(g.stats.filter((s) => s.is_win === won).map((s) => [ref(s)]));
+const side = (stats: (RosterStat | GauntletPlayerStat)[], won: boolean) => listed(stats.filter((s) => s.is_win === won).map((s) => [ref(s)]));
+
+/** A notable game's line: its marks, who beat whom, and the match. */
+const resultLine = (
+  marks: { icon: string; name: string }[],
+  stats: (RosterStat | GauntletPlayerStat)[],
+  link: RecapText,
+  tail = '.',
+): RecapText[] => [
+  { strong: marks.map((c) => `${c.icon} ${c.name}`).join(' · ') },
+  ': ',
+  ...side(stats, true),
+  ' beat ',
+  ...side(stats, false),
+  ' ',
+  link,
+  tail,
+];
 
 /** A change of leader: the new leader's win that week, then the outgoing leader's loss, or the figure
  *  that decided it when they didn't lose. */
-function leadChange(next: Tally, previous: Tally, weekGames: PlayedGame[], mention: (g: PlayedGame) => RecapText[]): RecapText[] {
+function leadChange(next: PlayerRecord, previous: PlayerRecord, weekGames: PlayedGame[], mention: (g: PlayedGame) => RecapText[]): RecapText[] {
   const played = (g: PlayedGame, id: number, won: boolean) => g.stats.some((s) => s.player_id === id && s.is_win === won);
   const won = weekGames.find((g) => played(g, next.player_id, true));
   const lost = weekGames.find((g) => played(g, previous.player_id, false));
   const line: RecapText[] = [ref(next), ' takes first place'];
-  if (won) line.push(' with a win over ', ...side(won, false), ', ', ...mention(won));
+  if (won) line.push(' with a win over ', ...side(won.stats, false), ', ', ...mention(won));
   // One game can be both, and then the win already says it.
-  if (lost && lost !== won) line.push(`${won ? ',' : ''} as `, ref(previous), ' loses to ', ...side(lost, true), ', ', ...mention(lost));
+  if (lost && lost !== won) line.push(`${won ? ',' : ''} as `, ref(previous), ' loses to ', ...side(lost.stats, true), ', ', ...mention(lost));
   if (!lost) line.push(...edge(next, previous));
   return [...line, '.'];
 }
@@ -382,7 +373,7 @@ function weekEvents(games: PlayedGame[], targetWinRounds: number): RecapEvent[] 
   for (const week of new Set(games.map((g) => g.weekNumber))) {
     const lines: RecapText[][] = [];
     const weekGames = games.filter((g) => g.weekNumber === week);
-    const table = tally(games.filter((g) => g.weekNumber <= week).flatMap((g) => g.stats));
+    const table = deriveGroupScorecard(games.filter((g) => g.weekNumber <= week).map((g) => g.match), 'wins');
     const first = table[0];
     if (first && first.player_id !== leader) {
       // The outgoing leader's totals as of this week, to compare like with like.
@@ -393,16 +384,8 @@ function weekEvents(games: PlayedGame[], targetWinRounds: number): RecapEvent[] 
     for (const g of weekGames) {
       const marks = callouts(g, longest, targetWinRounds);
       if (marks.length === 0) continue;
-      lines.push([
-        { strong: marks.map((c) => `${c.icon} ${c.name}`).join(' · ') },
-        ': ',
-        ...side(g, true),
-        ' beat ',
-        ...side(g, false),
-        ' ',
-        timelineMatch(g),
-        g === longest || isOvertime(g.rounds, targetWinRounds) ? `, ${g.rounds} rounds.` : '.',
-      ]);
+      const rounds = g === longest || isOvertime(g.rounds, targetWinRounds) ? `, ${g.rounds} rounds.` : '.';
+      lines.push(resultLine(marks, g.stats, timelineMatch(g), rounds));
     }
     if (lines.length > 0) events.push({ when: `Week ${week}`, lines });
   }
@@ -423,18 +406,8 @@ function roundPods(round: GauntletRound): [number, GauntletMatch[]][] {
 function overtimeLine(m: GauntletMatch, targetWinRounds: number): RecapText[][] {
   const score = parseScore(m.final_score!)!;
   if (!isOvertime(score.shirts + score.skins, targetWinRounds)) return [];
-  const names = (won: boolean) => listed(allStats(m).filter((s) => s.is_win === won).map((s) => [ref(s)]));
-  const map = effectivePickedMap(m);
-  return [[
-    { strong: `${OVERTIME.icon} ${OVERTIME.name}` },
-    ': ',
-    ...names(true),
-    ' beat ',
-    ...names(false),
-    ' ',
-    matchLink(m.id, `${Math.max(score.shirts, score.skins)}-${Math.min(score.shirts, score.skins)}`, map),
-    '.',
-  ]];
+  const link = matchLink(m.id, gameScore(score), effectivePickedMap(m));
+  return [resultLine([OVERTIME], allStats(m), link)];
 }
 
 /** The whole gauntlet as one stop: each round's groups with every player's record, those who advanced
@@ -446,12 +419,12 @@ function gauntletEvents(rounds: GauntletRound[], champion: RecapPlayer | null, t
     const name = round.is_final_round ? 'Final' : weekLabel(round.round_number, true);
     const pods = roundPods(round);
     return pods.map(([podIndex, matches]): RecapGroup => {
-      const tiles = tally(matches.flatMap(allStats)).map((t) => {
+      const tiles = deriveGroupScorecard(matches, 'wins').map((t) => {
         const isChampion = round.is_final_round && champion?.player_id === t.player_id;
         return {
           player_id: t.player_id,
           player_name: t.player_name,
-          record: `${t.matches_won}-${t.matches_played - t.matches_won}`,
+          record: `${t.wins}-${t.losses}`,
           advanced: isChampion || later.has(t.player_id),
           champion: isChampion,
         };
@@ -468,7 +441,7 @@ function gauntletEvents(rounds: GauntletRound[], champion: RecapPlayer | null, t
 
 // ─── Storylines ───────────────────────────────────────────────────────────────
 
-function marginStory(games: PlayedGame[], targetWinRounds: number): RecapStory | null {
+function marginFigures(games: PlayedGame[], targetWinRounds: number): SeasonRecap['margin'] {
   if (games.length === 0) return null;
   const avg = games.reduce((sum, g) => sum + margin(g), 0) / games.length;
   const blowouts = games.filter((g) => margin(g) >= BLOWOUT_MARGIN).length;
@@ -476,9 +449,8 @@ function marginStory(games: PlayedGame[], targetWinRounds: number): RecapStory |
   const overtime = games.filter((g) => isOvertime(g.rounds, targetWinRounds)).length;
   const unit = (count: number) => (count === 1 ? 'game' : 'games');
   return {
-    title: 'The Games',
     subtitle: `Winning margins across ${games.length} games`,
-    figures: [
+    tiles: [
       { label: 'Average margin', value: avg.toFixed(1), unit: 'rounds' },
       { label: `Won by ${BLOWOUT_MARGIN} or more`, value: String(blowouts), unit: unit(blowouts) },
       { label: `Won by ${CLOSE_MARGIN} or fewer`, value: String(close), unit: unit(close) },
@@ -544,7 +516,7 @@ function streakStory(games: PlayedGame[]): RecapStory | null {
 /** The season's best single games by ADR. */
 function bestGameStory(games: PlayedGame[]): RecapStory | null {
   const performances = games
-    .flatMap((g) => g.stats.filter((s) => s.rounds_played > 0).map((s) => ({ g, s, adr: s.damage / s.rounds_played })))
+    .flatMap((g) => g.stats.filter((s) => s.rounds_played > 0).map((s) => ({ g, s, adr: deriveAdr({ total_damage: s.damage, total_rounds_played: s.rounds_played }) })))
     .sort((a, b) => b.adr - a.adr)
     .slice(0, BEST_GAMES);
   const [best, ...others] = performances;
@@ -557,7 +529,7 @@ function bestGameStory(games: PlayedGame[]): RecapStory | null {
   const figures = ({ s, adr }: (typeof performances)[number]) => [
     `${s.kills}-${s.deaths}`,
     adr.toFixed(1),
-    ((s.rounds_won / s.rounds_played) * 100).toFixed(1),
+    deriveRwr({ total_rounds_won: s.rounds_won, total_rounds_played: s.rounds_played }).toFixed(1),
   ];
   return {
     title: 'Lights Out',
@@ -573,63 +545,41 @@ function bestGameStory(games: PlayedGame[]): RecapStory | null {
   };
 }
 
-/** Each player's record, RWR%, K/D and ADR in the first and second half of the season, for those with enough games
- *  in both. */
+/** Each player's record in the first and second half of the season, for those with enough games in
+ *  both. */
 function halfSplits(games: PlayedGame[]) {
   const lastWeek = Math.max(0, ...games.map((g) => g.weekNumber));
   const splitWeek = Math.floor(lastWeek / 2);
-  const blank = () => ({ games: 0, wins: 0, kills: 0, deaths: 0, damage: 0, rounds: 0, roundsWon: 0 });
-  const byPlayer = new Map<number, { player: RecapPlayer; halves: ReturnType<typeof blank>[] }>();
-  for (const g of games) {
-    for (const s of g.stats) {
-      const entry = byPlayer.get(s.player_id) ?? { player: s, halves: [blank(), blank()] };
-      const half = entry.halves[g.weekNumber <= splitWeek ? 0 : 1];
-      half.games += 1;
-      half.wins += s.is_win ? 1 : 0;
-      half.kills += s.kills;
-      half.deaths += s.deaths;
-      half.damage += s.damage;
-      half.rounds += s.rounds_played;
-      half.roundsWon += s.rounds_won;
-      byPlayer.set(s.player_id, entry);
-    }
-  }
-  const rates = (h: ReturnType<typeof blank>) => ({
-    record: `${h.wins}-${h.games - h.wins}`,
-    winRate: h.games > 0 ? (h.wins / h.games) * 100 : 0,
-    rwr: h.rounds > 0 ? (h.roundsWon / h.rounds) * 100 : 0,
-    kd: h.deaths > 0 ? h.kills / h.deaths : h.kills,
-    adr: h.rounds > 0 ? h.damage / h.rounds : 0,
+  const half = (first: boolean) =>
+    aggregatePlayerRecords(games.filter((g) => (g.weekNumber <= splitWeek) === first).map((g) => g.match));
+  const later = half(false);
+  const players = [...half(true).values()].flatMap((first) => {
+    const second = later.get(first.player_id);
+    return second && Math.min(first.matches_played, second.matches_played) >= MIN_HALF_GAMES ? [{ player: playerOf(first), first, second }] : [];
   });
-  return {
-    splitWeek,
-    players: [...byPlayer.values()]
-      .filter((p) => p.halves.every((h) => h.games >= MIN_HALF_GAMES))
-      .map((p) => ({ player: p.player, first: rates(p.halves[0]), second: rates(p.halves[1]) })),
-  };
+  return { splitWeek, lastWeek, players };
 }
 
+/** The first-half against second-half cards, in the order they're shown. */
 function halfStories(games: PlayedGame[]): RecapStory[] {
-  const { splitWeek, players } = halfSplits(games);
-  const stories: RecapStory[] = [];
+  const { splitWeek, lastWeek, players } = halfSplits(games);
   type Split = (typeof players)[number];
-  const lastWeek = Math.max(0, ...games.map((g) => g.weekNumber));
   /** `told` is the half the story is about; the other one is muted. */
   const story = (title: string, p: Split, told: 'first' | 'second' = 'second'): RecapStory => {
-    const row = (label: string, value: (h: Split['first']) => string) => ({ label, cells: [value(p.first), value(p.second)] });
+    const row = (label: string, value: (h: PlayerRecord) => string) => ({ label, cells: [value(p.first), value(p.second)] });
     return {
       title,
-      player: playerOf(p.player),
+      player: p.player,
       tables: [{
         columns: [
           { label: `Wk 1–${splitWeek}`, muted: told !== 'first' },
           { label: `Wk ${splitWeek + 1}–${lastWeek}`, muted: told !== 'second' },
         ],
         rows: [
-          row('Record', (h) => h.record),
-          row('Win %', (h) => h.winRate.toFixed(1)),
-          row('Round win %', (h) => h.rwr.toFixed(1)),
-          row('K/D', (h) => h.kd.toFixed(2)),
+          row('Record', (h) => `${h.wins}-${h.losses}`),
+          row('Win %', (h) => h.win_rate.toFixed(1)),
+          row('Round win %', (h) => h.rwr_percentage.toFixed(1)),
+          row('K/D', (h) => h.kd_ratio.toFixed(2)),
           row('ADR', (h) => h.adr.toFixed(1)),
         ],
       }],
@@ -637,28 +587,27 @@ function halfStories(games: PlayedGame[]): RecapStory[] {
   };
   const adrGain = (p: Split) => p.second.adr - p.first.adr;
   // Results decide the surge: points of win rate plus points of RWR%, with ADR only separating ties.
-  const resultsGain = (p: Split) => p.second.winRate - p.first.winRate + (p.second.rwr - p.first.rwr);
+  const resultsGain = (p: Split) => p.second.win_rate - p.first.win_rate + (p.second.rwr_percentage - p.first.rwr_percentage);
   const surge = players
-    .filter((p) => p.second.winRate > p.first.winRate && p.second.rwr > p.first.rwr)
+    .filter((p) => p.second.win_rate > p.first.win_rate && p.second.rwr_percentage > p.first.rwr_percentage)
     .sort((a, b) => resultsGain(b) - resultsGain(a) || adrGain(b) - adrGain(a))[0];
-  if (surge) stories.push(story('Second-Half Surge', surge));
   // The same comparison on individual play, for someone the surge card doesn't already name.
   const sharper = players
-    .filter((p) => p !== surge && p.second.adr > p.first.adr && p.second.kd > p.first.kd)
+    .filter((p) => p !== surge && p.second.adr > p.first.adr && p.second.kd_ratio > p.first.kd_ratio)
     .sort((a, b) => adrGain(b) - adrGain(a))[0];
-  if (sharper) stories.push(story('Leveled Up', sharper));
-  const start = [...players].sort((a, b) => b.first.kd - a.first.kd)[0];
-  if (start && start !== surge && start !== sharper) stories.push(story(FAST_START, start, 'first'));
-  return stories;
+  const start = [...players].sort((a, b) => b.first.kd_ratio - a.first.kd_ratio)[0];
+  return [
+    ...(start && start !== surge && start !== sharper ? [story('Fast Start', start, 'first')] : []),
+    ...(surge ? [story('Second-Half Surge', surge)] : []),
+    ...(sharper ? [story('Leveled Up', sharper)] : []),
+  ];
 }
 
 /** The storylines in the order their slides are shown. */
 function storySlides(games: PlayedGame[]): RecapStory[] {
-  const halves = halfStories(games);
   return [
     streakStory(games),
-    ...halves.filter((s) => s.title === FAST_START),
-    ...halves.filter((s) => s.title !== FAST_START),
+    ...halfStories(games),
     bestGameStory(games),
   ].filter((s): s is RecapStory => s !== null);
 }
@@ -691,6 +640,6 @@ export function buildSeasonRecap({ standings, weeks, rounds, champion, targetWin
     timeline: [...weekEvents(games, targetWinRounds), ...gauntletEvents(gauntlet, champion, gauntletTargetWinRounds)],
     quickHits: [...quickHits(played), ...singleGameHits(games)],
     stories: storySlides(games),
-    margin: marginStory(games, targetWinRounds),
+    margin: marginFigures(games, targetWinRounds),
   };
 }
