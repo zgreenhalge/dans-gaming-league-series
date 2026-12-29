@@ -1,4 +1,4 @@
-// The season page's top-level tab row (Regular Season / Gauntlet / Survey / Superlatives). Shared by
+// The season page's top-level tab row (Regular Season / Gauntlet / Recap / Survey / Superlatives). Shared by
 // `CombinedSeasonTabView` and `SeasonFeedbackTabs` so both render the same bar.
 
 import type { ReactNode } from 'react';
@@ -6,9 +6,9 @@ import { tabCls } from '@/lib/util';
 import TabBar from './TabBar';
 
 /** A season-page tab whose body the server already rendered — the survey form, the superlatives
- *  ballot, or the superlatives results. */
+ *  ballot, the superlatives results, or the season recap. */
 export interface FeedbackTab {
-  key: 'survey' | 'superlatives';
+  key: 'recap' | 'survey' | 'superlatives';
   label: string;
   content: ReactNode;
 }

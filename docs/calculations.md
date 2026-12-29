@@ -902,3 +902,59 @@ season shows every scheduled unplayed match plus the unscheduled ones in its cur
 (`getUpcomingGames()`); a gauntlet has no weeks, so every unscheduled bracket match counts. The
 Upcoming heading links to the current week's page (`findCurrentWeek()`) or, for a gauntlet,
 the first round with an unplayed match (`findCurrentGauntletRound()`).
+
+## Season Recap
+
+The Recap tab's figures (`buildSeasonRecap()`, `src/lib/season-recap.ts`). They cover the regular
+season's played matches unless they are the gauntlet's.
+
+**Masthead** — the dates are the earliest and latest `scheduled_at` among played games of either phase.
+The champion is `getAllGauntletSummaries()`'s.
+
+**Podium** — the champion, then the next two by [canonical order](#canonical-regular-season-ranking) over
+the gauntlet final's games; with no gauntlet, the regular season's top three.
+
+**Season facts** — *Shirts won* counts games where SHIRTS scored more. *Longest / shortest map* are by average rounds per game, over maps played at least
+twice, names compared case-insensitively.
+
+**Quick Hits** — each category says whether its values are totals, averages or single-game figures, and
+shows its leader and the next two values; players whose values display
+alike are tied. Totals and [rates](#basic-stats) come from the standings rows. *Most Dmg/Game* is damage
+per match played and *Longest* and *Shortest Avg Game* rank rounds played per match
+played, from the top and the bottom. Rate categories and the
+"least" categories take only players with at least half as many matches as the busiest player
+(rounded up).
+
+**Single-game highs** — *Kills*, *Damage* and *Deaths in a Win* rank single player lines: the top value and
+the next two. A value set in exactly one game links to it.
+
+**EHOG** — each player's rating after their last rated match of the season, either phase.
+
+**Superlatives** — the public vote tallies. Three or more nominees sharing the lowest count, below the
+leader, show as one "N others" bar.
+
+**Timeline** — a week appears when the standings' leader changes (canonical order over the games so
+far) or it holds a notable game. Notable games are marked: ⏱️ overtime (more rounds than regulation
+allows), 🏃 marathon (the first game with the most rounds) and 🧹 shutout (the losers won no rounds). The marathon isn't also marked overtime. A
+change of leader names the new leader's win that week and the outgoing leader's loss; when the outgoing
+leader didn't lose, it gives the first canonical key the two differ on (wins, RWR%, ADR) with both
+values. A match the timeline mentions is linked and written as score and map. A week names each notable
+game once: when the change of leader mentions it, that sentence carries the callout and names both sides,
+and the game gets no line of its own. The gauntlet follows the
+weeks as one stop: each round's groups with every player's W-L, those who played in a later round or won
+the title first and highlighted, with 🏆 on the champion and an ⏱️ line under a group for each of its overtime games.
+
+**Storylines** — generated slides, in the order Streaks, Fast Start, Second-Half Surge, Leveled Up, Lights
+Out, each with its figures in a table, and a separate winning-margin section:
+
+| Card | Rule |
+|---|---|
+| The Games | Average winning margin, games won by 9 or more, games within 3, and overtime games (more rounds than regulation allows at the season's `target_win_rounds`), shown as figure tiles |
+| Streaks | The longest winning and losing runs over a player's own games (byes don't break one), 3 games or more, with everyone who holds each and any other run of 5 or more |
+| Second-Half Surge | Biggest gain from the first half to the second in win rate plus RWR% (percentage points), among players who rose in both; ADR gain separates ties |
+| Leveled Up | Biggest ADR gain among players whose K/D also rose, other than the surge card's |
+| Fast Start | Highest first-half K/D, unless that player has the surge or Leveled Up slide |
+| Lights Out | The five highest single-game ADRs as stored on the match (damage per round orders equal ones), each with K-D, that game's RWR% and its match; the first is the headline, the rest are listed as other notable performances |
+
+The season's halves split at half the last played week, rounded down. The half cards compare each half's
+W-L, win rate, RWR%, K/D and ADR, and take players with at least two matches in each half.
