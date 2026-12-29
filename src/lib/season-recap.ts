@@ -355,7 +355,7 @@ const resultLine = (
 
 /** A change of leader: the new leader's win that week, then the outgoing leader's loss, or the figure
  *  that decided it when they didn't lose. A notable game carries its callout here: both sides are named
- *  in full and `note` follows the match. */
+ *  in full and `note` precedes the match. */
 function leadChange(
   next: PlayerRecord,
   previous: PlayerRecord,
@@ -371,7 +371,7 @@ function leadChange(
   const line: RecapText[] = [ref(next), ' takes first place'];
   if (won) {
     const beside = mates(won, next.player_id, true);
-    line.push(' with a win ', ...(beside.length > 0 ? ['alongside ', ...beside, ' '] : []), 'over ', ...side(won.stats, false), ', ', timelineMatch(won), ...note(won));
+    line.push(' with a win ', ...(beside.length > 0 ? ['alongside ', ...beside, ' '] : []), 'over ', ...side(won.stats, false), ', ', ...note(won), timelineMatch(won));
   }
   // One game can be both, and then the win already says it.
   if (lost && lost !== won) {
@@ -379,7 +379,7 @@ function leadChange(
     line.push(
       `${won ? ',' : ''} as `, ref(previous), ' loses ',
       ...(beside.length > 0 ? ['alongside ', ...beside, ' '] : []),
-      'to ', ...side(lost.stats, true), ', ', timelineMatch(lost), ...note(lost),
+      'to ', ...side(lost.stats, true), ', ', ...note(lost), timelineMatch(lost),
     );
   }
   if (!lost) line.push(...edge(next, previous));
@@ -390,10 +390,10 @@ function leadChange(
 function weekEvents(games: PlayedGame[], targetWinRounds: number): RecapEvent[] {
   const longest = longestGame(games);
   const roundCount = (g: PlayedGame) => (g === longest || isOvertime(g.rounds, targetWinRounds) ? `, ${g.rounds} rounds` : '');
-  /** A notable game's callout where another line already names it: " (🧹 Shutout)". */
+  /** A notable game's callout where another line already names it, ahead of the score: "(🧹 Shutout) ". */
   const note = (g: PlayedGame): RecapText[] => {
     const marks = callouts(g, longest, targetWinRounds);
-    return marks.length === 0 ? [] : [' (', { strong: markNames(marks) }, `${roundCount(g)})`];
+    return marks.length === 0 ? [] : ['(', { strong: markNames(marks) }, `${roundCount(g)}) `];
   };
   const events: RecapEvent[] = [];
   let leader: number | null = null;

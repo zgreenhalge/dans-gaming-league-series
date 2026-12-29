@@ -111,7 +111,7 @@ async function main() {
     }).timeline[1];
     assert.equal(flip.lines.length, 1);
     const text = flip.lines[0].map((p) => (typeof p === 'string' ? p : 'strong' in p ? p.strong : 'player' in p ? p.player.player_name : p.label)).join('');
-    assert.equal(text, 'Cy takes first place with a win alongside Di over Ana and Bo, 13-0 on Rooftop (🧹 Shutout).');
+    assert.equal(text, 'Cy takes first place with a win alongside Di over Ana and Bo, (🧹 Shutout) 13-0 on Rooftop.');
   });
 
   await test('the gauntlet is one timeline stop, with the champion first in the final', () => {
