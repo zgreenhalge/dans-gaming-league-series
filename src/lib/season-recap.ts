@@ -77,14 +77,6 @@ export interface RecapQuickHit {
   entries: RecapLeader[];
 }
 
-export interface RecapGameRef {
-  matchId: number;
-  weekNumber: number;
-  map: string | null;
-  score: string;
-  rounds: number;
-}
-
 export interface SeasonRecap {
   champion: RecapPlayer | null;
   regularGames: number;
@@ -92,7 +84,6 @@ export interface SeasonRecap {
   firstPlayedAt: string | null;
   lastPlayedAt: string | null;
   shirtsWins: number;
-  shutouts: (RecapGameRef & { winners: RecapPlayer[] })[];
   longestMap: { map: string; avgRounds: number } | null;
   shortestMap: { map: string; avgRounds: number } | null;
   standings: LeaderboardRowWithId[];
@@ -177,11 +168,6 @@ const margin = (g: PlayedGame) => Math.abs(g.shirts - g.skins);
 const isOvertime = (rounds: number, targetWinRounds: number) => rounds > 2 * (targetWinRounds - 1);
 const longestGame = (games: PlayedGame[]) =>
   games.reduce<PlayedGame | null>((best, g) => (!best || g.rounds > best.rounds ? g : best), null);
-
-function gameRef(g: PlayedGame): RecapGameRef {
-  return { matchId: g.matchId, weekNumber: g.weekNumber, map: g.map, score: gameScore(g), rounds: g.rounds };
-}
-
 
 /** Average rounds per game for each map played at least twice, longest first. Map names compare
  *  case-insensitively. */
@@ -698,12 +684,6 @@ export function buildSeasonRecap({ standings, weeks, rounds, champion, targetWin
     firstPlayedAt: times[0] ?? null,
     lastPlayedAt: times.at(-1) ?? null,
     shirtsWins: games.filter((g) => g.shirts > g.skins).length,
-    shutouts: games
-      .filter((g) => Math.min(g.shirts, g.skins) === 0)
-      .map((g) => ({
-        ...gameRef(g),
-        winners: g.stats.filter((s) => s.is_win).map((s) => ({ player_id: s.player_id, player_name: s.player_name })),
-      })),
     longestMap: lengths[0] ?? null,
     shortestMap: lengths.length > 1 ? lengths[lengths.length - 1] : null,
     standings: played,

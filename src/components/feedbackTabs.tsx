@@ -24,8 +24,9 @@ function manageLink(kind: 'survey' | 'superlatives', seasonId: number, isAdmin: 
 }
 
 export function buildRecapTab(recap: SeasonRecapView | null, superlatives: SuperlativesTabView | null): FeedbackTab[] {
-  if (!recap || superlatives?.mode !== 'results') return [];
-  return [{ key: 'recap', label: 'Recap', content: <SeasonRecapPanel recap={recap} superlatives={superlatives.results} /> }];
+  if (!recap) return [];
+  const results = superlatives?.mode === 'results' ? superlatives.results : null;
+  return [{ key: 'recap', label: 'Recap', content: <SeasonRecapPanel recap={recap} superlatives={results} /> }];
 }
 
 export function buildSurveyTab(seasonId: number, view: SurveyTabView | null, isAdmin: boolean): FeedbackTab[] {

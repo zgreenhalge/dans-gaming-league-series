@@ -15,10 +15,15 @@ export interface SeasonRecapView extends SeasonRecap {
   nextSeason: { id: number; name: string } | null;
 }
 
-/** Whether every phase the season has is finished — one of the recap's two gates, with closed
- *  superlatives (`getSeasonSuperlativesView()`). */
+/** Whether every phase the season has is finished. */
 export function isSeasonOver(season: Season): boolean {
   return season.regular.status === 'ARCHIVED' && (!season.playoffs || season.playoffs.status === 'ARCHIVED');
+}
+
+/** The recap shows for a finished season, held back while its superlatives vote is still open so it
+ *  lands with the results. */
+export function isRecapReady(season: Season, poll: { isOpen: boolean } | null): boolean {
+  return isSeasonOver(season) && !poll?.isOpen;
 }
 
 /** The `UPCOMING` season with the lowest season number above `season`'s. */

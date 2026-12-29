@@ -22,7 +22,8 @@ import {
   getSeasonMatchesRealtimeFilter,
   getStatsVersion,
   getSeasonRecap,
-  isSeasonOver,
+  isRecapReady,
+  getSuperlativePoll,
   type RegularSeasonLightView,
   type GauntletSeasonLightView,
 } from '@/lib/queries';
@@ -202,8 +203,8 @@ export default async function SeasonPage({
 
   const canPlanNextStage = format !== null && regular.status === 'ACTIVE' && format.plannedWeeks.length < stageCount(format.settings);
 
-  // The recap is read only once it can show: the season over and the superlatives results public.
-  const recap = superlativesView?.mode === 'results' && isSeasonOver(season) ? await getSeasonRecap(season) : null;
+  // The recap is read only once it can show.
+  const recap = isRecapReady(season, await getSuperlativePoll(season.id)) ? await getSeasonRecap(season) : null;
 
   const feedbackTabs = [...buildRecapTab(recap, superlativesView), ...buildSurveyTab(season.id, surveyView, isAdmin), ...buildSuperlativesTab(season.id, superlativesView, isAdmin)];
 

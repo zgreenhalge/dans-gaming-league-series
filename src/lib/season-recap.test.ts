@@ -7,7 +7,7 @@
 import assert from 'node:assert/strict';
 import { test, report } from './test-support/miniTest';
 import { buildSeasonRecap } from './season-recap';
-import { findNextSeason, isSeasonOver } from './queries/recap';
+import { findNextSeason, isRecapReady, isSeasonOver } from './queries/recap';
 import type { GauntletRound, RosterStat, WeekWithMatches } from './stage-types';
 import type { LeaderboardRowWithId, Season } from './types';
 
@@ -64,10 +64,9 @@ const rounds: GauntletRound[] = [];
 async function main() {
   const recap = buildSeasonRecap({ standings, weeks, rounds, champion: null, targetWinRounds: 13, gauntletTargetWinRounds: 13 });
 
-  await test('season facts: games, shutouts, map lengths compared case-insensitively', () => {
+  await test('season facts: games and map lengths compared case-insensitively', () => {
     assert.equal(recap.regularGames, 4);
     assert.equal(recap.shirtsWins, 3);
-    assert.deepEqual(recap.shutouts.map((s) => s.matchId), [2]);
     assert.deepEqual(recap.longestMap, { map: 'rooftop', avgRounds: 23.5 });
     assert.deepEqual(recap.shortestMap, { map: 'memento', avgRounds: 15.5 });
   });
@@ -135,7 +134,6 @@ async function main() {
 
   await test('a season with no played games has no facts or storylines', () => {
     const empty = buildSeasonRecap({ standings: [], weeks: [], rounds: [], champion: null, targetWinRounds: 13, gauntletTargetWinRounds: 13 });
-    assert.deepEqual(empty.shutouts, []);
     assert.deepEqual(empty.quickHits, []);
     assert.deepEqual(empty.stories, []);
   });
@@ -149,6 +147,14 @@ async function main() {
     assert.equal(isSeasonOver(season(1, 'ARCHIVED', null)), true);
     assert.equal(isSeasonOver(season(1, 'ARCHIVED', 'ACTIVE')), false);
     assert.equal(isSeasonOver(season(1, 'ACTIVE', null)), false);
+  });
+
+  await test('the recap waits out an open superlatives vote, and needs no vote at all', () => {
+    const done = season(1, 'ARCHIVED', 'ARCHIVED');
+    assert.equal(isRecapReady(done, null), true);
+    assert.equal(isRecapReady(done, { isOpen: false }), true);
+    assert.equal(isRecapReady(done, { isOpen: true }), false);
+    assert.equal(isRecapReady(season(1, 'ACTIVE', null), null), false);
   });
 
   await test('findNextSeason() picks the nearest later season open for signup', () => {
