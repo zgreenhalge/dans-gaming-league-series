@@ -149,17 +149,23 @@ export function Masthead({ recap }: { recap: SeasonRecapView }) {
     <header className="flex flex-col gap-4">
       <div>
         <SectionLabel>Dan&apos;s Gaming League Series</SectionLabel>
-        <div className="flex flex-wrap items-end gap-x-3 sm:gap-x-5 gap-y-2">
-          <h2 className="font-display text-[36px] sm:text-[72px] font-bold uppercase leading-none">Season Recap</h2>
+        <div className="flex items-center gap-3 sm:gap-6 mt-1.5">
           {number !== null && (
-            <span className="display-numeral ghost-accent text-[64px] sm:text-[160px] font-bold">{number}</span>
+            <span aria-hidden className="font-display text-[120px] sm:text-[180px] font-bold leading-[0.8] tnum text-[var(--color-site-accent)]">
+              {number}
+            </span>
           )}
+          <div className={number === null ? '' : 'border-l-[3px] border-[var(--color-border-primary)] pl-3 sm:pl-6'}>
+            <h2 aria-label={number === null ? undefined : `Season ${number} Recap`} className="font-display text-[44px] sm:text-[72px] font-bold uppercase leading-[0.95]">
+              Season<br />Recap
+            </h2>
+            {firstPlayedAt && lastPlayedAt && (
+              <p className="font-mono text-[13px] text-[var(--color-text-secondary)] mt-1.5">
+                <LocalTime iso={firstPlayedAt} opts={day} /> – <LocalTime iso={lastPlayedAt} opts={day} />
+              </p>
+            )}
+          </div>
         </div>
-        {firstPlayedAt && lastPlayedAt && (
-          <p className="font-mono text-[13px] text-[var(--color-text-secondary)] mt-1">
-            <LocalTime iso={firstPlayedAt} opts={day} /> – <LocalTime iso={lastPlayedAt} opts={day} />
-          </p>
-        )}
       </div>
       {recap.podium.length > 0 && (
         <div className={`${CARD_CLS} overflow-hidden`}>
