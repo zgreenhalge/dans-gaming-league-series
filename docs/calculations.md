@@ -952,7 +952,7 @@ Out, each with its figures in a table, and a separate winning-margin section:
 | Second-Half Surge | Biggest gain from the first half to the second in win rate plus RWR% (percentage points), among players who rose in both; ADR gain separates ties |
 | Leveled Up | Biggest ADR gain among players whose K/D also rose, other than the surge card's |
 | Fast Start | Highest first-half K/D, unless that player has the surge or Leveled Up slide |
-| Lights Out | The five highest single-game ADRs, each with K-D, that game's RWR% and its match; the first is the headline, the rest are listed as other notable performances |
+| Lights Out | The five highest single-game ADRs as stored on the match (damage per round orders equal ones), each with K-D, that game's RWR% and its match; the first is the headline, the rest are listed as other notable performances |
 
 The season's halves split at half the last played week, rounded down. The half cards compare each half's
 W-L, win rate, RWR%, K/D and ADR, and take players with at least two matches in each half.

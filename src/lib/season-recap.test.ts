@@ -132,6 +132,14 @@ async function main() {
     assert.equal(gauntlet.groups![0].lines.length, 1);
   });
 
+  await test('a single-game high shared within one game still links to it', () => {
+    const tied = buildSeasonRecap({
+      standings, weeks: [week(1, '13-5', 'memento', [9, 9, 1, 1])], rounds: [], champion: null, targetWinRounds: 13, gauntletTargetWinRounds: 13,
+    });
+    const top = tied.quickHits.find((h) => h.title === 'Kills in a Game')!.entries[0];
+    assert.deepEqual([top.players.length, top.matchId], [2, 1]);
+  });
+
   await test('a season with no played games has no facts or storylines', () => {
     const empty = buildSeasonRecap({ standings: [], weeks: [], rounds: [], champion: null, targetWinRounds: 13, gauntletTargetWinRounds: 13 });
     assert.deepEqual(empty.quickHits, []);

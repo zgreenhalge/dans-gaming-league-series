@@ -10,10 +10,12 @@ export function SeasonRecapPanel({ recap, superlatives }: { recap: SeasonRecapVi
   return (
     <div className="flex flex-col gap-10">
       <Masthead recap={recap} />
-      <Section title="The Season">
-        <Chips recap={recap} />
-        <Standings recap={recap} />
-      </Section>
+      {recap.standings.length > 0 && (
+        <Section title="The Season">
+          <Chips recap={recap} />
+          <Standings recap={recap} />
+        </Section>
+      )}
       {recap.margin && (
         <Section title="The Games" subtitle={recap.margin.subtitle}>
           <StatTiles tiles={recap.margin.tiles} />
@@ -33,9 +35,11 @@ export function SeasonRecapPanel({ recap, superlatives }: { recap: SeasonRecapVi
           </SlideStack>
         </Section>
       )}
-      <Section title="Quick Hits">
-        <QuickHits recap={recap} />
-      </Section>
+      {recap.quickHits.length > 0 && (
+        <Section title="Quick Hits">
+          <QuickHits recap={recap} />
+        </Section>
+      )}
       {voted.length > 0 && (
         <Section title="Superlatives" subtitle="Voted for by the players">
           <div className="grid gap-4 grid-cols-[repeat(auto-fill,minmax(250px,1fr))] items-start">

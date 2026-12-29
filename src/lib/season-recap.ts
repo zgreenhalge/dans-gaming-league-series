@@ -7,7 +7,7 @@ import { toSentenceCase } from './maps';
 import { effectivePickedMap } from './veto';
 import { groupName } from './crumbs';
 import { aggregatePlayerRecords, deriveGroupScorecard, type PlayerRecord } from './group-scorecard';
-import { deriveAdr, deriveRwr, isPlayedScore, parseScore, weekLabel } from './util';
+import { deriveRwr, isPlayedScore, parseScore, weekLabel } from './util';
 import type { GauntletMatch, GauntletPlayerStat, GauntletRound, RosterStat, WeekWithMatches } from './stage-types';
 import type { LeaderboardRowWithId } from './types';
 
@@ -43,7 +43,7 @@ export interface RecapLeader {
   /** Everyone tied on this value. */
   players: RecapPlayer[];
   value: string;
-  /** The game the value was set in, for a single-game category with one holder. */
+  /** The game the value was set in, for a single-game category set in exactly one game. */
   matchId?: number;
 }
 
@@ -249,7 +249,7 @@ function gameLeaders(games: PlayedGame[], value: (s: RosterStat) => number, only
     const last = groups.at(-1);
     if (last?.n === n) {
       if (!last.players.some((p) => p.player_id === s.player_id)) last.players.push(player);
-      last.matchIds.push(g.matchId);
+      if (!last.matchIds.includes(g.matchId)) last.matchIds.push(g.matchId);
     } else if (groups.length === 3) break;
     else groups.push({ n, players: [player], matchIds: [g.matchId] });
   }
@@ -300,13 +300,17 @@ function podium(rounds: GauntletRound[], standings: LeaderboardRowWithId[], cham
 /** How `next` got ahead of `previous`: the first canonical sort key they differ on. */
 function edge(next: PlayerRecord, previous: PlayerRecord): RecapText[] {
   const keys = [
-    { name: 'wins', value: (t: PlayerRecord) => t.wins, format: String },
-    { name: 'round win rate', value: (t: PlayerRecord) => t.rwr_percentage, format: (n: number) => `${n.toFixed(1)}%` },
-    { name: 'ADR', value: (t: PlayerRecord) => t.adr, format: (n: number) => n.toFixed(1) },
+    { name: 'wins', value: (t: PlayerRecord) => t.wins, digits: 0, unit: '' },
+    { name: 'round win rate', value: (t: PlayerRecord) => t.rwr_percentage, digits: 1, unit: '%' },
+    { name: 'ADR', value: (t: PlayerRecord) => t.adr, digits: 2, unit: '' },
   ];
   const key = keys.find((k) => k.value(next) !== k.value(previous));
   if (!key) return [', moving ahead of ', ref(previous)];
-  return [', moving ahead of ', ref(previous), ` on ${key.name}, ${key.format(key.value(next))} to ${key.format(key.value(previous))}`];
+  const [a, b] = [key.value(next), key.value(previous)];
+  // Enough decimals that the two figures read differently.
+  let digits = key.digits;
+  while (digits < 4 && a.toFixed(digits) === b.toFixed(digits)) digits += 1;
+  return [', moving ahead of ', ref(previous), ` on ${key.name}, ${a.toFixed(digits)}${key.unit} to ${b.toFixed(digits)}${key.unit}`];
 }
 
 /** How the timeline names a match, everywhere it mentions one: "13-7 on Memento", linked. */
@@ -516,8 +520,9 @@ function streakStory(games: PlayedGame[]): RecapStory | null {
 /** The season's best single games by ADR. */
 function bestGameStory(games: PlayedGame[]): RecapStory | null {
   const performances = games
-    .flatMap((g) => g.stats.filter((s) => s.rounds_played > 0).map((s) => ({ g, s, adr: deriveAdr({ total_damage: s.damage, total_rounds_played: s.rounds_played }) })))
-    .sort((a, b) => b.adr - a.adr)
+    .flatMap((g) => g.stats.filter((s) => s.rounds_played > 0).map((s) => ({ g, s })))
+    // The stored per-match ADR, as the match card shows it; damage per round separates equal ones.
+    .sort((a, b) => b.s.adr - a.s.adr || b.s.damage / b.s.rounds_played - a.s.damage / a.s.rounds_played)
     .slice(0, BEST_GAMES);
   const [best, ...others] = performances;
   if (!best) return null;
@@ -526,9 +531,9 @@ function bestGameStory(games: PlayedGame[]): RecapStory | null {
     { label: 'ADR', title: 'Average Damage per Round' },
     { label: 'RWR%', title: 'Round Win Rate' },
   ];
-  const figures = ({ s, adr }: (typeof performances)[number]) => [
+  const figures = ({ s }: (typeof performances)[number]) => [
     `${s.kills}-${s.deaths}`,
-    adr.toFixed(1),
+    String(s.adr),
     deriveRwr({ total_rounds_won: s.rounds_won, total_rounds_played: s.rounds_played }).toFixed(1),
   ];
   return {
@@ -580,7 +585,7 @@ function halfStories(games: PlayedGame[]): RecapStory[] {
           row('Win %', (h) => h.win_rate.toFixed(1)),
           row('Round win %', (h) => h.rwr_percentage.toFixed(1)),
           row('K/D', (h) => h.kd_ratio.toFixed(2)),
-          row('ADR', (h) => h.adr.toFixed(1)),
+          row('ADR', (h) => h.adr.toFixed(2)),
         ],
       }],
     };
