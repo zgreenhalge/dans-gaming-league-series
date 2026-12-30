@@ -37,16 +37,19 @@ const MIN_ONE_OFF_GAMES = 6;
 
 const record = (r: LeaderboardRowWithId) => `${r.matches_won}-${r.matches_lost}`;
 
-/** Regulars whose finish and ADR rank sit at least a third of the field apart, widest gap first. */
+/** Regulars whose place and ADR rank among regulars sit at least a third of them apart, on opposite
+ *  halves of the field, widest gap first. The finish printed is the standings' own. */
 function againstTheNumbers(standings: LeaderboardRowWithId[], better: boolean): RecapText[][] {
   const regulars = regularsOf(standings);
-  const byAdr = [...regulars].sort((a, b) => b.overall_adr - a.overall_adr);
   const minGap = Math.max(3, Math.ceil(regulars.length / 3));
   return regulars
-    .map((r, i) => ({ r, finish: i + 1, adrRank: byAdr.indexOf(r) + 1 }))
-    .filter((p) => (better ? p.finish - p.adrRank : p.adrRank - p.finish) >= minGap)
-    .sort((a, b) => Math.abs(b.finish - b.adrRank) - Math.abs(a.finish - a.adrRank))
-    .map(({ r, finish, adrRank }) => {
+    // Equal ADRs share a rank.
+    .map((r, i) => ({ r, place: i + 1, adrRank: 1 + regulars.filter((o) => o.overall_adr > r.overall_adr).length }))
+    .filter((p) => (better ? p.place - p.adrRank : p.adrRank - p.place) >= minGap)
+    .filter((p) => (better ? p.place > regulars.length / 2 : p.place <= Math.ceil(regulars.length / 2)))
+    .sort((a, b) => Math.abs(b.place - b.adrRank) - Math.abs(a.place - a.adrRank))
+    .map(({ r, adrRank }) => {
+      const finish = standings.indexOf(r) + 1;
       const player = ref(playerOf(r));
       const adr = `the ${adrRank === 1 ? '' : `${ordinal(adrRank)}-`}best ADR (${r.overall_adr.toFixed(2)})`;
       return better
@@ -85,10 +88,12 @@ function redemption(games: PlayedGame[], rounds: GauntletRound[]): RecapText[][]
     });
 }
 
-/** Players with exactly one regular-season loss (or one win), and the game it came in. */
+/** Players with exactly one regular-season loss (or one win), and the game it came in, most matches
+ *  first. */
 function oneOffs(games: PlayedGame[], standings: LeaderboardRowWithId[], lost: boolean): RecapText[][] {
   return standings
     .filter((r) => r.matches_played >= MIN_ONE_OFF_GAMES && (lost ? r.matches_lost : r.matches_won) === 1)
+    .sort((a, b) => b.matches_played - a.matches_played)
     .flatMap((r) => {
       const g = games.find((g) => g.stats.some((s) => s.player_id === r.player_id && s.is_win !== lost));
       if (!g) return [];

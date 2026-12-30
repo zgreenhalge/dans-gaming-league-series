@@ -68,6 +68,21 @@ async function main() {
     assert.deepEqual(titled(found, 'Better than the record'), ['Ed had the best ADR (95.00) and still finished 4th, at 2-4.']);
   });
 
+  await test('the finish printed counts everyone in the standings, substitutes too', () => {
+    // Hal's one match keeps them out of the ADR comparison, not out of the places.
+    const standings = [standing(8, 1, 0, 99), standing(1, 6, 0, 50), standing(2, 5, 1, 90), standing(3, 4, 2, 80), standing(4, 3, 3, 70), standing(5, 2, 4, 95)];
+    assert.deepEqual(titled(findSubplots({ ...none, standings }), 'Better than the record'), [
+      'Ed had the best ADR (95.00) and still finished 6th, at 2-4.',
+    ]);
+  });
+
+  await test('only wins list the longest record first', () => {
+    const standings = [standing(1, 1, 5, 80), standing(2, 1, 9, 80)];
+    const weeks = [week(1, match(1, [1, 2], [3, 4]))];
+    const found = findSubplots({ ...none, standings, weeks });
+    assert.deepEqual(found.find((s) => s.title === 'One to remember')!.lines.map((l) => text(l).split("'")[0]), ['Bo', 'Ana']);
+  });
+
   await test('the bar for a pair follows how often the season lets one meet', () => {
     const together = (ids: number[]) => ids.map((n) => week(n, match(n, [1, 2], [3, 4])));
     assert.deepEqual(findSubplots({ ...none, weeks: together([1]) }), []);

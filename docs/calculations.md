@@ -968,8 +968,8 @@ schedule and its gauntlet rounds.
 |---|---|
 | Redemption | A gauntlet game won by someone who lost 4 or more of their own regular-season games in a row; the longest combined runs come first |
 | Deep run | A player in the gauntlet final whose regular-season finish is below the number of finalists; lowest finish first |
-| Better than the record / Winning anyway | Finish and ADR rank at least a third of the field apart (and at least 3 places), among players with at least half as many matches as the busiest; widest gap first |
-| The one that got away / One to remember | Exactly one loss, or one win, in 6 or more matches |
+| Better than the record / Winning anyway | Among players with at least half as many matches as the busiest: place and ADR rank at least a third of them apart (and at least 3 places), with the place in the bottom half for the first and the top half for the second; widest gap first. Equal ADRs share a rank, and the finish named is the standings' own |
+| The one that got away / One to remember | Exactly one loss, or one win, in 6 or more matches; most matches first |
 | Unbeaten together / Bad chemistry | A pair who won, or lost, every game as teammates, gauntlet included |
 | Nemesis | A player who lost every game against one opponent, gauntlet included |
 
