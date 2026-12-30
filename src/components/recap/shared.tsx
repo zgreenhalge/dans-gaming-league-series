@@ -8,6 +8,7 @@ import type {
   RecapEvent,
   RecapGroup,
   RecapStory,
+  RecapSubplot,
   RecapTable,
   RecapText,
   SeasonRecapView,
@@ -360,41 +361,61 @@ export function Thanks({ recap }: { recap: SeasonRecapView }) {
   );
 }
 
-/** One card of the highlights deck: its title on an accent bar with its place in the deck. */
-export function StorySlide({ story, position, total }: { story: RecapStory; position: number; total: number }) {
+/** One card of a deck: its title on an accent bar with its place in the deck. */
+function SlideCard({ title, subtitle, position, total, children }: { title: string; subtitle?: string; position: number; total: number; children: React.ReactNode }) {
   return (
     <section className="border-[3px] border-[var(--color-site-accent)] bg-[var(--color-bg-primary)] flex flex-col min-h-[260px] min-w-0">
       <header className="bg-[var(--color-site-accent)] text-[var(--color-bg-primary)] px-4 py-3">
         <div className="flex items-center justify-between gap-3">
-          <h3 className="font-display text-[21px] font-bold uppercase leading-tight">{story.title}</h3>
+          <h3 className="font-display text-[21px] font-bold uppercase leading-tight">{title}</h3>
           <span className="font-mono text-[12px] tnum">{position}/{total}</span>
         </div>
-        {story.subtitle && <p className="font-mono text-[11px]">{story.subtitle}</p>}
+        {subtitle && <p className="font-mono text-[11px]">{subtitle}</p>}
       </header>
-      <div className="px-5 py-4 flex flex-col gap-3">
-        {story.player && (
-          <div className="font-display text-[28px] font-bold leading-tight">
-            <Name player={story.player} />
-          </div>
-        )}
-        {story.figures && (
-          <dl className="grid grid-cols-3 gap-2">
-            {story.figures.map((f) => (
-              <div key={f.label} title={f.title}>
-                <dt><SectionLabel>{f.label}</SectionLabel></dt>
-                <dd className="font-mono text-[22px] font-semibold whitespace-nowrap tnum text-[var(--color-site-accent)]">{f.value}</dd>
-              </div>
-            ))}
-          </dl>
-        )}
-        {story.detail && (
-          <p className="font-mono text-[12px] -mt-2">
-            <Text parts={[story.detail]} />
-          </p>
-        )}
-        {story.tables?.map((t, i) => <StoryTable key={i} table={t} />)}
-      </div>
+      <div className="px-5 py-4 flex flex-col gap-3">{children}</div>
     </section>
+  );
+}
+
+export function StorySlide({ story, position, total }: { story: RecapStory; position: number; total: number }) {
+  return (
+    <SlideCard title={story.title} subtitle={story.subtitle} position={position} total={total}>
+      {story.player && (
+        <div className="font-display text-[28px] font-bold leading-tight">
+          <Name player={story.player} />
+        </div>
+      )}
+      {story.figures && (
+        <dl className="grid grid-cols-3 gap-2">
+          {story.figures.map((f) => (
+            <div key={f.label} title={f.title}>
+              <dt><SectionLabel>{f.label}</SectionLabel></dt>
+              <dd className="font-mono text-[22px] font-semibold whitespace-nowrap tnum text-[var(--color-site-accent)]">{f.value}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
+      {story.detail && (
+        <p className="font-mono text-[12px] -mt-2">
+          <Text parts={[story.detail]} />
+        </p>
+      )}
+      {story.tables?.map((t, i) => <StoryTable key={i} table={t} />)}
+    </SlideCard>
+  );
+}
+
+export function SubplotSlide({ subplot, position, total }: { subplot: RecapSubplot; position: number; total: number }) {
+  return (
+    <SlideCard title={subplot.title} subtitle={subplot.subtitle} position={position} total={total}>
+      <ul>
+        {subplot.lines.map((line, i) => (
+          <li key={i} className="py-2 first:pt-0 text-[14px] leading-relaxed border-b border-[var(--color-border-primary)] last:border-b-0">
+            <Text parts={line.text} />
+          </li>
+        ))}
+      </ul>
+    </SlideCard>
   );
 }
 

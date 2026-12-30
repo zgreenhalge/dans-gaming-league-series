@@ -17,6 +17,8 @@ export interface SubplotLine {
 
 export interface RecapSubplot {
   title: string;
+  /** What the title means, in a few words. */
+  subtitle: string;
   /** Strongest first. */
   lines: SubplotLine[];
 }
@@ -33,6 +35,8 @@ const MAX_LINES = 5;
 const SLUMP = 4;
 /** The fewest games a pair's unbroken record can rest on. */
 const MIN_PAIR_GAMES = 2;
+/** Teammate records count only in a season where some pair teamed up more often than this. */
+const TEAMMATE_REPEATS = 2;
 /** Games a player needs before their only win or only loss stands out. */
 const MIN_ONE_OFF_GAMES = 6;
 
@@ -193,6 +197,7 @@ function pairs(games: Game[], opposed: boolean) {
     }
   }
   const most = Math.max(0, ...[...found.values()].map((p) => p.games));
+  if (!opposed && most <= TEAMMATE_REPEATS) return [];
   const bar = Math.max(MIN_PAIR_GAMES, Math.floor(most / 2) + 1);
   return [...found.values()]
     .filter((p) => p.games >= bar && (p.wins === 0 || p.wins === p.games))
@@ -249,16 +254,17 @@ export function findSubplots({ standings, weeks, rounds }: SubplotInput): RecapS
       .flatMap((w) => [...w.matches].sort((a, b) => a.match_number - b.match_number).flatMap((m) => toGame(m, w.week_number))),
     ...rounds.flatMap((r) => r.matches.flatMap((m) => toGame(m, null))),
   ];
+  const category = (title: string, subtitle: string, lines: SubplotLine[]): RecapSubplot => ({ title, subtitle, lines });
   return [
-    { title: 'Redemption', lines: redemption(games) },
-    { title: 'Deep run', lines: deepRuns(standings, rounds) },
-    { title: 'Better than the record', lines: againstTheNumbers(standings, true) },
-    { title: 'Winning anyway', lines: againstTheNumbers(standings, false) },
-    { title: 'The one that got away', lines: oneOffs(games, standings, true) },
-    { title: 'One to remember', lines: oneOffs(games, standings, false) },
-    { title: 'Unbeaten together', lines: partners(games, true) },
-    { title: 'Bad chemistry', lines: partners(games, false) },
-    { title: 'Nemesis', lines: nemesis(games) },
+    category('Redemption', 'A long losing run, then a gauntlet win', redemption(games)),
+    category('Deep run', 'Reached the final from further down the table', deepRuns(standings, rounds)),
+    category('Better than the record', 'High ADR, low finish', againstTheNumbers(standings, true)),
+    category('Winning anyway', 'High finish, low ADR', againstTheNumbers(standings, false)),
+    category('The one that got away', 'Lost only once', oneOffs(games, standings, true)),
+    category('One to remember', 'Won only once', oneOffs(games, standings, false)),
+    category('Unbeaten together', 'Never lost as teammates', partners(games, true)),
+    category('Bad chemistry', 'Never won as teammates', partners(games, false)),
+    category('Nemesis', 'Never beat them', nemesis(games)),
   ]
     .filter((s) => s.lines.length > 0)
     .map((s) => ({ ...s, lines: s.lines.slice(0, MAX_LINES) }));

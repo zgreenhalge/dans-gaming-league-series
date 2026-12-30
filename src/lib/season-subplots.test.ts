@@ -71,14 +71,20 @@ async function main() {
   await test('the bar for a pair follows how often the season lets one meet', () => {
     const together = (ids: number[]) => ids.map((n) => week(n, match(n, [1, 2], [3, 4])));
     assert.deepEqual(findSubplots({ ...none, weeks: together([1]) }), []);
-    assert.deepEqual(titled(findSubplots({ ...none, weeks: together([1, 2]) }), 'Unbeaten together'), [
-      'Ana and Bo played 2 games as a pair and won all of them.',
+    assert.deepEqual(titled(findSubplots({ ...none, weeks: together([1, 2, 3]) }), 'Unbeaten together'), [
+      'Ana and Bo played 3 games as a pair and won all of them.',
     ]);
-    // With another pair meeting four times, two games no longer clear the bar.
-    const weeks = [...together([1, 2]), ...[3, 4, 5, 6].map((n) => week(n, match(n, [5, 6], [7, 8])))];
+    // With another pair meeting six times, three games no longer clear the bar.
+    const weeks = [...together([1, 2, 3]), ...[4, 5, 6, 7, 8, 9].map((n) => week(n, match(n, [5, 6], [7, 8])))];
     assert.deepEqual(titled(findSubplots({ ...none, weeks }), 'Unbeaten together'), [
-      'Ed and Fi played 4 games as a pair and won all of them.',
+      'Ed and Fi played 6 games as a pair and won all of them.',
     ]);
+  });
+
+  await test('teammate records are left out when no pair teamed up more than twice', () => {
+    const weeks = [1, 2].map((n) => week(n, match(n, [1, 2], [3, 4])));
+    const found = findSubplots({ ...none, weeks });
+    assert.deepEqual(found.map((s) => s.title), ['Nemesis']);
   });
 
   await test('a finalist from outside the top places made a deep run', () => {

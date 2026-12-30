@@ -7,9 +7,12 @@ import { toSentenceCase } from './maps';
 import { effectivePickedMap } from './veto';
 import { groupName } from './crumbs';
 import { aggregatePlayerRecords, deriveGroupScorecard, type PlayerRecord } from './group-scorecard';
+import { findSubplots, type RecapSubplot } from './season-subplots';
 import { deriveRwr, isPlayedScore, parseScore, weekLabel } from './util';
 import type { GauntletMatch, GauntletPlayerStat, GauntletRound, RosterStat, WeekWithMatches } from './stage-types';
 import type { LeaderboardRowWithId } from './types';
+
+export type { RecapSubplot, SubplotLine } from './season-subplots';
 
 export interface RecapPlayer {
   player_id: number;
@@ -93,6 +96,7 @@ export interface SeasonRecap {
   timeline: RecapEvent[];
   quickHits: RecapQuickHit[];
   stories: RecapStory[];
+  subplots: RecapSubplot[];
   /** The winning-margin figures, shown on their own. */
   margin: { subtitle: string; tiles: { label: string; value: string; unit: string }[] } | null;
 }
@@ -673,6 +677,7 @@ export function buildSeasonRecap({ standings, weeks, rounds, champion, targetWin
     timeline: [...weekEvents(games, targetWinRounds), ...gauntletEvents(gauntlet, champion, gauntletTargetWinRounds)],
     quickHits: [...quickHits(played), ...singleGameHits(games)],
     stories: storySlides(games),
+    subplots: findSubplots({ standings: played, weeks, rounds: gauntlet }),
     margin: marginFigures(games, targetWinRounds),
   };
 }

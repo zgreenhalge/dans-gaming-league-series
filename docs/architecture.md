@@ -578,7 +578,7 @@ its range, a single empty round with one empty pod.
 ### Season recap
 
 `?view=recap` on the season hub: champion, season facts and standings, a timeline of the season and its gauntlet, stat
-leaders, generated storyline slides gathered into one stack (`SlideStack`), the superlatives results, and
+leaders, generated storyline slides and the season's subplots, each gathered into a stack (`SlideStack`), the superlatives results, and
 a sign-up link to the next `UPCOMING` season when there is one. The tab exists for every viewer once every phase
 the season has is `ARCHIVED` (`isSeasonOver()`). The superlatives section shows only once that vote's
 results are public, and a season without match times shows no dates. `getSeasonRecap()` (`queries/recap.ts`) reads the data, `buildSeasonRecap()`

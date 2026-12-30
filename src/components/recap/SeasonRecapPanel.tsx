@@ -1,8 +1,8 @@
-// The season recap: every section stacked in order, the storyline slides gathered into one stack
-// and the winning margins in their own section.
+// The season recap: every section stacked in order, the storyline slides and the subplots each
+// gathered into a stack and the winning margins in their own section.
 
 import type { SeasonRecapView, SuperlativeResults } from '@/lib/queries';
-import { Chips, Masthead, QuickHits, Section, Standings, StatTiles, StorySlide, Superlative, Thanks, Timeline } from './shared';
+import { Chips, Masthead, QuickHits, Section, Standings, StatTiles, StorySlide, SubplotSlide, Superlative, Thanks, Timeline } from './shared';
 import { SlideStack } from './SlideStack';
 
 export function SeasonRecapPanel({ recap, superlatives }: { recap: SeasonRecapView; superlatives: SuperlativeResults | null }) {
@@ -31,6 +31,15 @@ export function SeasonRecapPanel({ recap, superlatives }: { recap: SeasonRecapVi
           <SlideStack labels={recap.stories.map((s) => s.title)}>
             {recap.stories.map((story, i) => (
               <StorySlide key={story.title} story={story} position={i + 1} total={recap.stories.length} />
+            ))}
+          </SlideStack>
+        </Section>
+      )}
+      {recap.subplots.length > 0 && (
+        <Section title="Subplots">
+          <SlideStack labels={recap.subplots.map((s) => s.title)}>
+            {recap.subplots.map((subplot, i) => (
+              <SubplotSlide key={subplot.title} subplot={subplot} position={i + 1} total={recap.subplots.length} />
             ))}
           </SlideStack>
         </Section>

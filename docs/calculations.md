@@ -973,6 +973,6 @@ schedule and its gauntlet rounds.
 | Unbeaten together / Bad chemistry | A pair who won, or lost, every game as teammates, gauntlet included |
 | Nemesis | A player who lost every game against one opponent, gauntlet included |
 
-A pair needs more than half the most games any pair had that way (as teammates, or as opponents) in the
+Teammate records count only in a season where some pair teamed up more than twice. A pair needs more than half the most games any pair had that way (as teammates, or as opponents) in the
 season, and at least 2. Each category is its own list of up to five lines, strongest first; a category
 with none is left out. A Redemption line has to name someone the lines above it don't.
