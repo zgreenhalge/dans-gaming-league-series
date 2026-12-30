@@ -27,7 +27,7 @@ export interface RecapTable {
   /** Heading over the label column. */
   caption?: string;
   columns: { label: string; title?: string; muted?: boolean }[];
-  rows: { label: RecapText; detail?: RecapText; cells: string[]; muted?: boolean }[];
+  rows: { label: RecapText | RecapText[]; detail?: RecapText | RecapText[]; cells: string[]; muted?: boolean }[];
 }
 
 /** A card or slide: it may headline a player, followed by figures and tables. */

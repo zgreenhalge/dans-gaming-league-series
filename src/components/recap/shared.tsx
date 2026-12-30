@@ -87,10 +87,10 @@ function StoryTable({ table }: { table: RecapTable }) {
           {table.rows.map((row, i) => (
             <tr key={i} className={`border-b border-[var(--color-border-primary)] last:border-b-0 ${row.muted ? 'text-[var(--color-text-secondary)]' : ''}`}>
               <th scope="row" className="py-1.5 text-left font-normal text-[14px]">
-                <Text parts={[row.label]} />
+                <Text parts={[row.label].flat()} />
                 {row.detail && (
                   <div className="font-mono text-[10px] whitespace-nowrap">
-                    <Text parts={[row.detail]} />
+                    <Text parts={[row.detail].flat()} />
                   </div>
                 )}
               </th>
@@ -408,13 +408,7 @@ export function StorySlide({ story, position, total }: { story: RecapStory; posi
 export function SubplotSlide({ subplot, position, total }: { subplot: RecapSubplot; position: number; total: number }) {
   return (
     <SlideCard title={subplot.title} subtitle={subplot.subtitle} position={position} total={total}>
-      <ul>
-        {subplot.lines.map((line, i) => (
-          <li key={i} className="py-2 first:pt-0 text-[14px] leading-relaxed border-b border-[var(--color-border-primary)] last:border-b-0">
-            <Text parts={line} />
-          </li>
-        ))}
-      </ul>
+      <StoryTable table={subplot.table} />
     </SlideCard>
   );
 }

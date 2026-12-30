@@ -3,8 +3,8 @@
 
 import { aggregatePlayerRecords } from './group-scorecard';
 import { computeH2H, gauntletRoundsToH2HInput, scheduleToH2HInput, type H2HData } from './h2h';
-import { gameScore, listed, matchLink, playedGames, playerOf, ref, regularsOf, streaks, type PlayedGame, type Streak } from './recap-shared';
-import type { RecapPlayer, RecapText } from './season-recap';
+import { gameScore, listed, matchLink, playedGames, playerOf, ref, regularsOf, streaks, type PlayedGame } from './recap-shared';
+import type { RecapPlayer, RecapTable, RecapText } from './season-recap';
 import type { GauntletRound, WeekWithMatches } from './stage-types';
 import type { LeaderboardRowWithId } from './types';
 import { effectivePickedMap } from './veto';
@@ -14,8 +14,8 @@ export interface RecapSubplot {
   title: string;
   /** What the title means, in a few words. */
   subtitle: string;
-  /** Strongest first. */
-  lines: RecapText[][];
+  /** One row per player or pair, strongest first. */
+  table: RecapTable;
 }
 
 export interface SubplotInput {
@@ -25,7 +25,7 @@ export interface SubplotInput {
   rounds: GauntletRound[];
 }
 
-const MAX_LINES = 5;
+const MAX_ROWS = 5;
 /** A losing run this long is one worth coming back from. */
 const SLUMP = 4;
 /** The fewest games a pair's unbroken record can rest on. */
@@ -35,11 +35,13 @@ const TEAMMATE_REPEATS = 2;
 /** Games a player needs before their only win or only loss stands out. */
 const MIN_ONE_OFF_GAMES = 6;
 
+type Row = RecapTable['rows'][number];
+
 const record = (r: LeaderboardRowWithId) => `${r.matches_won}-${r.matches_lost}`;
 
 /** Regulars whose place and ADR rank among regulars sit at least a third of them apart, on opposite
- *  halves of the field, widest gap first. The finish printed is the standings' own. */
-function againstTheNumbers(standings: LeaderboardRowWithId[], better: boolean): RecapText[][] {
+ *  halves of the field, widest gap first. The finish shown is the standings' own. */
+function againstTheNumbers(standings: LeaderboardRowWithId[], better: boolean): Row[] {
   const regulars = regularsOf(standings);
   const minGap = Math.max(3, Math.ceil(regulars.length / 3));
   return regulars
@@ -48,14 +50,10 @@ function againstTheNumbers(standings: LeaderboardRowWithId[], better: boolean): 
     .filter((p) => (better ? p.place - p.adrRank : p.adrRank - p.place) >= minGap)
     .filter((p) => (better ? p.place > regulars.length / 2 : p.place <= Math.ceil(regulars.length / 2)))
     .sort((a, b) => Math.abs(b.place - b.adrRank) - Math.abs(a.place - a.adrRank))
-    .map(({ r, adrRank }) => {
-      const finish = standings.indexOf(r) + 1;
-      const player = ref(playerOf(r));
-      const adr = `the ${adrRank === 1 ? '' : `${ordinal(adrRank)}-`}best ADR (${r.overall_adr.toFixed(2)})`;
-      return better
-        ? [player, ` had ${adr} and still finished ${ordinal(finish)}, at ${record(r)}.`]
-        : [player, ` finished ${ordinal(finish)}, at ${record(r)}, with only ${adr}.`];
-    });
+    .map(({ r, adrRank }) => ({
+      label: ref(playerOf(r)),
+      cells: [ordinal(standings.indexOf(r) + 1), record(r), r.overall_adr.toFixed(2), ordinal(adrRank)],
+    }));
 }
 
 /** A game of either phase, as a losing run is followed through it. */
@@ -63,7 +61,7 @@ interface SeasonGame {
   matchId: number;
   /** The regular-season week, or a number after the last one for a gauntlet round. */
   weekNumber: number;
-  /** When it was played, as a sentence says it. */
+  /** Its week, or the gauntlet. */
   when: string;
   link: RecapText;
   stats: (RecapPlayer & { is_win: boolean })[];
@@ -73,12 +71,12 @@ interface SeasonGame {
 function seasonGames(games: PlayedGame[], rounds: GauntletRound[]): SeasonGame[] {
   const lastWeek = Math.max(0, ...games.map((g) => g.weekNumber));
   return [
-    ...games.map((g) => ({ ...g, when: `in Week ${g.weekNumber}`, link: matchLink(g.matchId, gameScore(g), g.map) })),
+    ...games.map((g) => ({ ...g, when: `Wk ${g.weekNumber}`, link: matchLink(g.matchId, gameScore(g), g.map) })),
     ...rounds.flatMap((r) =>
       r.matches.map((m) => ({
         matchId: m.id,
         weekNumber: lastWeek + r.round_number,
-        when: 'in the gauntlet',
+        when: 'Gauntlet',
         link: matchLink(m.id, gameScore(parseScore(m.final_score!)!), effectivePickedMap(m)),
         stats: [...m.shirts_stats, ...m.skins_stats],
       })),
@@ -86,48 +84,29 @@ function seasonGames(games: PlayedGame[], rounds: GauntletRound[]): SeasonGame[]
   ];
 }
 
-/** The wins that ended a long losing run, longest run first. */
-function redemption(games: SeasonGame[]): RecapText[][] {
-  const broken = streaks(games, false)
-    .filter((s) => s.length >= SLUMP && s.brokenBy)
-    .sort((a, b) => b.length - a.length);
-  // One line per game, so teammates who both broke a run share it, and one mention per player.
-  const byGame = new Map<SeasonGame, Streak<SeasonGame>[]>();
+/** The wins that ended a long losing run, longest run first, one row per player. */
+function redemption(games: SeasonGame[]): Row[] {
   const told = new Set<number>();
-  for (const s of broken) {
-    if (told.has(s.player.player_id)) continue;
-    told.add(s.player.player_id);
-    byGame.set(s.brokenBy!, [...(byGame.get(s.brokenBy!) ?? []), s]);
-  }
-  return [...byGame].map(([g, runs]) => {
-    const ids = new Set(runs.map((s) => s.player.player_id));
-    const side = (won: boolean) => g.stats.filter((s) => s.is_win === won && !ids.has(s.player_id)).map((s) => [ref(s)]);
-    const mates = side(true);
-    return [
-      ...listed(runs.map((s) => [ref(s.player), ` snapped a run of ${s.length} straight losses`])),
-      ` ${g.when}, `,
-      ...(mates.length > 0 ? ['alongside ', ...listed(mates), ' '] : []),
-      'over ', ...listed(side(false)), ', ', g.link, '.',
-    ];
-  });
+  return streaks(games, false)
+    .filter((s) => s.length >= SLUMP && s.brokenBy)
+    .sort((a, b) => b.length - a.length)
+    .flatMap(({ player, length, brokenBy }) => {
+      if (told.has(player.player_id)) return [];
+      told.add(player.player_id);
+      return [{ label: ref(player), detail: [brokenBy!.link, ` · ${brokenBy!.when}`], cells: [String(length)] }];
+    });
 }
 
 /** Players with exactly one regular-season loss (or one win), and the game it came in, most matches
  *  first. */
-function oneOffs(games: PlayedGame[], standings: LeaderboardRowWithId[], lost: boolean): RecapText[][] {
+function oneOffs(games: PlayedGame[], standings: LeaderboardRowWithId[], lost: boolean): Row[] {
   return standings
     .filter((r) => r.matches_played >= MIN_ONE_OFF_GAMES && (lost ? r.matches_lost : r.matches_won) === 1)
     .sort((a, b) => b.matches_played - a.matches_played)
     .flatMap((r) => {
       const g = games.find((g) => g.stats.some((s) => s.player_id === r.player_id && s.is_win !== lost));
       if (!g) return [];
-      const side = (won: boolean) => g.stats.filter((s) => s.is_win === won && s.player_id !== r.player_id).map((s) => [ref(s)]);
-      const mates = side(!lost);
-      return [[
-        ref(playerOf(r)), `'s only ${lost ? 'loss' : 'win'} in ${r.matches_played} games came in Week ${g.weekNumber}, `,
-        ...(mates.length > 0 ? ['alongside ', ...listed(mates), ' '] : []),
-        lost ? 'to ' : 'over ', ...listed(side(lost)), ', ', matchLink(g.matchId, gameScore(g), g.map), '.',
-      ]];
+      return [{ label: ref(playerOf(r)), detail: [matchLink(g.matchId, gameScore(g), g.map), ` · Wk ${g.weekNumber}`], cells: [record(r)] }];
     });
 }
 
@@ -141,26 +120,26 @@ function unbroken<T>(pairs: T[], games: (p: T) => number, wins: (p: T) => number
 }
 
 /** Teammates who won (or lost) every game they played together. */
-function partners({ duos }: H2HData, player: (id: number) => RecapPlayer, won: boolean): RecapText[][] {
+function partners({ duos }: H2HData, player: (id: number) => RecapPlayer, won: boolean): Row[] {
   if (Math.max(0, ...duos.map((d) => d.gamesPlayed)) <= TEAMMATE_REPEATS) return [];
   return unbroken(duos, (d) => d.gamesPlayed, (d) => d.wins)
     .filter((d) => d.wins > 0 === won)
-    .map((d) => [
-      ...listed([[ref(player(d.playerA))], [ref(player(d.playerB))]]),
-      ` played ${d.gamesPlayed} games as a pair and ${won ? 'won' : 'lost'} all of them.`,
-    ]);
+    .map((d) => ({
+      label: listed([[ref(player(d.playerA))], [ref(player(d.playerB))]]),
+      cells: [`${d.wins}-${d.losses}`],
+    }));
 }
 
 /** A player who lost every meeting with one opponent. */
-function nemesis({ rivals }: H2HData, player: (id: number) => RecapPlayer): RecapText[][] {
+function nemesis({ rivals }: H2HData, player: (id: number) => RecapPlayer): Row[] {
   return unbroken(rivals, (r) => r.meetings, (r) => r.aWins).map((r) => {
     const [winner, loser] = r.aWins > 0 ? [r.playerA, r.playerB] : [r.playerB, r.playerA];
-    return [ref(player(loser)), ' faced ', ref(player(winner)), ` ${r.meetings} times and lost every one.`];
+    return { label: ref(player(loser)), detail: ['vs ', ref(player(winner))], cells: [`0-${r.meetings}`] };
   });
 }
 
 /** Finalists whose finish was outside the top places, lowest finish first. */
-function deepRuns(standings: LeaderboardRowWithId[], rounds: GauntletRound[]): RecapText[][] {
+function deepRuns(standings: LeaderboardRowWithId[], rounds: GauntletRound[]): Row[] {
   const final = rounds.find((r) => r.is_final_round);
   if (!final) return [];
   const finalists = aggregatePlayerRecords(final.matches);
@@ -171,7 +150,7 @@ function deepRuns(standings: LeaderboardRowWithId[], rounds: GauntletRound[]): R
     .sort((a, b) => b.finish - a.finish)
     .map(({ r, finish }) => {
       const run = finalists.get(r.player_id)!;
-      return [ref(playerOf(r)), ` finished ${ordinal(finish)} in the regular season, at ${record(r)}, and still reached the final, going ${run.wins}-${run.losses} there.`];
+      return { label: ref(playerOf(r)), cells: [ordinal(finish), record(r), `${run.wins}-${run.losses}`] };
     });
 }
 
@@ -182,18 +161,21 @@ export function findSubplots({ standings, weeks, rounds }: SubplotInput): RecapS
   const names = new Map(stats.map((s) => [s.player_id, { name: s.player_name, steam_avatar_url: null }]));
   const player = (id: number): RecapPlayer => ({ player_id: id, player_name: names.get(id)!.name });
   const h2h = computeH2H([...scheduleToH2HInput(weeks, null), ...gauntletRoundsToH2HInput(rounds, null)], names);
-  const category = (title: string, subtitle: string, lines: RecapText[][]): RecapSubplot => ({ title, subtitle, lines });
+  const category = (title: string, subtitle: string, columns: string[], rows: Row[]) => ({
+    title,
+    subtitle,
+    table: { columns: columns.map((label) => ({ label })), rows: rows.slice(0, MAX_ROWS) },
+  });
+  const against = ['Finish', 'W-L', 'ADR', 'ADR rank'];
   return [
-    category('Redemption', 'The win that ended a long losing run', redemption(seasonGames(games, rounds))),
-    category('Deep run', 'Reached the final from further down the table', deepRuns(standings, rounds)),
-    category('Better than the record', 'High ADR, low finish', againstTheNumbers(standings, true)),
-    category('Winning anyway', 'High finish, low ADR', againstTheNumbers(standings, false)),
-    category('The one that got away', 'Lost only once', oneOffs(games, standings, true)),
-    category('One to remember', 'Won only once', oneOffs(games, standings, false)),
-    category('Unbeaten together', 'Never lost as teammates', partners(h2h, player, true)),
-    category('Bad chemistry', 'Never won as teammates', partners(h2h, player, false)),
-    category('Nemesis', 'Never beat them', nemesis(h2h, player)),
-  ]
-    .filter((s) => s.lines.length > 0)
-    .map((s) => ({ ...s, lines: s.lines.slice(0, MAX_LINES) }));
+    category('Redemption', 'The win that ended a long losing run', ['Losses in a row'], redemption(seasonGames(games, rounds))),
+    category('Deep run', 'Reached the final from further down the table', ['Finish', 'W-L', 'Final'], deepRuns(standings, rounds)),
+    category('Better than the record', 'High ADR, low finish', against, againstTheNumbers(standings, true)),
+    category('Winning anyway', 'High finish, low ADR', against, againstTheNumbers(standings, false)),
+    category('The one that got away', 'Lost only once', ['W-L'], oneOffs(games, standings, true)),
+    category('One to remember', 'Won only once', ['W-L'], oneOffs(games, standings, false)),
+    category('Unbeaten together', 'Never lost as teammates', ['W-L'], partners(h2h, player, true)),
+    category('Bad chemistry', 'Never won as teammates', ['W-L'], partners(h2h, player, false)),
+    category('Nemesis', 'Never beat them', ['W-L'], nemesis(h2h, player)),
+  ].filter((s) => s.table.rows.length > 0);
 }
