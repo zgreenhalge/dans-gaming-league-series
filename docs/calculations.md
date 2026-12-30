@@ -958,3 +958,20 @@ Out, each with its figures in a table, and a separate winning-margin section:
 
 The season's halves split at half the last played week, rounded down. The half cards compare each half's
 W-L, win rate, RWR%, K/D and ADR, and take players with at least two matches in each half.
+
+## Season Subplots
+
+`findSubplots()` (`src/lib/season-subplots.ts`) derives a season's subplots from its standings, its
+schedule and its gauntlet rounds.
+
+| Subplot | Rule |
+|---|---|
+| Redemption | A gauntlet game won by someone who lost 4 or more of their own regular-season games in a row; the longest combined runs come first |
+| Deep run | A player in the gauntlet final whose regular-season finish is below the number of finalists; lowest finish first |
+| Better than the record / Winning anyway | Finish and ADR rank at least a third of the field apart (and at least 3 places), among players with at least half as many matches as the busiest; widest gap first |
+| The one that got away / One to remember | Exactly one loss, or one win, in 6 or more matches |
+| Unbeaten together / Bad chemistry | A pair who won, or lost, all of 3 or more games as teammates, gauntlet included |
+| Nemesis | A player who lost all of 3 or more games against one opponent, gauntlet included |
+
+There is at most one subplot of each kind, five in all, taken in the table's order. No player is in two,
+and within a kind a subplot about players the caller doesn't mark as featured wins.
