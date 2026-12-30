@@ -6,7 +6,7 @@
 
 import assert from 'node:assert/strict';
 import { test, report } from './test-support/miniTest';
-import { findSubplots, type RecapSubplot } from './season-subplots';
+import { findSubplots, type RecapSubplot, type SubplotLine } from './season-subplots';
 import type { GauntletRound, WeekWithMatches } from './stage-types';
 import type { LeaderboardRowWithId } from './types';
 
@@ -32,12 +32,12 @@ const standing = (p: number, won: number, lost: number, adr: number) => ({
   player_id: p, player_name: NAMES[p], matches_played: won + lost, matches_won: won, matches_lost: lost, overall_adr: adr,
 }) as LeaderboardRowWithId;
 
-const text = (s: RecapSubplot) =>
+const text = (s: SubplotLine) =>
   s.text.map((p) => (typeof p === 'string' ? p : 'player' in p ? p.player.player_name : 'label' in p ? p.label : p.strong)).join('');
 
-const titled = (subplots: RecapSubplot[], title: string) => subplots.filter((s) => s.title === title).map(text);
+const titled = (subplots: RecapSubplot[], title: string) => subplots.filter((s) => s.title === title).flatMap((s) => s.lines.map(text));
 
-const none = { standings: [], weeks: [], rounds: [], featured: [] };
+const none = { standings: [], weeks: [], rounds: [] };
 
 async function main() {
   await test('a losing run that ends in a gauntlet win is a redemption', () => {
@@ -68,13 +68,17 @@ async function main() {
     assert.deepEqual(titled(found, 'Better than the record'), ['Ed had the best ADR (95.00) and still finished 4th, at 2-4.']);
   });
 
-  await test('pairs need three games before an unbroken record counts', () => {
-    const weeks = [1, 2].map((n) => week(n, match(n, [1, 2], [3, 4])));
-    assert.deepEqual(findSubplots({ ...none, weeks }), []);
-    const found = findSubplots({ ...none, weeks: [...weeks, week(3, match(3, [1, 2], [3, 4]))] });
-    assert.deepEqual(titled(found, 'Unbeaten together'), ['Ana and Bo played 3 games as a pair and won all of them.']);
-    // Ana and Bo are taken, so the nemesis line has to be about two other players, and there is none.
-    assert.deepEqual(titled(found, 'Nemesis'), []);
+  await test('the bar for a pair follows how often the season lets one meet', () => {
+    const together = (ids: number[]) => ids.map((n) => week(n, match(n, [1, 2], [3, 4])));
+    assert.deepEqual(findSubplots({ ...none, weeks: together([1]) }), []);
+    assert.deepEqual(titled(findSubplots({ ...none, weeks: together([1, 2]) }), 'Unbeaten together'), [
+      'Ana and Bo played 2 games as a pair and won all of them.',
+    ]);
+    // With another pair meeting four times, two games no longer clear the bar.
+    const weeks = [...together([1, 2]), ...[3, 4, 5, 6].map((n) => week(n, match(n, [5, 6], [7, 8])))];
+    assert.deepEqual(titled(findSubplots({ ...none, weeks }), 'Unbeaten together'), [
+      'Ed and Fi played 4 games as a pair and won all of them.',
+    ]);
   });
 
   await test('a finalist from outside the top places made a deep run', () => {
@@ -85,11 +89,11 @@ async function main() {
     ]);
   });
 
-  await test('players the recap already features come second', () => {
-    const standings = [standing(1, 5, 1, 80), standing(2, 1, 5, 80)];
-    const weeks = [week(1, match(1, [2, 3], [1, 4]))];
-    const found = findSubplots({ ...none, standings, weeks, featured: [1] });
-    assert.deepEqual(found.map((s) => s.players[0].player_name), ['Bo']);
+  await test('a category lists five at most', () => {
+    const ids = [1, 2, 3, 4, 5, 6];
+    const standings = ids.map((p) => standing(p, 5, 1, 80));
+    const weeks = [week(1, ...ids.map((p) => match(p, [7, 8], [p])))];
+    assert.equal(titled(findSubplots({ ...none, standings, weeks }), 'The one that got away').length, 5);
   });
 
   report();

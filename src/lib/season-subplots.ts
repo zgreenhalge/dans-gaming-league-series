@@ -9,11 +9,16 @@ import type { LeaderboardRowWithId } from './types';
 import { effectivePickedMap } from './veto';
 import { isPlayedScore, parseScore } from './util';
 
-export interface RecapSubplot {
-  title: string;
-  /** Who the subplot is about. */
+export interface SubplotLine {
+  /** Who the line is about. */
   players: RecapPlayer[];
   text: RecapText[];
+}
+
+export interface RecapSubplot {
+  title: string;
+  /** Strongest first. */
+  lines: SubplotLine[];
 }
 
 export interface SubplotInput {
@@ -21,15 +26,13 @@ export interface SubplotInput {
   standings: LeaderboardRowWithId[];
   weeks: WeekWithMatches[];
   rounds: GauntletRound[];
-  /** Players the recap already makes much of; subplots about anyone else are picked first. */
-  featured: number[];
 }
 
-const MAX_SUBPLOTS = 5;
+const MAX_LINES = 5;
 /** A losing run this long is one worth coming back from. */
 const SLUMP = 4;
-/** Games a pair needs together, or against each other, before an unbroken record means something. */
-const MIN_PAIR_GAMES = 3;
+/** The fewest games a pair's unbroken record can rest on. */
+const MIN_PAIR_GAMES = 2;
 /** Games a player needs before their only win or only loss stands out. */
 const MIN_ONE_OFF_GAMES = 6;
 
@@ -81,21 +84,19 @@ function ordinal(n: number): string {
 const record = (r: LeaderboardRowWithId) => `${r.matches_won}-${r.matches_lost}`;
 
 /** Regulars whose finish and ADR rank sit at least a third of the field apart, widest gap first. */
-function againstTheNumbers(standings: LeaderboardRowWithId[]): RecapSubplot[] {
+function againstTheNumbers(standings: LeaderboardRowWithId[], better: boolean): SubplotLine[] {
   const busiest = Math.max(0, ...standings.map((r) => r.matches_played));
   const regulars = standings.filter((r) => r.matches_played > 0 && r.matches_played >= busiest / 2);
   const byAdr = [...regulars].sort((a, b) => b.overall_adr - a.overall_adr);
   const minGap = Math.max(3, Math.ceil(regulars.length / 3));
   return regulars
     .map((r, i) => ({ r, finish: i + 1, adrRank: byAdr.indexOf(r) + 1 }))
-    .filter((p) => Math.abs(p.finish - p.adrRank) >= minGap)
+    .filter((p) => (better ? p.finish - p.adrRank : p.adrRank - p.finish) >= minGap)
     .sort((a, b) => Math.abs(b.finish - b.adrRank) - Math.abs(a.finish - a.adrRank))
     .map(({ r, finish, adrRank }) => {
       const player = playerOf(r);
-      const better = adrRank < finish;
       const adr = `the ${adrRank === 1 ? '' : `${ordinal(adrRank)}-`}best ADR (${r.overall_adr.toFixed(2)})`;
       return {
-        title: better ? 'Better than the record' : 'Winning anyway',
         players: [player],
         text: better
           ? [{ player }, ` had ${adr} and still finished ${ordinal(finish)}, at ${record(r)}.`]
@@ -117,7 +118,8 @@ function worstRun(games: Game[], id: number): { length: number; from: number; to
 }
 
 /** Gauntlet wins by players who came through a long losing run, longest runs first. */
-function redemption(games: Game[]): RecapSubplot[] {
+function redemption(games: Game[]): SubplotLine[] {
+  const told = new Set<number>();
   return games
     .filter((g) => g.week === null)
     .flatMap((g) => {
@@ -134,30 +136,32 @@ function redemption(games: Game[]): RecapSubplot[] {
       const both = slumps.length > 1;
       return [{
         weight: slumps.reduce((sum, s) => sum + s.run.length, 0),
-        subplot: {
-          title: 'Redemption',
+        line: {
           players: slumps.map((s) => s.player),
           text: [...runs, both ? '. In the gauntlet they won together, ' : ', then won in the gauntlet, ', link(g), '.'],
         },
       }];
     })
     .sort((a, b) => b.weight - a.weight)
-    .map((r) => r.subplot);
+    // A later line has to bring in someone new.
+    .flatMap(({ line }) => {
+      if (line.players.every((p) => told.has(p.player_id))) return [];
+      for (const p of line.players) told.add(p.player_id);
+      return [line];
+    });
 }
 
-/** Players with exactly one regular-season loss, or exactly one win, and the game it came in. */
-function oneOffs(games: Game[], standings: LeaderboardRowWithId[]): RecapSubplot[] {
+/** Players with exactly one regular-season loss (or one win), and the game it came in. */
+function oneOffs(games: Game[], standings: LeaderboardRowWithId[], lost: boolean): SubplotLine[] {
   return standings
-    .filter((r) => r.matches_played >= MIN_ONE_OFF_GAMES && (r.matches_lost === 1 || r.matches_won === 1))
+    .filter((r) => r.matches_played >= MIN_ONE_OFF_GAMES && (lost ? r.matches_lost : r.matches_won) === 1)
     .flatMap((r) => {
       const player = playerOf(r);
-      const lost = r.matches_lost === 1;
       const g = games.find((g) => g.week !== null && has(lost ? g.losers : g.winners, r.player_id));
       if (!g) return [];
       const [own, other] = lost ? [g.losers, g.winners] : [g.winners, g.losers];
       const mates = own.filter((p) => p.player_id !== r.player_id);
       return [{
-        title: lost ? 'The one that got away' : 'One to remember',
         players: [player],
         text: [
           { player }, `'s only ${lost ? 'loss' : 'win'} in ${r.matches_played} games came in Week ${g.week}, `,
@@ -168,8 +172,9 @@ function oneOffs(games: Game[], standings: LeaderboardRowWithId[]): RecapSubplot
     });
 }
 
-/** Every pair of players who were teammates (or opponents) in some game, with the first one's record
- *  in those games. */
+/** Pairs of teammates (or opponents) where one record is unbroken, most games first, with the first
+ *  player's record in them. The bar is more than half the most games any pair had that way, so it
+ *  follows how often the season's length lets a pair meet. */
 function pairs(games: Game[], opposed: boolean) {
   const found = new Map<string, { a: RecapPlayer; b: RecapPlayer; wins: number; games: number }>();
   for (const g of games) {
@@ -187,35 +192,36 @@ function pairs(games: Game[], opposed: boolean) {
       }
     }
   }
+  const most = Math.max(0, ...[...found.values()].map((p) => p.games));
+  const bar = Math.max(MIN_PAIR_GAMES, Math.floor(most / 2) + 1);
   return [...found.values()]
-    .filter((p) => p.games >= MIN_PAIR_GAMES && (p.wins === 0 || p.wins === p.games))
+    .filter((p) => p.games >= bar && (p.wins === 0 || p.wins === p.games))
     .sort((x, y) => y.games - x.games);
 }
 
-/** Teammates who won, or lost, every game they played together. */
-function partners(games: Game[]): RecapSubplot[] {
-  return pairs(games, false).map(({ a, b, wins, games }) => ({
-    title: wins > 0 ? 'Unbeaten together' : 'Bad chemistry',
-    players: [a, b],
-    text: [...names([a, b]), ` played ${games} games as a pair and ${wins > 0 ? 'won' : 'lost'} all of them.`],
-  }));
+/** Teammates who won (or lost) every game they played together. */
+function partners(games: Game[], won: boolean): SubplotLine[] {
+  return pairs(games, false)
+    .filter((p) => p.wins > 0 === won)
+    .map(({ a, b, games }) => ({
+      players: [a, b],
+      text: [...names([a, b]), ` played ${games} games as a pair and ${won ? 'won' : 'lost'} all of them.`],
+    }));
 }
 
 /** A player who lost every meeting with one opponent. */
-function nemesis(games: Game[]): RecapSubplot[] {
+function nemesis(games: Game[]): SubplotLine[] {
   return pairs(games, true).map(({ a, b, wins, games }) => {
     const [winner, loser] = wins > 0 ? [a, b] : [b, a];
     return {
-      title: 'Nemesis',
       players: [loser, winner],
       text: [{ player: loser }, ` faced `, { player: winner }, ` ${games} times and lost every one.`],
     };
   });
 }
 
-/** Players from the lower half of the standings who reached the final, and anyone from the upper half
- *  of it, lowest finish first. */
-function deepRuns(standings: LeaderboardRowWithId[], rounds: GauntletRound[]): RecapSubplot[] {
+/** Finalists whose finish was outside the top places, lowest finish first. */
+function deepRuns(standings: LeaderboardRowWithId[], rounds: GauntletRound[]): SubplotLine[] {
   const final = rounds.find((r) => r.is_final_round);
   if (!final) return [];
   const finalists = aggregatePlayerRecords(final.matches);
@@ -229,40 +235,31 @@ function deepRuns(standings: LeaderboardRowWithId[], rounds: GauntletRound[]): R
       const player = playerOf(r);
       const run: PlayerRecord = finalists.get(r.player_id)!;
       return {
-        title: 'Deep run',
         players: [player],
         text: [{ player }, ` finished ${ordinal(finish)} in the regular season, at ${record(r)}, and still reached the final, going ${run.wins}-${run.losses} there.`],
       };
     });
 }
 
-/** At most one subplot of each kind and one per player, preferring players who aren't featured. */
-export function findSubplots({ standings, weeks, rounds, featured }: SubplotInput): RecapSubplot[] {
+/** Every category with something to say, each holding its strongest lines. */
+export function findSubplots({ standings, weeks, rounds }: SubplotInput): RecapSubplot[] {
   const games = [
     ...[...weeks]
       .sort((a, b) => a.week_number - b.week_number)
       .flatMap((w) => [...w.matches].sort((a, b) => a.match_number - b.match_number).flatMap((m) => toGame(m, w.week_number))),
     ...rounds.flatMap((r) => r.matches.flatMap((m) => toGame(m, null))),
   ];
-  const kinds = [
-    redemption(games),
-    deepRuns(standings, rounds),
-    againstTheNumbers(standings),
-    oneOffs(games, standings),
-    partners(games),
-    nemesis(games),
-  ];
-  const featuredIds = new Set(featured);
-  const about = new Set<number>();
-  const picked: RecapSubplot[] = [];
-  for (const candidates of kinds) {
-    const free = candidates.filter((c) => c.players.every((p) => !about.has(p.player_id)));
-    // Fewest featured players first; the sort is stable, so each kind's own order breaks ties.
-    const featuredCount = (c: RecapSubplot) => c.players.filter((p) => featuredIds.has(p.player_id)).length;
-    const [best] = [...free].sort((a, b) => featuredCount(a) - featuredCount(b));
-    if (!best || picked.length === MAX_SUBPLOTS) continue;
-    picked.push(best);
-    for (const p of best.players) about.add(p.player_id);
-  }
-  return picked;
+  return [
+    { title: 'Redemption', lines: redemption(games) },
+    { title: 'Deep run', lines: deepRuns(standings, rounds) },
+    { title: 'Better than the record', lines: againstTheNumbers(standings, true) },
+    { title: 'Winning anyway', lines: againstTheNumbers(standings, false) },
+    { title: 'The one that got away', lines: oneOffs(games, standings, true) },
+    { title: 'One to remember', lines: oneOffs(games, standings, false) },
+    { title: 'Unbeaten together', lines: partners(games, true) },
+    { title: 'Bad chemistry', lines: partners(games, false) },
+    { title: 'Nemesis', lines: nemesis(games) },
+  ]
+    .filter((s) => s.lines.length > 0)
+    .map((s) => ({ ...s, lines: s.lines.slice(0, MAX_LINES) }));
 }

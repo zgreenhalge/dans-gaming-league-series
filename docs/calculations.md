@@ -970,8 +970,9 @@ schedule and its gauntlet rounds.
 | Deep run | A player in the gauntlet final whose regular-season finish is below the number of finalists; lowest finish first |
 | Better than the record / Winning anyway | Finish and ADR rank at least a third of the field apart (and at least 3 places), among players with at least half as many matches as the busiest; widest gap first |
 | The one that got away / One to remember | Exactly one loss, or one win, in 6 or more matches |
-| Unbeaten together / Bad chemistry | A pair who won, or lost, all of 3 or more games as teammates, gauntlet included |
-| Nemesis | A player who lost all of 3 or more games against one opponent, gauntlet included |
+| Unbeaten together / Bad chemistry | A pair who won, or lost, every game as teammates, gauntlet included |
+| Nemesis | A player who lost every game against one opponent, gauntlet included |
 
-There is at most one subplot of each kind, five in all, taken in the table's order. No player is in two,
-and within a kind a subplot about players the caller doesn't mark as featured wins.
+A pair needs more than half the most games any pair had that way (as teammates, or as opponents) in the
+season, and at least 2. Each category is its own list of up to five lines, strongest first; a category
+with none is left out. A Redemption line has to name someone the lines above it don't.
