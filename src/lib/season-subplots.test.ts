@@ -6,7 +6,7 @@
 
 import assert from 'node:assert/strict';
 import { test, report } from './test-support/miniTest';
-import { findSubplots, type RecapSubplot, type SubplotLine } from './season-subplots';
+import { findSubplots, type RecapSubplot } from './season-subplots';
 import type { GauntletRound, WeekWithMatches } from './stage-types';
 import type { LeaderboardRowWithId } from './types';
 
@@ -32,8 +32,8 @@ const standing = (p: number, won: number, lost: number, adr: number) => ({
   player_id: p, player_name: NAMES[p], matches_played: won + lost, matches_won: won, matches_lost: lost, overall_adr: adr,
 }) as LeaderboardRowWithId;
 
-const text = (s: SubplotLine) =>
-  s.text.map((p) => (typeof p === 'string' ? p : 'player' in p ? p.player.player_name : 'label' in p ? p.label : p.strong)).join('');
+const text = (line: RecapSubplot['lines'][number]) =>
+  line.map((p) => (typeof p === 'string' ? p : 'player' in p ? p.player.player_name : 'label' in p ? p.label : p.strong)).join('');
 
 const titled = (subplots: RecapSubplot[], title: string) => subplots.filter((s) => s.title === title).flatMap((s) => s.lines.map(text));
 

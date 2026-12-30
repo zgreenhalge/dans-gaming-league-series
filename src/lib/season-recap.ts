@@ -3,16 +3,16 @@
 // (`src/lib/queries/recap.ts`) does the reading. Figures are regular season only unless a field is
 // named for the gauntlet. Definitions: docs/calculations.md, "Season Recap".
 
-import { toSentenceCase } from './maps';
 import { effectivePickedMap } from './veto';
 import { groupName } from './crumbs';
 import { aggregatePlayerRecords, deriveGroupScorecard, type PlayerRecord } from './group-scorecard';
 import { findSubplots, type RecapSubplot } from './season-subplots';
+import { gameScore, listed, matchLink, playedGames, playerOf, ref, regularsOf, streaks, type PlayedGame } from './recap-shared';
 import { deriveRwr, isPlayedScore, parseScore, weekLabel } from './util';
 import type { GauntletMatch, GauntletPlayerStat, GauntletRound, RosterStat, WeekWithMatches } from './stage-types';
 import type { LeaderboardRowWithId } from './types';
 
-export type { RecapSubplot, SubplotLine } from './season-subplots';
+export type { RecapSubplot } from './season-subplots';
 
 export interface RecapPlayer {
   player_id: number;
@@ -113,19 +113,6 @@ export interface SeasonRecapInput {
   gauntletTargetWinRounds: number;
 }
 
-interface PlayedGame {
-  matchId: number;
-  weekNumber: number;
-  matchNumber: number;
-  map: string | null;
-  shirts: number;
-  skins: number;
-  rounds: number;
-  stats: RosterStat[];
-  /** The match itself, for the scorecard rollup. */
-  match: WeekWithMatches['matches'][number];
-}
-
 /** Rows in the Lights Out table. */
 const BEST_GAMES = 5;
 /** A winning margin at or above this is a blowout, at or below `CLOSE_MARGIN` a close game. */
@@ -138,38 +125,6 @@ const NOTABLE_STREAK = 5;
 /** A player needs this many games in each half for a first-half vs second-half comparison. */
 const MIN_HALF_GAMES = 2;
 
-const playerOf = (p: RecapPlayer): RecapPlayer => ({ player_id: p.player_id, player_name: p.player_name });
-const ref = (p: RecapPlayer): RecapText => ({ player: playerOf(p) });
-
-/** `items` as a sentence list: "A", "A and B", "A, B and C". */
-function listed(items: RecapText[][]): RecapText[] {
-  return items.flatMap((item, i) => {
-    if (i === 0) return item;
-    return [i === items.length - 1 ? ' and ' : ', ', ...item];
-  });
-}
-
-function playedGames(weeks: WeekWithMatches[]): PlayedGame[] {
-  return weeks.flatMap((w) =>
-    w.matches.flatMap((m) => {
-      const score = isPlayedScore(m.final_score) ? parseScore(m.final_score) : null;
-      if (!score) return [];
-      return [{
-        matchId: m.id,
-        weekNumber: w.week_number,
-        matchNumber: m.match_number,
-        map: effectivePickedMap(m),
-        shirts: score.shirts,
-        skins: score.skins,
-        rounds: score.shirts + score.skins,
-        stats: [...m.shirts_stats, ...m.skins_stats],
-        match: m,
-      }];
-    }),
-  ).sort((a, b) => a.weekNumber - b.weekNumber || a.matchNumber - b.matchNumber);
-}
-
-const gameScore = (g: { shirts: number; skins: number }) => `${Math.max(g.shirts, g.skins)}-${Math.min(g.shirts, g.skins)}`;
 const margin = (g: PlayedGame) => Math.abs(g.shirts - g.skins);
 /** More rounds than regulation allows at `targetWinRounds`. */
 const isOvertime = (rounds: number, targetWinRounds: number) => rounds > 2 * (targetWinRounds - 1);
@@ -215,10 +170,8 @@ function leaders(
 
 function quickHits(standings: LeaderboardRowWithId[]): RecapQuickHit[] {
   if (standings.length === 0) return [];
-  // Rates and "least" categories need at least half as many games as the busiest player, so a
-  // one-game substitute can't top them.
-  const minGames = Math.ceil(Math.max(...standings.map((r) => r.matches_played)) / 2);
-  const regulars = standings.filter((r) => r.matches_played >= minGames);
+  // Rates and "least" categories take regulars only, so a one-game substitute can't top them.
+  const regulars = regularsOf(standings);
   const whole = (n: number) => n.toLocaleString('en-US');
   const twoDp = (n: number) => n.toFixed(2);
   const oneDp = (n: number) => n.toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
@@ -317,11 +270,6 @@ function edge(next: PlayerRecord, previous: PlayerRecord): RecapText[] {
   return [', moving ahead of ', ref(previous), ` on ${key.name}, ${a.toFixed(digits)}${key.unit} to ${b.toFixed(digits)}${key.unit}`];
 }
 
-/** How the timeline names a match, everywhere it mentions one: "13-7 on Memento", linked. */
-const matchLink = (matchId: number, score: string, map: string | null): RecapText => ({
-  matchId,
-  label: `${score}${map ? ` on ${toSentenceCase(map)}` : ''}`,
-});
 const timelineMatch = (g: PlayedGame) => matchLink(g.matchId, gameScore(g), g.map);
 
 const OVERTIME = { icon: '⏱️', name: 'Overtime' };
@@ -493,39 +441,6 @@ function marginFigures(games: PlayedGame[], targetWinRounds: number): SeasonReca
       { label: 'Went to overtime', value: String(overtime), unit: unit(overtime) },
     ],
   };
-}
-
-interface Streak {
-  player: RecapPlayer;
-  from: number;
-  to: number;
-  length: number;
-}
-
-/** Every run of consecutive wins (or losses) across each player's own games; byes don't break one. */
-function streaks(games: PlayedGame[], win: boolean): Streak[] {
-  const byPlayer = new Map<number, { week: number; stat: RosterStat }[]>();
-  for (const g of games) {
-    for (const stat of g.stats) {
-      byPlayer.set(stat.player_id, [...(byPlayer.get(stat.player_id) ?? []), { week: g.weekNumber, stat }]);
-    }
-  }
-  return [...byPlayer.values()].flatMap((results) => {
-    const runs: Streak[] = [];
-    let run: Streak | null = null;
-    for (const { week, stat } of results) {
-      if (stat.is_win !== win) {
-        run = null;
-      } else if (run) {
-        run.to = week;
-        run.length += 1;
-      } else {
-        run = { player: stat, from: week, to: week, length: 1 };
-        runs.push(run);
-      }
-    }
-    return runs;
-  });
 }
 
 function streakStory(games: PlayedGame[]): RecapStory | null {

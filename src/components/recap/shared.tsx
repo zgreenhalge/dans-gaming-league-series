@@ -411,7 +411,7 @@ export function SubplotSlide({ subplot, position, total }: { subplot: RecapSubpl
       <ul>
         {subplot.lines.map((line, i) => (
           <li key={i} className="py-2 first:pt-0 text-[14px] leading-relaxed border-b border-[var(--color-border-primary)] last:border-b-0">
-            <Text parts={line.text} />
+            <Text parts={line} />
           </li>
         ))}
       </ul>
