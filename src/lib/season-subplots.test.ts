@@ -40,15 +40,23 @@ const titled = (subplots: RecapSubplot[], title: string) => subplots.filter((s) 
 const none = { standings: [], weeks: [], rounds: [] };
 
 async function main() {
-  await test('a losing run that ends in a gauntlet win is a redemption', () => {
+  await test('the win that breaks a losing run is the redemption, in either phase', () => {
     const weeks = [1, 2, 3, 4].map((n) => week(n, match(n, [3, 4], [1, n % 2 ? 2 : 5])));
-    const found = findSubplots({ ...none, weeks, rounds: final(match(9, [1, 3], [4, 5])) });
-    assert.deepEqual(titled(found, 'Redemption'), ['Ana lost 4 straight (Wk 1–4), then won in the gauntlet, 13-5 on Memento.']);
+    const inWeek = findSubplots({ ...none, weeks: [...weeks, week(5, match(5, [1, 3], [4, 5]))] });
+    assert.deepEqual(titled(inWeek, 'Redemption'), [
+      'Ana snapped a run of 4 straight losses in Week 5, alongside Cy over Di and Ed, 13-5 on Memento.',
+    ]);
+    const inGauntlet = findSubplots({ ...none, weeks, rounds: final(match(9, [1, 3], [4, 5])) });
+    assert.deepEqual(titled(inGauntlet, 'Redemption'), [
+      'Ana snapped a run of 4 straight losses in the gauntlet, alongside Cy over Di and Ed, 13-5 on Memento.',
+    ]);
   });
 
-  await test('a shorter losing run is not', () => {
-    const weeks = [1, 2, 3].map((n) => week(n, match(n, [3, 4], [1, 2])));
-    assert.deepEqual(titled(findSubplots({ ...none, weeks, rounds: final(match(9, [1, 3], [2, 4])) }), 'Redemption'), []);
+  await test('a shorter or unbroken losing run is not', () => {
+    const lost = (n: number) => week(n, match(n, [3, 4], [1, 2]));
+    const short = findSubplots({ ...none, weeks: [...[1, 2, 3].map(lost), week(4, match(4, [1, 2], [3, 4]))] });
+    assert.deepEqual(titled(short, 'Redemption'), []);
+    assert.deepEqual(titled(findSubplots({ ...none, weeks: [1, 2, 3, 4].map(lost) }), 'Redemption'), []);
   });
 
   await test('an only loss names the game it came in', () => {

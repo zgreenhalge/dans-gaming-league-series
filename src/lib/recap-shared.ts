@@ -60,32 +60,41 @@ export const matchLink = (matchId: number, score: string, map: string | null): R
   label: `${score}${map ? ` on ${toSentenceCase(map)}` : ''}`,
 });
 
-export interface Streak {
+/** What a streak is read from: a game's week and who won it. */
+interface StreakGame {
+  weekNumber: number;
+  stats: (RecapPlayer & { is_win: boolean })[];
+}
+
+export interface Streak<G extends StreakGame = PlayedGame> {
   player: RecapPlayer;
   from: number;
   to: number;
   length: number;
+  /** The player's next game, which ended the run; null when the run was never broken. */
+  brokenBy: G | null;
 }
 
 /** Every run of consecutive wins (or losses) across each player's own games; byes don't break one. */
-export function streaks(games: PlayedGame[], win: boolean): Streak[] {
-  const byPlayer = new Map<number, { week: number; stat: RosterStat }[]>();
-  for (const g of games) {
-    for (const stat of g.stats) {
-      byPlayer.set(stat.player_id, [...(byPlayer.get(stat.player_id) ?? []), { week: g.weekNumber, stat }]);
+export function streaks<G extends StreakGame>(games: G[], win: boolean): Streak<G>[] {
+  const byPlayer = new Map<number, { game: G; stat: G['stats'][number] }[]>();
+  for (const game of games) {
+    for (const stat of game.stats) {
+      byPlayer.set(stat.player_id, [...(byPlayer.get(stat.player_id) ?? []), { game, stat }]);
     }
   }
   return [...byPlayer.values()].flatMap((results) => {
-    const runs: Streak[] = [];
-    let run: Streak | null = null;
-    for (const { week, stat } of results) {
+    const runs: Streak<G>[] = [];
+    let run: Streak<G> | null = null;
+    for (const { game, stat } of results) {
       if (stat.is_win !== win) {
+        if (run) run.brokenBy = game;
         run = null;
       } else if (run) {
-        run.to = week;
+        run.to = game.weekNumber;
         run.length += 1;
       } else {
-        run = { player: stat, from: week, to: week, length: 1 };
+        run = { player: stat, from: game.weekNumber, to: game.weekNumber, length: 1, brokenBy: null };
         runs.push(run);
       }
     }

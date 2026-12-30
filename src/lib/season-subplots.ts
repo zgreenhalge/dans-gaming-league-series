@@ -3,7 +3,7 @@
 
 import { aggregatePlayerRecords } from './group-scorecard';
 import { computeH2H, gauntletRoundsToH2HInput, scheduleToH2HInput, type H2HData } from './h2h';
-import { gameScore, listed, matchLink, playedGames, playerOf, ref, regularsOf, streaks, type PlayedGame } from './recap-shared';
+import { gameScore, listed, matchLink, playedGames, playerOf, ref, regularsOf, streaks, type PlayedGame, type Streak } from './recap-shared';
 import type { RecapPlayer, RecapText } from './season-recap';
 import type { GauntletRound, WeekWithMatches } from './stage-types';
 import type { LeaderboardRowWithId } from './types';
@@ -58,34 +58,58 @@ function againstTheNumbers(standings: LeaderboardRowWithId[], better: boolean): 
     });
 }
 
-/** Gauntlet wins by players who came through a long losing run, longest runs first. */
-function redemption(games: PlayedGame[], rounds: GauntletRound[]): RecapText[][] {
-  const slumps = streaks(games, false).filter((s) => s.length >= SLUMP).sort((a, b) => b.length - a.length);
-  const wins = rounds.flatMap((r) => r.matches).flatMap((m) => {
-    const score = parseScore(m.final_score!)!;
-    const winners = [...m.shirts_stats, ...m.skins_stats].filter((s) => s.is_win);
-    // Each winner's longest losing run, longest first.
-    const runs = winners
-      .flatMap((w) => slumps.find((s) => s.player.player_id === w.player_id) ?? [])
-      .sort((a, b) => b.length - a.length);
-    if (runs.length === 0) return [];
-    return [{ runs, link: matchLink(m.id, gameScore(score), effectivePickedMap(m)) }];
-  });
-  const weight = (w: (typeof wins)[number]) => w.runs.reduce((sum, s) => sum + s.length, 0);
+/** A game of either phase, as a losing run is followed through it. */
+interface SeasonGame {
+  matchId: number;
+  /** The regular-season week, or a number after the last one for a gauntlet round. */
+  weekNumber: number;
+  /** When it was played, as a sentence says it. */
+  when: string;
+  link: RecapText;
+  stats: (RecapPlayer & { is_win: boolean })[];
+}
+
+/** Every game of the season in the order played. */
+function seasonGames(games: PlayedGame[], rounds: GauntletRound[]): SeasonGame[] {
+  const lastWeek = Math.max(0, ...games.map((g) => g.weekNumber));
+  return [
+    ...games.map((g) => ({ ...g, when: `in Week ${g.weekNumber}`, link: matchLink(g.matchId, gameScore(g), g.map) })),
+    ...rounds.flatMap((r) =>
+      r.matches.map((m) => ({
+        matchId: m.id,
+        weekNumber: lastWeek + r.round_number,
+        when: 'in the gauntlet',
+        link: matchLink(m.id, gameScore(parseScore(m.final_score!)!), effectivePickedMap(m)),
+        stats: [...m.shirts_stats, ...m.skins_stats],
+      })),
+    ),
+  ];
+}
+
+/** The wins that ended a long losing run, longest run first. */
+function redemption(games: SeasonGame[]): RecapText[][] {
+  const broken = streaks(games, false)
+    .filter((s) => s.length >= SLUMP && s.brokenBy)
+    .sort((a, b) => b.length - a.length);
+  // One line per game, so teammates who both broke a run share it, and one mention per player.
+  const byGame = new Map<SeasonGame, Streak<SeasonGame>[]>();
   const told = new Set<number>();
-  return wins
-    .sort((a, b) => weight(b) - weight(a))
-    // A later line has to bring in someone new.
-    .flatMap(({ runs, link }) => {
-      if (runs.every((s) => told.has(s.player.player_id))) return [];
-      for (const s of runs) told.add(s.player.player_id);
-      return [[
-        ...listed(runs.map((s) => [ref(s.player), ` lost ${s.length} straight (Wk ${s.from}–${s.to})`])),
-        runs.length > 1 ? '. In the gauntlet they won together, ' : ', then won in the gauntlet, ',
-        link,
-        '.',
-      ]];
-    });
+  for (const s of broken) {
+    if (told.has(s.player.player_id)) continue;
+    told.add(s.player.player_id);
+    byGame.set(s.brokenBy!, [...(byGame.get(s.brokenBy!) ?? []), s]);
+  }
+  return [...byGame].map(([g, runs]) => {
+    const ids = new Set(runs.map((s) => s.player.player_id));
+    const side = (won: boolean) => g.stats.filter((s) => s.is_win === won && !ids.has(s.player_id)).map((s) => [ref(s)]);
+    const mates = side(true);
+    return [
+      ...listed(runs.map((s) => [ref(s.player), ` snapped a run of ${s.length} straight losses`])),
+      ` ${g.when}, `,
+      ...(mates.length > 0 ? ['alongside ', ...listed(mates), ' '] : []),
+      'over ', ...listed(side(false)), ', ', g.link, '.',
+    ];
+  });
 }
 
 /** Players with exactly one regular-season loss (or one win), and the game it came in, most matches
@@ -160,7 +184,7 @@ export function findSubplots({ standings, weeks, rounds }: SubplotInput): RecapS
   const h2h = computeH2H([...scheduleToH2HInput(weeks, null), ...gauntletRoundsToH2HInput(rounds, null)], names);
   const category = (title: string, subtitle: string, lines: RecapText[][]): RecapSubplot => ({ title, subtitle, lines });
   return [
-    category('Redemption', 'A long losing run, then a gauntlet win', redemption(games, rounds)),
+    category('Redemption', 'The win that ended a long losing run', redemption(seasonGames(games, rounds))),
     category('Deep run', 'Reached the final from further down the table', deepRuns(standings, rounds)),
     category('Better than the record', 'High ADR, low finish', againstTheNumbers(standings, true)),
     category('Winning anyway', 'High finish, low ADR', againstTheNumbers(standings, false)),

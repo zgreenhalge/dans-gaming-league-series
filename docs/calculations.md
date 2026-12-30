@@ -966,7 +966,7 @@ schedule and its gauntlet rounds.
 
 | Subplot | Rule |
 |---|---|
-| Redemption | A gauntlet game won by someone who lost 4 or more of their own regular-season games in a row; the longest combined runs come first |
+| Redemption | The win that ended a run of 4 or more straight losses over a player's own games, regular season then gauntlet; longest run first. Teammates who break runs in the same game share its line, and each player appears once. A run that is never broken is left out |
 | Deep run | A player in the gauntlet final whose regular-season finish is below the number of finalists; lowest finish first |
 | Better than the record / Winning anyway | Among players with at least half as many matches as the busiest: place and ADR rank at least a third of them apart (and at least 3 places), with the place in the bottom half for the first and the top half for the second; widest gap first. Equal ADRs share a rank, and the finish named is the standings' own |
 | The one that got away / One to remember | Exactly one loss, or one win, in 6 or more matches; most matches first |
@@ -975,4 +975,4 @@ schedule and its gauntlet rounds.
 
 Teammate records count only in a season where some pair teamed up more than twice. A pair needs more than half the most games any pair had that way (as teammates, or as opponents) in the
 season, and at least 2. Each category is its own list of up to five lines, strongest first; a category
-with none is left out. A Redemption line has to name someone the lines above it don't.
+with none is left out.
