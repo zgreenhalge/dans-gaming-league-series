@@ -3,7 +3,7 @@
 -- `npm run db:test` against the local stack (docs/e2e.md). Everything happens inside one transaction
 -- that rolls back, so the stack's data is untouched.
 begin;
-select plan(13);
+select plan(14);
 
 insert into seasons (id, name) values (9521, 'pgtap veto change'), (9522, 'pgtap veto no playoffs');
 insert into season_phases (season_id, phase, veto_format, format_settings) values
@@ -25,10 +25,11 @@ update match_server_state set server_state = 'done' where match_id = 952102;
 insert into live_match_score (match_id, shirts_score, skins_score) values (952102, 13, 9);
 select is(set_gauntlet_veto_format(9521, 'regular'), 'started', 'refused while a played result is on the way');
 select is((select shirts_ban from matches where id = 952102), 'Palais', 'a refused change keeps the pick/ban');
-delete from live_match_score where match_id = 952102;
+update live_match_score set shirts_score = 5, skins_score = 3 where match_id = 952102;
 
-select is(set_gauntlet_veto_format(9521, 'gauntlet'), 'replaced', 'naming the current format is accepted');
-select is((select shirts_ban from matches where id = 952102), 'Palais', 'and keeps the pick/ban');
+select is(set_gauntlet_veto_format(9521, 'gauntlet'), 'replaced', 'an abandoned game''s live score does not block it');
+select is((select shirts_ban from matches where id = 952102), 'Palais', 'naming the current format keeps the pick/ban');
+select is((select veto_format from season_phases where season_id = 9521 and phase = 'playoffs'), 'gauntlet', 'and the format');
 
 select is(set_gauntlet_veto_format(9521, 'regular'), 'replaced', 'a played regular season does not block it');
 select is((select veto_format from season_phases where season_id = 9521 and phase = 'playoffs'), 'regular', 'the phase names the new format');

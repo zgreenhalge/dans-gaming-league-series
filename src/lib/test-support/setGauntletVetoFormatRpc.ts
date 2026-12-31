@@ -5,7 +5,7 @@
  * The SQL itself is covered by supabase/tests/database/set_gauntlet_veto_format.test.sql.
  */
 
-import type { FakeDb, RpcHandler } from './fakeSupabase';
+import type { FakeDb, RpcHandler, Row } from './fakeSupabase';
 import { findPhase } from './seasonRows';
 import { VETO_FIELDS } from '../veto';
 import { RUNNING_SERVER_STATES } from '../scrim-matches';
@@ -25,7 +25,9 @@ export function makeSetGauntletVetoFormatRpc(): RpcHandler {
     if ((db.match_server_state ?? []).some((s) => matchIds.has(s.match_id) && RUNNING_SERVER_STATES.has(s.server_state as string))) {
       return 'server-busy';
     }
-    if ((db.live_match_score ?? []).some((s) => matchIds.has(s.match_id))) return 'started';
+    const winRounds = playoffs.target_win_rounds as number;
+    const gameOver = (s: Row) => Math.max(s.shirts_score as number, s.skins_score as number) >= winRounds;
+    if ((db.live_match_score ?? []).some((s) => matchIds.has(s.match_id) && gameOver(s))) return 'started';
 
     if (playoffs.veto_format !== veto) {
       for (const m of matches) for (const field of [...VETO_FIELDS, 'skins_pick']) m[field] = null;

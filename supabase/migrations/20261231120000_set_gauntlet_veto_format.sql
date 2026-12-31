@@ -6,7 +6,8 @@
 --     on the gauntlet's matches, since a step filled under one format need not exist under another.
 --     The bracket, its matches and their teams are untouched.
 --     Returns 'replaced', or with nothing written: 'no-playoffs'; 'started' once a gauntlet match has
---     a score, or has a live score from a server that has stopped (its result is on the way);
+--     a score, or a live score in which a side has reached the phase's `target_win_rounds` (the game
+--     is over and its result is on the way — a game abandoned short of that was not played);
 --     'server-busy' while a gauntlet match's server is booting, live or tearing down.
 
 create function public.set_gauntlet_veto_format(p_season_id integer, p_veto text)
@@ -16,10 +17,11 @@ set search_path = public
 as $function$
 declare
   current_veto text;
+  win_rounds integer;
   match_ids bigint[];
 begin
   perform 1 from seasons where id = p_season_id for update;
-  select veto_format into current_veto from season_phases where season_id = p_season_id and phase = 'playoffs';
+  select veto_format, target_win_rounds into current_veto, win_rounds from season_phases where season_id = p_season_id and phase = 'playoffs';
   if not found then
     return 'no-playoffs';
   end if;
@@ -45,7 +47,11 @@ begin
     return 'server-busy';
   end if;
 
-  if exists (select 1 from live_match_score where match_id = any(match_ids)) then
+  if exists (
+       select 1 from live_match_score
+       where match_id = any(match_ids) and greatest(shirts_score, skins_score) >= win_rounds
+     )
+  then
     return 'started';
   end if;
 
