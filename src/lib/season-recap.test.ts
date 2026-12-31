@@ -61,17 +61,17 @@ const standings = [
 
 const rounds: GauntletRound[] = [];
 
-async function main() {
+function main() {
   const recap = buildSeasonRecap({ standings, weeks, rounds, champion: null, targetWinRounds: 13, gauntletTargetWinRounds: 13 });
 
-  await test('season facts: games and map lengths compared case-insensitively', () => {
+  test('season facts: games and map lengths compared case-insensitively', () => {
     assert.equal(recap.regularGames, 4);
     assert.equal(recap.shirtsWins, 3);
     assert.deepEqual(recap.longestMap, { map: 'rooftop', avgRounds: 23.5 });
     assert.deepEqual(recap.shortestMap, { map: 'memento', avgRounds: 15.5 });
   });
 
-  await test('quick hits list tied players together and keep one-game players off rate stats', () => {
+  test('quick hits list tied players together and keep one-game players off rate stats', () => {
     const assists = recap.quickHits.find((h) => h.title === 'Assists')!;
     assert.deepEqual(assists.entries.map((e) => [e.players.map((p) => p.player_name), e.value]), [
       [['Ana'], '9'], [['Bo'], '7'], [['Cy', 'Di'], '5'],
@@ -80,7 +80,7 @@ async function main() {
     assert.ok(kd.entries.every((e) => e.players.every((p) => p.player_name !== 'Di')));
   });
 
-  await test("the longest winning streak is tabled on the streak slide and names everyone who holds it", () => {
+  test("the longest winning streak is tabled on the streak slide and names everyone who holds it", () => {
     const streaks = recap.stories.find((s) => s.title === 'Streaks')!;
     const [wins] = streaks.tables!;
     assert.deepEqual(
@@ -89,21 +89,21 @@ async function main() {
     );
   });
 
-  await test('the podium falls back to the regular season', () => {
+  test('the podium falls back to the regular season', () => {
     assert.deepEqual(recap.podium.map((p) => p.player_name), ['Ana', 'Bo', 'Cy']);
   });
 
-  await test('single-game highs rank player lines and link a value set in one game', () => {
+  test('single-game highs rank player lines and link a value set in one game', () => {
     const kills = recap.quickHits.find((h) => h.title === 'Kills in a Game')!;
     assert.deepEqual(kills.entries[0], { players: [{ player_id: 3, player_name: 'Cy' }], value: '30', matchId: 4 });
     assert.deepEqual(kills.entries[1].value, '20');
   });
 
-  await test('the timeline marks lead changes and notable games by week', () => {
+  test('the timeline marks lead changes and notable games by week', () => {
     assert.deepEqual(recap.timeline.map((e) => [e.when, e.lines.length]), [['Week 1', 1], ['Week 2', 1], ['Week 3', 1]]);
   });
 
-  await test('a game the lead change names gets no second line', () => {
+  test('a game the lead change names gets no second line', () => {
     // Week 2's shutout is also the game that hands Cy first place.
     const flip = buildSeasonRecap({
       standings, weeks: [week(1, '13-5', 'memento', [1, 1, 1, 1]), week(2, '0-13', 'rooftop', [1, 1, 1, 1])],
@@ -114,7 +114,7 @@ async function main() {
     assert.equal(text, 'Cy takes first place with a win alongside Di over Ana and Bo, (🧹 Shutout) 13-0 on Rooftop.');
   });
 
-  await test('the gauntlet is one timeline stop, with the champion first in the final', () => {
+  test('the gauntlet is one timeline stop, with the champion first in the final', () => {
     const final = {
       round_number: 1,
       is_final_round: true,
@@ -131,7 +131,7 @@ async function main() {
     assert.deepEqual([group.tiles[0].player_name, group.tiles[0].record, group.tiles[0].champion], ['Di', '1-0', true]);
   });
 
-  await test('overtime is marked on gauntlet games, and not doubled on the marathon', () => {
+  test('overtime is marked on gauntlet games, and not doubled on the marathon', () => {
     const marks = recap.timeline.flatMap((e) => e.lines).flatMap((l) => l.flatMap((p) => (typeof p === 'object' && 'strong' in p ? [p.strong] : [])));
     assert.ok(marks.includes('🏃 Marathon') && !marks.some((m) => m.includes('Overtime')));
     const match = { id: 9, match_number: 1, final_score: '15-13', scheduled_at: null, pod_index: 0,
@@ -143,7 +143,7 @@ async function main() {
     assert.equal(gauntlet.groups![0].lines.length, 1);
   });
 
-  await test('a single-game high shared within one game still links to it', () => {
+  test('a single-game high shared within one game still links to it', () => {
     const tied = buildSeasonRecap({
       standings, weeks: [week(1, '13-5', 'memento', [9, 9, 1, 1])], rounds: [], champion: null, targetWinRounds: 13, gauntletTargetWinRounds: 13,
     });
@@ -151,7 +151,7 @@ async function main() {
     assert.deepEqual([top.players.length, top.matchId], [2, 1]);
   });
 
-  await test('a season with no played games has no facts or storylines', () => {
+  test('a season with no played games has no facts or storylines', () => {
     const empty = buildSeasonRecap({ standings: [], weeks: [], rounds: [], champion: null, targetWinRounds: 13, gauntletTargetWinRounds: 13 });
     assert.deepEqual(empty.quickHits, []);
     assert.deepEqual(empty.stories, []);
@@ -161,14 +161,14 @@ async function main() {
     id, name: `Season ${id}`, regular: { status }, playoffs: playoffs ? { status: playoffs } : null,
   }) as Season;
 
-  await test('isSeasonOver() waits for every phase the season has', () => {
+  test('isSeasonOver() waits for every phase the season has', () => {
     assert.equal(isSeasonOver(season(1, 'ARCHIVED', 'ARCHIVED')), true);
     assert.equal(isSeasonOver(season(1, 'ARCHIVED', null)), true);
     assert.equal(isSeasonOver(season(1, 'ARCHIVED', 'ACTIVE')), false);
     assert.equal(isSeasonOver(season(1, 'ACTIVE', null)), false);
   });
 
-  await test('findNextSeason() picks the nearest later season open for signup', () => {
+  test('findNextSeason() picks the nearest later season open for signup', () => {
     const all = [season(1, 'UPCOMING', null), season(2, 'ARCHIVED', null), season(4, 'UPCOMING', null), season(3, 'UPCOMING', null)];
     assert.equal(findNextSeason(all[1], all)?.id, 3);
     assert.equal(findNextSeason(all[2], all), null);

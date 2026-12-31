@@ -54,8 +54,8 @@ const titled = (subplots: RecapStory[], title: string) => subplots.filter((s) =>
 
 const none = { standings: [], weeks: [], rounds: [] };
 
-async function main() {
-  await test('the win that breaks a losing run is the redemption, in either phase', () => {
+function main() {
+  test('the win that breaks a losing run is the redemption, in either phase', () => {
     const weeks = [1, 2, 3, 4].map((n) => week(n, match(n, [3, 4], [1, n % 2 ? 2 : 5])));
     const inWeek = findSubplots({ ...none, weeks: [...weeks, week(5, match(5, [1, 3], [4, 5]))] });
     assert.deepEqual(titled(inWeek, 'Redemption'), [
@@ -71,7 +71,7 @@ async function main() {
     ]);
   });
 
-  await test('a headline is set beside the figures that explain it', () => {
+  test('a headline is set beside the figures that explain it', () => {
     // Ana loses four 5-13 games, then wins one 13-5.
     const weeks = [...[1, 2, 3, 4].map((n) => week(n, match(n, [3, 4], [1, 2]))), week(5, match(5, [1, 3], [2, 4]))];
     assert.deepEqual(compared(findSubplots({ ...none, weeks }), 'Redemption'), [
@@ -81,14 +81,14 @@ async function main() {
     ]);
   });
 
-  await test('a shorter or unbroken losing run is not', () => {
+  test('a shorter or unbroken losing run is not', () => {
     const lost = (n: number) => week(n, match(n, [3, 4], [1, 2]));
     const short = findSubplots({ ...none, weeks: [...[1, 2, 3].map(lost), week(4, match(4, [1, 2], [3, 4]))] });
     assert.deepEqual(titled(short, 'Redemption'), []);
     assert.deepEqual(titled(findSubplots({ ...none, weeks: [1, 2, 3, 4].map(lost) }), 'Redemption'), []);
   });
 
-  await test('an only loss names the game it came in', () => {
+  test('an only loss names the game it came in', () => {
     const weeks = [week(3, match(1, [3, 4], [1, 2]))];
     const found = findSubplots({ ...none, weeks, standings: [standing(1, 5, 1, 80)] });
     assert.deepEqual(titled(found, 'The one that got away'), [
@@ -96,7 +96,7 @@ async function main() {
     ]);
   });
 
-  await test('a finish far from the ADR rank is called out, both ways', () => {
+  test('a finish far from the ADR rank is called out, both ways', () => {
     const standings = [standing(1, 6, 0, 50), standing(2, 5, 1, 90), standing(3, 4, 2, 80), standing(4, 3, 3, 70), standing(5, 2, 4, 95)];
     assert.deepEqual(titled(findSubplots({ ...none, standings }), 'Winning anyway'), [
       'Ana | 1st 50.00 5th',
@@ -105,7 +105,7 @@ async function main() {
     assert.deepEqual(titled(found, 'Better than the record'), ['Ed | 4th 95.00 1st']);
   });
 
-  await test('the finish and ADR rank printed count everyone in the standings, substitutes too', () => {
+  test('the finish and ADR rank printed count everyone in the standings, substitutes too', () => {
     // Hal's one match keeps them out of the ADR comparison, not out of the places.
     const standings = [standing(8, 1, 0, 99), standing(1, 6, 0, 50), standing(2, 5, 1, 90), standing(3, 4, 2, 80), standing(4, 3, 3, 70), standing(5, 2, 4, 95)];
     assert.deepEqual(titled(findSubplots({ ...none, standings }), 'Better than the record'), [
@@ -113,14 +113,14 @@ async function main() {
     ]);
   });
 
-  await test('only wins list the longest record first', () => {
+  test('only wins list the longest record first', () => {
     const standings = [standing(1, 1, 5, 80), standing(2, 1, 9, 80)];
     const weeks = [week(1, match(1, [1, 2], [3, 4]))];
     const found = findSubplots({ ...none, standings, weeks });
     assert.deepEqual(titled(found, 'One to remember').map((row) => row.split(' |')[0]), ['Bo', 'Ana']);
   });
 
-  await test('the bar for a pair follows how often the season lets one meet', () => {
+  test('the bar for a pair follows how often the season lets one meet', () => {
     const together = (ids: number[]) => ids.map((n) => week(n, match(n, [1, 2], [3, 4])));
     assert.deepEqual(findSubplots({ ...none, weeks: together([1]) }), []);
     assert.deepEqual(titled(findSubplots({ ...none, weeks: together([1, 2, 3]) }), 'Unbeaten together'), [
@@ -133,13 +133,13 @@ async function main() {
     ]);
   });
 
-  await test('teammate records are left out when no pair teamed up more than twice', () => {
+  test('teammate records are left out when no pair teamed up more than twice', () => {
     const weeks = [1, 2].map((n) => week(n, match(n, [1, 2], [3, 4])));
     const found = findSubplots({ ...none, weeks });
     assert.deepEqual(found.map((s) => s.title), ['Nemesis']);
   });
 
-  await test('a deep run is two advancements, and a seeding into a late round earns none', () => {
+  test('a deep run is two advancements, and a seeding into a late round earns none', () => {
     const round = (n: number, m: ReturnType<typeof match>) => ({ round_number: n, is_final_round: n === 3, matches: [m] });
     // Ana plays all three rounds. Cy is seeded into the second and Bo into the third.
     const rounds = [
@@ -150,7 +150,7 @@ async function main() {
     assert.deepEqual(titled(findSubplots({ ...none, rounds }), 'Deep run'), ['Ana | 2 39 72.2']);
   });
 
-  await test('a gauntlet hero raised both ADR and K/D over two or more games', () => {
+  test('a gauntlet hero raised both ADR and K/D over two or more games', () => {
     // Every gauntlet line here is an ADR of 80 and a K/D of 1.
     const standings = [standing(1, 3, 3, 70, 0.8), standing(2, 3, 3, 75, 0.9), standing(3, 3, 3, 70, 1.2), standing(4, 3, 3, 60, 0.5)];
     const rounds = final(match(1, [1, 2], [3, 5]), match(2, [1, 2], [3, 5]), match(3, [4, 5], [6, 7]));
@@ -160,7 +160,7 @@ async function main() {
     ]);
   });
 
-  await test('a K/D that only rounds lower in the standings is no gain', () => {
+  test('a K/D that only rounds lower in the standings is no gain', () => {
     // 5 kills to 6 deaths, stored as 0.83, against 10 to 12 in the gauntlet.
     const standings = [{ ...standing(1, 3, 3, 70, 0.83), total_kills: 5, total_deaths: 6 }];
     const games = [match(1, [1, 2], [3, 4]), match(2, [1, 2], [3, 4])];
@@ -168,7 +168,7 @@ async function main() {
     assert.equal(findSubplots({ ...none, standings, rounds: final(...games) }).some((s) => s.title === 'Gauntlet hero'), false);
   });
 
-  await test('a category lists five at most', () => {
+  test('a category lists five at most', () => {
     const ids = [1, 2, 3, 4, 5, 6];
     const standings = ids.map((p) => standing(p, 5, 1, 80));
     const weeks = [week(1, ...ids.map((p) => match(p, [7, 8], [p])))];
