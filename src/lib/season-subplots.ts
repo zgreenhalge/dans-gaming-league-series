@@ -8,7 +8,7 @@ import type { RecapPlayer, RecapStory, RecapTable, RecapText } from './season-re
 import type { GauntletRound, WeekWithMatches } from './stage-types';
 import type { LeaderboardRowWithId } from './types';
 import { effectivePickedMap } from './veto';
-import { ordinal, parseScore } from './util';
+import { ordinal, parseScore, weekLabel } from './util';
 
 export interface SubplotInput {
   /** The canonically sorted regular-season standings. */
@@ -63,7 +63,7 @@ interface SeasonGame {
   matchId: number;
   /** The regular-season week, or a number after the last one for a gauntlet round. */
   weekNumber: number;
-  /** Its week, or the gauntlet. */
+  /** Its week, or its gauntlet round. */
   when: string;
   link: RecapText;
   stats: (RecapPlayer & { is_win: boolean })[];
@@ -78,7 +78,7 @@ function seasonGames(games: PlayedGame[], rounds: GauntletRound[]): SeasonGame[]
       r.matches.map((m) => ({
         matchId: m.id,
         weekNumber: lastWeek + r.round_number,
-        when: 'Gauntlet',
+        when: r.is_final_round ? 'Final' : weekLabel(r.round_number, true),
         link: matchLink(m.id, gameScore(parseScore(m.final_score!)!), effectivePickedMap(m)),
         stats: [...m.shirts_stats, ...m.skins_stats],
       })),

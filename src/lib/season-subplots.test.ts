@@ -55,7 +55,11 @@ async function main() {
     ]);
     const inGauntlet = findSubplots({ ...none, weeks, rounds: final(match(9, [1, 3], [4, 5])) });
     assert.deepEqual(titled(inGauntlet, 'Redemption'), [
-      'Ana | 13-5 on Memento | 4 Gauntlet',
+      'Ana | 13-5 on Memento | 4 Final',
+    ]);
+    const early = [{ round_number: 1, is_final_round: false, matches: [match(9, [1, 3], [4, 5])] }] as unknown as GauntletRound[];
+    assert.deepEqual(titled(findSubplots({ ...none, weeks, rounds: early }), 'Redemption'), [
+      'Ana | 13-5 on Memento | 4 Round 1',
     ]);
   });
 
