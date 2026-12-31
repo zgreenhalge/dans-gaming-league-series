@@ -116,18 +116,15 @@ async function main() {
     assert.deepEqual(found.map((s) => s.title), ['Nemesis']);
   });
 
-  await test('a deep run takes four gauntlet wins, not a place in the final', () => {
-    const standings = [1, 2, 3, 4, 5, 6].map((p) => standing(p, 7 - p, p, 80));
-    const early = [match(1, [5, 1], [2, 3]), match(2, [5, 2], [6, 4]), match(3, [5, 1], [3, 4])];
-    const rounds = (last: ReturnType<typeof match>) => [
-      { round_number: 1, is_final_round: false, matches: early },
-      // Fi is in the final without a win.
-      { round_number: 2, is_final_round: true, matches: [last] },
+  await test('a deep run is two advancements, and a seeding into a late round earns none', () => {
+    const round = (n: number, m: ReturnType<typeof match>) => ({ round_number: n, is_final_round: n === 3, matches: [m] });
+    // Ana plays all three rounds. Cy is seeded into the second and Bo into the third.
+    const rounds = [
+      round(1, match(1, [1, 5], [6, 7])),
+      round(2, match(2, [1, 3], [5, 8])),
+      round(3, match(3, [1, 2], [3, 4])),
     ] as unknown as GauntletRound[];
-    const three = findSubplots({ ...none, standings, rounds: rounds(match(4, [1, 2], [6, 5])) });
-    assert.deepEqual(titled(three, 'Deep run'), []);
-    const four = findSubplots({ ...none, standings, rounds: rounds(match(4, [5, 3], [6, 2])) });
-    assert.deepEqual(titled(four, 'Deep run'), ['Ed | 5th 2-5 4-0']);
+    assert.deepEqual(titled(findSubplots({ ...none, rounds }), 'Deep run'), ['Ana | 2 39 72.2']);
   });
 
   await test('a gauntlet hero raised both ADR and K/D over two or more games', () => {

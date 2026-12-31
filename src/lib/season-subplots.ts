@@ -32,8 +32,8 @@ const SLUMP = 4;
 const MIN_PAIR_GAMES = 2;
 /** Teammate records count only in a season where some pair teamed up more often than this. */
 const TEAMMATE_REPEATS = 2;
-/** Gauntlet wins that make a deep run. */
-const DEEP_RUN_WINS = 4;
+/** Gauntlet rounds a player has to advance through for a deep run. */
+const DEEP_RUN_ADVANCES = 2;
 /** Gauntlet games a player needs before their averages there are compared. */
 const MIN_HERO_GAMES = 2;
 /** Games a player needs before their only win or only loss stands out. */
@@ -142,17 +142,26 @@ function nemesis({ rivals }: H2HData, player: (id: number) => RecapPlayer): Row[
   });
 }
 
-/** Players with two rounds' worth of gauntlet wins, most wins first. A seeding alone can put a player
- *  in a late round, so only games won count. */
-function deepRuns(standings: LeaderboardRowWithId[], rounds: GauntletRound[]): Row[] {
-  const gauntlet = aggregatePlayerRecords(rounds.flatMap((r) => r.matches));
-  return standings
-    .flatMap((r, i) => {
-      const run = gauntlet.get(r.player_id);
-      return run && run.wins >= DEEP_RUN_WINS ? [{ r, finish: i + 1, run }] : [];
-    })
-    .sort((a, b) => b.run.wins - a.run.wins || a.run.losses - b.run.losses || b.finish - a.finish)
-    .map(({ r, finish, run }) => ({ label: ref(playerOf(r)), cells: [ordinal(finish), record(r), `${run.wins}-${run.losses}`] }));
+/** Players who advanced two or more gauntlet rounds, by advancements then rounds won. Playing a round
+ *  and then a later one is an advancement, so being seeded into a late round earns none. */
+function deepRuns(rounds: GauntletRound[]): Row[] {
+  const advanced = new Map<number, number>();
+  const later = new Set<number>();
+  for (const round of [...rounds].sort((a, b) => b.round_number - a.round_number)) {
+    const played = aggregatePlayerRecords(round.matches);
+    for (const id of played.keys()) {
+      if (later.has(id)) advanced.set(id, (advanced.get(id) ?? 0) + 1);
+    }
+    for (const id of played.keys()) later.add(id);
+  }
+  return [...aggregatePlayerRecords(rounds.flatMap((r) => r.matches)).values()]
+    .map((run) => ({ run, advances: advanced.get(run.player_id) ?? 0 }))
+    .filter((p) => p.advances >= DEEP_RUN_ADVANCES)
+    .sort((a, b) => b.advances - a.advances || b.run.rounds_won - a.run.rounds_won)
+    .map(({ run, advances }) => ({
+      label: ref(playerOf(run)),
+      cells: [String(advances), String(run.rounds_won), run.rwr_percentage.toFixed(1)],
+    }));
 }
 
 /** Regulars with a higher ADR and K/D in the gauntlet than in the regular season, biggest ADR gain
@@ -189,7 +198,7 @@ export function findSubplots({ standings, weeks, rounds }: SubplotInput): RecapS
   const against = ['Finish', 'W-L', 'ADR', 'ADR rank'];
   return [
     category('Redemption', 'The win that ended a long losing run', ['Losses in a row'], redemption(seasonGames(games, rounds))),
-    category('Deep run', 'Four or more gauntlet wins', ['Finish', 'W-L', 'Gauntlet'], deepRuns(standings, rounds)),
+    category('Deep run', 'Advanced two or more gauntlet rounds', ['Advanced', 'Rounds won', 'RWR%'], deepRuns(rounds)),
     category('Gauntlet hero', 'Higher ADR and K/D than in the regular season', ['Gauntlet ADR', 'ADR gain', 'Gauntlet K/D', 'K/D gain'], gauntletHeroes(standings, rounds)),
     category('Better than the record', 'High ADR, low finish', against, againstTheNumbers(standings, true)),
     category('Winning anyway', 'High finish, low ADR', against, againstTheNumbers(standings, false)),
