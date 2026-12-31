@@ -749,8 +749,9 @@ export async function tryReplaceGauntletSettings(
 
 /** Stores new pod pairing and pick/ban format on a regular season's gauntlet, keeping its unseeded
  * bracket as it is — the change a bracket locked in from the pod editor takes, since its shape isn't
- * planned from settings. Refused once the bracket is seeded, like a full replace, so every match of a
- * gauntlet plays the same format; `'not-eligible'` when the gauntlet stores no playoffs phase. */
+ * planned from settings. Refused once the bracket is seeded, like a full replace, since pod pairing
+ * decides the matches' teams (the pick/ban format alone changes through `trySetGauntletVetoFormat()`);
+ * `'not-eligible'` when the gauntlet stores no playoffs phase. */
 export async function tryReplacePairingAndVeto(
   supabaseAdmin: SupabaseClient,
   seasonId: number,

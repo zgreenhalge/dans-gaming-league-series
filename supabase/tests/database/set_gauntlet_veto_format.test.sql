@@ -12,6 +12,9 @@ insert into weeks (id, season_id, week_number, phase) values (95211, 9521, 1, 'r
 insert into matches (id, week_id, match_number, is_playoff_game, final_score, shirts_ban) values
   (952101, 95211, 1, false, '13-5', 'Palais'),
   (952102, 95212, 2, true, null, 'Palais');
+update matches set shirts_ban2 = 'Vertigo', skins_ban1 = 'Inferno', skins_ban2 = 'Nuke',
+  shirts_pick = 'Overpass', skins_pick = 'Overpass', skins_starting_side = 'CT'
+where id = 952102;
 
 select is(set_gauntlet_veto_format(9522, 'regular'), 'no-playoffs', 'a season without playoffs is refused');
 
@@ -30,7 +33,9 @@ select is((select shirts_ban from matches where id = 952102), 'Palais', 'and kee
 select is(set_gauntlet_veto_format(9521, 'regular'), 'replaced', 'a played regular season does not block it');
 select is((select veto_format from season_phases where season_id = 9521 and phase = 'playoffs'), 'regular', 'the phase names the new format');
 select is((select format_settings #>> '{settings,veto}' from season_phases where season_id = 9521 and phase = 'playoffs'), 'regular', 'so do its settings');
-select is((select shirts_ban from matches where id = 952102), null, 'gauntlet pick/bans are cleared');
+select is(
+  (select num_nonnulls(shirts_ban, shirts_ban2, skins_ban1, skins_ban2, shirts_pick, skins_pick, skins_starting_side) from matches where id = 952102),
+  0, 'every gauntlet pick/ban field is cleared');
 select is((select shirts_ban from matches where id = 952101), 'Palais', 'regular-season pick/bans are kept');
 
 select throws_ok($$select set_gauntlet_veto_format(9521, 'snake-draft')$$, '23514', null, 'an unknown format is refused');

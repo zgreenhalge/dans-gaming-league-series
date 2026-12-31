@@ -8,6 +8,7 @@
 import type { FakeDb, RpcHandler } from './fakeSupabase';
 import { findPhase } from './seasonRows';
 import { VETO_FIELDS } from '../veto';
+import { RUNNING_SERVER_STATES } from '../scrim-matches';
 
 export function makeSetGauntletVetoFormatRpc(): RpcHandler {
   return (args, db: FakeDb) => {
@@ -21,8 +22,7 @@ export function makeSetGauntletVetoFormatRpc(): RpcHandler {
     const matchIds = new Set(matches.map((m) => m.id));
 
     if (matches.some((m) => m.final_score != null)) return 'started';
-    const busy = ['provisioning', 'live', 'tearing_down'];
-    if ((db.match_server_state ?? []).some((s) => matchIds.has(s.match_id) && busy.includes(s.server_state as string))) {
+    if ((db.match_server_state ?? []).some((s) => matchIds.has(s.match_id) && RUNNING_SERVER_STATES.has(s.server_state as string))) {
       return 'server-busy';
     }
     if ((db.live_match_score ?? []).some((s) => matchIds.has(s.match_id))) return 'started';

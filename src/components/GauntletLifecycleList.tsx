@@ -9,7 +9,7 @@ import { DiscordThreadPublisher } from './DiscordThreadPublisher';
 import { PlayoffsSettingsEditor, VETO_CHOICES } from './PlayoffsSettingsEditor';
 import { Choice } from './FormatSettingsFields';
 import type { VetoFormatName } from '@/lib/veto';
-import { ADMIN_PRIMARY_BUTTON_CLS } from './buttonStyles';
+import { ADMIN_PRIMARY_BUTTON_CLS, SMALL_BUTTON_CLS } from './buttonStyles';
 import ErrorText from '@/components/ErrorText';
 import { routeError } from '@/lib/util';
 import { defaultPlayoffsSettings, pairingAndVeto, playoffsIssues, type PlayoffsPhase, type PlayoffsSettings } from '@/lib/playoffs-format';
@@ -236,22 +236,9 @@ function GauntletLifecycleRow({ season }: { season: GauntletRow }) {
           >
             Manage Bracket
           </Link>
-          {!season.seeded && !season.started && !editingSettings && (
-            <button
-              type="button"
-              onClick={() => setEditingSettings(true)}
-              className="tracked text-[10px] font-semibold px-2 py-1 border border-[var(--color-border-primary)] text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] hover:border-[var(--color-border-secondary)] transition-colors"
-            >
-              Settings
-            </button>
-          )}
-          {season.seeded && !season.started && !editingSettings && (
-            <button
-              type="button"
-              onClick={() => setEditingSettings(true)}
-              className="tracked text-[10px] font-semibold px-2 py-1 border border-[var(--color-border-primary)] text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] hover:border-[var(--color-border-secondary)] transition-colors"
-            >
-              Pick/Ban
+          {!season.started && !editingSettings && (
+            <button type="button" onClick={() => setEditingSettings(true)} className={SMALL_BUTTON_CLS}>
+              {season.seeded ? 'Pick/Ban' : 'Settings'}
             </button>
           )}
           {!season.seeded && !season.started && (
@@ -289,10 +276,12 @@ function GauntletLifecycleRow({ season }: { season: GauntletRow }) {
         </div>
       </div>
 
-      {editingSettings && !season.seeded && <GauntletSettingsPanel season={season} onClose={() => setEditingSettings(false)} />}
-      {editingSettings && season.seeded && !season.started && (
-        <GauntletPickBanPanel season={season} onClose={() => setEditingSettings(false)} />
-      )}
+      {editingSettings && !season.started &&
+        (season.seeded ? (
+          <GauntletPickBanPanel season={season} onClose={() => setEditingSettings(false)} />
+        ) : (
+          <GauntletSettingsPanel season={season} onClose={() => setEditingSettings(false)} />
+        ))}
 
       {forceArmed && (
         <div className="mt-3 pt-3 border-t border-[var(--color-accent-red-border)] flex flex-col gap-2">
