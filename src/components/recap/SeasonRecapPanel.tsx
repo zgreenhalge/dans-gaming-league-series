@@ -35,6 +35,11 @@ export function SeasonRecapPanel({ recap, superlatives }: { recap: SeasonRecapVi
           </SlideStack>
         </Section>
       )}
+      {recap.quickHits.length > 0 && (
+        <Section title="Quick Hits">
+          <QuickHits recap={recap} />
+        </Section>
+      )}
       {recap.subplots.length > 0 && (
         <Section title="Subplots">
           <SlideStack labels={recap.subplots.map((s) => s.title)}>
@@ -42,11 +47,6 @@ export function SeasonRecapPanel({ recap, superlatives }: { recap: SeasonRecapVi
               <StorySlide key={subplot.title} story={subplot} position={i + 1} total={recap.subplots.length} />
             ))}
           </SlideStack>
-        </Section>
-      )}
-      {recap.quickHits.length > 0 && (
-        <Section title="Quick Hits">
-          <QuickHits recap={recap} />
         </Section>
       )}
       {voted.length > 0 && (
