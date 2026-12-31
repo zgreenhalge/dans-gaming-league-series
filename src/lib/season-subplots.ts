@@ -32,8 +32,10 @@ const SLUMP = 4;
 const MIN_PAIR_GAMES = 2;
 /** Teammate records count only in a season where some pair teamed up more often than this. */
 const TEAMMATE_REPEATS = 2;
-/** Gauntlet games a player has to win for a run from further down to stand out. */
-const DEEP_RUN_WINS = 2;
+/** Gauntlet wins that make a deep run. */
+const DEEP_RUN_WINS = 4;
+/** Gauntlet games a player needs before their averages there are compared. */
+const MIN_HERO_GAMES = 2;
 /** Games a player needs before their only win or only loss stands out. */
 const MIN_ONE_OFF_GAMES = 6;
 
@@ -140,19 +142,36 @@ function nemesis({ rivals }: H2HData, player: (id: number) => RecapPlayer): Row[
   });
 }
 
-/** Players who finished outside the top places and then won in the gauntlet, most wins first. A
- *  seeding alone can put a player in a late round, so only games won count. */
+/** Players with two rounds' worth of gauntlet wins, most wins first. A seeding alone can put a player
+ *  in a late round, so only games won count. */
 function deepRuns(standings: LeaderboardRowWithId[], rounds: GauntletRound[]): Row[] {
-  const final = rounds.find((r) => r.is_final_round);
-  if (!final) return [];
-  // The final's size is what a finish is measured against: outside it is from further down.
-  const topPlaces = aggregatePlayerRecords(final.matches).size;
   const gauntlet = aggregatePlayerRecords(rounds.flatMap((r) => r.matches));
   return standings
-    .map((r, i) => ({ r, finish: i + 1, run: gauntlet.get(r.player_id) }))
-    .flatMap(({ r, finish, run }) => (run && finish > topPlaces && run.wins >= DEEP_RUN_WINS ? [{ r, finish, run }] : []))
-    .sort((a, b) => b.run.wins - a.run.wins || b.finish - a.finish)
+    .flatMap((r, i) => {
+      const run = gauntlet.get(r.player_id);
+      return run && run.wins >= DEEP_RUN_WINS ? [{ r, finish: i + 1, run }] : [];
+    })
+    .sort((a, b) => b.run.wins - a.run.wins || a.run.losses - b.run.losses || b.finish - a.finish)
     .map(({ r, finish, run }) => ({ label: ref(playerOf(r)), cells: [ordinal(finish), record(r), `${run.wins}-${run.losses}`] }));
+}
+
+/** Regulars with a higher ADR and K/D in the gauntlet than in the regular season, biggest ADR gain
+ *  first. */
+function gauntletHeroes(standings: LeaderboardRowWithId[], rounds: GauntletRound[]): Row[] {
+  const gauntlet = aggregatePlayerRecords(rounds.flatMap((r) => r.matches));
+  return regularsOf(standings)
+    .flatMap((r) => {
+      const run = gauntlet.get(r.player_id);
+      if (!run || run.matches_played < MIN_HERO_GAMES) return [];
+      const adrGain = run.adr - r.overall_adr;
+      const kdGain = run.kd_ratio - r.kd_ratio;
+      return adrGain > 0 && kdGain > 0 ? [{ r, run, adrGain, kdGain }] : [];
+    })
+    .sort((a, b) => b.adrGain - a.adrGain)
+    .map(({ r, run, adrGain, kdGain }) => ({
+      label: ref(playerOf(r)),
+      cells: [run.adr.toFixed(2), `+${adrGain.toFixed(2)}`, run.kd_ratio.toFixed(2), `+${kdGain.toFixed(2)}`],
+    }));
 }
 
 /** Every category with something to say, each holding its strongest lines. */
@@ -170,7 +189,8 @@ export function findSubplots({ standings, weeks, rounds }: SubplotInput): RecapS
   const against = ['Finish', 'W-L', 'ADR', 'ADR rank'];
   return [
     category('Redemption', 'The win that ended a long losing run', ['Losses in a row'], redemption(seasonGames(games, rounds))),
-    category('Deep run', 'Gauntlet wins from further down the table', ['Finish', 'W-L', 'Gauntlet'], deepRuns(standings, rounds)),
+    category('Deep run', 'Four or more gauntlet wins', ['Finish', 'W-L', 'Gauntlet'], deepRuns(standings, rounds)),
+    category('Gauntlet hero', 'Higher ADR and K/D than in the regular season', ['Gauntlet ADR', 'ADR gain', 'Gauntlet K/D', 'K/D gain'], gauntletHeroes(standings, rounds)),
     category('Better than the record', 'High ADR, low finish', against, againstTheNumbers(standings, true)),
     category('Winning anyway', 'High finish, low ADR', against, againstTheNumbers(standings, false)),
     category('The one that got away', 'Lost only once', ['W-L'], oneOffs(games, standings, true)),
