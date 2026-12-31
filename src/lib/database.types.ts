@@ -2002,6 +2002,10 @@ export type Database = {
         Args: { p_phase: Json; p_pods: Json; p_season_id: number }
         Returns: string
       }
+      set_gauntlet_veto_format: {
+        Args: { p_season_id: number; p_veto: string }
+        Returns: string
+      }
       reorder_superlatives: {
         Args: { p_order: number[]; p_season_id: number }
         Returns: undefined
