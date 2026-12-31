@@ -16,7 +16,8 @@ export interface VetoFields {
   skins_starting_side: string | null;
 }
 
-/** Every pick/ban field on a match, in the order `VetoFields` declares them. */
+/** Every pick/ban field on a match, in the order `VetoFields` declares them. The
+ *  `set_gauntlet_veto_format()` DB function clears these columns (and `skins_pick`) by name. */
 export const VETO_FIELDS = ['shirts_ban', 'shirts_ban2', 'skins_ban1', 'skins_ban2', 'shirts_pick', 'skins_starting_side'] as const;
 
 export type VetoField = (typeof VETO_FIELDS)[number];

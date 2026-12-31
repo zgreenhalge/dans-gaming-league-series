@@ -3,8 +3,9 @@ import { requireAdminAccess } from '@/lib/admin-access';
 import { getAdminClient } from '@/lib/supabase-admin';
 import { getSeason, getGauntletRounds, getGauntletBracketShape } from '@/lib/queries';
 import { isDateOnly, isPlayedScore, parseRouteId } from '@/lib/util';
-import { tryBuildGauntletShape, tryReplaceGauntletSettings, tryReplacePairingAndVeto, deleteGauntlet } from '@/lib/gauntlet-engine';
+import { tryBuildGauntletShape, tryReplaceGauntletSettings, tryReplacePairingAndVeto, trySetGauntletVetoFormat, deleteGauntlet } from '@/lib/gauntlet-engine';
 import { isPlayoffsSettings } from '@/lib/playoffs-format';
+import { isVetoFormatName } from '@/lib/veto';
 import { accessDenied } from '@/lib/access-control';
 
 /**
@@ -123,6 +124,47 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
   }
   if (result.status === 'not-eligible') {
     return NextResponse.json({ error: result.reason }, { status: 400 });
+  }
+
+  return NextResponse.json({ ok: true });
+}
+
+/**
+ * Changes the gauntlet's pick/ban format to the body's `veto` (a `VETO_FORMATS` name), seeded or not
+ * (`trySetGauntletVetoFormat()`). Pick/bans already entered on its matches are cleared. Refused with
+ * 409 once a gauntlet game is played, or while a gauntlet match's server is up.
+ */
+export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const access = await requireAdminAccess();
+  if (!access.ok) return accessDenied(access);
+
+  const { id } = await params;
+  const seasonId = parseRouteId(id);
+  if (seasonId === null) {
+    return NextResponse.json({ error: 'Invalid season ID' }, { status: 400 });
+  }
+
+  const body = await req.json().catch(() => null);
+  const veto: unknown = (body as { veto?: unknown } | null)?.veto;
+  if (!isVetoFormatName(veto)) {
+    return NextResponse.json({ error: 'Invalid pick/ban format' }, { status: 400 });
+  }
+
+  let result;
+  try {
+    result = await trySetGauntletVetoFormat(getAdminClient(), seasonId, veto);
+  } catch (err) {
+    return NextResponse.json({ error: (err as Error).message }, { status: 500 });
+  }
+
+  if (result.status === 'no-gauntlet') {
+    return NextResponse.json({ error: 'This season has no gauntlet yet' }, { status: 404 });
+  }
+  if (result.status === 'started') {
+    return NextResponse.json({ error: 'A gauntlet game has been played — the pick/ban format is fixed' }, { status: 409 });
+  }
+  if (result.status === 'server-busy') {
+    return NextResponse.json({ error: 'A gauntlet match server is running — stop it first' }, { status: 409 });
   }
 
   return NextResponse.json({ ok: true });

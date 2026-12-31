@@ -86,8 +86,8 @@ see [`season-lifecycle.md`](./season-lifecycle.md).
 - **Gauntlet** — a season's playoffs phase, which runs as a single-elimination bracket instead of
   round-robin weeks. **Gauntlet = playoffs**: there is no separate non-gauntlet "playoff" format
   anywhere in the app. The phase is created with `veto_format = 'gauntlet'`, which its playoffs
-  settings' `veto` (`PlayoffsSettings`, `src/lib/playoffs-format.ts`) can change while the bracket is
-  unseeded. Every match in a playoffs week is written with `is_playoff_game = true` and a regular week
+  settings' `veto` (`PlayoffsSettings`, `src/lib/playoffs-format.ts`) can change until a gauntlet game
+  is played. Every match in a playoffs week is written with `is_playoff_game = true` and a regular week
   holds none, so either scopes a read to the playoffs; `materializePod()` (`src/lib/gauntlet-engine.ts`)
   keeps that pairing, not a DB constraint. Code holding a match reads the match's `is_playoff_game`.
   - `weeks` rows represent **bracket rounds**, not calendar weeks

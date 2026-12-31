@@ -116,6 +116,7 @@ sequenceDiagram
 | Lock in a hand-built bracket | Admin | The bracket is not yet seeded; the draft is complete and places the top seeds (`lockInIssues()`) | The pod editor (`GauntletPodEditor`); `POST /api/seasons/[id]/gauntlet/pods` → `lockInCustomBracket()` |
 | Close the regular season | System | Every match in the season played (`isSeasonFullyPlayed()`) | `checkSeasonCompletion()` |
 | Seed the gauntlet | System; admin as fallback | An unseeded bracket shape that matches the roster | `trySeedGauntlet()`; the admin fallback is `POST /api/seasons/[id]/gauntlet/seed` |
+| Change the gauntlet's pick/ban format | Admin | No gauntlet game played and no gauntlet match server up | **Pick/Ban** on a seeded gauntlet's row in the admin gauntlet list; `PATCH /api/seasons/[id]/gauntlet` → `trySetGauntletVetoFormat()` |
 | Repair a seeded bracket | Admin | A confirmed repair; the draft is complete | The pod editor in repair mode; `POST /api/seasons/[id]/gauntlet/pods` with `repair: true` → `saveManualDraft()` |
 | Play pods | Players, as regular matches; an admin publishes pod threads | All 4 of a pod's slots filled | `resolveAndPropagate()`, `materializeIfReady()` → `materializePod()` (teams by the settings' pod pairing, `pod-games.ts`); `publishPodThreads()` (one thread per pod) |
 | Final placements | System | The final pod and every gauntlet match played | `checkGauntletCompletion()`; `canonicalGauntletRankMap()` orders the podium |
