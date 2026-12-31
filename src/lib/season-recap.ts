@@ -488,7 +488,7 @@ function bestGameStory(games: PlayedGame[]): RecapStory | null {
     figures: figures(best).map((value, i) => ({ ...columns[i], value })),
     detail: timelineMatch(best.g),
     tables: others.length === 0 ? [] : [{
-      caption: 'Other notable performances',
+      caption: 'Also notable',
       columns,
       rows: others.map((p) => ({ label: ref(p.s), detail: timelineMatch(p.g), cells: figures(p) })),
     }],
