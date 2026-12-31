@@ -954,7 +954,33 @@ Out, each with its figures in a table, and a separate winning-margin section:
 | Second-Half Surge | Biggest gain from the first half to the second in win rate plus RWR% (percentage points), among players who rose in both; ADR gain separates ties |
 | Leveled Up | Biggest ADR gain among players whose K/D also rose, other than the surge card's |
 | Fast Start | Highest first-half K/D, unless that player has the surge or Leveled Up slide |
-| Lights Out | The five highest single-game ADRs as stored on the match (damage per round orders equal ones), each with K-D, that game's RWR% and its match; the first is the headline, the rest are listed as other notable performances |
+| Lights Out | The five highest single-game ADRs as stored on the match (damage per round orders equal ones), each with K-D, that game's RWR% and its match; the first is the headline, the rest are listed under "Also notable" |
 
 The season's halves split at half the last played week, rounded down. The half cards compare each half's
 W-L, win rate, RWR%, K/D and ADR, and take players with at least two matches in each half.
+
+## Season Subplots
+
+`findSubplots()` (`src/lib/season-subplots.ts`) derives a season's subplots, the recap's Call Outs cards, from its standings, its
+schedule and its gauntlet rounds.
+
+| Subplot | Rule |
+|---|---|
+| Redemption | The win that ended a run of 4 or more straight losses over a player's own games, regular season then gauntlet; longest run first, each player once. A run that is never broken is left out |
+| Deep run | A player who advanced 2 or more gauntlet rounds (played a round, then a later one); most advancements first, then most gauntlet rounds won |
+| Gauntlet hero | A player with at least half as many matches as the busiest, whose ADR and K/D over 2 or more gauntlet games are both above their regular-season figures; biggest ADR gain first |
+| Better than the record / Winning anyway | Among players with at least half as many matches as the busiest: place and ADR rank at least a third of them apart (and at least 3 places), with the place in the bottom half for the first and the top half for the second; widest gap first. Equal ADRs share a rank. The finish and ADR rank shown count everyone in the standings |
+| The one that got away / One to remember | Exactly one loss, or one win, in 6 or more matches; most matches first |
+| Unbeaten together / Bad chemistry | A pair who won, or lost, every game as teammates, gauntlet included |
+| Nemesis | A player who lost every game against one opponent, gauntlet included |
+
+Teammate records count only in a season where some pair teamed up more than twice. A pair needs more than half the most games any pair had that way (as teammates, or as opponents) in the
+season, and at least 2. Each category is a card of up to five entries, strongest first: a player category headlines its first
+and tables the rest, and a pair category is a table alone. A category
+with none is left out.
+
+Each card sets its headline beside the figures that explain it: Redemption, the losing run against the
+game that ended it; Deep run and Gauntlet hero, the regular season against the gauntlet; the only-win
+and only-loss cards, that game against the rest of the season; the ADR cards, the player against the
+regulars' average, teammates' ADR included; the pair cards, the two players over the games the record
+covers.
