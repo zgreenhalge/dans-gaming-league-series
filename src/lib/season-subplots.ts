@@ -32,6 +32,8 @@ const SLUMP = 4;
 const MIN_PAIR_GAMES = 2;
 /** Teammate records count only in a season where some pair teamed up more often than this. */
 const TEAMMATE_REPEATS = 2;
+/** Gauntlet games a player has to win for a run from further down to stand out. */
+const DEEP_RUN_WINS = 2;
 /** Games a player needs before their only win or only loss stands out. */
 const MIN_ONE_OFF_GAMES = 6;
 
@@ -138,20 +140,19 @@ function nemesis({ rivals }: H2HData, player: (id: number) => RecapPlayer): Row[
   });
 }
 
-/** Finalists whose finish was outside the top places, lowest finish first. */
+/** Players who finished outside the top places and then won in the gauntlet, most wins first. A
+ *  seeding alone can put a player in a late round, so only games won count. */
 function deepRuns(standings: LeaderboardRowWithId[], rounds: GauntletRound[]): Row[] {
   const final = rounds.find((r) => r.is_final_round);
   if (!final) return [];
-  const finalists = aggregatePlayerRecords(final.matches);
-  // The final's size is what a finish is measured against: outside it is an upset.
+  // The final's size is what a finish is measured against: outside it is from further down.
+  const topPlaces = aggregatePlayerRecords(final.matches).size;
+  const gauntlet = aggregatePlayerRecords(rounds.flatMap((r) => r.matches));
   return standings
-    .map((r, i) => ({ r, finish: i + 1 }))
-    .filter(({ r, finish }) => finalists.has(r.player_id) && finish > finalists.size)
-    .sort((a, b) => b.finish - a.finish)
-    .map(({ r, finish }) => {
-      const run = finalists.get(r.player_id)!;
-      return { label: ref(playerOf(r)), cells: [ordinal(finish), record(r), `${run.wins}-${run.losses}`] };
-    });
+    .map((r, i) => ({ r, finish: i + 1, run: gauntlet.get(r.player_id) }))
+    .flatMap(({ r, finish, run }) => (run && finish > topPlaces && run.wins >= DEEP_RUN_WINS ? [{ r, finish, run }] : []))
+    .sort((a, b) => b.run.wins - a.run.wins || b.finish - a.finish)
+    .map(({ r, finish, run }) => ({ label: ref(playerOf(r)), cells: [ordinal(finish), record(r), `${run.wins}-${run.losses}`] }));
 }
 
 /** Every category with something to say, each holding its strongest lines. */
@@ -169,7 +170,7 @@ export function findSubplots({ standings, weeks, rounds }: SubplotInput): RecapS
   const against = ['Finish', 'W-L', 'ADR', 'ADR rank'];
   return [
     category('Redemption', 'The win that ended a long losing run', ['Losses in a row'], redemption(seasonGames(games, rounds))),
-    category('Deep run', 'Reached the final from further down the table', ['Finish', 'W-L', 'Final'], deepRuns(standings, rounds)),
+    category('Deep run', 'Gauntlet wins from further down the table', ['Finish', 'W-L', 'Gauntlet'], deepRuns(standings, rounds)),
     category('Better than the record', 'High ADR, low finish', against, againstTheNumbers(standings, true)),
     category('Winning anyway', 'High finish, low ADR', against, againstTheNumbers(standings, false)),
     category('The one that got away', 'Lost only once', ['W-L'], oneOffs(games, standings, true)),

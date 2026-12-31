@@ -116,12 +116,14 @@ async function main() {
     assert.deepEqual(found.map((s) => s.title), ['Nemesis']);
   });
 
-  await test('a finalist from outside the top places made a deep run', () => {
-    const standings = [1, 2, 3, 4, 5].map((p) => standing(p, 6 - p, p, 80));
-    const found = findSubplots({ ...none, standings, rounds: final(match(1, [5, 1], [2, 3])) });
-    assert.deepEqual(titled(found, 'Deep run'), [
-      'Ed | 5th 1-5 1-0',
-    ]);
+  await test('a deep run is gauntlet wins from further down, not a place in the final', () => {
+    const standings = [1, 2, 3, 4, 5, 6].map((p) => standing(p, 7 - p, p, 80));
+    const rounds = [
+      { round_number: 1, is_final_round: false, matches: [match(1, [5, 1], [2, 3]), match(2, [5, 2], [6, 4])] },
+      // Fi is in the final without a win, and Ed wins once more there.
+      { round_number: 2, is_final_round: true, matches: [match(3, [5, 1], [6, 2])] },
+    ] as unknown as GauntletRound[];
+    assert.deepEqual(titled(findSubplots({ ...none, standings, rounds }), 'Deep run'), ['Ed | 5th 2-5 3-0']);
   });
 
   await test('a category lists five at most', () => {
