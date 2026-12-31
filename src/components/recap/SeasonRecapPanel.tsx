@@ -2,7 +2,7 @@
 // gathered into a stack and the winning margins in their own section.
 
 import type { SeasonRecapView, SuperlativeResults } from '@/lib/queries';
-import { Chips, Masthead, QuickHits, Section, Standings, StatTiles, StorySlide, SubplotSlide, Superlative, Thanks, Timeline } from './shared';
+import { Chips, Masthead, QuickHits, Section, Standings, StatTiles, StorySlide, Superlative, Thanks, Timeline } from './shared';
 import { SlideStack } from './SlideStack';
 
 export function SeasonRecapPanel({ recap, superlatives }: { recap: SeasonRecapView; superlatives: SuperlativeResults | null }) {
@@ -39,7 +39,7 @@ export function SeasonRecapPanel({ recap, superlatives }: { recap: SeasonRecapVi
         <Section title="Subplots">
           <SlideStack labels={recap.subplots.map((s) => s.title)}>
             {recap.subplots.map((subplot, i) => (
-              <SubplotSlide key={subplot.title} subplot={subplot} position={i + 1} total={recap.subplots.length} />
+              <StorySlide key={subplot.title} story={subplot} position={i + 1} total={recap.subplots.length} />
             ))}
           </SlideStack>
         </Section>

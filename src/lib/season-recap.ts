@@ -6,13 +6,11 @@
 import { effectivePickedMap } from './veto';
 import { groupName } from './crumbs';
 import { aggregatePlayerRecords, deriveGroupScorecard, type PlayerRecord } from './group-scorecard';
-import { findSubplots, type RecapSubplot } from './season-subplots';
+import { findSubplots } from './season-subplots';
 import { gameScore, listed, matchLink, playedGames, playerOf, ref, regularsOf, streaks, type PlayedGame } from './recap-shared';
 import { deriveRwr, isPlayedScore, parseScore, weekLabel } from './util';
 import type { GauntletMatch, GauntletPlayerStat, GauntletRound, RosterStat, WeekWithMatches } from './stage-types';
 import type { LeaderboardRowWithId } from './types';
-
-export type { RecapSubplot } from './season-subplots';
 
 export interface RecapPlayer {
   player_id: number;
@@ -96,7 +94,7 @@ export interface SeasonRecap {
   timeline: RecapEvent[];
   quickHits: RecapQuickHit[];
   stories: RecapStory[];
-  subplots: RecapSubplot[];
+  subplots: RecapStory[];
   /** The winning-margin figures, shown on their own. */
   margin: { subtitle: string; tiles: { label: string; value: string; unit: string }[] } | null;
 }

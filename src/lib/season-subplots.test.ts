@@ -6,7 +6,8 @@
 
 import assert from 'node:assert/strict';
 import { test, report } from './test-support/miniTest';
-import { findSubplots, type RecapSubplot } from './season-subplots';
+import { findSubplots } from './season-subplots';
+import type { RecapStory, RecapText } from './season-recap';
 import type { GauntletRound, WeekWithMatches } from './stage-types';
 import type { LeaderboardRowWithId } from './types';
 
@@ -32,16 +33,16 @@ const standing = (p: number, won: number, lost: number, adr: number, kd = 1) => 
   player_id: p, player_name: NAMES[p], matches_played: won + lost, matches_won: won, matches_lost: lost, overall_adr: adr, kd_ratio: kd,
 }) as LeaderboardRowWithId;
 
-type Row = RecapSubplot['table']['rows'][number];
+const words = (parts: RecapText | RecapText[] | undefined) =>
+  [parts ?? []].flat().map((p) => (typeof p === 'string' ? p : 'player' in p ? p.player.player_name : 'label' in p ? p.label : p.strong)).join('');
 
-/** A row as "label | detail | cells". */
-const text = (row: Row) => {
-  const words = (parts: Row['detail']) =>
-    [parts ?? []].flat().map((p) => (typeof p === 'string' ? p : 'player' in p ? p.player.player_name : 'label' in p ? p.label : p.strong)).join('');
-  return [words(row.label), words(row.detail), row.cells.join(' ')].filter(Boolean).join(' | ');
-};
+/** A card's headline and table rows, each as "label | detail | cells". */
+const rows = (story: RecapStory) => [
+  ...(story.player ? [[story.player.player_name, words(story.detail), story.figures!.map((f) => f.value).join(' ')]] : []),
+  ...(story.tables ?? []).flatMap((t) => t.rows.map((r) => [words(r.label), words(r.detail), r.cells.join(' ')])),
+].map((parts) => parts.filter(Boolean).join(' | '));
 
-const titled = (subplots: RecapSubplot[], title: string) => subplots.filter((s) => s.title === title).flatMap((s) => s.table.rows.map(text));
+const titled = (subplots: RecapStory[], title: string) => subplots.filter((s) => s.title === title).flatMap(rows);
 
 const none = { standings: [], weeks: [], rounds: [] };
 
@@ -50,11 +51,11 @@ async function main() {
     const weeks = [1, 2, 3, 4].map((n) => week(n, match(n, [3, 4], [1, n % 2 ? 2 : 5])));
     const inWeek = findSubplots({ ...none, weeks: [...weeks, week(5, match(5, [1, 3], [4, 5]))] });
     assert.deepEqual(titled(inWeek, 'Redemption'), [
-      'Ana | 13-5 on Memento · Wk 5 | 4',
+      'Ana | 13-5 on Memento | 4 Wk 5',
     ]);
     const inGauntlet = findSubplots({ ...none, weeks, rounds: final(match(9, [1, 3], [4, 5])) });
     assert.deepEqual(titled(inGauntlet, 'Redemption'), [
-      'Ana | 13-5 on Memento · Gauntlet | 4',
+      'Ana | 13-5 on Memento | 4 Gauntlet',
     ]);
   });
 
@@ -69,24 +70,24 @@ async function main() {
     const weeks = [week(3, match(1, [3, 4], [1, 2]))];
     const found = findSubplots({ ...none, weeks, standings: [standing(1, 5, 1, 80)] });
     assert.deepEqual(titled(found, 'The one that got away'), [
-      'Ana | 13-5 on Memento · Wk 3 | 5-1',
+      'Ana | 13-5 on Memento | 5-1 Wk 3',
     ]);
   });
 
   await test('a finish far from the ADR rank is called out, both ways', () => {
     const standings = [standing(1, 6, 0, 50), standing(2, 5, 1, 90), standing(3, 4, 2, 80), standing(4, 3, 3, 70), standing(5, 2, 4, 95)];
     assert.deepEqual(titled(findSubplots({ ...none, standings }), 'Winning anyway'), [
-      'Ana | 1st 6-0 50.00 5th',
+      'Ana | 1st 50.00 5th',
     ]);
     const found = findSubplots({ ...none, standings: standings.slice(1) });
-    assert.deepEqual(titled(found, 'Better than the record'), ['Ed | 4th 2-4 95.00 1st']);
+    assert.deepEqual(titled(found, 'Better than the record'), ['Ed | 4th 95.00 1st']);
   });
 
   await test('the finish printed counts everyone in the standings, substitutes too', () => {
     // Hal's one match keeps them out of the ADR comparison, not out of the places.
     const standings = [standing(8, 1, 0, 99), standing(1, 6, 0, 50), standing(2, 5, 1, 90), standing(3, 4, 2, 80), standing(4, 3, 3, 70), standing(5, 2, 4, 95)];
     assert.deepEqual(titled(findSubplots({ ...none, standings }), 'Better than the record'), [
-      'Ed | 6th 2-4 95.00 1st',
+      'Ed | 6th 95.00 1st',
     ]);
   });
 
@@ -94,7 +95,7 @@ async function main() {
     const standings = [standing(1, 1, 5, 80), standing(2, 1, 9, 80)];
     const weeks = [week(1, match(1, [1, 2], [3, 4]))];
     const found = findSubplots({ ...none, standings, weeks });
-    assert.deepEqual(found.find((s) => s.title === 'One to remember')!.table.rows.map((row) => text(row).split(' |')[0]), ['Bo', 'Ana']);
+    assert.deepEqual(titled(found, 'One to remember').map((row) => row.split(' |')[0]), ['Bo', 'Ana']);
   });
 
   await test('the bar for a pair follows how often the season lets one meet', () => {
@@ -132,8 +133,8 @@ async function main() {
     const standings = [standing(1, 3, 3, 70, 0.8), standing(2, 3, 3, 75, 0.9), standing(3, 3, 3, 70, 1.2), standing(4, 3, 3, 60, 0.5)];
     const rounds = final(match(1, [1, 2], [3, 5]), match(2, [1, 2], [3, 5]), match(3, [4, 5], [6, 7]));
     assert.deepEqual(titled(findSubplots({ ...none, standings, rounds }), 'Gauntlet hero'), [
-      'Ana | 80.00 +10.00 1.00 +0.20',
-      'Bo | 80.00 +5.00 1.00 +0.10',
+      'Ana | 80.00 +10.00 +0.20',
+      'Bo | 80.00 +5.00 +0.10',
     ]);
   });
 

@@ -975,5 +975,6 @@ schedule and its gauntlet rounds.
 | Nemesis | A player who lost every game against one opponent, gauntlet included |
 
 Teammate records count only in a season where some pair teamed up more than twice. A pair needs more than half the most games any pair had that way (as teammates, or as opponents) in the
-season, and at least 2. Each category is its own table of up to five rows, strongest first; a category
+season, and at least 2. Each category is a card of up to five entries, strongest first: a player category headlines its first
+and tables the rest, and a pair category is a table alone. A category
 with none is left out.
