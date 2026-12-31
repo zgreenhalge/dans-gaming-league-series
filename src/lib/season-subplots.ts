@@ -2,13 +2,16 @@
 // recap. Definitions: docs/calculations.md, "Season Subplots".
 
 import { aggregatePlayerRecords, emptyRecord, type PlayerRecord, type ScorecardMatch } from './group-scorecard';
-import { computeH2H, gauntletRoundsToH2HInput, scheduleToH2HInput, type H2HData } from './h2h';
-import { gameScore, listed, matchLink, playedGames, playerOf, ref, regularsOf, streaks, type PlayedGame } from './recap-shared';
+import { computeH2H, gauntletRoundsToH2HInput, scheduleToH2HInput, type H2HData, type H2HPlayerStats } from './h2h';
+import {
+  ADR_COLUMN, allStats, alsoNotable, comparison, gauntletLink, headlineCard, listed, playedGames, playerOf,
+  playersInLaterRounds, RECORD_STATS, ref, regularsOf, roundName, streaks, timelineMatch, WIN_RECORD,
+  type Column, type PlayedGame, type PlayerRow, type Stat,
+} from './recap-shared';
 import type { RecapPlayer, RecapStory, RecapTable, RecapText } from './season-recap';
 import type { GauntletRound, WeekWithMatches } from './stage-types';
 import type { LeaderboardRowWithId } from './types';
-import { effectivePickedMap } from './veto';
-import { deriveAdr, deriveKd, ordinal, parseScore, weekLabel } from './util';
+import { avgOf, deriveAdr, deriveKd, ordinal } from './util';
 
 export interface SubplotInput {
   /** The canonically sorted regular-season standings. */
@@ -32,40 +35,10 @@ const MIN_HERO_GAMES = 2;
 const MIN_ONE_OFF_GAMES = 6;
 
 type Row = RecapTable['rows'][number];
-/** A row about one player, which a card can also headline. */
-interface PlayerRow {
-  player: RecapPlayer;
-  detail?: RecapText | RecapText[];
-  cells: string[];
-  /** The figures behind the row, shown when it headlines its card. */
-  compare: RecapTable;
-}
 /** A row about two players, with the figures behind it. */
 interface PairRow {
   row: Row;
   compare: RecapTable;
-}
-
-/** A stat line of a comparison table. */
-interface Stat<T> {
-  label: string;
-  value: (t: T) => string;
-}
-
-const WIN_RECORD: Stat<PlayerRecord> = { label: 'Record', value: (r) => `${r.wins}-${r.losses}` };
-const RECORD_STATS: Stat<PlayerRecord>[] = [
-  { label: 'Round win %', value: (r) => r.rwr_percentage.toFixed(1) },
-  { label: 'K/D', value: (r) => r.kd_ratio.toFixed(2) },
-  { label: 'ADR', value: (r) => r.adr.toFixed(2) },
-];
-
-/** Two sides of a story, one column each, as the first-half against second-half cards are laid out.
- *  `muted` greys the side the card isn't about. */
-function comparison<T>(columns: [string, string], sides: [T, T], stats: Stat<T>[], muted: 0 | 1): RecapTable {
-  return {
-    columns: columns.map((label, i) => ({ label, muted: i === muted })),
-    rows: stats.map((s) => ({ label: s.label, cells: sides.map(s.value) })),
-  };
 }
 
 /** `id`'s figures over those of `matches` they played. */
@@ -78,7 +51,7 @@ const record = (r: LeaderboardRowWithId) => `${r.matches_won}-${r.matches_lost}`
 function againstTheNumbers(games: PlayedGame[], standings: LeaderboardRowWithId[], better: boolean): PlayerRow[] {
   const regulars = regularsOf(standings);
   const minGap = Math.max(3, Math.ceil(regulars.length / 3));
-  const average = (value: (r: LeaderboardRowWithId) => number) => regulars.reduce((sum, r) => sum + value(r), 0) / regulars.length;
+  const average = (value: (r: LeaderboardRowWithId) => number) => avgOf(regulars.map(value));
   /** The mean ADR of everyone who played alongside `id`. */
   const teammatesAdr = (id: number) => {
     const mates = games.flatMap((g) => {
@@ -90,42 +63,32 @@ function againstTheNumbers(games: PlayedGame[], standings: LeaderboardRowWithId[
       total_rounds_played: mates.reduce((sum, s) => sum + s.rounds_played, 0),
     });
   };
-  type Side = { rwr: number; kd: number; adr: number; mates: number };
+  const sideOf = (r: LeaderboardRowWithId) => ({ rwr_percentage: r.rwr_percentage, kd_ratio: r.kd_ratio, adr: r.overall_adr, mates: teammatesAdr(r.player_id) });
+  type Side = ReturnType<typeof sideOf>;
   const league: Side = {
-    rwr: average((r) => r.rwr_percentage),
-    kd: average((r) => r.kd_ratio),
+    rwr_percentage: average((r) => r.rwr_percentage),
+    kd_ratio: average((r) => r.kd_ratio),
     adr: average((r) => r.overall_adr),
     mates: average((r) => teammatesAdr(r.player_id)),
   };
-  const stats: Stat<Side>[] = [
-    { label: 'Round win %', value: (t) => t.rwr.toFixed(1) },
-    { label: 'K/D', value: (t) => t.kd.toFixed(2) },
-    { label: 'ADR', value: (t) => t.adr.toFixed(2) },
-    { label: "Teammates' ADR", value: (t) => t.mates.toFixed(2) },
-  ];
+  const stats: Stat<Side>[] = [...RECORD_STATS, { label: "Teammates' ADR", value: (t) => t.mates.toFixed(2) }];
   return regulars
     // Equal ADRs share a rank.
-    .map((r, i) => ({ r, place: i + 1, adrRank: 1 + regulars.filter((o) => o.overall_adr > r.overall_adr).length }))
-    .filter((p) => (better ? p.place - p.adrRank : p.adrRank - p.place) >= minGap)
-    .filter((p) => (better ? p.place > regulars.length / 2 : p.place <= Math.ceil(regulars.length / 2)))
-    .sort((a, b) => Math.abs(b.place - b.adrRank) - Math.abs(a.place - a.adrRank))
+    .map((r, i) => {
+      const [place, adrRank] = [i + 1, 1 + regulars.filter((o) => o.overall_adr > r.overall_adr).length];
+      return { r, place, adrRank, gap: better ? place - adrRank : adrRank - place };
+    })
+    .filter((p) => p.gap >= minGap && (better ? p.place > regulars.length / 2 : p.place <= Math.ceil(regulars.length / 2)))
+    .sort((a, b) => b.gap - a.gap)
     .map(({ r, adrRank }) => ({
       player: playerOf(r),
       cells: [ordinal(standings.indexOf(r) + 1), r.overall_adr.toFixed(2), ordinal(adrRank)],
-      compare: comparison(
-        [r.player_name, 'Average'],
-        [{ rwr: r.rwr_percentage, kd: r.kd_ratio, adr: r.overall_adr, mates: teammatesAdr(r.player_id) }, league],
-        stats,
-        1,
-      ),
+      compare: comparison([r.player_name, 'Average'], [sideOf(r), league], stats, 1),
     }));
 }
 
 /** A game of either phase, as a losing run is followed through it. */
 interface SeasonGame {
-  matchId: number;
-  /** The regular-season week, or a number after the last one for a gauntlet round. */
-  weekNumber: number;
   /** Its week, or its gauntlet round. */
   when: string;
   link: RecapText;
@@ -135,19 +98,9 @@ interface SeasonGame {
 
 /** Every game of the season in the order played. */
 function seasonGames(games: PlayedGame[], rounds: GauntletRound[]): SeasonGame[] {
-  const lastWeek = Math.max(0, ...games.map((g) => g.weekNumber));
   return [
-    ...games.map((g) => ({ ...g, when: `Wk ${g.weekNumber}`, link: matchLink(g.matchId, gameScore(g), g.map) })),
-    ...rounds.flatMap((r) =>
-      r.matches.map((m) => ({
-        matchId: m.id,
-        weekNumber: lastWeek + r.round_number,
-        when: r.is_final_round ? 'Final' : weekLabel(r.round_number, true),
-        link: matchLink(m.id, gameScore(parseScore(m.final_score!)!), effectivePickedMap(m)),
-        match: m,
-        stats: [...m.shirts_stats, ...m.skins_stats],
-      })),
-    ),
+    ...games.map((g) => ({ ...g, when: `Wk ${g.weekNumber}`, link: timelineMatch(g) })),
+    ...rounds.flatMap((r) => r.matches.map((m) => ({ when: roundName(r), link: gauntletLink(m), match: m, stats: allStats(m) }))),
   ];
 }
 
@@ -155,22 +108,20 @@ function seasonGames(games: PlayedGame[], rounds: GauntletRound[]): SeasonGame[]
 function redemption(games: SeasonGame[]): PlayerRow[] {
   const told = new Set<number>();
   return streaks(games, false)
-    .filter((s) => s.length >= SLUMP && s.brokenBy)
-    .sort((a, b) => b.length - a.length)
-    .flatMap(({ player, length, brokenBy }) => {
+    .filter((s) => s.games.length >= SLUMP && s.brokenBy)
+    .sort((a, b) => b.games.length - a.games.length)
+    .flatMap(({ player, games: run, brokenBy }) => {
       const id = player.player_id;
       if (told.has(id)) return [];
       told.add(id);
-      const played = games.filter((g) => g.stats.some((s) => s.player_id === id));
-      const end = played.indexOf(brokenBy!);
       const sides: [PlayerRecord, PlayerRecord] = [
-        figuresOf(id, played.slice(end - length, end).map((g) => g.match)),
+        figuresOf(id, run.map((g) => g.match)),
         figuresOf(id, [brokenBy!.match]),
       ];
       return [{
         player: playerOf(player),
         detail: brokenBy!.link,
-        cells: [String(length), brokenBy!.when],
+        cells: [String(run.length), brokenBy!.when],
         compare: comparison(['The run', 'The win'], sides, RECORD_STATS, 0),
       }];
     });
@@ -192,7 +143,7 @@ function oneOffs(games: PlayedGame[], standings: LeaderboardRowWithId[], lost: b
       ];
       return [{
         player: playerOf(r),
-        detail: matchLink(g.matchId, gameScore(g), g.map),
+        detail: timelineMatch(g),
         cells: [record(r), `Wk ${g.weekNumber}`],
         compare: comparison(lost ? ['That loss', 'The wins'] : ['That win', 'The losses'], sides, RECORD_STATS, 1),
       }];
@@ -209,12 +160,9 @@ function unbroken<T>(pairs: T[], games: (p: T) => number, wins: (p: T) => number
 }
 
 /** Two players' figures over the games a pair record covers. */
-function pairComparison(names: [string, string], a: H2HData['duos'][number]['aStats'], b: typeof a, muted: 0 | 1): RecapTable {
-  return comparison(names, [a, b], [
-    { label: 'Round win %', value: (t) => t.rwr.toFixed(1) },
-    { label: 'K/D', value: (t) => deriveKd({ total_kills: t.kills, total_deaths: t.deaths }).toFixed(2) },
-    { label: 'ADR', value: (t) => t.adr.toFixed(2) },
-  ], muted);
+function pairComparison(names: [string, string], stats: [H2HPlayerStats, H2HPlayerStats], muted?: 0 | 1): RecapTable {
+  const sideOf = (t: H2HPlayerStats) => ({ rwr_percentage: t.rwr, kd_ratio: deriveKd({ total_kills: t.kills, total_deaths: t.deaths }), adr: t.adr });
+  return comparison(names, [sideOf(stats[0]), sideOf(stats[1])], RECORD_STATS, muted);
 }
 
 /** Teammates who won (or lost) every game they played together. */
@@ -224,10 +172,9 @@ function partners({ duos }: H2HData, player: (id: number) => RecapPlayer, won: b
     .filter((d) => d.wins > 0 === won)
     .map((d) => {
       const [a, b] = [player(d.playerA), player(d.playerB)];
-      const compare = pairComparison([a.player_name, b.player_name], d.aStats, d.bStats, 1);
       return {
         row: { label: listed([[ref(a)], [ref(b)]]), cells: [`${d.wins}-${d.losses}`] },
-        compare: { ...compare, caption: `${d.wins}-${d.losses} together`, columns: compare.columns.map((c) => ({ ...c, muted: false })) },
+        compare: { ...pairComparison([a.player_name, b.player_name], [d.aStats, d.bStats]), caption: `${d.wins}-${d.losses} together` },
       };
     });
 }
@@ -242,7 +189,7 @@ function nemesis({ rivals }: H2HData, player: (id: number) => RecapPlayer): Play
       player: loser,
       detail: ['vs ', ref(winner)],
       cells: [`0-${r.meetings}`],
-      compare: pairComparison([loser.player_name, winner.player_name], own, theirs, 1),
+      compare: pairComparison([loser.player_name, winner.player_name], [own, theirs], 1),
     };
   });
 }
@@ -256,15 +203,14 @@ function phases(games: PlayedGame[], id: number, run: PlayerRecord): RecapTable 
 /** Players who advanced two or more gauntlet rounds, by advancements then rounds won. Playing a round
  *  and then a later one is an advancement, so being seeded into a late round earns none. */
 function deepRuns(games: PlayedGame[], rounds: GauntletRound[]): PlayerRow[] {
+  // A round counts for a player who plays it and then a later one.
+  const later = playersInLaterRounds(rounds);
   const advanced = new Map<number, number>();
-  const later = new Set<number>();
-  for (const round of [...rounds].sort((a, b) => b.round_number - a.round_number)) {
-    const played = aggregatePlayerRecords(round.matches);
-    for (const id of played.keys()) {
-      if (later.has(id)) advanced.set(id, (advanced.get(id) ?? 0) + 1);
+  rounds.forEach((round, i) => {
+    for (const id of aggregatePlayerRecords(round.matches).keys()) {
+      if (later[i].has(id)) advanced.set(id, (advanced.get(id) ?? 0) + 1);
     }
-    for (const id of played.keys()) later.add(id);
-  }
+  });
   return [...aggregatePlayerRecords(rounds.flatMap((r) => r.matches)).values()]
     .map((run) => ({ run, advances: advanced.get(run.player_id) ?? 0 }))
     .filter((p) => p.advances >= DEEP_RUN_ADVANCES)
@@ -296,27 +242,7 @@ function gauntletHeroes(games: PlayedGame[], standings: LeaderboardRowWithId[], 
     }));
 }
 
-type Column = RecapTable['columns'][number];
-
-const ADR: Column = { label: 'ADR', title: 'Average Damage per Round' };
 const RECORD: Column = { label: 'W-L', title: 'Match Record (Wins–Losses)' };
-
-/** A card that headlines its strongest player and tables the rest, as Lights Out does. */
-function headlineCard(title: string, columns: Column[], rows: PlayerRow[]): RecapStory | null {
-  const [top, ...others] = rows.slice(0, MAX_ROWS);
-  if (!top) return null;
-  return {
-    title,
-    player: top.player,
-    figures: top.cells.map((value, i) => ({ ...columns[i], value })),
-    detail: top.detail,
-    tables: [top.compare, ...(others.length === 0 ? [] : [{
-      caption: 'Also notable',
-      columns,
-      rows: others.map(({ player, detail, cells }) => ({ label: ref(player), detail, cells })),
-    }])],
-  };
-}
 
 /** A card about pairs of players: the strongest one's figures side by side, then the rest. */
 function pairCard(title: string, pairs: PairRow[]): RecapStory | null {
@@ -324,29 +250,30 @@ function pairCard(title: string, pairs: PairRow[]): RecapStory | null {
   if (!top) return null;
   return {
     title,
-    tables: [top.compare, ...(others.length === 0 ? [] : [{ caption: 'Also notable', columns: [RECORD], rows: others.map((p) => p.row) }])],
+    tables: [top.compare, ...(others.length === 0 ? [] : [alsoNotable([RECORD], others.map((p) => p.row))])],
   };
 }
 
 /** A card for every category with something to say. */
 export function findSubplots({ standings, weeks, rounds }: SubplotInput): RecapStory[] {
   const games = playedGames(weeks);
-  const stats = [...games.flatMap((g) => g.stats), ...rounds.flatMap((r) => r.matches.flatMap((m) => [...m.shirts_stats, ...m.skins_stats]))];
+  const stats = [...games.flatMap((g) => g.stats), ...rounds.flatMap((r) => r.matches.flatMap(allStats))];
   const names = new Map(stats.map((s) => [s.player_id, { name: s.player_name, steam_avatar_url: null }]));
   const player = (id: number): RecapPlayer => ({ player_id: id, player_name: names.get(id)!.name });
   const h2h = computeH2H([...scheduleToH2HInput(weeks, null), ...gauntletRoundsToH2HInput(rounds, null)], names);
   const finish: Column = { label: 'Finish' };
   const adrRank: Column = { label: 'ADR rank' };
+  const card = (title: string, columns: Column[], rows: PlayerRow[]) => headlineCard(title, columns, rows.slice(0, MAX_ROWS));
   return [
-    headlineCard('Redemption', [{ label: 'Losses', title: 'Losses in a row' }, { label: 'Ended' }], redemption(seasonGames(games, rounds))),
-    headlineCard('Deep run', [{ label: 'Advanced' }, { label: 'Rounds won' }, { label: 'RWR%', title: 'Round Win Rate' }], deepRuns(games, rounds)),
-    headlineCard('Gauntlet hero', [ADR, { label: 'ADR gain' }, { label: 'K/D gain' }], gauntletHeroes(games, standings, rounds)),
-    headlineCard('Better than the record', [finish, ADR, adrRank], againstTheNumbers(games, standings, true)),
-    headlineCard('Winning anyway', [finish, ADR, adrRank], againstTheNumbers(games, standings, false)),
-    headlineCard('The one that got away', [RECORD, { label: 'Week' }], oneOffs(games, standings, true)),
-    headlineCard('One to remember', [RECORD, { label: 'Week' }], oneOffs(games, standings, false)),
+    card('Redemption', [{ label: 'Losses', title: 'Losses in a row' }, { label: 'Ended' }], redemption(seasonGames(games, rounds))),
+    card('Deep run', [{ label: 'Advanced' }, { label: 'Rounds won' }, { label: 'RWR%', title: 'Round Win Rate' }], deepRuns(games, rounds)),
+    card('Gauntlet hero', [ADR_COLUMN, { label: 'ADR gain' }, { label: 'K/D gain' }], gauntletHeroes(games, standings, rounds)),
+    card('Better than the record', [finish, ADR_COLUMN, adrRank], againstTheNumbers(games, standings, true)),
+    card('Winning anyway', [finish, ADR_COLUMN, adrRank], againstTheNumbers(games, standings, false)),
+    card('The one that got away', [RECORD, { label: 'Week' }], oneOffs(games, standings, true)),
+    card('One to remember', [RECORD, { label: 'Week' }], oneOffs(games, standings, false)),
     pairCard('Unbeaten together', partners(h2h, player, true)),
     pairCard('Bad chemistry', partners(h2h, player, false)),
-    headlineCard('Nemesis', [{ label: 'Meetings' }], nemesis(h2h, player)),
+    card('Nemesis', [{ label: 'Meetings' }], nemesis(h2h, player)),
   ].filter((s) => s !== null);
 }

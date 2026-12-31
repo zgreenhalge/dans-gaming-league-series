@@ -1,11 +1,13 @@
-// What the recap's derivations (`season-recap.ts`, `season-subplots.ts`) both read a season through:
-// its played games, streaks, qualifying players, and how matches and lists of players are written.
+// What the recap's derivations (`season-recap.ts`, `season-subplots.ts`) both read a season through
+// and build cards with: its played games, gauntlet rounds, streaks, qualifying players, how matches
+// and lists of players are written, and the card layouts.
 
+import type { PlayerRecord } from './group-scorecard';
 import { toSentenceCase } from './maps';
 import { effectivePickedMap } from './veto';
-import { isPlayedScore, parseScore } from './util';
-import type { RecapPlayer, RecapText } from './season-recap';
-import type { RosterStat, WeekWithMatches } from './stage-types';
+import { isPlayedScore, parseScore, weekLabel } from './util';
+import type { RecapPlayer, RecapStory, RecapTable, RecapText } from './season-recap';
+import type { GauntletMatch, GauntletPlayerStat, GauntletRound, RosterStat, WeekWithMatches } from './stage-types';
 import type { LeaderboardRowWithId } from './types';
 
 export interface PlayedGame {
@@ -60,17 +62,29 @@ export const matchLink = (matchId: number, score: string, map: string | null): R
   label: `${score}${map ? ` on ${toSentenceCase(map)}` : ''}`,
 });
 
-/** What a streak is read from: a game's week and who won it. */
+export const timelineMatch = (g: PlayedGame) => matchLink(g.matchId, gameScore(g), g.map);
+
+export const allStats = (m: GauntletMatch): GauntletPlayerStat[] => [...m.shirts_stats, ...m.skins_stats];
+
+/** A played gauntlet match, as `matchLink()` names it. */
+export const gauntletLink = (m: GauntletMatch) => matchLink(m.id, gameScore(parseScore(m.final_score!)!), effectivePickedMap(m));
+
+export const roundName = (round: GauntletRound) => (round.is_final_round ? 'Final' : weekLabel(round.round_number, true));
+
+/** For each of `rounds`, in order, the players who play in a later one. */
+export function playersInLaterRounds(rounds: GauntletRound[]): Set<number>[] {
+  return rounds.map((_, i) => new Set(rounds.slice(i + 1).flatMap((r) => r.matches.flatMap(allStats).map((s) => s.player_id))));
+}
+
+/** What a streak is read from: who won a game. */
 interface StreakGame {
-  weekNumber: number;
   stats: (RecapPlayer & { is_win: boolean })[];
 }
 
-export interface Streak<G extends StreakGame = PlayedGame> {
+export interface Streak<G extends StreakGame> {
   player: RecapPlayer;
-  from: number;
-  to: number;
-  length: number;
+  /** The run's games, in order. */
+  games: G[];
   /** The player's next game, which ended the run; null when the run was never broken. */
   brokenBy: G | null;
 }
@@ -91,10 +105,9 @@ export function streaks<G extends StreakGame>(games: G[], win: boolean): Streak<
         if (run) run.brokenBy = game;
         run = null;
       } else if (run) {
-        run.to = game.weekNumber;
-        run.length += 1;
+        run.games.push(game);
       } else {
-        run = { player: stat, from: game.weekNumber, to: game.weekNumber, length: 1, brokenBy: null };
+        run = { player: stat, games: [game], brokenBy: null };
         runs.push(run);
       }
     }
@@ -106,4 +119,59 @@ export function streaks<G extends StreakGame>(games: G[], win: boolean): Streak<
 export function regularsOf(standings: LeaderboardRowWithId[]): LeaderboardRowWithId[] {
   const minGames = Math.ceil(Math.max(0, ...standings.map((r) => r.matches_played)) / 2);
   return standings.filter((r) => r.matches_played >= minGames);
+}
+
+// ─── Cards ────────────────────────────────────────────────────────────────────
+
+/** A stat line of a comparison table. */
+export interface Stat<T> {
+  label: string;
+  value: (t: T) => string;
+}
+
+export const WIN_RECORD: Stat<Pick<PlayerRecord, 'wins' | 'losses'>> = { label: 'Record', value: (r) => `${r.wins}-${r.losses}` };
+export const RECORD_STATS: Stat<Pick<PlayerRecord, 'rwr_percentage' | 'kd_ratio' | 'adr'>>[] = [
+  { label: 'Round win %', value: (r) => r.rwr_percentage.toFixed(1) },
+  { label: 'K/D', value: (r) => r.kd_ratio.toFixed(2) },
+  { label: 'ADR', value: (r) => r.adr.toFixed(2) },
+];
+
+/** Two sides of a story, one column each. `muted` greys the side the card isn't about. */
+export function comparison<T>(columns: [string, string], sides: [T, T], stats: Stat<T>[], muted?: 0 | 1): RecapTable {
+  return {
+    columns: columns.map((label, i) => ({ label, muted: i === muted })),
+    rows: stats.map((s) => ({ label: s.label, cells: sides.map((side) => s.value(side)) })),
+  };
+}
+
+export type Column = RecapTable['columns'][number];
+
+export const ADR_COLUMN: Column = { label: 'ADR', title: 'Average Damage per Round' };
+
+/** A card's runners-up. */
+export const alsoNotable = (columns: Column[], rows: RecapTable['rows']): RecapTable => ({ caption: 'Also notable', columns, rows });
+
+/** A row about one player, which a card can also headline. */
+export interface PlayerRow {
+  player: RecapPlayer;
+  detail?: RecapText | RecapText[];
+  cells: string[];
+  /** The figures behind the row, shown when it headlines its card. */
+  compare?: RecapTable;
+}
+
+/** A card that headlines its first row's player and tables the rest; null with no rows. */
+export function headlineCard(title: string, columns: Column[], rows: PlayerRow[]): RecapStory | null {
+  const [top, ...others] = rows;
+  if (!top) return null;
+  return {
+    title,
+    player: playerOf(top.player),
+    figures: top.cells.map((value, i) => ({ ...columns[i], value })),
+    detail: top.detail,
+    tables: [
+      ...(top.compare ? [top.compare] : []),
+      ...(others.length === 0 ? [] : [alsoNotable(columns, others.map(({ player, detail, cells }) => ({ label: ref(player), detail, cells })))]),
+    ],
+  };
 }

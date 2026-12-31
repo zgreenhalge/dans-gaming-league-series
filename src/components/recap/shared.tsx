@@ -50,8 +50,8 @@ function MatchLink({ matchId, children }: { matchId: number; children: React.Rea
   );
 }
 
-function Text({ parts }: { parts: RecapText[] }) {
-  return parts.map((part, i) => {
+function Text({ parts }: { parts: RecapText | RecapText[] }) {
+  return [parts].flat().map((part, i) => {
     if (typeof part === 'string') return <Fragment key={i}>{part}</Fragment>;
     if ('strong' in part) return <strong key={i}>{part.strong}</strong>;
     if ('player' in part) return <Name key={i} player={part.player} className="font-semibold" />;
@@ -86,10 +86,10 @@ function StoryTable({ table }: { table: RecapTable }) {
           {table.rows.map((row, i) => (
             <tr key={i} className={`border-b border-[var(--color-border-primary)] last:border-b-0 ${row.muted ? 'text-[var(--color-text-secondary)]' : ''}`}>
               <th scope="row" className="py-1.5 text-left font-normal text-[14px]">
-                <Text parts={[row.label].flat()} />
+                <Text parts={row.label} />
                 {row.detail && (
                   <div className="font-mono text-[10px] whitespace-nowrap">
-                    <Text parts={[row.detail].flat()} />
+                    <Text parts={row.detail} />
                   </div>
                 )}
               </th>
@@ -389,7 +389,7 @@ export function StorySlide({ story, position, total }: { story: RecapStory; posi
         )}
         {story.detail && (
           <p className="font-mono text-[12px] -mt-2">
-            <Text parts={[story.detail].flat()} />
+            <Text parts={story.detail} />
           </p>
         )}
         {story.tables?.map((t, i) => <StoryTable key={i} table={t} />)}
