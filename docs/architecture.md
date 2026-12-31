@@ -578,7 +578,7 @@ its range, a single empty round with one empty pod.
 ### Season recap
 
 `?view=recap` on the season hub: champion, season facts and standings, a timeline of the season and its gauntlet, generated
-storyline slides, stat leaders and the season's subplots (the slides and the subplots each gathered into a stack,
+storyline slides, stat leaders and the season's call-outs (the slides and the call-outs each gathered into a stack,
 `SlideStack`), the superlatives results, and
 a sign-up link to the next `UPCOMING` season when there is one. The tab exists for every viewer once every phase
 the season has is `ARCHIVED` (`isSeasonOver()`). The superlatives section shows only once that vote's

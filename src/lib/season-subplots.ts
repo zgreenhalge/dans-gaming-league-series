@@ -302,12 +302,11 @@ const ADR: Column = { label: 'ADR', title: 'Average Damage per Round' };
 const RECORD: Column = { label: 'W-L', title: 'Match Record (Wins–Losses)' };
 
 /** A card that headlines its strongest player and tables the rest, as Lights Out does. */
-function headlineCard(title: string, subtitle: string, columns: Column[], rows: PlayerRow[]): RecapStory | null {
+function headlineCard(title: string, columns: Column[], rows: PlayerRow[]): RecapStory | null {
   const [top, ...others] = rows.slice(0, MAX_ROWS);
   if (!top) return null;
   return {
     title,
-    subtitle,
     player: top.player,
     figures: top.cells.map((value, i) => ({ ...columns[i], value })),
     detail: top.detail,
@@ -320,12 +319,11 @@ function headlineCard(title: string, subtitle: string, columns: Column[], rows: 
 }
 
 /** A card about pairs of players: the strongest one's figures side by side, then the rest. */
-function pairCard(title: string, subtitle: string, pairs: PairRow[]): RecapStory | null {
+function pairCard(title: string, pairs: PairRow[]): RecapStory | null {
   const [top, ...others] = pairs.slice(0, MAX_ROWS);
   if (!top) return null;
   return {
     title,
-    subtitle,
     tables: [top.compare, ...(others.length === 0 ? [] : [{ caption: 'Also notable', columns: [RECORD], rows: others.map((p) => p.row) }])],
   };
 }
@@ -340,15 +338,15 @@ export function findSubplots({ standings, weeks, rounds }: SubplotInput): RecapS
   const finish: Column = { label: 'Finish' };
   const adrRank: Column = { label: 'ADR rank' };
   return [
-    headlineCard('Redemption', 'The wins that ended long losing runs', [{ label: 'Losses', title: 'Losses in a row' }, { label: 'Ended' }], redemption(seasonGames(games, rounds))),
-    headlineCard('Deep run', 'Advanced two or more gauntlet rounds', [{ label: 'Advanced' }, { label: 'Rounds won' }, { label: 'RWR%', title: 'Round Win Rate' }], deepRuns(games, rounds)),
-    headlineCard('Gauntlet hero', 'Raised their game in the gauntlet', [ADR, { label: 'ADR gain' }, { label: 'K/D gain' }], gauntletHeroes(games, standings, rounds)),
-    headlineCard('Better than the record', 'A high ADR on a low finish', [finish, ADR, adrRank], againstTheNumbers(games, standings, true)),
-    headlineCard('Winning anyway', 'A high finish on a low ADR', [finish, ADR, adrRank], againstTheNumbers(games, standings, false)),
-    headlineCard('The one that got away', 'Lost only once', [RECORD, { label: 'Week' }], oneOffs(games, standings, true)),
-    headlineCard('One to remember', 'Won only once', [RECORD, { label: 'Week' }], oneOffs(games, standings, false)),
-    pairCard('Unbeaten together', 'Never lost as teammates', partners(h2h, player, true)),
-    pairCard('Bad chemistry', 'Never won as teammates', partners(h2h, player, false)),
-    headlineCard('Nemesis', 'Never beat them', [{ label: 'Meetings' }], nemesis(h2h, player)),
+    headlineCard('Redemption', [{ label: 'Losses', title: 'Losses in a row' }, { label: 'Ended' }], redemption(seasonGames(games, rounds))),
+    headlineCard('Deep run', [{ label: 'Advanced' }, { label: 'Rounds won' }, { label: 'RWR%', title: 'Round Win Rate' }], deepRuns(games, rounds)),
+    headlineCard('Gauntlet hero', [ADR, { label: 'ADR gain' }, { label: 'K/D gain' }], gauntletHeroes(games, standings, rounds)),
+    headlineCard('Better than the record', [finish, ADR, adrRank], againstTheNumbers(games, standings, true)),
+    headlineCard('Winning anyway', [finish, ADR, adrRank], againstTheNumbers(games, standings, false)),
+    headlineCard('The one that got away', [RECORD, { label: 'Week' }], oneOffs(games, standings, true)),
+    headlineCard('One to remember', [RECORD, { label: 'Week' }], oneOffs(games, standings, false)),
+    pairCard('Unbeaten together', partners(h2h, player, true)),
+    pairCard('Bad chemistry', partners(h2h, player, false)),
+    headlineCard('Nemesis', [{ label: 'Meetings' }], nemesis(h2h, player)),
   ].filter((s) => s !== null);
 }

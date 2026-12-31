@@ -961,7 +961,7 @@ W-L, win rate, RWR%, K/D and ADR, and take players with at least two matches in 
 
 ## Season Subplots
 
-`findSubplots()` (`src/lib/season-subplots.ts`) derives a season's subplots from its standings, its
+`findSubplots()` (`src/lib/season-subplots.ts`) derives a season's subplots, the recap's Call Outs cards, from its standings, its
 schedule and its gauntlet rounds.
 
 | Subplot | Rule |

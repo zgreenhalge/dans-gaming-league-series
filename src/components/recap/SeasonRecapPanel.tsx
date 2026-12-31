@@ -41,7 +41,7 @@ export function SeasonRecapPanel({ recap, superlatives }: { recap: SeasonRecapVi
         </Section>
       )}
       {recap.subplots.length > 0 && (
-        <Section title="Subplots">
+        <Section title="Call Outs">
           <SlideStack labels={recap.subplots.map((s) => s.title)}>
             {recap.subplots.map((subplot, i) => (
               <StorySlide key={subplot.title} story={subplot} position={i + 1} total={recap.subplots.length} />
