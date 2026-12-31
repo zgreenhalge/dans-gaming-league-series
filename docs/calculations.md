@@ -978,3 +978,9 @@ Teammate records count only in a season where some pair teamed up more than twic
 season, and at least 2. Each category is a card of up to five entries, strongest first: a player category headlines its first
 and tables the rest, and a pair category is a table alone. A category
 with none is left out.
+
+Each card sets its headline beside the figures that explain it: Redemption, the losing run against the
+game that ended it; Deep run and Gauntlet hero, the regular season against the gauntlet; the only-win
+and only-loss cards, that game against the rest of the season; the ADR cards, the player against the
+regulars' average, teammates' ADR included; the pair cards, the two players over the games the record
+covers.

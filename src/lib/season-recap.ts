@@ -36,7 +36,7 @@ export interface RecapStory {
   subtitle?: string;
   /** Headline figures, and where the headline player set theirs. */
   figures?: { label: string; title?: string; value: string }[];
-  detail?: RecapText;
+  detail?: RecapText | RecapText[];
   tables?: RecapTable[];
 }
 

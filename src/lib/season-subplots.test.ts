@@ -30,17 +30,24 @@ const final = (...matches: ReturnType<typeof match>[]) =>
   [{ round_number: 1, is_final_round: true, matches }] as unknown as GauntletRound[];
 
 const standing = (p: number, won: number, lost: number, adr: number, kd = 1) => ({
-  player_id: p, player_name: NAMES[p], matches_played: won + lost, matches_won: won, matches_lost: lost, overall_adr: adr, kd_ratio: kd,
+  player_id: p, player_name: NAMES[p], matches_played: won + lost, matches_won: won, matches_lost: lost, overall_adr: adr, kd_ratio: kd, rwr_percentage: 50,
 }) as LeaderboardRowWithId;
 
 const words = (parts: RecapText | RecapText[] | undefined) =>
   [parts ?? []].flat().map((p) => (typeof p === 'string' ? p : 'player' in p ? p.player.player_name : 'label' in p ? p.label : p.strong)).join('');
 
-/** A card's headline and table rows, each as "label | detail | cells". */
-const rows = (story: RecapStory) => [
-  ...(story.player ? [[story.player.player_name, words(story.detail), story.figures!.map((f) => f.value).join(' ')]] : []),
-  ...(story.tables ?? []).flatMap((t) => t.rows.map((r) => [words(r.label), words(r.detail), r.cells.join(' ')])),
-].map((parts) => parts.filter(Boolean).join(' | '));
+/** A card's headline (or its top pair) and "Also notable" rows, each as "label | detail | cells". */
+const rows = (story: RecapStory) => {
+  const [compare, list] = story.tables!;
+  const top = story.player
+    ? [story.player.player_name, words(story.detail), story.figures!.map((f) => f.value).join(' ')]
+    : [compare.columns.map((c) => c.label).join(' and '), '', compare.caption!.replace(' together', '')];
+  return [top, ...(list?.rows ?? []).map((r) => [words(r.label), words(r.detail), r.cells.join(' ')])].map((parts) => parts.filter(Boolean).join(' | '));
+};
+
+/** The headline's comparison table, as "stat left right" lines. */
+const compared = (subplots: RecapStory[], title: string) =>
+  subplots.find((s) => s.title === title)!.tables![0].rows.map((r) => `${words(r.label)} ${r.cells.join(' ')}`);
 
 const titled = (subplots: RecapStory[], title: string) => subplots.filter((s) => s.title === title).flatMap(rows);
 
@@ -60,6 +67,16 @@ async function main() {
     const early = [{ round_number: 1, is_final_round: false, matches: [match(9, [1, 3], [4, 5])] }] as unknown as GauntletRound[];
     assert.deepEqual(titled(findSubplots({ ...none, weeks, rounds: early }), 'Redemption'), [
       'Ana | 13-5 on Memento | 4 Round 1',
+    ]);
+  });
+
+  await test('a headline is set beside the figures that explain it', () => {
+    // Ana loses four 5-13 games, then wins one 13-5.
+    const weeks = [...[1, 2, 3, 4].map((n) => week(n, match(n, [3, 4], [1, 2]))), week(5, match(5, [1, 3], [2, 4]))];
+    assert.deepEqual(compared(findSubplots({ ...none, weeks }), 'Redemption'), [
+      'Round win % 27.8 72.2',
+      'K/D 1.00 1.00',
+      'ADR 80.00 80.00',
     ]);
   });
 

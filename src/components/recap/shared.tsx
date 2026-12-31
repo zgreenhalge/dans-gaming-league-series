@@ -360,50 +360,8 @@ export function Thanks({ recap }: { recap: SeasonRecapView }) {
   );
 }
 
-interface Spotlight {
-  name: React.ReactNode;
-  figures: { label: string; title?: string; value: string }[];
-  detail?: RecapText | RecapText[];
-}
-
-/** What a card with a single entry shows large: its headline player, or the one row of its table.
- *  Null when the card has others to list. */
-function spotlightOf({ player, figures = [], detail, tables = [] }: RecapStory): Spotlight | null {
-  if (player) return tables.length === 0 ? { name: <Name player={player} />, figures, detail } : null;
-  const [table, ...more] = tables;
-  if (!table || more.length > 0 || table.rows.length !== 1) return null;
-  const [row] = table.rows;
-  return {
-    name: <Text parts={[row.label].flat()} />,
-    figures: table.columns.map((c, i) => ({ ...c, value: row.cells[i] })),
-    detail: row.detail,
-  };
-}
-
-function SpotlightBody({ name, figures, detail }: Spotlight) {
-  return (
-    <div className="flex-1 px-5 py-6 flex flex-col items-center justify-center gap-5 text-center">
-      <div className="font-display text-[40px] font-bold leading-tight">{name}</div>
-      <dl className="flex flex-wrap justify-center gap-x-6 gap-y-3">
-        {figures.map((f) => (
-          <div key={f.label} title={f.title}>
-            <dd className="font-mono text-[32px] font-semibold leading-none whitespace-nowrap tnum text-[var(--color-site-accent)]">{f.value}</dd>
-            <dt><SectionLabel>{f.label}</SectionLabel></dt>
-          </div>
-        ))}
-      </dl>
-      {detail && (
-        <p className="font-mono text-[13px]">
-          <Text parts={[detail].flat()} />
-        </p>
-      )}
-    </div>
-  );
-}
-
 /** One card of a deck: its title on an accent bar with its place in the deck. */
 export function StorySlide({ story, position, total }: { story: RecapStory; position: number; total: number }) {
-  const spotlight = spotlightOf(story);
   return (
     <section className="border-[3px] border-[var(--color-site-accent)] bg-[var(--color-bg-primary)] flex flex-col min-h-[260px] min-w-0">
       <header className="bg-[var(--color-site-accent)] text-[var(--color-bg-primary)] px-4 py-3">
@@ -413,31 +371,29 @@ export function StorySlide({ story, position, total }: { story: RecapStory; posi
         </div>
         {story.subtitle && <p className="font-mono text-[11px]">{story.subtitle}</p>}
       </header>
-      {spotlight ? <SpotlightBody {...spotlight} /> : (
-        <div className="px-5 py-4 flex flex-col gap-3">
-          {story.player && (
-            <div className="font-display text-[28px] font-bold leading-tight">
-              <Name player={story.player} />
-            </div>
-          )}
-          {story.figures && (
-            <dl className="grid grid-cols-3 gap-2">
-              {story.figures.map((f) => (
-                <div key={f.label} title={f.title}>
-                  <dt><SectionLabel>{f.label}</SectionLabel></dt>
-                  <dd className="font-mono text-[22px] font-semibold whitespace-nowrap tnum text-[var(--color-site-accent)]">{f.value}</dd>
-                </div>
-              ))}
-            </dl>
-          )}
-          {story.detail && (
-            <p className="font-mono text-[12px] -mt-2">
-              <Text parts={[story.detail]} />
-            </p>
-          )}
-          {story.tables?.map((t, i) => <StoryTable key={i} table={t} />)}
-        </div>
-      )}
+      <div className="px-5 py-4 flex flex-col gap-3">
+        {story.player && (
+          <div className="font-display text-[28px] font-bold leading-tight">
+            <Name player={story.player} />
+          </div>
+        )}
+        {story.figures && (
+          <dl className="grid grid-cols-3 gap-2">
+            {story.figures.map((f) => (
+              <div key={f.label} title={f.title}>
+                <dt><SectionLabel>{f.label}</SectionLabel></dt>
+                <dd className="font-mono text-[22px] font-semibold whitespace-nowrap tnum text-[var(--color-site-accent)]">{f.value}</dd>
+              </div>
+            ))}
+          </dl>
+        )}
+        {story.detail && (
+          <p className="font-mono text-[12px] -mt-2">
+            <Text parts={[story.detail].flat()} />
+          </p>
+        )}
+        {story.tables?.map((t, i) => <StoryTable key={i} table={t} />)}
+      </div>
     </section>
   );
 }
