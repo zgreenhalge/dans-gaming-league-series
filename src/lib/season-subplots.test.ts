@@ -30,7 +30,7 @@ const final = (...matches: ReturnType<typeof match>[]) =>
   [{ round_number: 1, is_final_round: true, matches }] as unknown as GauntletRound[];
 
 const standing = (p: number, won: number, lost: number, adr: number, kd = 1) => ({
-  player_id: p, player_name: NAMES[p], matches_played: won + lost, matches_won: won, matches_lost: lost, overall_adr: adr, kd_ratio: kd, rwr_percentage: 50,
+  player_id: p, player_name: NAMES[p], matches_played: won + lost, matches_won: won, matches_lost: lost, overall_adr: adr, kd_ratio: kd, total_kills: kd * 100, total_deaths: 100, rwr_percentage: 50,
 }) as LeaderboardRowWithId;
 
 const words = (parts: RecapText | RecapText[] | undefined) =>
@@ -38,7 +38,8 @@ const words = (parts: RecapText | RecapText[] | undefined) =>
 
 /** A card's headline (or its top pair) and "Also notable" rows, each as "label | detail | cells". */
 const rows = (story: RecapStory) => {
-  const [compare, list] = story.tables!;
+  const list = story.tables!.find((t) => t.caption === 'Also notable');
+  const compare = story.tables![0];
   const top = story.player
     ? [story.player.player_name, words(story.detail), story.figures!.map((f) => f.value).join(' ')]
     : [compare.columns.map((c) => c.label).join(' and '), '', compare.caption!.replace(' together', '')];
@@ -104,11 +105,11 @@ async function main() {
     assert.deepEqual(titled(found, 'Better than the record'), ['Ed | 4th 95.00 1st']);
   });
 
-  await test('the finish printed counts everyone in the standings, substitutes too', () => {
+  await test('the finish and ADR rank printed count everyone in the standings, substitutes too', () => {
     // Hal's one match keeps them out of the ADR comparison, not out of the places.
     const standings = [standing(8, 1, 0, 99), standing(1, 6, 0, 50), standing(2, 5, 1, 90), standing(3, 4, 2, 80), standing(4, 3, 3, 70), standing(5, 2, 4, 95)];
     assert.deepEqual(titled(findSubplots({ ...none, standings }), 'Better than the record'), [
-      'Ed | 6th 95.00 1st',
+      'Ed | 6th 95.00 2nd',
     ]);
   });
 
@@ -157,6 +158,14 @@ async function main() {
       'Ana | 80.00 +10.00 +0.20',
       'Bo | 80.00 +5.00 +0.10',
     ]);
+  });
+
+  await test('a K/D that only rounds lower in the standings is no gain', () => {
+    // 5 kills to 6 deaths, stored as 0.83, against 10 to 12 in the gauntlet.
+    const standings = [{ ...standing(1, 3, 3, 70, 0.83), total_kills: 5, total_deaths: 6 }];
+    const games = [match(1, [1, 2], [3, 4]), match(2, [1, 2], [3, 4])];
+    for (const m of games) Object.assign(m.shirts_stats[0], { kills: 5, deaths: 6 });
+    assert.equal(findSubplots({ ...none, standings, rounds: final(...games) }).some((s) => s.title === 'Gauntlet hero'), false);
   });
 
   await test('a category lists five at most', () => {

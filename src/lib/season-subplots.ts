@@ -47,7 +47,8 @@ const figuresOf = (id: number, matches: ScorecardMatch[]) => aggregatePlayerReco
 const record = (r: LeaderboardRowWithId) => `${r.matches_won}-${r.matches_lost}`;
 
 /** Regulars whose place and ADR rank among regulars sit at least a third of them apart, on opposite
- *  halves of the field, widest gap first. The finish shown is the standings' own. */
+ *  halves of the field, widest gap first. The finish and ADR rank shown count everyone in the
+ *  standings. */
 function againstTheNumbers(games: PlayedGame[], standings: LeaderboardRowWithId[], better: boolean): PlayerRow[] {
   const regulars = regularsOf(standings);
   const minGap = Math.max(3, Math.ceil(regulars.length / 3));
@@ -72,17 +73,18 @@ function againstTheNumbers(games: PlayedGame[], standings: LeaderboardRowWithId[
     mates: average((r) => teammatesAdr(r.player_id)),
   };
   const stats: Stat<Side>[] = [...RECORD_STATS, { label: "Teammates' ADR", value: (t) => t.mates.toFixed(2) }];
+  /** Equal ADRs share a rank. */
+  const adrRankIn = (field: LeaderboardRowWithId[], r: LeaderboardRowWithId) => 1 + field.filter((o) => o.overall_adr > r.overall_adr).length;
   return regulars
-    // Equal ADRs share a rank.
     .map((r, i) => {
-      const [place, adrRank] = [i + 1, 1 + regulars.filter((o) => o.overall_adr > r.overall_adr).length];
+      const [place, adrRank] = [i + 1, adrRankIn(regulars, r)];
       return { r, place, adrRank, gap: better ? place - adrRank : adrRank - place };
     })
     .filter((p) => p.gap >= minGap && (better ? p.place > regulars.length / 2 : p.place <= Math.ceil(regulars.length / 2)))
     .sort((a, b) => b.gap - a.gap)
-    .map(({ r, adrRank }) => ({
+    .map(({ r }) => ({
       player: playerOf(r),
-      cells: [ordinal(standings.indexOf(r) + 1), r.overall_adr.toFixed(2), ordinal(adrRank)],
+      cells: [ordinal(standings.indexOf(r) + 1), r.overall_adr.toFixed(2), ordinal(adrRankIn(standings, r))],
       compare: comparison([r.player_name, 'Average'], [sideOf(r), league], stats, 1),
     }));
 }
@@ -194,9 +196,10 @@ function nemesis({ rivals }: H2HData, player: (id: number) => RecapPlayer): Play
   });
 }
 
-/** A player's regular season beside their gauntlet. */
-function phases(games: PlayedGame[], id: number, run: PlayerRecord): RecapTable {
+/** A player's regular season beside their gauntlet; nothing without a regular season to compare. */
+function phases(games: PlayedGame[], id: number, run: PlayerRecord): RecapTable | undefined {
   const season = figuresOf(id, games.map((g) => g.match));
+  if (season.matches_played === 0) return undefined;
   return comparison(['Season', 'Gauntlet'], [season, run], [WIN_RECORD, ...RECORD_STATS], 0);
 }
 
@@ -231,7 +234,7 @@ function gauntletHeroes(games: PlayedGame[], standings: LeaderboardRowWithId[], 
       const run = gauntlet.get(r.player_id);
       if (!run || run.matches_played < MIN_HERO_GAMES) return [];
       const adrGain = run.adr - r.overall_adr;
-      const kdGain = run.kd_ratio - r.kd_ratio;
+      const kdGain = run.kd_ratio - deriveKd(r);
       return adrGain > 0 && kdGain > 0 ? [{ r, run, adrGain, kdGain }] : [];
     })
     .sort((a, b) => b.adrGain - a.adrGain)

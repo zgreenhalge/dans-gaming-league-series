@@ -969,7 +969,7 @@ schedule and its gauntlet rounds.
 | Redemption | The win that ended a run of 4 or more straight losses over a player's own games, regular season then gauntlet; longest run first, each player once. A run that is never broken is left out |
 | Deep run | A player who advanced 2 or more gauntlet rounds (played a round, then a later one); most advancements first, then most gauntlet rounds won |
 | Gauntlet hero | A player with at least half as many matches as the busiest, whose ADR and K/D over 2 or more gauntlet games are both above their regular-season figures; biggest ADR gain first |
-| Better than the record / Winning anyway | Among players with at least half as many matches as the busiest: place and ADR rank at least a third of them apart (and at least 3 places), with the place in the bottom half for the first and the top half for the second; widest gap first. Equal ADRs share a rank, and the finish named is the standings' own |
+| Better than the record / Winning anyway | Among players with at least half as many matches as the busiest: place and ADR rank at least a third of them apart (and at least 3 places), with the place in the bottom half for the first and the top half for the second; widest gap first. Equal ADRs share a rank. The finish and ADR rank shown count everyone in the standings |
 | The one that got away / One to remember | Exactly one loss, or one win, in 6 or more matches; most matches first |
 | Unbeaten together / Bad chemistry | A pair who won, or lost, every game as teammates, gauntlet included |
 | Nemesis | A player who lost every game against one opponent, gauntlet included |
