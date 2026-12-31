@@ -26,7 +26,8 @@ export type RecapText = string | { strong: string } | { player: RecapPlayer } | 
 export interface RecapTable {
   /** Heading over the label column. */
   caption?: string;
-  columns: { label: string; title?: string; muted?: boolean }[];
+  /** A column about one player names them in `player`, which links the heading to their page. */
+  columns: { label: string; player?: RecapPlayer; title?: string; muted?: boolean }[];
   rows: { label: RecapText | RecapText[]; detail?: RecapText | RecapText[]; cells: string[]; muted?: boolean }[];
 }
 

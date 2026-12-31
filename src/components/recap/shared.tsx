@@ -76,7 +76,7 @@ function StoryTable({ table }: { table: RecapTable }) {
               <th />
               {table.columns.map((c, i) => (
                 <th key={i} title={c.title} className="pl-2 text-right align-bottom font-normal">
-                  <SectionLabel>{c.label}</SectionLabel>
+                  <SectionLabel>{c.player ? <Name player={c.player} /> : c.label}</SectionLabel>
                 </th>
               ))}
             </tr>

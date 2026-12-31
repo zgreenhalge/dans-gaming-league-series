@@ -85,7 +85,7 @@ function againstTheNumbers(games: PlayedGame[], standings: LeaderboardRowWithId[
     .map(({ r }) => ({
       player: playerOf(r),
       cells: [ordinal(standings.indexOf(r) + 1), r.overall_adr.toFixed(2), ordinal(adrRankIn(standings, r))],
-      compare: comparison([r.player_name, 'Average'], [sideOf(r), league], stats, 1),
+      compare: comparison([playerOf(r), 'Average'], [sideOf(r), league], stats, 1),
     }));
 }
 
@@ -162,9 +162,9 @@ function unbroken<T>(pairs: T[], games: (p: T) => number, wins: (p: T) => number
 }
 
 /** Two players' figures over the games a pair record covers. */
-function pairComparison(names: [string, string], stats: [H2HPlayerStats, H2HPlayerStats], muted?: 0 | 1): RecapTable {
+function pairComparison(players: [RecapPlayer, RecapPlayer], stats: [H2HPlayerStats, H2HPlayerStats], muted?: 0 | 1): RecapTable {
   const sideOf = (t: H2HPlayerStats) => ({ rwr_percentage: t.rwr, kd_ratio: deriveKd({ total_kills: t.kills, total_deaths: t.deaths }), adr: t.adr });
-  return comparison(names, [sideOf(stats[0]), sideOf(stats[1])], RECORD_STATS, muted);
+  return comparison(players, [sideOf(stats[0]), sideOf(stats[1])], RECORD_STATS, muted);
 }
 
 /** Teammates who won (or lost) every game they played together. */
@@ -176,7 +176,7 @@ function partners({ duos }: H2HData, player: (id: number) => RecapPlayer, won: b
       const [a, b] = [player(d.playerA), player(d.playerB)];
       return {
         row: { label: listed([[ref(a)], [ref(b)]]), cells: [`${d.wins}-${d.losses}`] },
-        compare: { ...pairComparison([a.player_name, b.player_name], [d.aStats, d.bStats]), caption: `${d.wins}-${d.losses} together` },
+        compare: { ...pairComparison([a, b], [d.aStats, d.bStats]), caption: `${d.wins}-${d.losses} together` },
       };
     });
 }
@@ -191,7 +191,7 @@ function nemesis({ rivals }: H2HData, player: (id: number) => RecapPlayer): Play
       player: loser,
       detail: ['vs ', ref(winner)],
       cells: [`0-${r.meetings}`],
-      compare: pairComparison([loser.player_name, winner.player_name], [own, theirs], 1),
+      compare: pairComparison([loser, winner], [own, theirs], 1),
     };
   });
 }

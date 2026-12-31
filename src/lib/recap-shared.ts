@@ -136,10 +136,14 @@ export const RECORD_STATS: Stat<Pick<PlayerRecord, 'rwr_percentage' | 'kd_ratio'
   { label: 'ADR', value: (r) => r.adr.toFixed(2) },
 ];
 
-/** Two sides of a story, one column each. `muted` greys the side the card isn't about. */
-export function comparison<T>(columns: [string, string], sides: [T, T], stats: Stat<T>[], muted?: 0 | 1): RecapTable {
+/** Two sides of a story, one column each, headed by a label or by the player the column is about.
+ *  `muted` greys the side the card isn't about. */
+export function comparison<T>(columns: [string | RecapPlayer, string | RecapPlayer], sides: [T, T], stats: Stat<T>[], muted?: 0 | 1): RecapTable {
   return {
-    columns: columns.map((label, i) => ({ label, muted: i === muted })),
+    columns: columns.map((head, i) => ({
+      ...(typeof head === 'string' ? { label: head } : { label: head.player_name, player: playerOf(head) }),
+      muted: i === muted,
+    })),
     rows: stats.map((s) => ({ label: s.label, cells: sides.map((side) => s.value(side)) })),
   };
 }

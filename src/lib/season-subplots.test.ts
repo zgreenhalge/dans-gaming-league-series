@@ -81,6 +81,12 @@ function main() {
     ]);
   });
 
+  test('a column about a player links to them', () => {
+    const weeks = [week(1, match(1, [1, 2], [3, 4])), week(2, match(2, [1, 2], [3, 4])), week(3, match(3, [1, 2], [3, 4]))];
+    const [card] = findSubplots({ ...none, weeks }).filter((s) => s.title === 'Unbeaten together');
+    assert.deepEqual(card.tables![0].columns.map((c) => c.player?.player_id), [1, 2]);
+  });
+
   test('a shorter or unbroken losing run is not', () => {
     const lost = (n: number) => week(n, match(n, [3, 4], [1, 2]));
     const short = findSubplots({ ...none, weeks: [...[1, 2, 3].map(lost), week(4, match(4, [1, 2], [3, 4]))] });
