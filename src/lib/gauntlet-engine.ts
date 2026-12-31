@@ -8,6 +8,7 @@
  * needs to un-propagate or re-materialize.
  */
 
+import type { VetoFormatName } from './veto';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { allMatchesPlayed } from './util';
 import { GAUNTLET_MAX_QUALIFIERS, GAUNTLET_MIN_QUALIFIERS, type AdvanceRule, type BracketPlan } from './gauntlet-bracket';
@@ -765,6 +766,23 @@ export async function tryReplacePairingAndVeto(
   const written = await replaceGauntletShape(supabaseAdmin, seasonId, next, null);
   if (written === 'seeded') return { status: 'seeded' };
   return { status: 'replaced' };
+}
+
+export type SetVetoFormatResult = { status: 'replaced' | 'no-gauntlet' | 'started' | 'server-busy' };
+
+/** Changes the pick/ban format of a season's gauntlet, seeded or not, until a gauntlet game is played
+ * (`set_gauntlet_veto_format()`). A change of format clears the pick/bans already entered on its
+ * matches. Throws on any other failure. */
+export async function trySetGauntletVetoFormat(
+  supabaseAdmin: SupabaseClient,
+  seasonId: number,
+  veto: VetoFormatName,
+): Promise<SetVetoFormatResult> {
+  const { data, error } = await supabaseAdmin.rpc('set_gauntlet_veto_format', { p_season_id: seasonId, p_veto: veto });
+  if (error) throw new Error(error.message);
+  if (data === 'no-playoffs') return { status: 'no-gauntlet' };
+  if (data === 'replaced' || data === 'started' || data === 'server-busy') return { status: data };
+  throw new Error(`set_gauntlet_veto_format(${seasonId}) returned ${JSON.stringify(data)}`);
 }
 
 export type LockInResult =

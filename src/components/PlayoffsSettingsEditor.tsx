@@ -23,7 +23,7 @@ const POD_PAIRINGS: { value: PodPairing; label: string }[] = [
   { value: 'seed-advantage', label: 'Seed advantage' },
   { value: 'balanced', label: 'Balanced' },
 ];
-const VETO_FORMATS: { value: VetoFormatName; label: string }[] = [
+export const VETO_CHOICES: { value: VetoFormatName; label: string }[] = [
   { value: 'gauntlet', label: 'Four bans, knife for sides' },
   { value: 'regular', label: 'Pick/ban, side pick' },
 ];
@@ -121,7 +121,7 @@ export function PlayoffsSettingsEditor({
 
       <div className="flex flex-wrap items-end gap-x-8 gap-y-5">
         <Choice label="Pod pairing" options={POD_PAIRINGS} value={settings.podPairing} onChange={(podPairing) => update({ podPairing })} />
-        <Choice label="Pick/ban" options={VETO_FORMATS} value={settings.veto} onChange={(veto) => update({ veto })} />
+        <Choice label="Pick/ban" options={VETO_CHOICES} value={settings.veto} onChange={(veto) => update({ veto })} />
       </div>
 
       {preview ? (

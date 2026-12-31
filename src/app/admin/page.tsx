@@ -20,6 +20,7 @@ import { storedPlayoffsPhase } from '@/lib/playoffs-format';
 import { loadPanel, mapPanel, type PanelData } from '@/lib/panel-load';
 import type { OpsErrorItem } from '@/components/OpsErrorList';
 import type { GauntletRow } from '@/components/GauntletLifecycleList';
+import type { VetoFormatName } from '@/lib/veto';
 
 export const metadata = {
   title: 'Admin',
@@ -52,6 +53,7 @@ async function loadSeasonPanel(opsErrorsPanel: Promise<PanelData<OpsErrorItem[]>
           seeded,
           started,
           rosterSize: leaderboard.length,
+          vetoFormat: playoffs.veto_format as VetoFormatName,
           phase: storedPlayoffsPhase(playoffs),
         }),
       );
