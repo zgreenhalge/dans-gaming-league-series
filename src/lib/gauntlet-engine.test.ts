@@ -26,8 +26,9 @@ import { __setTestAdminClient } from './supabase-admin';
 import { createFakeSupabaseClient, type FakeDb, type Row, type RpcHandler } from './test-support/fakeSupabase';
 import { makeReconcileGauntletDraftRpc } from './test-support/reconcileGauntletDraftRpc';
 import { makeReplaceGauntletShapeRpc } from './test-support/replaceGauntletShapeRpc';
+import { makeSetGauntletVetoFormatRpc } from './test-support/setGauntletVetoFormatRpc';
 import { test, report } from './test-support/miniTest';
-import { materializePod, resolveAndPropagate, saveManualDraft, deleteGauntlet, trySeedGauntlet, tryBuildGauntletShape, tryReplaceGauntletSettings, tryReplacePairingAndVeto, lockInCustomBracket } from './gauntlet-engine';
+import { materializePod, resolveAndPropagate, saveManualDraft, deleteGauntlet, trySeedGauntlet, tryBuildGauntletShape, tryReplaceGauntletSettings, tryReplacePairingAndVeto, trySetGauntletVetoFormat, lockInCustomBracket } from './gauntlet-engine';
 import { emptyDraftPod, type DraftPod } from './gauntlet-draft';
 import { defaultPlayoffsSettings, type PlayoffsPhase, type PlayoffsSettings } from './playoffs-format';
 import { findPhase, phaseRow, seasonTables } from './test-support/seasonRows';
@@ -46,6 +47,7 @@ function installFixture(db: FakeDb): ReturnType<typeof createFakeSupabaseClient>
   const client = createFakeSupabaseClient(db, {
     reconcile_gauntlet_draft: makeReconcileGauntletDraftRpc(),
     replace_gauntlet_shape: makeReplaceGauntletShapeRpc(),
+    set_gauntlet_veto_format: makeSetGauntletVetoFormatRpc(),
   });
   __setTestAdminClient(client);
   return client;
@@ -856,6 +858,27 @@ function finalOnly(seeds: number[], overrides: Partial<DraftPod> = {}): DraftPod
     db.matches.find((m) => m.id === 2)!.final_score = '13-5';
     assert.equal((await trySeedGauntlet(client as never, 40)).status, 'seeded');
     assert.deepEqual(await tryReplacePairingAndVeto(client as never, 40, { podPairing: 'seed-advantage', veto: 'gauntlet' }), { status: 'seeded' });
+  });
+
+  await test('trySetGauntletVetoFormat: changes a seeded gauntlet\'s format and clears its pick/bans, until a game is played', async () => {
+    const db = unfinishedField(10);
+    const client = installFixture(db);
+    assert.deepEqual(await trySetGauntletVetoFormat(client as never, 40, 'regular'), { status: 'no-gauntlet' });
+    await lockInCustomBracket(client as never, 40, topFive());
+    db.matches.find((m) => m.id === 2)!.final_score = '13-5';
+    await trySeedGauntlet(client as never, 40);
+
+    const weekIds = new Set(db.weeks.filter((w) => w.season_id === 40 && w.phase === 'playoffs').map((w) => w.id));
+    const match = db.matches.find((m) => weekIds.has(m.week_id))!;
+    match.shirts_ban = 'Palais';
+
+    assert.deepEqual(await trySetGauntletVetoFormat(client as never, 40, 'regular'), { status: 'replaced' });
+    assert.equal(gauntletOf(db).veto_format, 'regular');
+    assert.equal((gauntletOf(db).format_settings as { settings: { veto: string } }).settings.veto, 'regular');
+    assert.equal(match.shirts_ban, null);
+
+    match.final_score = '13-9';
+    assert.deepEqual(await trySetGauntletVetoFormat(client as never, 40, 'gauntlet'), { status: 'started' });
   });
 }
 

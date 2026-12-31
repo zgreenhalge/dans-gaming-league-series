@@ -6,8 +6,10 @@ import Link from 'next/link';
 import { ArmedConfirmButton } from './ArmedConfirmButton';
 import { useAsyncAction } from './useAsyncAction';
 import { DiscordThreadPublisher } from './DiscordThreadPublisher';
-import { PlayoffsSettingsEditor } from './PlayoffsSettingsEditor';
-import { ADMIN_PRIMARY_BUTTON_CLS } from './buttonStyles';
+import { PlayoffsSettingsEditor, VETO_CHOICES } from './PlayoffsSettingsEditor';
+import { Choice } from './FormatSettingsFields';
+import type { VetoFormatName } from '@/lib/veto';
+import { ADMIN_PRIMARY_BUTTON_CLS, SMALL_BUTTON_CLS } from './buttonStyles';
 import ErrorText from '@/components/ErrorText';
 import { routeError } from '@/lib/util';
 import { defaultPlayoffsSettings, pairingAndVeto, playoffsIssues, type PlayoffsPhase, type PlayoffsSettings } from '@/lib/playoffs-format';
@@ -20,6 +22,8 @@ export interface GauntletRow {
   started: boolean;
   /** The season's current roster: the field a replaced bracket is planned for. */
   rosterSize: number;
+  /** The gauntlet's current pick/ban format. */
+  vetoFormat: VetoFormatName;
   /** The gauntlet's stored playoffs phase (`storedPlayoffsPhase()`), null when it stores none. */
   phase: PlayoffsPhase | null;
 }
@@ -127,6 +131,55 @@ function GauntletSettingsPanel({ season, onClose }: { season: GauntletRow; onClo
   );
 }
 
+/** Changes a seeded, unplayed gauntlet's pick/ban format (`PATCH /api/seasons/[id]/gauntlet`), the
+ *  one setting a seeded gauntlet takes. */
+function GauntletPickBanPanel({ season, onClose }: { season: GauntletRow; onClose: () => void }) {
+  const router = useRouter();
+  const [veto, setVeto] = useState(season.vetoFormat);
+  const { busy, error, run } = useAsyncAction();
+
+  function save() {
+    return run(async () => {
+      const res = await fetch(`/api/seasons/${season.seasonId}/gauntlet`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ veto }),
+      });
+      if (!res.ok) throw new Error(await routeError(res, 'Failed to save the pick/ban format.'));
+      onClose();
+      router.refresh();
+    });
+  }
+
+  return (
+    <div className="mt-3 pt-3 border-t border-[var(--color-border-tertiary)] flex flex-col gap-4">
+      <Choice label="Pick/ban" options={VETO_CHOICES} value={veto} onChange={setVeto} />
+      <div className="font-mono text-[11px] text-[var(--color-accent-amber-fg)]">
+        Changing the format clears any pick/bans already entered for this gauntlet&apos;s matches.
+      </div>
+      <ErrorText error={error} size={12} />
+      <div className="flex items-center gap-3 flex-wrap">
+        <button
+          type="button"
+          onClick={save}
+          disabled={busy || veto === season.vetoFormat}
+          className={`${ADMIN_PRIMARY_BUTTON_CLS} disabled:opacity-40`}
+        >
+          {busy ? 'Saving…' : 'Save Pick/Ban'}
+        </button>
+        <button
+          type="button"
+          onClick={onClose}
+          disabled={busy}
+          className="font-mono text-[11px] text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] transition-colors"
+        >
+          Cancel
+        </button>
+      </div>
+    </div>
+  );
+}
+
 function GauntletLifecycleRow({ season }: { season: GauntletRow }) {
   const router = useRouter();
   const [forceArmed, setForceArmed] = useState(false);
@@ -183,13 +236,9 @@ function GauntletLifecycleRow({ season }: { season: GauntletRow }) {
           >
             Manage Bracket
           </Link>
-          {!season.seeded && !season.started && !editingSettings && (
-            <button
-              type="button"
-              onClick={() => setEditingSettings(true)}
-              className="tracked text-[10px] font-semibold px-2 py-1 border border-[var(--color-border-primary)] text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] hover:border-[var(--color-border-secondary)] transition-colors"
-            >
-              Settings
+          {!season.started && !editingSettings && (
+            <button type="button" onClick={() => setEditingSettings(true)} className={SMALL_BUTTON_CLS}>
+              {season.seeded ? 'Pick/Ban' : 'Settings'}
             </button>
           )}
           {!season.seeded && !season.started && (
@@ -227,7 +276,12 @@ function GauntletLifecycleRow({ season }: { season: GauntletRow }) {
         </div>
       </div>
 
-      {editingSettings && <GauntletSettingsPanel season={season} onClose={() => setEditingSettings(false)} />}
+      {editingSettings && !season.started &&
+        (season.seeded ? (
+          <GauntletPickBanPanel season={season} onClose={() => setEditingSettings(false)} />
+        ) : (
+          <GauntletSettingsPanel season={season} onClose={() => setEditingSettings(false)} />
+        ))}
 
       {forceArmed && (
         <div className="mt-3 pt-3 border-t border-[var(--color-accent-red-border)] flex flex-col gap-2">
@@ -299,7 +353,8 @@ function GauntletLifecycleRow({ season }: { season: GauntletRow }) {
 
 /** Lists active seasons that already have a gauntlet, with per-row actions for wherever it is in its
  * lifecycle: an unseeded bracket (planned from settings or locked in from the pod editor) can have
- * its settings changed, be seeded (from the regular season's current leaderboard) or be reset; every
+ * its settings changed, be seeded (from the regular season's current leaderboard) or be reset; a
+ * seeded one can change its pick/ban format until a game is played; every
  * row links to the pod editor; once any match has been scored, only a force reset is available. */
 export function GauntletLifecycleList({ seasons }: { seasons: GauntletRow[] }) {
   return (

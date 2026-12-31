@@ -142,6 +142,7 @@ mutation route writes through a lib function that throws on failure — see
 | `POST` | `/api/seasons/[id]/gauntlet/preview` | The field size and the standard gauntlet's settings a build would start from, without writing anything (admin only) |
 | `POST` | `/api/seasons/[id]/gauntlet` | Add an active season's playoffs phase and build its bracket *shape* from the body's `settings` (`PlayoffsSettings`) or the standard gauntlet — unseeded, nothing materialized (admin only) |
 | `PUT` | `/api/seasons/[id]/gauntlet` | Replace an unseeded gauntlet's bracket and stored playoffs settings with ones planned from the body's `settings` for the current roster (`tryReplaceGauntletSettings()`), or with `keepShape: true` keep the bracket and store only the settings' pod pairing and pick/ban format (`tryReplacePairingAndVeto()`); 409 once the bracket is seeded (admin only) |
+| `PATCH` | `/api/seasons/[id]/gauntlet` | Change a gauntlet's pick/ban format to the body's `veto`, seeded or not, clearing the pick/bans on its matches (`trySetGauntletVetoFormat()`); 404 with no gauntlet, 409 once a gauntlet game is played or while one of its match servers is up (admin only) |
 | `POST` | `/api/seasons/[id]/gauntlet/seed` | Seed an existing shape from the season's current leaderboard order and materialize round 1 (admin only) |
 | `DELETE` | `/api/seasons/[id]/gauntlet` | Reset a gauntlet — deletes it and everything materialized under it; refuses if any match has a score unless `{ force: true }` is passed (admin only) |
 | `POST` | `/api/seasons/[id]/gauntlet/pods` | Lock the pod editor's whole draft in as the unseeded bracket (`lockInCustomBracket()`), adding the playoffs phase if needed; 409 once the bracket is seeded. With `repair: true`, reconcile the draft into a seeded bracket instead (`saveManualDraft()`) (admin only) |
@@ -293,7 +294,8 @@ The gauntlet is the playoffs phase of a season, planned from **playoffs settings
 - **Final** — the four players left after the last round.
 - **Pick/ban** (`veto`) — the `VETO_FORMATS` name (`src/lib/veto.ts`) every match in the phase plays
   (`gauntlet` in the standard gauntlet). Storing the settings (`replace_gauntlet_shape()`) also sets the
-  playoffs phase's `veto_format` to it, the column every match reader and `sideSelection()` use
+  playoffs phase's `veto_format` to it, the column every match reader and `sideSelection()` use.
+  `set_gauntlet_veto_format()` changes both on a seeded, unplayed gauntlet
   (see [`glossary.md`](./glossary.md)'s Veto entry).
 
 `playoffsIssues()` refuses settings that can't make such a bracket (a round seating more players than
@@ -369,7 +371,11 @@ qualifier *count*, not on who qualified:
    below); its row's Settings then keeps that bracket and changes only the pod pairing and pick/ban
    format (`keepShape: true`, `tryReplacePairingAndVeto()`, the same function with `null` pods),
    unless the admin confirms replacing it from the settings. Once seeded, the shape changes only
-   through the pod editor's confirmed repair.
+   through the pod editor's confirmed repair. The pick/ban format alone stays changeable until a
+   gauntlet game is played: a seeded gauntlet's row offers **Pick/Ban**, saved through
+   **`PATCH /api/seasons/[id]/gauntlet`** (`trySetGauntletVetoFormat()`, over the
+   `set_gauntlet_veto_format()` DB function). A change of format clears the pick/bans already entered
+   on the gauntlet's matches, and is refused while one of their match servers is up.
 3. **`POST /api/seasons/[id]/gauntlet/seed`** takes the same season's id, reads its
    *current* `getSeasonLeaderboard()` order (seed 1 = leader), fills in every seed-sourced slot's
    `player_id`, and materializes every pod that becomes fully filled as a result — round 1, plus any
