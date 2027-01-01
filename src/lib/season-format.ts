@@ -46,6 +46,7 @@
  * and side balance never compete.
  */
 
+import { deriveWinRate } from './util';
 import { predictWinProbability, type PlayerRating } from './ehog';
 import { draftDivisions, type DealOrder } from './draft-order';
 import { seededRandom, shuffled } from './rng';
@@ -103,7 +104,7 @@ export function isLopsided(winProb: number): boolean {
   return Math.abs(winProb - 0.5) > LOPSIDED_MARGIN;
 }
 /** Where a `'win-rate'` draft ranks a player with no record (a new player): the middle. */
-const UNKNOWN_WIN_RATE = 0.5;
+const UNKNOWN_WIN_RATE = 50;
 
 export interface FormatGame {
   /** 1-based group number within the division's week (`'group'` shape), else null. */
@@ -406,7 +407,7 @@ function draftValues(players: FormatPlayer[], basis: DraftBasis, records: Map<nu
   return new Map(
     players.map((p) => {
       const r = records.get(p.playerId);
-      return [p.playerId, r && r.wins + r.losses > 0 ? r.wins / (r.wins + r.losses) : UNKNOWN_WIN_RATE];
+      return [p.playerId, r && r.wins + r.losses > 0 ? deriveWinRate(r.wins, r.wins + r.losses) : UNKNOWN_WIN_RATE];
     }),
   );
 }

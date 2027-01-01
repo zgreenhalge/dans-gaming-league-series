@@ -208,11 +208,11 @@ function MapIntelTable({ rows, aLabel, bLabel }: { rows: H2HMapStat[]; aLabel?: 
                 <CompactTd>{r.roundsWon}–{r.roundsPlayed - r.roundsWon}</CompactTd>
                 {aLabel ? (
                   <>
-                    <CompactTd>{r.aAdr.toFixed(1)}</CompactTd>
-                    <CompactTd>{r.bAdr.toFixed(1)}</CompactTd>
+                    <CompactTd>{r.aAdr.toFixed(2)}</CompactTd>
+                    <CompactTd>{r.bAdr.toFixed(2)}</CompactTd>
                   </>
                 ) : (
-                  <CompactTd>{r.aAdr.toFixed(1)}</CompactTd>
+                  <CompactTd>{r.aAdr.toFixed(2)}</CompactTd>
                 )}
               </CompactTr>
             ))}
@@ -317,8 +317,8 @@ export function DuoDetail({
           <StatCell label="Rounds" color={rateGradientColor(winRatePct(duo.roundsWon, duo.roundsPlayed))}>
             {duo.roundsWon}–{duo.roundsPlayed - duo.roundsWon}
           </StatCell>
-          <StatCell label="Comb. ADR" title={`${a.name}: ${duo.aStats.adr.toFixed(1)}\n${b.name}: ${duo.bStats.adr.toFixed(1)}`}>
-            {duo.combinedAdr.toFixed(1)}
+          <StatCell label="Comb. ADR" title={`${a.name}: ${duo.aStats.adr.toFixed(2)}\n${b.name}: ${duo.bStats.adr.toFixed(2)}`}>
+            {duo.combinedAdr.toFixed(2)}
           </StatCell>
         </div>
 
@@ -447,6 +447,9 @@ export function RivalDetail({
   const lgCol = 'w-[32px] text-right font-mono text-[11px] tabular-nums shrink-0';
   const smHdr = 'w-[24px] text-right tracked text-[8px] text-[var(--color-text-secondary)] shrink-0';
   const lgHdr = 'w-[32px] text-right tracked text-[8px] text-[var(--color-text-secondary)] shrink-0';
+  // ADR runs to three digits and two decimals
+  const adrCol = 'w-[42px] text-right font-mono text-[11px] tabular-nums shrink-0';
+  const adrHdr = 'w-[42px] text-right tracked text-[8px] text-[var(--color-text-secondary)] shrink-0';
 
   const statsTable = (
     <div className="border-t border-[var(--color-border-primary)] pt-1">
@@ -455,7 +458,7 @@ export function RivalDetail({
         <span className={smHdr}>K</span>
         <span className={smHdr}>A</span>
         <span className={smHdr}>D</span>
-        <span className={lgHdr}>ADR</span>
+        <span className={adrHdr}>ADR</span>
         <span className={lgHdr}>KDR</span>
         <span className={lgHdr}>RWR%</span>
       </div>
@@ -469,7 +472,7 @@ export function RivalDetail({
           <span className={smCol}>{stats.kills}</span>
           <span className={smCol}>{stats.assists}</span>
           <span className={smCol}>{stats.deaths}</span>
-          <span className={lgCol}>{stats.adr.toFixed(0)}</span>
+          <span className={adrCol}>{stats.adr.toFixed(2)}</span>
           <span className={lgCol}>{kdr(stats).toFixed(2)}</span>
           <span className={lgCol}>{stats.rwr.toFixed(1)}%</span>
         </PlayerLink>

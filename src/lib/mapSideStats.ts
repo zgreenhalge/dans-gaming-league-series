@@ -1,4 +1,4 @@
-import { extractSeasonNumber, isPlayedScore, parseScore } from './util';
+import { deriveRwr, extractSeasonNumber, isPlayedScore, parseScore } from './util';
 import type { MapIndexEntry, RoundCondition } from './types';
 import { oppositeSide, resolveSide } from './parsers/roundSides';
 import { chosenSide, type SideSelectionMatch } from './side-selection';
@@ -90,9 +90,9 @@ export interface PerSideStat {
   roundsPlayed: number;
 }
 
-/** Round win rate for a side as a whole-percent string, or an em-dash when no rounds were played. */
+/** Round win rate for a side as a percent string, or an em-dash when no rounds were played. */
 export function formatRoundWinPct(s: PerSideStat): string {
-  return s.roundsPlayed > 0 ? `${((s.roundsWon / s.roundsPlayed) * 100).toFixed(0)}%` : '—';
+  return s.roundsPlayed > 0 ? `${deriveRwr({ total_rounds_played: s.roundsPlayed, total_rounds_won: s.roundsWon }).toFixed(1)}%` : '—';
 }
 
 /** A `match_rounds` row (or the subset of it round-win-by-side/win-condition aggregation needs). */

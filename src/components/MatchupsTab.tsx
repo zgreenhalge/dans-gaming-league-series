@@ -2,7 +2,7 @@
 
 import { Fragment, useMemo, useState } from 'react';
 import { PlayerLink } from './PlayerLink';
-import { winRatePct, tabCls } from '@/lib/util';
+import { deriveRwr, deriveWinRate, tabCls } from '@/lib/util';
 import type { H2HData } from '@/lib/queries';
 import { duoBlendedScorer, duoBreakdownScorer, rivalBlendedScorer, rivalBreakdownScorer, ratingPoints } from '@/lib/h2h-ratings';
 import { unevenRivalryNote } from '@/lib/h2h';
@@ -89,7 +89,7 @@ export default function MatchupsTab({ playerId, h2hData }: { playerId: number; h
           const myWins = isA ? r.aWins : r.bWins;
           const myLosses = isA ? r.bWins : r.aWins;
           const games = myWins + myLosses;
-          const wr = winRatePct(myWins, games);
+          const wr = deriveWinRate(myWins, games);
           const kd = myStats.deaths > 0 ? myStats.kills / myStats.deaths : myStats.kills;
           return {
             other,
@@ -99,7 +99,7 @@ export default function MatchupsTab({ playerId, h2hData }: { playerId: number; h
             wr,
             roundsWon: myStats.roundsWon,
             roundsPlayed: myStats.roundsPlayed,
-            rwr: winRatePct(myStats.roundsWon, myStats.roundsPlayed),
+            rwr: myStats.rwr,
             kills: myStats.kills,
             assists: myStats.assists,
             deaths: myStats.deaths,
@@ -127,10 +127,10 @@ export default function MatchupsTab({ playerId, h2hData }: { playerId: number; h
             wins: d.wins,
             losses: d.losses,
             games: d.gamesPlayed,
-            wr: winRatePct(d.wins, d.gamesPlayed),
+            wr: deriveWinRate(d.wins, d.gamesPlayed),
             roundsWon: d.roundsWon,
             roundsPlayed: d.roundsPlayed,
-            rwr: winRatePct(d.roundsWon, d.roundsPlayed),
+            rwr: deriveRwr({ total_rounds_played: d.roundsPlayed, total_rounds_won: d.roundsWon }),
             kills: d.combinedKills,
             assists: d.combinedAssists,
             deaths: d.combinedDeaths,
@@ -171,9 +171,9 @@ export default function MatchupsTab({ playerId, h2hData }: { playerId: number; h
     const topStreak = withStreak.filter((s) => s.streak >= 2).sort((a, b) => b.streak - a.streak)[0];
 
     return {
-      highestOutputPartner: topMyAdr ? { player: playersById.get(topMyAdr.other), stat: `${topMyAdr.myStats.adr.toFixed(1)}` } : null,
-      mostElevatedPartner: topTheirAdr ? { player: playersById.get(topTheirAdr.other), stat: `${topTheirAdr.theirStats.adr.toFixed(1)}` } : null,
-      bestFormOpponent: byMyOppAdr[0] ? { player: playersById.get(byMyOppAdr[0].other), stat: `${byMyOppAdr[0].adr.toFixed(1)}` } : null,
+      highestOutputPartner: topMyAdr ? { player: playersById.get(topMyAdr.other), stat: `${topMyAdr.myStats.adr.toFixed(2)}` } : null,
+      mostElevatedPartner: topTheirAdr ? { player: playersById.get(topTheirAdr.other), stat: `${topTheirAdr.theirStats.adr.toFixed(2)}` } : null,
+      bestFormOpponent: byMyOppAdr[0] ? { player: playersById.get(byMyOppAdr[0].other), stat: `${byMyOppAdr[0].adr.toFixed(2)}` } : null,
       hotStreakRival: topStreak ? { player: playersById.get(topStreak.row.other), stat: `${topStreak.streak}W` } : null,
     };
   }, [b2bRows, h2hRows, playersById, playerId]);
@@ -422,7 +422,7 @@ export default function MatchupsTab({ playerId, h2hData }: { playerId: number; h
                       <Td title={`${myName}: ${row.myStats.assists}\n${p.name}: ${row.theirStats.assists}`}>{row.assists}</Td>
                       <Td title={`${myName}: ${row.myStats.deaths}\n${p.name}: ${row.theirStats.deaths}`}>{row.deaths}</Td>
                       <Td title={`${myName}: ${myKd.toFixed(2)}\n${p.name}: ${theirKd.toFixed(2)}`}>{row.kd.toFixed(2)}</Td>
-                      <Td bold title={`${myName}: ${row.myStats.adr.toFixed(1)}\n${p.name}: ${row.theirStats.adr.toFixed(1)}`}>{row.adr.toFixed(2)}</Td>
+                      <Td bold title={`${myName}: ${row.myStats.adr.toFixed(2)}\n${p.name}: ${row.theirStats.adr.toFixed(2)}`}>{row.adr.toFixed(2)}</Td>
                     </Tr>
                     {isExpanded && (
                       <Tr>

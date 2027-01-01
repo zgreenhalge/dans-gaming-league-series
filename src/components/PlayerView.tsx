@@ -9,7 +9,7 @@ import { useLiveH2HData } from './useLiveH2HData';
 import { adrBaselineFor, type PlayerSeasonDamageTotal } from '@/lib/h2h';
 import { seasonsInScope, toFilterSeasons, canonicalSortValues, filterByMatchIds, formatStat, isPlayedScore, seasonSelectionPredicate, seasonPhaseKey, seasonTitle, tabCls } from '@/lib/util';
 import { aggregatePlayerStats, aggregatePlayerStatsByMap } from '@/lib/player-stats';
-import { aggregatePlayerMapStats, aggregatePlayerSideStats } from '@/lib/mapSideStats';
+import { aggregatePlayerMapStats, aggregatePlayerSideStats, formatRoundWinPct } from '@/lib/mapSideStats';
 import DevGate from './DevGate';
 import EmptyState from './EmptyState';
 import { MatchCard } from './MatchCard';
@@ -496,7 +496,7 @@ export default function PlayerView({
                         <Td>{s.played}</Td>
                         <Td>{s.numTimesPicked}</Td>
                         <Td>{s.wins}-{s.losses}</Td>
-                        <Td>{s.roundsPlayed > 0 ? `${(s.roundsWon / s.roundsPlayed * 100).toFixed(1)}%` : '—'}</Td>
+                        <Td>{formatRoundWinPct(s)}</Td>
                       </Tr>
                     ))}
                   </tbody>
@@ -576,9 +576,9 @@ export default function PlayerView({
                 <span className="font-mono text-[10px] text-[var(--color-text-secondary)]">median = midline</span>
               </div>
               <div className="border border-[var(--color-border-primary)] bg-[var(--color-bg-primary)] px-4 py-2">
-                <PctRow label="ADR" pct={percentiles.adr} value={formatStat(agg.adr, 1)} />
+                <PctRow label="ADR" pct={percentiles.adr} value={formatStat(agg.adr, 2)} />
                 <PctRow label="K/D" pct={percentiles.kd} value={formatStat(agg.kd, 2)} />
-                <PctRow label="Win rate" pct={percentiles.wr} value={`${formatStat(agg.wr, 0)}%`} />
+                <PctRow label="Win rate" pct={percentiles.wr} value={`${formatStat(agg.wr, 1)}%`} />
               </div>
           </DevGate>
         </>
