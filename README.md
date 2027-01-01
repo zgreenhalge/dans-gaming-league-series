@@ -62,12 +62,20 @@ hook auto-provisions a local Supabase stack instead when `.env.local` is absent;
 | `DISCORD_GUILD_ID` | The DGLS Discord server's id — scopes the `@Participants`/name-color role, match-thread, and scheduled-event API calls to the right guild |
 | `DISCORD_PARTICIPANTS_ROLE_ID` | The `@Participants` role's id — what `src/lib/discord-roles.ts` grants/revokes |
 | `CRON_SECRET` | Bearer token checked by `GET /api/cron/refresh-steam` (Vercel cron) and `POST /api/cron/match-reminder` (Supabase pg_net-triggered). The same value must also be stored in Supabase Vault as the `cron_secret` secret — `schedule_match_reminder()` reads it from there to call the latter endpoint, since a Postgres function has no access to Vercel's env vars. Rotate in both places together; there's no automated sync between them |
+| `DATHOST_EMAIL`, `DATHOST_PASSWORD` | DatHost API login for the match server (`src/lib/dathost.ts`) — see [`docs/hosting.md`](./docs/hosting.md) |
+| `DATHOST_SERVER_ID` | The shared match server's id. Unset, the hosting auto-triggers are off and matches are run by hand |
+| `MATCHZY_CONFIG_SECRET` | Secret guarding the per-match MatchZy config the server fetches (`/api/matches/[id]/matchzy-config`) |
+| `INGEST_REMOTE_LOG_SECRET` | Secret MatchZy's remote log presents to `/api/ingest/matchzy-log`. Unset, the server sends no events, so demos aren't pulled automatically |
+| `APP_BASE_URL` | Origin the DatHost server and GitHub Actions jobs call the app on |
+| `RECOMPUTE_SECRET` | Secret guarding the EHOG recompute endpoint (`api/ehog/recompute.py`) |
+| `NEXT_PUBLIC_SITE_URL` | Optional public origin used in page metadata (`src/lib/seo/site.ts`) |
 | `CLOUDFLARE_R2_ACCOUNT_ID` | Cloudflare R2 account ID (demo uploads) |
 | `CLOUDFLARE_R2_ACCESS_KEY_ID` | Cloudflare R2 access key (demo uploads) |
 | `CLOUDFLARE_R2_SECRET_ACCESS_KEY` | Cloudflare R2 secret key (demo uploads) |
 | `CLOUDFLARE_R2_BUCKET_NAME` | Cloudflare R2 bucket for uploaded `.dem` files |
 | `GITHUB_DISPATCH_TOKEN` | Fine-grained PAT (Actions: write) to dispatch the replay GitHub Actions jobs — see [`docs/replay.md`](./docs/replay.md) |
 | `GITHUB_REPO` | `owner/name` of the repo whose Actions to dispatch (e.g. `zgreenhalge/dans-gaming-league-series`) |
+| `GITHUB_DISPATCH_REF` | Optional git ref the dispatched Actions run on (default `main`) |
 | `REPLAY_AUTO_DISPATCH` | `replay-extract` is auto-dispatched alongside `demo_ingest` on match end (`/api/ingest/matchzy-log`'s `map_result` handler) by default; set to `false` for the manual override (Recap tab / admin dispatch button only) — see [`docs/replay.md`](./docs/replay.md) |
 
 For the route table, schema, API endpoints, and deployment details, see [`docs/architecture.md`](./docs/architecture.md).

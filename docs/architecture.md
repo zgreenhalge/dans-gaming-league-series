@@ -838,9 +838,7 @@ Match stats come from CS2 demo files, uploaded per match through the site and pa
 
 ## Maps
 
-League plays on CS2 Wingman community **workshop** maps (not the official active-duty pool). Map images live in `public/maps/`. To add a new map:
-1. Drop a `.jpg` into `public/maps/<slug>.jpg`
-2. Add an entry to the `MAP_IMAGES` record in `src/lib/maps.ts`
+League plays on CS2 Wingman community **workshop** maps (not the official active-duty pool). Each map is a row in the `maps` table, and its `image_url` is either a Workshop preview or a file under `public/maps/`. See [`recipes.md`](./recipes.md#recipe-add-a-new-map) to add one.
 
 Map names in the DB are user-typed strings — always compare case-insensitively (`.toLowerCase()`) and use `mapSlug()` from `src/lib/maps.ts` for URL segments.
 
