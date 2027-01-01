@@ -2,23 +2,24 @@
 name: pre-merge-review
 description: >-
   Review the current changeset before it merges: compliance with the repo's own
-  guidance, a simplify pass, then a code review. Verifies every finding, keeps the
-  ones worth addressing, and lets the user decide for each whether to fix it, file
-  a follow-up issue or drop it. Use when the user asks for a "pre-merge review",
+  guidance, a simplify pass, then a code review. Verifies every finding, fixes the
+  ones worth addressing, and asks the user about those that would change the
+  approach or behavior: fix, follow-up issue or drop. Use when the user asks for a "pre-merge review",
   "review this before merge", "is this ready to merge", or similar.
 ---
 
 # Pre-merge review
 
-Three passes over the current changeset, one report, then the user decides.
+Three passes over the current changeset, then fix what they turn up. The aim is work
+that is high quality and in line with the rest of the codebase.
 
 ## Ground rules
 
 - **The changeset is the whole scope.** A finding must be about something this change
   adds, removes or alters. A problem that was already there counts only if the change
   makes it worse or depends on it.
-- **Nothing is edited until the user decides.** All three passes only report, including
-  the simplify pass.
+- **The three passes only report.** Nothing is edited until a finding has been
+  evaluated (step 4).
 - **This review never merges or opens a PR.** A clean report is not approval to merge
   (AGENTS.md, "Merging a PR requires its own live approval").
 
@@ -35,7 +36,7 @@ Review `git diff "$base"` plus the untracked files. If there is nothing, say so 
 stop. Tell the user what is in scope (branch, commit count, files, anything
 uncommitted) in a line or two.
 
-Run all three passes before reporting. Collect candidates as you go.
+Run all three passes before editing anything. Collect candidates as you go.
 
 ## 1. Repo guidance
 
@@ -80,26 +81,42 @@ Keep it only if both hold:
   the next person to change this code. Taste, a rewording, or churn that trades one
   reasonable form for another is rejected.
 
-Merge duplicates raised by more than one pass.
+Merge duplicates raised by more than one pass. Then sort what is left:
 
-## 5. Report and ask
+- **Fix** is the default, whatever the pass that raised it.
+- **Ask** when the fix would mean a major change in approach (a different design, data
+  model or structure than the change chose) or in behavior (what a user or admin sees
+  or can do, beyond making the change work as it intends). Also ask when the finding is
+  unconfirmed, or when the work belongs outside this changeset.
 
-Open with the verdict and the verification results. Then list the kept findings,
-numbered, most severe first, each one readable on its own:
+Fixing a bug so the code does what it was meant to do is a **fix**, not a behavior
+change.
 
-> **1. <what is wrong, in one line>**
-> - **Where:** file and symbol (not line number).
-> - **Context:** what the code does here and how the change brings this about.
-> - **If not addressed:** the concrete consequence, and when it would be felt.
-> - **Recommendation:** fix now, follow-up issue or drop, with the reason and a rough
->   size.
+## 5. Fix
 
-Close with one line per rejected candidate and why, then ask the user to choose for
-each number: **fix now**, **follow-up issue** or **drop**. Stop there.
+Make every **fix**, then rerun the verification from step 1. Commit in logical groups
+and push. A fix that turns out to need a major change after all moves to **ask**.
 
-If nothing survives, say the changeset is clean and what was checked.
+## 6. Report and ask
 
-## 6. Act on the decisions
+Open with the verdict and the verification results. Then:
+
+- **Fixed:** one line each, what was wrong and what changed, plus the commits.
+- **Needs your call:** numbered, most severe first, each one readable on its own:
+
+  > **1. <what is wrong, in one line>**
+  > - **Where:** file and symbol (not line number).
+  > - **Context:** what the code does here and how the change brings this about.
+  > - **If not addressed:** the concrete consequence, and when it would be felt.
+  > - **Recommendation:** fix now, follow-up issue or drop, with the reason and a rough
+  >   size.
+
+- **Rejected:** one line per candidate and why.
+
+Ask the user to choose for each number: **fix now**, **follow-up issue** or **drop**,
+and stop there. With nothing to ask, the report is the end.
+
+## 7. Act on the decisions
 
 - **Fix now:** make the change, rerun the verification it affects, commit and push.
 - **Follow-up issue:** check the open issues for a duplicate, then create one per item
