@@ -42,10 +42,6 @@ The changeset is `git diff "$base"` plus the untracked files. If it is empty, sa
 and stop. Tell the user what is in scope (branch, commit count, files, anything
 uncommitted) in a line or two.
 
-Write down the **intended behavior**: what the change is meant to do, taken from the
-user's request, the PR or issue, and the commit messages. If these don't settle it,
-ask before going on.
-
 Each pass raises **candidates**. A candidate that survives evaluation is a
 **finding**.
 
