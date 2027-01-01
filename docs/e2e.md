@@ -38,7 +38,7 @@ Postgres reproduces the exact same table/column/constraint/index counts as the l
 trigger was exercised directly (blocks a roster edit on an `ARCHIVED` season, allows one on an
 `UPCOMING` season) to confirm behavior, not just structure, matches.
 
-**Player ids 1 and 7 in `seed.sql` are load-bearing** — `authOptions.js`'s dev-mode mock providers
+**Player ids 1 and 7 in `seed.sql` are load-bearing** — `authOptions.ts`'s dev-mode mock providers
 (`dev-zach-mock`/`dev-dan-mock`) hardcode `devPlayerId: 1`/`7`, so the topbar's dev-login dropdown
 only resolves to a real player when those exact ids exist. Don't reorder or renumber the seeded
 players without updating that hardcoding too.
@@ -114,7 +114,7 @@ see "Claude Code sessions" below.
 `e2e/support/auth.ts`'s `loginAs()` drives the topbar's "dev" dropdown (`TopbarShell.tsx`'s
 `DevToggle`, which calls `next-auth`'s `signIn('dev-zach-mock' | 'dev-dan-mock')`) rather than a real
 Steam OpenID round-trip — there's no way to script Steam's login page, and there shouldn't need to
-be. Those providers only register when `NODE_ENV === "development"` (`authOptions.js`), which is
+be. Those providers only register when `NODE_ENV === "development"` (`authOptions.ts`), which is
 **why the config runs `next dev`, not `next build && next start`** — the mock providers don't exist
 in a production build.
 

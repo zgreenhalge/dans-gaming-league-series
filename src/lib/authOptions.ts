@@ -1,8 +1,10 @@
+import type { NextAuthOptions } from "next-auth";
 import CredentialsProvider from "next-auth/providers/credentials";
 import { verifyPayloadSignature } from "./payloadSignature";
+import { clearOpsError, recordOpsError } from "./ops-errors";
 import { getAdminClient } from "./supabase-admin";
 
-async function fetchSteamProfile(steamId) {
+async function fetchSteamProfile(steamId: string) {
   const res = await fetch(
     `https://api.steampowered.com/ISteamUser/GetPlayerSummaries/v0002/?key=${process.env.STEAM_API_KEY}&steamids=${steamId}`
   );
@@ -53,7 +55,7 @@ const devDanProvider = CredentialsProvider({
   },
 });
 
-export const authOptions = {
+export const authOptions: NextAuthOptions = {
   providers: [
     steamProvider,
     ...(process.env.NODE_ENV === "development" ? [devZachProvider, devDanProvider] : []),
@@ -86,13 +88,19 @@ export const authOptions = {
 
         // Keep Steam profile info fresh in the DB on every login
         if (player) {
-          await getAdminClient()
+          const { error } = await getAdminClient()
             .from("players")
             .update({
               steam_nickname: user.name,
               steam_avatar_url: user.image,
             })
             .eq("id", player.id);
+          // A stale nickname or avatar doesn't block sign-in, so the failure is surfaced to admins.
+          if (error) {
+            await recordOpsError(getAdminClient(), "player", player.id, "steam_profile_refresh", `Steam profile refresh failed: ${error.message}`);
+          } else {
+            await clearOpsError(getAdminClient(), "player", player.id, "steam_profile_refresh");
+          }
         }
       }
 

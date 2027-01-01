@@ -400,7 +400,7 @@ Manage:
 An Activity ops error for a `match`/`player`/`season` entity links straight into the matching Manage
 tab, prefiltered to that subject — see `AdminConsole.tsx`.
 
-`is_admin` is threaded into the session JWT (`authOptions.js`) and typed on `session.user.isAdmin`;
+`is_admin` is threaded into the session JWT (`authOptions.ts`) and typed on `session.user.isAdmin`;
 existing sessions are backfilled on their next request (no re-login needed). Every admin page still
 re-checks `isPlayerAdmin` server-side — the Topbar link is visibility only, not the security boundary.
 

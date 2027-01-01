@@ -73,6 +73,7 @@ export const OPERATION_LABELS: Record<string, string> = {
   live_score_clear: 'Live Score Clear',
   name_history_log: 'Name History Log',
   ehog_recompute: 'EHOG Recompute',
+  steam_profile_refresh: 'Steam Profile Refresh',
   schedule_generate: 'Schedule Generate',
   schedule_generate_cleanup: 'Schedule Generate Cleanup',
   schedule_confirm: 'Schedule Confirm',

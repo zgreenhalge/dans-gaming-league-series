@@ -13,3 +13,21 @@ declare module "next-auth" {
     };
   }
 }
+
+declare module "next-auth" {
+  /** What a provider's `authorize()` returns, as the `jwt` callback reads it at sign-in. */
+  interface User {
+    steamId?: string;
+    devPlayerId?: number;
+  }
+}
+
+declare module "next-auth/jwt" {
+  interface JWT {
+    steamId?: string;
+    avatarUrl?: string;
+    playerId?: number | null;
+    playerName?: string | null;
+    isAdmin?: boolean;
+  }
+}
