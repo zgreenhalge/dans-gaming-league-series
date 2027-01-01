@@ -201,7 +201,6 @@ function h2hPairKey(a: number, b: number): string {
 }
 
 interface H2HRivalPlayerAgg {
-  games: number;
   kills: number;
   assists: number;
   deaths: number;
@@ -211,7 +210,7 @@ interface H2HRivalPlayerAgg {
 }
 
 function emptyH2HRivalPlayerAgg(): H2HRivalPlayerAgg {
-  return { games: 0, kills: 0, assists: 0, deaths: 0, damage: 0, roundsWon: 0, roundsPlayed: 0 };
+  return { kills: 0, assists: 0, deaths: 0, damage: 0, roundsWon: 0, roundsPlayed: 0 };
 }
 
 /** ADR over summed damage and rounds. */
@@ -477,7 +476,6 @@ export function computeH2H(
           const aRow = x.player_id === agg.a ? x : y;
           const bRow = aRow === x ? y : x;
           for (const [statAgg, row] of [[agg.aStats, aRow], [agg.bStats, bRow]] as const) {
-            statAgg.games += 1;
             statAgg.kills += row.kills;
             statAgg.assists += row.assists ?? 0;
             statAgg.deaths += row.deaths;
@@ -532,7 +530,6 @@ export function computeH2H(
         if (bUpset > 0) agg.bUpsetWins += 1;
 
         for (const [statAgg, row] of [[agg.aStats, aRow], [agg.bStats, bRow]] as const) {
-          statAgg.games += 1;
           statAgg.kills += row.kills;
           statAgg.assists += row.assists ?? 0;
           statAgg.deaths += row.deaths;

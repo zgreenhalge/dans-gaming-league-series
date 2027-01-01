@@ -342,7 +342,7 @@ async function loadPlayerRecentHistory(playerId: number, recentLimit: number): P
   return toHistory((statRows ?? []) as PlayerMatchStat[], (matches ?? []) as Match[], weekLookup, seasonById);
 }
 
-export const getPlayer = persistentQuery('getPlayerDetail', async (playerId: number): Promise<PlayerDetail | null> => {
+export const getPlayer = persistentQuery('getPlayer', async (playerId: number): Promise<PlayerDetail | null> => {
   const player = (await getPlayersById()).get(playerId);
   if (!player) return null;
   const [history, medalists] = await Promise.all([
