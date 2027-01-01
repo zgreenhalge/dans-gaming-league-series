@@ -12,9 +12,7 @@ declare module "next-auth" {
       isAdmin?: boolean;
     };
   }
-}
 
-declare module "next-auth" {
   /** What a provider's `authorize()` returns, as the `jwt` callback reads it at sign-in. */
   interface User {
     steamId?: string;
