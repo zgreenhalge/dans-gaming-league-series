@@ -16,7 +16,7 @@ import { matchesSnapshot } from './test-support/snapshot';
 
 __setTestAdminClient(createFakeSupabaseClient(buildFakeDb()));
 
-import { getSeasons, getSeason, getSeasonRoster, getSeasonParticipants, getActiveRegularSeason } from './queries';
+import { getSeasons, getSeason, getSeasonRoster, getSeasonParticipants, getSeasonPlayerCount, getActiveRegularSeason } from './queries';
 import { test, report } from './test-support/miniTest';
 
 async function main() {
@@ -42,6 +42,11 @@ async function main() {
 
   await test('getSeasonRoster(1) — orphan row (player_id missing from playersById) is skipped', async () => {
     assert.deepEqual(await getSeasonRoster(1), []);
+  });
+
+  await test('getSeasonPlayerCount(3) — counts the leaderboard rows, and the roster when there are none', async () => {
+    assert.equal(await getSeasonPlayerCount(3, [{}, {}]), 2);
+    assert.equal(await getSeasonPlayerCount(3, []), 3);
   });
 
   await test('getSeasonParticipants(3) — unions season_players with match-derived players not on it', async () => {
