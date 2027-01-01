@@ -447,7 +447,7 @@ export function RivalDetail({
   const lgCol = 'w-[32px] text-right font-mono text-[11px] tabular-nums shrink-0';
   const smHdr = 'w-[24px] text-right tracked text-[8px] text-[var(--color-text-secondary)] shrink-0';
   const lgHdr = 'w-[32px] text-right tracked text-[8px] text-[var(--color-text-secondary)] shrink-0';
-  // ADR is the widest figure here, at up to three digits and two decimals
+  // ADR runs to three digits and two decimals
   const adrCol = 'w-[42px] text-right font-mono text-[11px] tabular-nums shrink-0';
   const adrHdr = 'w-[42px] text-right tracked text-[8px] text-[var(--color-text-secondary)] shrink-0';
 

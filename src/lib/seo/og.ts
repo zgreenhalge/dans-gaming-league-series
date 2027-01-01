@@ -1,7 +1,7 @@
 import { cache } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { getAdminClient } from '@/lib/supabase-admin';
-import { isPlayedScore, parseScore, canonicalSort, deriveRates, deriveRwr, deriveAdr, formatLeagueDateTime } from '@/lib/util';
+import { isPlayedScore, parseScore, canonicalSort, deriveRates, deriveRwr, deriveWinRate, deriveAdr, formatLeagueDateTime } from '@/lib/util';
 import { mapImageFor, toSentenceCase } from '@/lib/maps';
 import { getMapLookup, getMatchTeamNames } from '../queries';
 import type { Player, Match } from '@/lib/types';
@@ -151,7 +151,7 @@ export async function getSeasonMetaLeaderboard(seasonId: number): Promise<Season
   type Row = {
     player_id: number;
     player_name: string;
-    win_rate_percentage: number;
+    matches_played: number;
     matches_won: number;
     kd_ratio: number;
     total_damage: number;
@@ -168,7 +168,7 @@ export async function getSeasonMetaLeaderboard(seasonId: number): Promise<Season
   const [{ data: lbRows }, { data: matchStats }] = await Promise.all([
     getAdminClient()
       .from('player_season_leaderboard')
-      .select('player_id, player_name, win_rate_percentage, matches_won, kd_ratio, total_damage, total_rounds_played')
+      .select('player_id, player_name, matches_played, matches_won, kd_ratio, total_damage, total_rounds_played')
       .eq('season_id', seasonId)
       .gt('total_rounds_played', 0),
     matchIds.length > 0
@@ -189,7 +189,7 @@ export async function getSeasonMetaLeaderboard(seasonId: number): Promise<Season
       const rwr = rwrByPlayer.get(r.player_id);
       return {
         player_name: r.player_name,
-        win_rate_percentage: r.win_rate_percentage,
+        win_rate_percentage: deriveWinRate(r.matches_won, r.matches_played),
         matches_won: r.matches_won,
         rwr_percentage: deriveRwr({ total_rounds_played: rwr?.played ?? 0, total_rounds_won: rwr?.won ?? 0 }),
         overall_adr: deriveAdr({ total_rounds_played: r.total_rounds_played, total_damage: r.total_damage }),

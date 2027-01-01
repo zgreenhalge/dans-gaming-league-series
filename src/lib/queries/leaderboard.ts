@@ -1,7 +1,7 @@
 import { getAdminClient } from '../supabase-admin';
 import type { LedgerSeed } from '../matchup-ledger';
 import type { Faction, LeaderboardRow, LeaderboardRowWithId, Player } from '../types';
-import { canonicalSort, compareWithinSeasonDesc, deriveRates, deriveRwr, isPlayedScore, mergeLeaderboardRows, shortCountPlayerIds } from '../util';
+import { canonicalSort, compareWithinSeasonDesc, deriveRates, deriveRwr, deriveWinRate, isPlayedScore, mergeLeaderboardRows, shortCountPlayerIds } from '../util';
 import { getGauntletStats } from './gauntlet';
 import { getPlayersById } from './player';
 import { getSeasons } from './seasons';
@@ -19,7 +19,9 @@ function normalizeRow(r: LeaderboardRow): LeaderboardRow {
     matches_played: n(r.matches_played),
     matches_won: n(r.matches_won),
     matches_lost: n(r.matches_lost),
-    win_rate_percentage: n(r.win_rate_percentage),
+    // Derived from the counts: the view rounds its own column, and rounding that again for
+    // display can land a tenth away from every other win rate.
+    win_rate_percentage: deriveWinRate(n(r.matches_won), n(r.matches_played)),
     total_kills: n(r.total_kills),
     total_assists: n(r.total_assists),
     total_deaths: n(r.total_deaths),

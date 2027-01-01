@@ -7,9 +7,9 @@ import { groupRoundsByMatch, isPlayedHistoryRow, lastPlayed, opponentNames, type
 import type { LeaderboardRowWithId } from '@/lib/types';
 import { useLiveH2HData } from './useLiveH2HData';
 import { adrBaselineFor, type PlayerSeasonDamageTotal } from '@/lib/h2h';
-import { deriveRwr, seasonsInScope, toFilterSeasons, canonicalSortValues, filterByMatchIds, formatStat, isPlayedScore, seasonSelectionPredicate, seasonPhaseKey, seasonTitle, tabCls } from '@/lib/util';
+import { seasonsInScope, toFilterSeasons, canonicalSortValues, filterByMatchIds, formatStat, isPlayedScore, seasonSelectionPredicate, seasonPhaseKey, seasonTitle, tabCls } from '@/lib/util';
 import { aggregatePlayerStats, aggregatePlayerStatsByMap } from '@/lib/player-stats';
-import { aggregatePlayerMapStats, aggregatePlayerSideStats } from '@/lib/mapSideStats';
+import { aggregatePlayerMapStats, aggregatePlayerSideStats, formatRoundWinPct } from '@/lib/mapSideStats';
 import DevGate from './DevGate';
 import EmptyState from './EmptyState';
 import { MatchCard } from './MatchCard';
@@ -496,7 +496,7 @@ export default function PlayerView({
                         <Td>{s.played}</Td>
                         <Td>{s.numTimesPicked}</Td>
                         <Td>{s.wins}-{s.losses}</Td>
-                        <Td>{s.roundsPlayed > 0 ? `${deriveRwr({ total_rounds_played: s.roundsPlayed, total_rounds_won: s.roundsWon }).toFixed(1)}%` : '—'}</Td>
+                        <Td>{formatRoundWinPct(s)}</Td>
                       </Tr>
                     ))}
                   </tbody>
