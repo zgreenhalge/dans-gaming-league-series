@@ -1632,6 +1632,7 @@ export type Database = {
           id: number
           map_pool: string[] | null
           name: string
+          roster_locked: boolean
           schedule_requirement: string
         }
         Insert: {
@@ -1639,6 +1640,7 @@ export type Database = {
           id?: number
           map_pool?: string[] | null
           name: string
+          roster_locked?: boolean
           schedule_requirement?: string
         }
         Update: {
@@ -1646,6 +1648,7 @@ export type Database = {
           id?: number
           map_pool?: string[] | null
           name?: string
+          roster_locked?: boolean
           schedule_requirement?: string
         }
         Relationships: []

@@ -28,6 +28,8 @@ export interface Season {
   id: number;
   name: string;
   buy_in_amount: number | null;
+  /** Closed to player signups; admins still edit the roster. */
+  roster_locked: boolean;
   /** The pool both phases pick and ban from. */
   map_pool: string[] | null;
   /** What the season's schedule draft must cover before it can be confirmed. */

@@ -31,15 +31,20 @@ interface Props {
   isAdmin: boolean;
   currentPlayerId: number | null;
   buyInAmount: number | null;
+  /** Closed to player signups. */
+  locked: boolean;
+  /** The season is ACTIVE with no played match, where only admins see this panel. */
+  active: boolean;
 }
 
-/** Roster editor for an UPCOMING season's `season_players` — every viewer signed in as a
- * player, an admin included, gets the same Join / Leave Season button for themselves. An admin
- * manages everyone else from `AdminMenu`s: one on each other player's row (Remove) and one on the
- * roster header (Add player…). Only rendered while the season is UPCOMING (the API enforces the same
- * gate server-side). The season's buy-in, when set, shows in the header so players see the cost
- * before joining. */
-export function SeasonRosterPanel({ seasonId, roster, allPlayers, isAdmin, currentPlayerId, buyInAmount }: Props) {
+/** Roster editor for a season's `season_players` — every viewer signed in as a player, an admin
+ * included, gets the same Join / Leave Season button for themselves, which a locked roster replaces
+ * with "Signups closed" for everyone but admins. An admin manages everyone else from `AdminMenu`s:
+ * one on each other player's row (Remove) and one on the roster header (Add player…, and locking or
+ * reopening signups). Rendered while the season is UPCOMING, and for admins of an ACTIVE season until
+ * its first match is played (the API enforces the same gates). The season's buy-in, when set, shows
+ * in the header so players see the cost before joining. */
+export function SeasonRosterPanel({ seasonId, roster, allPlayers, isAdmin, currentPlayerId, buyInAmount, locked, active }: Props) {
   const router = useRouter();
   const { busy: writing, error, run } = useAsyncAction();
   const [refreshing, startTransition] = useTransition();
@@ -62,6 +67,14 @@ export function SeasonRosterPanel({ seasonId, roster, allPlayers, isAdmin, curre
     setTarget(playerId);
     return run(async () => {
       await sendJsonRequest(method, `/api/seasons/${seasonId}/players`, { player_id: playerId });
+      startTransition(() => router.refresh());
+    });
+  }
+
+  function setLocked(next: boolean) {
+    setTarget(null);
+    return run(async () => {
+      await sendJsonRequest('PATCH', `/api/seasons/${seasonId}/roster-lock`, { locked: next });
       startTransition(() => router.refresh());
     });
   }
@@ -90,7 +103,8 @@ export function SeasonRosterPanel({ seasonId, roster, allPlayers, isAdmin, curre
           {buyInAmount != null && <> · Buy-in {formatBuyIn(buyInAmount)}</>}
         </SectionLabel>
         <div className="flex items-center gap-2 shrink-0">
-          {currentPlayerId != null && (
+          {locked && !active && <span className="font-mono text-[11px] text-[var(--color-text-secondary)]">Signups closed</span>}
+          {currentPlayerId != null && (isAdmin || !locked) && (
             <button
               type="button"
               onClick={() => mutate(currentPlayerId, selfOnRoster ? 'DELETE' : 'POST')}
@@ -100,9 +114,24 @@ export function SeasonRosterPanel({ seasonId, roster, allPlayers, isAdmin, curre
               {pending === currentPlayerId ? '…' : selfOnRoster ? 'Leave Season' : 'Join Season'}
             </button>
           )}
-          {isAdmin && <AdminMenu label="Roster admin actions" items={[addPlayerItem]} />}
+          {isAdmin && (
+            <AdminMenu
+              label="Roster admin actions"
+              items={
+                active
+                  ? [addPlayerItem]
+                  : [addPlayerItem, { label: locked ? 'Reopen signups' : 'Lock signups', onSelect: () => setLocked(!locked), disabled: busy }]
+              }
+            />
+          )}
         </div>
       </div>
+
+      {active && (
+        <div className="px-4 py-2 border-b border-[var(--color-accent-amber-border)] bg-[var(--color-accent-amber-bg)] text-[12px] text-[var(--color-accent-amber-fg)]">
+          Signups are over. Roster changes don&apos;t alter scheduled matches.
+        </div>
+      )}
 
       {gauntletSizeUnsupported && (
         <div className="px-4 py-2 border-b border-[var(--color-accent-amber-border)] bg-[var(--color-accent-amber-bg)] text-[12px] text-[var(--color-accent-amber-fg)]">

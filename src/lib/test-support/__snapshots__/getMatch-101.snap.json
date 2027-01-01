@@ -28,6 +28,7 @@
   },
   "season": {
     "buy_in_amount": 20,
+    "roster_locked": false,
     "map_pool": [
       "Foroglio",
       "Cobblestone",

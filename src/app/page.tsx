@@ -19,7 +19,7 @@ import {
 import type { LeaderboardRowWithId, Season } from '@/lib/types';
 import { gauntletHref, seasonHref } from '@/lib/crumbs';
 import { TopbarShell } from '@/components/TopbarShell';
-import { fmtDateOnly, nextRefreshInstant, seasonTitle } from '@/lib/util';
+import { fmtDateOnly, nextRefreshInstant, seasonTitle, needsSignup } from '@/lib/util';
 import { scrimNightEnd } from '@/lib/scrim-schedule';
 import { RefreshAt } from '@/components/RefreshAt';
 import { UpcomingSeasonTag } from '@/components/UpcomingSeasonTag';
@@ -139,7 +139,7 @@ export default async function Home() {
                 key={s.id}
                 season={s}
                 leaderboard={leaderboards.get(s.id) ?? []}
-                needsSignup={!rosterSeasonIds.has(s.id)}
+                needsSignup={needsSignup(s, rosterSeasonIds.has(s.id))}
               />
             ))}
           </div>

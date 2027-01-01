@@ -1,8 +1,8 @@
 import { cache } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { getAdminClient } from '../supabase-admin';
-import type { PhaseName, Player, Season, SeasonPhase } from '../types';
-import { allMatchesPlayed, extractSeasonNumber } from '../util';
+import type { PhaseName, Player, Season, SeasonPhase, SeasonStatus } from '../types';
+import { allMatchesPlayed, anyMatchPlayed, extractSeasonNumber } from '../util';
 import { computeH2H, scheduleToH2HInput, type H2HData } from '../h2h';
 import { getPlayersById } from './player';
 import { asPage, batchedIn, fetchAllPages, matchIdsForSeasons, resolveAllMatches } from './_shared';
@@ -90,17 +90,28 @@ export function resolveHomeSeasons(seasons: Season[]): HomeSeasons {
   return { regular, gauntlet, standings };
 }
 
+/** The scores of every match in one phase of a season. */
+async function getPhaseMatchScores(db: SupabaseClient, seasonId: number, phase: PhaseName) {
+  const { data: weeks, error } = await db.from('weeks').select('id').eq('season_id', seasonId).eq('phase', phase);
+  if (error) throw error;
+  return getMatchScoresForWeeks(db, ((weeks ?? []) as { id: number }[]).map((w) => w.id));
+}
+
 /** True if the phase has a schedule (at least one week/match exists) and every match in it has a
  * played score. A season with no matches yet is never "fully played". The shared ground truth for
  * "is this season actually done" — deliberately independent of the phase's `status`, which tracks the
  * admin-visible lifecycle stage and can move (e.g. a reset gauntlet reverting the regular phase
  * to `ACTIVE`) without the season's own match history changing. */
 export async function isSeasonFullyPlayed(seasonId: number, phase: PhaseName, client?: SupabaseClient): Promise<boolean> {
-  const db = client ?? getAdminClient();
-  const { data: weeks, error: weekErr } = await db.from('weeks').select('id').eq('season_id', seasonId).eq('phase', phase);
-  if (weekErr) throw weekErr;
-  const weekIds = ((weeks ?? []) as { id: number }[]).map((w) => w.id);
-  return allMatchesPlayed(await getMatchScoresForWeeks(db, weekIds));
+  return allMatchesPlayed(await getPhaseMatchScores(client ?? getAdminClient(), seasonId, phase));
+}
+
+/** Whether an admin can still change a season's roster: while it is `UPCOMING`, and while it is
+ *  `ACTIVE` with no played regular-season match. The `season_players_upcoming_only` trigger enforces
+ *  the same window. */
+export async function canAdminsEditRoster(seasonId: number, status: SeasonStatus, client?: SupabaseClient): Promise<boolean> {
+  if (status !== 'ACTIVE') return status === 'UPCOMING';
+  return !anyMatchPlayed(await getPhaseMatchScores(client ?? getAdminClient(), seasonId, 'regular'));
 }
 
 /** `persistentQuery()`-wrapped so a route that reads it from both `generateMetadata` and the page

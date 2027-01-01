@@ -868,3 +868,9 @@ export const STEAM_ID_RE = /^\d{17}$/;
 
 /** Discord snowflake id: 17-20 decimal digits. */
 export const DISCORD_ID_RE = /^\d{17,20}$/;
+
+/** Whether an upcoming season still wants the viewer's signup: they aren't on its roster and its
+ *  signups aren't locked. */
+export function needsSignup(season: { roster_locked: boolean }, onRoster: boolean): boolean {
+  return !season.roster_locked && !onRoster;
+}

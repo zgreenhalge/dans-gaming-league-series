@@ -19,7 +19,7 @@ const ADMIN_ID = 1;
 const OTHER_ID = 2;
 const PLAYER_ID = 3;
 
-function renderPanel(overrides: { isAdmin?: boolean; currentPlayerId?: number | null; rosterIds?: number[] } = {}) {
+function renderPanel(overrides: { locked?: boolean; active?: boolean; isAdmin?: boolean; currentPlayerId?: number | null; rosterIds?: number[] } = {}) {
   const rosterIds = overrides.rosterIds ?? [OTHER_ID];
   render(
     <SeasonRosterPanel
@@ -33,6 +33,8 @@ function renderPanel(overrides: { isAdmin?: boolean; currentPlayerId?: number | 
       isAdmin={overrides.isAdmin ?? false}
       currentPlayerId={overrides.currentPlayerId === undefined ? ADMIN_ID : overrides.currentPlayerId}
       buyInAmount={null}
+      locked={overrides.locked ?? false}
+      active={overrides.active ?? false}
     />,
   );
 }
@@ -149,5 +151,27 @@ describe('SeasonRosterPanel admin menus', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: 'Leave Season' })).toBeEnabled());
     expect(screen.getByRole('menuitem', { name: 'Remove' })).toBeEnabled();
     expect(screen.queryByText('…')).toBeNull();
+  });
+});
+
+describe('SeasonRosterPanel locked roster', () => {
+  test('a player sees signups closed and no join button', () => {
+    renderPanel({ locked: true });
+
+    expect(screen.getByText('Signups closed')).toBeDefined();
+    expect(screen.queryByRole('button', { name: 'Join Season' })).toBeNull();
+  });
+
+  test('an admin keeps the join button and can reopen signups', async () => {
+    const fetchMock = stubFetch();
+    renderPanel({ locked: true, isAdmin: true });
+
+    expect(screen.getByRole('button', { name: 'Join Season' })).toBeDefined();
+    await userEvent.click(screen.getByRole('button', { name: 'Roster admin actions' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Reopen signups' }));
+    expect(fetchMock).toHaveBeenCalledWith('/api/seasons/9/roster-lock', expect.objectContaining({
+      method: 'PATCH',
+      body: JSON.stringify({ locked: false }),
+    }));
   });
 });

@@ -39,6 +39,9 @@ function makeDb(): FakeDb {
       { id: ACTIVE_SEASON_ID, name: 'Season 2', regular: { status: 'ACTIVE' } },
     ),
     season_players: [{ season_id: UPCOMING_SEASON_ID, player_id: PLAYER_ID }],
+    // A played match closes the ACTIVE season's roster.
+    weeks: [{ id: 1, season_id: ACTIVE_SEASON_ID, week_number: 1, phase: 'regular' }],
+    matches: [{ id: 1, week_id: 1, final_score: '13-7' }],
   };
 }
 
@@ -90,9 +93,9 @@ async function main() {
     { name: 'POST — unknown season id is rejected (404)', handler: POST, method: 'POST', sessionPlayerId: ADMIN_ID, seasonId: 999, playerId: PLAYER_ID, status: 404 },
     { name: 'POST — non-admin adding a different player is rejected (403)', handler: POST, method: 'POST', sessionPlayerId: PLAYER_ID, seasonId: UPCOMING_SEASON_ID, playerId: OTHER_PLAYER_ID, status: 403 },
     { name: 'POST — a player not in the players table is rejected (404)', handler: POST, method: 'POST', sessionPlayerId: ADMIN_ID, seasonId: UPCOMING_SEASON_ID, playerId: 9999, status: 404 },
-    { name: 'POST — roster edits are rejected once the season is ACTIVE (400)', handler: POST, method: 'POST', sessionPlayerId: ADMIN_ID, seasonId: ACTIVE_SEASON_ID, playerId: OTHER_PLAYER_ID, status: 400 },
+    { name: 'POST — roster edits are rejected once a match is played (400)', handler: POST, method: 'POST', sessionPlayerId: ADMIN_ID, seasonId: ACTIVE_SEASON_ID, playerId: OTHER_PLAYER_ID, status: 400 },
     { name: 'DELETE — unauthenticated request is rejected (401)', handler: DELETE, method: 'DELETE', sessionPlayerId: null, seasonId: UPCOMING_SEASON_ID, playerId: PLAYER_ID, status: 401 },
-    { name: 'DELETE — roster edits are rejected once the season is ACTIVE (400)', handler: DELETE, method: 'DELETE', sessionPlayerId: ADMIN_ID, seasonId: ACTIVE_SEASON_ID, playerId: PLAYER_ID, status: 400 },
+    { name: 'DELETE — roster edits are rejected once a match is played (400)', handler: DELETE, method: 'DELETE', sessionPlayerId: ADMIN_ID, seasonId: ACTIVE_SEASON_ID, playerId: PLAYER_ID, status: 400 },
   ];
   for (const c of statusOnlyCases) {
     await test(c.name, async () => {
@@ -102,6 +105,34 @@ async function main() {
       assert.equal(res.status, c.status);
     });
   }
+
+  await test('POST — admin adds a player to an ACTIVE season with no played match; the player cannot (201/400)', async () => {
+    __setTestAfterMode(true);
+    const db = installFixture();
+    db.matches[0].final_score = null;
+    __setTestSession(sessionFor(OTHER_PLAYER_ID));
+    assert.equal((await call(POST, 'POST', ACTIVE_SEASON_ID, OTHER_PLAYER_ID)).status, 400);
+    __setTestSession(sessionFor(ADMIN_ID));
+    assert.equal((await call(POST, 'POST', ACTIVE_SEASON_ID, OTHER_PLAYER_ID)).status, 201);
+    await __flushTestAfter();
+    assert.equal(seasonPlayersOf(db, ACTIVE_SEASON_ID).length, 1);
+    __setTestAfterMode(false);
+  });
+
+  await test('POST and DELETE — a locked roster refuses the player and accepts the admin', async () => {
+    __setTestAfterMode(true);
+    const db = installFixture();
+    db.seasons.find((s) => s.id === UPCOMING_SEASON_ID)!.roster_locked = true;
+    __setTestSession(sessionFor(PLAYER_ID));
+    assert.equal((await call(DELETE, 'DELETE', UPCOMING_SEASON_ID, PLAYER_ID)).status, 400);
+    __setTestSession(sessionFor(OTHER_PLAYER_ID));
+    assert.equal((await call(POST, 'POST', UPCOMING_SEASON_ID, OTHER_PLAYER_ID)).status, 400);
+    assert.equal(seasonPlayersOf(db, UPCOMING_SEASON_ID).length, 1);
+    __setTestSession(sessionFor(ADMIN_ID));
+    assert.equal((await call(POST, 'POST', UPCOMING_SEASON_ID, OTHER_PLAYER_ID)).status, 201);
+    await __flushTestAfter();
+    __setTestAfterMode(false);
+  });
 
   // Cases that also assert the resulting `season_players` roster state, kept as individual tests.
   // Each reaches the route's success path, which defers a discord-roles sync via afterBestEffort() —

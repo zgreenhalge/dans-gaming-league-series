@@ -64,7 +64,7 @@ async function main() {
 
   await test('mapSeasonRosterWriteError maps the trigger error code to 400', () => {
     const mapped = mapSeasonRosterWriteError({ code: 'P0001', message: 'season_players_upcoming_only violated' });
-    assert.deepEqual(mapped, { error: 'Roster can only be edited while the season is UPCOMING', status: 400 });
+    assert.deepEqual(mapped, { error: "Roster can only be edited until the season's first match is played", status: 400 });
   });
 
   await test('mapSeasonRosterWriteError maps any other error code to 500', () => {
