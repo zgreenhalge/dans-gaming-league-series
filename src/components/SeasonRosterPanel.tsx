@@ -34,17 +34,17 @@ interface Props {
   /** Closed to player signups. */
   locked: boolean;
   /** The season is ACTIVE with no played match, where only admins see this panel. */
-  live: boolean;
+  active: boolean;
 }
 
 /** Roster editor for a season's `season_players` — every viewer signed in as a player, an admin
  * included, gets the same Join / Leave Season button for themselves, which a locked roster replaces
  * with "Signups closed" for everyone but admins. An admin manages everyone else from `AdminMenu`s:
  * one on each other player's row (Remove) and one on the roster header (Add player…, and locking or
- * reopening signups). Rendered while the season is UPCOMING, and for admins of a live season until
+ * reopening signups). Rendered while the season is UPCOMING, and for admins of an ACTIVE season until
  * its first match is played (the API enforces the same gates). The season's buy-in, when set, shows
  * in the header so players see the cost before joining. */
-export function SeasonRosterPanel({ seasonId, roster, allPlayers, isAdmin, currentPlayerId, buyInAmount, locked, live }: Props) {
+export function SeasonRosterPanel({ seasonId, roster, allPlayers, isAdmin, currentPlayerId, buyInAmount, locked, active }: Props) {
   const router = useRouter();
   const { busy: writing, error, run } = useAsyncAction();
   const [refreshing, startTransition] = useTransition();
@@ -103,7 +103,7 @@ export function SeasonRosterPanel({ seasonId, roster, allPlayers, isAdmin, curre
           {buyInAmount != null && <> · Buy-in {formatBuyIn(buyInAmount)}</>}
         </SectionLabel>
         <div className="flex items-center gap-2 shrink-0">
-          {locked && !live && <span className="font-mono text-[11px] text-[var(--color-text-secondary)]">Signups closed</span>}
+          {locked && !active && <span className="font-mono text-[11px] text-[var(--color-text-secondary)]">Signups closed</span>}
           {currentPlayerId != null && (isAdmin || !locked) && (
             <button
               type="button"
@@ -118,7 +118,7 @@ export function SeasonRosterPanel({ seasonId, roster, allPlayers, isAdmin, curre
             <AdminMenu
               label="Roster admin actions"
               items={
-                live
+                active
                   ? [addPlayerItem]
                   : [addPlayerItem, { label: locked ? 'Reopen signups' : 'Lock signups', onSelect: () => setLocked(!locked), disabled: busy }]
               }
@@ -127,9 +127,9 @@ export function SeasonRosterPanel({ seasonId, roster, allPlayers, isAdmin, curre
         </div>
       </div>
 
-      {live && (
+      {active && (
         <div className="px-4 py-2 border-b border-[var(--color-accent-amber-border)] bg-[var(--color-accent-amber-bg)] text-[12px] text-[var(--color-accent-amber-fg)]">
-          This season is live. Roster changes don&apos;t alter its scheduled matches.
+          Signups are over. Roster changes don&apos;t alter scheduled matches.
         </div>
       )}
 

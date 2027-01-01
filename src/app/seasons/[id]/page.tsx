@@ -157,7 +157,7 @@ export default async function SeasonPage({
   const { regular, playoffs } = season;
   const isAdmin = currentPlayerId != null ? !!playersById.get(currentPlayerId)?.is_admin : false;
   const isUpcoming = regular.status === 'UPCOMING';
-  // Everyone sees an UPCOMING season's roster; admins also see a live one they can still edit.
+  // Everyone sees an UPCOMING season's roster; admins also see an ACTIVE one they can still edit.
   const showRosterPromise = isUpcoming
     ? Promise.resolve(true)
     : isAdmin
@@ -271,7 +271,7 @@ export default async function SeasonPage({
               currentPlayerId={currentPlayerId}
               buyInAmount={season.buy_in_amount}
               locked={season.roster_locked}
-              live={!isUpcoming}
+              active={!isUpcoming}
             />
             {isUpcoming && isAdmin && <SeasonScheduleEntryPoint seasonId={season.id} hasSchedule={hasSchedule} />}
           </div>
