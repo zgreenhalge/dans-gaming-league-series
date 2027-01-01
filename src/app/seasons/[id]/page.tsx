@@ -10,6 +10,7 @@ import {
   getSeasonMatchSummaries,
   getSeasonRoster,
   canAdminsEditRoster,
+  getSeasonPlayerCount,
   getKnownMapNames,
   getPlayersById,
   hasSeasonScheduleDraft,
@@ -215,8 +216,7 @@ export default async function SeasonPage({
   const feedbackTabs = [...buildRecapTab(recap, superlativesView), ...buildSurveyTab(season.id, surveyView, isAdmin), ...buildSuperlativesTab(season.id, superlativesView, isAdmin)];
 
   const matchCount = matchSummaries.matches.length;
-  // The leaderboard holds only players with a result, so before any the roster is the count.
-  const playerCount = leaderboard.length || (await getSeasonRoster(seasonId)).length;
+  const playerCount = await getSeasonPlayerCount(seasonId, leaderboard);
   // `matchSummaries.matches` is already sorted ascending by week/match number, so the last entry's
   // week_number is the max without a second pass over the array.
   const finalWeek = matchSummaries.matches.at(-1)?.week_number ?? null;
