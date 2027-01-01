@@ -171,9 +171,9 @@ export default function MatchupsTab({ playerId, h2hData }: { playerId: number; h
     const topStreak = withStreak.filter((s) => s.streak >= 2).sort((a, b) => b.streak - a.streak)[0];
 
     return {
-      highestOutputPartner: topMyAdr ? { player: playersById.get(topMyAdr.other), stat: `${topMyAdr.myStats.adr.toFixed(1)}` } : null,
-      mostElevatedPartner: topTheirAdr ? { player: playersById.get(topTheirAdr.other), stat: `${topTheirAdr.theirStats.adr.toFixed(1)}` } : null,
-      bestFormOpponent: byMyOppAdr[0] ? { player: playersById.get(byMyOppAdr[0].other), stat: `${byMyOppAdr[0].adr.toFixed(1)}` } : null,
+      highestOutputPartner: topMyAdr ? { player: playersById.get(topMyAdr.other), stat: `${topMyAdr.myStats.adr.toFixed(2)}` } : null,
+      mostElevatedPartner: topTheirAdr ? { player: playersById.get(topTheirAdr.other), stat: `${topTheirAdr.theirStats.adr.toFixed(2)}` } : null,
+      bestFormOpponent: byMyOppAdr[0] ? { player: playersById.get(byMyOppAdr[0].other), stat: `${byMyOppAdr[0].adr.toFixed(2)}` } : null,
       hotStreakRival: topStreak ? { player: playersById.get(topStreak.row.other), stat: `${topStreak.streak}W` } : null,
     };
   }, [b2bRows, h2hRows, playersById, playerId]);
@@ -422,7 +422,7 @@ export default function MatchupsTab({ playerId, h2hData }: { playerId: number; h
                       <Td title={`${myName}: ${row.myStats.assists}\n${p.name}: ${row.theirStats.assists}`}>{row.assists}</Td>
                       <Td title={`${myName}: ${row.myStats.deaths}\n${p.name}: ${row.theirStats.deaths}`}>{row.deaths}</Td>
                       <Td title={`${myName}: ${myKd.toFixed(2)}\n${p.name}: ${theirKd.toFixed(2)}`}>{row.kd.toFixed(2)}</Td>
-                      <Td bold title={`${myName}: ${row.myStats.adr.toFixed(1)}\n${p.name}: ${row.theirStats.adr.toFixed(1)}`}>{row.adr.toFixed(2)}</Td>
+                      <Td bold title={`${myName}: ${row.myStats.adr.toFixed(2)}\n${p.name}: ${row.theirStats.adr.toFixed(2)}`}>{row.adr.toFixed(2)}</Td>
                     </Tr>
                     {isExpanded && (
                       <Tr>

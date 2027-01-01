@@ -208,11 +208,11 @@ function MapIntelTable({ rows, aLabel, bLabel }: { rows: H2HMapStat[]; aLabel?: 
                 <CompactTd>{r.roundsWon}–{r.roundsPlayed - r.roundsWon}</CompactTd>
                 {aLabel ? (
                   <>
-                    <CompactTd>{r.aAdr.toFixed(1)}</CompactTd>
-                    <CompactTd>{r.bAdr.toFixed(1)}</CompactTd>
+                    <CompactTd>{r.aAdr.toFixed(2)}</CompactTd>
+                    <CompactTd>{r.bAdr.toFixed(2)}</CompactTd>
                   </>
                 ) : (
-                  <CompactTd>{r.aAdr.toFixed(1)}</CompactTd>
+                  <CompactTd>{r.aAdr.toFixed(2)}</CompactTd>
                 )}
               </CompactTr>
             ))}
@@ -317,8 +317,8 @@ export function DuoDetail({
           <StatCell label="Rounds" color={rateGradientColor(winRatePct(duo.roundsWon, duo.roundsPlayed))}>
             {duo.roundsWon}–{duo.roundsPlayed - duo.roundsWon}
           </StatCell>
-          <StatCell label="Comb. ADR" title={`${a.name}: ${duo.aStats.adr.toFixed(1)}\n${b.name}: ${duo.bStats.adr.toFixed(1)}`}>
-            {duo.combinedAdr.toFixed(1)}
+          <StatCell label="Comb. ADR" title={`${a.name}: ${duo.aStats.adr.toFixed(2)}\n${b.name}: ${duo.bStats.adr.toFixed(2)}`}>
+            {duo.combinedAdr.toFixed(2)}
           </StatCell>
         </div>
 

@@ -150,8 +150,8 @@ function MapCard({
                 <Td style={{ color: heatColor(stat.rwr, player.rwr, 3) }} title={heatTitle(stat.rwr, player.rwr, '%', 1)}>
                   {stat.rwr.toFixed(1)}%
                 </Td>
-                <Td bold style={{ color: heatColor(stat.adr, player.adr, 5) }} title={heatTitle(stat.adr, player.adr, ' ADR', 1)}>
-                  {stat.adr.toFixed(1)}
+                <Td bold style={{ color: heatColor(stat.adr, player.adr, 5) }} title={heatTitle(stat.adr, player.adr, ' ADR', 2)}>
+                  {stat.adr.toFixed(2)}
                 </Td>
               </>
             )}
@@ -170,7 +170,7 @@ function MapCard({
                 </>
               )}
               <Td muted title="Avg of Players RWR%">{avg.rwr.toFixed(1)}%</Td>
-              <Td muted title="Avg of Players ADR">{avg.adr.toFixed(1)}</Td>
+              <Td muted title="Avg of Players ADR">{avg.adr.toFixed(2)}</Td>
             </Tr>
             <Tr variant="summary">
               <Td align="left" mono={false} muted className="tracked">league</Td>
@@ -183,7 +183,7 @@ function MapCard({
                 </>
               )}
               <Td muted>—</Td>
-              <Td muted title="League damage per round on this map">{leagueAvg ? leagueAvg.adr.toFixed(1) : '—'}</Td>
+              <Td muted title="League damage per round on this map">{leagueAvg ? leagueAvg.adr.toFixed(2) : '—'}</Td>
             </Tr>
           </>
         )}
