@@ -6,7 +6,7 @@ import { useSession } from 'next-auth/react';
 import { groupRoundsByMatch, isPlayedHistoryRow, lastPlayed, opponentNames, type PlayerHistoryRow, type TrophyEntry, type EhogRatingPoint, type SabremetricMatchRow, type MatchRoundRow, type MatchKillRow, type WeaponClassMatchRow, type EconomyMatchRow } from '@/lib/queries';
 import type { LeaderboardRowWithId } from '@/lib/types';
 import { useLiveH2HData } from './useLiveH2HData';
-import { adrBaselineFor, type PlayerSeasonAdrTotal } from '@/lib/h2h';
+import { adrBaselineFor, type PlayerSeasonDamageTotal } from '@/lib/h2h';
 import { seasonsInScope, toFilterSeasons, canonicalSortValues, filterByMatchIds, formatStat, isPlayedScore, seasonSelectionPredicate, seasonPhaseKey, seasonTitle, tabCls } from '@/lib/util';
 import { aggregatePlayerStats, aggregatePlayerStatsByMap } from '@/lib/player-stats';
 import { aggregatePlayerMapStats, aggregatePlayerSideStats } from '@/lib/mapSideStats';
@@ -126,7 +126,7 @@ export default function PlayerView({
   economyStats?: EconomyMatchRow[];
   /** League-wide played games and summed ADR per player per season — the Matchups tab's ADR lift
    *  baseline, summed under the active season filter. */
-  adrTotals: PlayerSeasonAdrTotal[];
+  adrTotals: PlayerSeasonDamageTotal[];
 }) {
   const { data: session } = useSession();
   const loggedInPlayerId = session?.user?.playerId ?? null;

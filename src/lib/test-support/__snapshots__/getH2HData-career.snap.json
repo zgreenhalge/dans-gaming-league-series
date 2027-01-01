@@ -6,7 +6,7 @@
       "gamesPlayed": 2,
       "wins": 2,
       "losses": 0,
-      "combinedAdr": 165.84,
+      "combinedAdr": 165.93478260869566,
       "combinedKills": 79,
       "combinedAssists": 14,
       "combinedDeaths": 68,
@@ -16,7 +16,7 @@
         "kills": 42,
         "assists": 5,
         "deaths": 33,
-        "adr": 86.75,
+        "adr": 86.80434782608695,
         "rwr": 56.52173913043478,
         "roundsWon": 26,
         "roundsPlayed": 46
@@ -25,7 +25,7 @@
         "kills": 37,
         "assists": 9,
         "deaths": 35,
-        "adr": 79.09,
+        "adr": 79.1304347826087,
         "rwr": 56.52173913043478,
         "roundsWon": 26,
         "roundsPlayed": 46
@@ -39,7 +39,7 @@
           "losses": 0,
           "roundsWon": 26,
           "roundsPlayed": 46,
-          "aAdr": 165.84,
+          "aAdr": 165.93478260869566,
           "bAdr": 0
         }
       ],
@@ -156,7 +156,7 @@
       "gamesPlayed": 2,
       "wins": 1,
       "losses": 1,
-      "combinedAdr": 154.04500000000002,
+      "combinedAdr": 151.15,
       "combinedKills": 56,
       "combinedAssists": 14,
       "combinedDeaths": 60,
@@ -166,7 +166,7 @@
         "kills": 30,
         "assists": 5,
         "deaths": 29,
-        "adr": 80,
+        "adr": 78.5,
         "rwr": 55.00000000000001,
         "roundsWon": 22,
         "roundsPlayed": 40
@@ -175,7 +175,7 @@
         "kills": 26,
         "assists": 9,
         "deaths": 31,
-        "adr": 74.045,
+        "adr": 72.65,
         "rwr": 55.00000000000001,
         "roundsWon": 22,
         "roundsPlayed": 40
@@ -189,7 +189,7 @@
           "losses": 1,
           "roundsWon": 9,
           "roundsPlayed": 22,
-          "aAdr": 125.09,
+          "aAdr": 125.0909090909091,
           "bAdr": 0
         },
         {
@@ -625,7 +625,7 @@
         "kills": 12,
         "assists": 6,
         "deaths": 20,
-        "adr": 60.09,
+        "adr": 60.09090909090909,
         "rwr": 40.909090909090914,
         "roundsWon": 9,
         "roundsPlayed": 22
@@ -639,7 +639,7 @@
           "roundsWon": 13,
           "roundsPlayed": 22,
           "aAdr": 85.5,
-          "bAdr": 60.09
+          "bAdr": 60.09090909090909
         }
       ],
       "matches": [
@@ -711,7 +711,7 @@
         "kills": 18,
         "assists": 5,
         "deaths": 16,
-        "adr": 78.18,
+        "adr": 78.18181818181819,
         "rwr": 59.09090909090909,
         "roundsWon": 13,
         "roundsPlayed": 22
@@ -733,7 +733,7 @@
           "losses": 0,
           "roundsWon": 13,
           "roundsPlayed": 22,
-          "aAdr": 78.18,
+          "aAdr": 78.18181818181819,
           "bAdr": 65
         }
       ],
@@ -806,7 +806,7 @@
         "kills": 18,
         "assists": 5,
         "deaths": 16,
-        "adr": 78.18,
+        "adr": 78.18181818181819,
         "rwr": 59.09090909090909,
         "roundsWon": 13,
         "roundsPlayed": 22
@@ -815,7 +815,7 @@
         "kills": 12,
         "assists": 6,
         "deaths": 20,
-        "adr": 60.09,
+        "adr": 60.09090909090909,
         "rwr": 40.909090909090914,
         "roundsWon": 9,
         "roundsPlayed": 22
@@ -828,8 +828,8 @@
           "losses": 0,
           "roundsWon": 13,
           "roundsPlayed": 22,
-          "aAdr": 78.18,
-          "bAdr": 60.09
+          "aAdr": 78.18181818181819,
+          "bAdr": 60.09090909090909
         }
       ],
       "matches": [

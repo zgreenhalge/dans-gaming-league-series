@@ -5,7 +5,7 @@ import type { Metadata } from 'next';
 import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/authOptions';
 import { TopbarShell } from '@/components/TopbarShell';
-import { getPlayer, isPlayedHistoryRow, getCareerLeaderboard, getPlayersById, getPlayerEhogRating, getBatchMatchRatingDeltas, getSabremetricSeasonTotals, getPlayerNameHistory, getAllMatchRounds, getAllMatchKills, getAllWeaponClassStats, getAllEconomyStats, getPlayerSeasonAdrTotals } from '@/lib/queries';
+import { getPlayer, isPlayedHistoryRow, getCareerLeaderboard, getPlayersById, getPlayerEhogRating, getBatchMatchRatingDeltas, getSabremetricSeasonTotals, getPlayerNameHistory, getAllMatchRounds, getAllMatchKills, getAllWeaponClassStats, getAllEconomyStats, getPlayerSeasonDamageTotals } from '@/lib/queries';
 import { getPlayerMeta } from '@/lib/seo/og';
 import { parseRouteId } from '@/lib/util';
 import { playerHref } from '@/lib/crumbs';
@@ -78,7 +78,7 @@ export default async function PlayerPage({
     getAllWeaponClassStats(),
     getAllEconomyStats(),
     // League-wide ADR sums: the baseline for a partner's ADR lift on the Matchups tab.
-    getPlayerSeasonAdrTotals(),
+    getPlayerSeasonDamageTotals(),
   ]);
   const viewerId = session?.user?.playerId;
   const isSelf = viewerId === playerId;

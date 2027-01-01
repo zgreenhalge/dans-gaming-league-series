@@ -15,7 +15,7 @@ import { matchesSnapshot } from './test-support/snapshot';
 
 __setTestAdminClient(createFakeSupabaseClient(buildFakeDb()));
 
-import { getPlayer, getPlayerRecent, getPlayerSeasonAdrTotals, getPlayersById, getPlayerNameHistory, pickRecent, isPlayedHistoryRow } from './queries';
+import { getPlayer, getPlayerRecent, getPlayerSeasonDamageTotals, getPlayersById, getPlayerNameHistory, pickRecent, isPlayedHistoryRow } from './queries';
 import { test, report } from './test-support/miniTest';
 
 async function main() {
@@ -87,19 +87,18 @@ async function main() {
     assert.deepEqual(await getPlayerNameHistory(1), []);
   });
 
-  await test('getPlayerSeasonAdrTotals() — one row per player per season over played matches with rounds, summing the history rows\' ADR', async () => {
-    const totals = await getPlayerSeasonAdrTotals();
+  await test('getPlayerSeasonDamageTotals() — one row per player per season over played matches with rounds, summing the history rows\' damage', async () => {
+    const totals = await getPlayerSeasonDamageTotals();
     for (const id of [1, 2, 7]) {
       const played = (await getPlayer(id))!.history.filter(isPlayedHistoryRow);
-      const mine = totals.filter((t) => t.player_id === id);
-      assert.equal(mine.reduce((n, t) => n + t.games, 0), played.length);
-      assert.ok(Math.abs(mine.reduce((n, t) => n + t.adr_sum, 0) - played.reduce((n, r) => n + r.adr, 0)) < 1e-9);
-      for (const t of mine) {
+      for (const t of totals.filter((t) => t.player_id === id)) {
         const inSeason = played.filter((r) => r.season_id === t.season_id && r.is_gauntlet === t.is_gauntlet);
-        assert.equal(t.games, inSeason.length);
+        assert.equal(t.damage, inSeason.reduce((n, r) => n + r.damage, 0));
+        assert.equal(t.rounds_played, inSeason.reduce((n, r) => n + r.rounds_played, 0));
       }
+      assert.equal(totals.filter((t) => t.player_id === id).reduce((n, t) => n + t.rounds_played, 0), played.reduce((n, r) => n + r.rounds_played, 0));
     }
-    matchesSnapshot('getPlayerSeasonAdrTotals', totals);
+    matchesSnapshot('getPlayerSeasonDamageTotals', totals);
   });
 
   report();

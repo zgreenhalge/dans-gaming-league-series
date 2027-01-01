@@ -109,6 +109,7 @@ export async function getH2HData(selection: H2HSeasonSelection): Promise<H2HData
     assists: number | null;
     deaths: number;
     adr: number;
+    damage: number | null;
     is_win: boolean;
     rounds_won: number;
     rounds_played: number;
@@ -117,7 +118,7 @@ export async function getH2HData(selection: H2HSeasonSelection): Promise<H2HData
     'player_match_stats',
     'match_id',
     filteredMatches.map((m) => m.id),
-    'match_id, player_id, faction, kills, assists, deaths, adr, is_win, rounds_won, rounds_played',
+    'match_id, player_id, faction, kills, assists, deaths, adr, damage, is_win, rounds_won, rounds_played',
   );
   const statsByMatch = new Map<number, StatRow[]>();
   for (const s of stats) {
@@ -150,6 +151,7 @@ export async function getH2HData(selection: H2HSeasonSelection): Promise<H2HData
         assists: r.assists ?? 0,
         deaths: r.deaths,
         adr: r.adr,
+        damage: r.damage ?? 0,
         is_win: r.is_win,
         rounds_won: r.rounds_won,
         rounds_played: r.rounds_played,
