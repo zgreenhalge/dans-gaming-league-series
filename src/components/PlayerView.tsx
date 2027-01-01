@@ -576,7 +576,7 @@ export default function PlayerView({
                 <span className="font-mono text-[10px] text-[var(--color-text-secondary)]">median = midline</span>
               </div>
               <div className="border border-[var(--color-border-primary)] bg-[var(--color-bg-primary)] px-4 py-2">
-                <PctRow label="ADR" pct={percentiles.adr} value={formatStat(agg.adr, 1)} />
+                <PctRow label="ADR" pct={percentiles.adr} value={formatStat(agg.adr, 2)} />
                 <PctRow label="K/D" pct={percentiles.kd} value={formatStat(agg.kd, 2)} />
                 <PctRow label="Win rate" pct={percentiles.wr} value={`${formatStat(agg.wr, 1)}%`} />
               </div>
