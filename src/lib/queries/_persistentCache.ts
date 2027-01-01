@@ -17,6 +17,11 @@ import { isDevFallbackClient } from '../dev-fallback-supabase';
 
 const CACHE_TTL_SECONDS = 24 * 60 * 60;
 
+/** Part of every key. Raise it in a change that alters what a cached read returns (a field, or how a
+ *  figure is computed): the data cache outlives deployments, and `data_version` only moves on a
+ *  content write, so entries computed by the previous code would otherwise still be served. */
+const CACHE_FORMAT = 2;
+
 /** The data cache's item size limit, in the units Next measures it (see `cacheItemSize()`). */
 export const CACHE_ITEM_LIMIT = 2 * 1024 * 1024;
 
@@ -131,7 +136,7 @@ export function persistentQuery<A extends unknown[], R>(
         if (warning) console.error(warning);
         return encoded;
       },
-      [name, String(version)],
+      [name, String(CACHE_FORMAT), String(version)],
       { revalidate: CACHE_TTL_SECONDS },
     );
     const encoded: unknown = await read(...args);

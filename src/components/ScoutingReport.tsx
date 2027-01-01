@@ -183,7 +183,7 @@ function MapCard({
                 </>
               )}
               <Td muted>—</Td>
-              <Td muted title="Avg of League ADR">{leagueAvg ? leagueAvg.adr.toFixed(1) : '—'}</Td>
+              <Td muted title="League damage per round on this map">{leagueAvg ? leagueAvg.adr.toFixed(1) : '—'}</Td>
             </Tr>
           </>
         )}

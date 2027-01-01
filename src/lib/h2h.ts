@@ -1,4 +1,4 @@
-import { parseScore, compareMatchRefDesc, isPlayedScore, deriveKda } from './util';
+import { parseScore, compareMatchRefDesc, isPlayedScore, deriveAdr, deriveKda } from './util';
 import { effectivePickedMap } from './veto';
 
 // ─── H2H aggregation ─────────────────────────────────────────────────────────
@@ -96,7 +96,7 @@ export interface DuoStats {
   adrLift: number;
 }
 
-/** A player's aggregated performance across their meetings with a given rival. */
+/** A player's aggregated performance over the games a pair record covers. `adr` is damage over rounds. */
 export interface H2HPlayerStats {
   kills: number;
   assists: number;
@@ -170,6 +170,7 @@ export interface H2HRosterRow {
   assists: number;
   deaths: number;
   adr: number;
+  damage: number;
   is_win: boolean;
   rounds_won: number;
   rounds_played: number;
@@ -200,25 +201,34 @@ function h2hPairKey(a: number, b: number): string {
 }
 
 interface H2HRivalPlayerAgg {
-  games: number;
   kills: number;
   assists: number;
   deaths: number;
-  adrSum: number;
+  damage: number;
   roundsWon: number;
   roundsPlayed: number;
 }
 
 function emptyH2HRivalPlayerAgg(): H2HRivalPlayerAgg {
-  return { games: 0, kills: 0, assists: 0, deaths: 0, adrSum: 0, roundsWon: 0, roundsPlayed: 0 };
+  return { kills: 0, assists: 0, deaths: 0, damage: 0, roundsWon: 0, roundsPlayed: 0 };
 }
+
+/** ADR over summed damage and rounds. */
+const adrOf = (t: DamageTotals) => deriveAdr({ total_damage: t.damage, total_rounds_played: t.roundsPlayed });
+
+function addDamage(totals: DamageTotals, row: { damage: number; rounds_played: number }): void {
+  totals.damage += row.damage;
+  totals.roundsPlayed += row.rounds_played;
+}
+
+const emptyDamageTotals = (): DamageTotals => ({ damage: 0, roundsPlayed: 0 });
 
 function finalizeH2HPlayerStats(agg: H2HRivalPlayerAgg): H2HPlayerStats {
   return {
     kills: agg.kills,
     assists: agg.assists,
     deaths: agg.deaths,
-    adr: agg.games > 0 ? agg.adrSum / agg.games : 0,
+    adr: adrOf(agg),
     rwr: agg.roundsPlayed > 0 ? (agg.roundsWon / agg.roundsPlayed) * 100 : 0,
     roundsWon: agg.roundsWon,
     roundsPlayed: agg.roundsPlayed,
@@ -231,16 +241,18 @@ interface H2HMapAgg {
   losses: number;
   roundsWon: number;
   roundsPlayed: number;
-  aAdrSum: number;
-  bAdrSum: number;
+  /** Damage and rounds of each side of the pair. */
+  a: DamageTotals;
+  b: DamageTotals;
 }
 
 function emptyH2HMapAgg(): H2HMapAgg {
-  return { games: 0, wins: 0, losses: 0, roundsWon: 0, roundsPlayed: 0, aAdrSum: 0, bAdrSum: 0 };
+  return { games: 0, wins: 0, losses: 0, roundsWon: 0, roundsPlayed: 0, a: emptyDamageTotals(), b: emptyDamageTotals() };
 }
 
-/** Finalizes a per-map aggregation map into a `games`-descending list. */
-function finalizeMapBreakdown(mapTotals: Map<string, H2HMapAgg>): H2HMapStat[] {
+/** Finalizes a per-map aggregation map into a `games`-descending list. A duo's `aAdr` is the two
+ *  players' ADRs added together. */
+function finalizeMapBreakdown(mapTotals: Map<string, H2HMapAgg>, pair: 'duo' | 'rival'): H2HMapStat[] {
   return [...mapTotals.entries()]
     .map(([map, t]) => ({
       map,
@@ -249,8 +261,8 @@ function finalizeMapBreakdown(mapTotals: Map<string, H2HMapAgg>): H2HMapStat[] {
       losses: t.losses,
       roundsWon: t.roundsWon,
       roundsPlayed: t.roundsPlayed,
-      aAdr: t.games > 0 ? t.aAdrSum / t.games : 0,
-      bAdr: t.games > 0 ? t.bAdrSum / t.games : 0,
+      aAdr: pair === 'duo' ? adrOf(t.a) + adrOf(t.b) : adrOf(t.a),
+      bAdr: pair === 'duo' ? 0 : adrOf(t.b),
     }))
     .sort((x, y) => y.games - x.games);
 }
@@ -261,7 +273,6 @@ interface H2HDuoAgg {
   games: number;
   wins: number;
   losses: number;
-  adrSum: number;
   kills: number;
   assists: number;
   deaths: number;
@@ -327,26 +338,25 @@ function upsetScore(won: boolean, winProb: number | null): number {
 
 /** A player's ADR in the games they played with a given partner, as a fraction above their ADR in
  *  every other game they played (`totals` covers all of them). 0 when they played no other games. */
-function adrGain(together: H2HRivalPlayerAgg, totals: AdrTotals | undefined): number {
+function adrGain(together: H2HRivalPlayerAgg, totals: DamageTotals | undefined): number {
   if (!totals) return 0;
-  const otherGames = totals.games - together.games;
-  if (together.games === 0 || otherGames <= 0) return 0;
-  const otherAdr = (totals.adrSum - together.adrSum) / otherGames;
-  return otherAdr > 0 ? together.adrSum / together.games / otherAdr - 1 : 0;
+  const other = { damage: totals.damage - together.damage, roundsPlayed: totals.roundsPlayed - together.roundsPlayed };
+  const otherAdr = adrOf(other);
+  return together.roundsPlayed > 0 && other.roundsPlayed > 0 && otherAdr > 0 ? adrOf(together) / otherAdr - 1 : 0;
 }
 
-/** A player's played games and summed per-match ADR: the shape `computeH2H()`'s ADR baseline
- *  holds per player. */
-export interface AdrTotals { games: number; adrSum: number }
+/** Summed damage and rounds played: what an ADR is computed from, and the shape `computeH2H()`'s ADR
+ *  baseline holds per player. */
+export interface DamageTotals { damage: number; roundsPlayed: number }
 
-/** One player's played games and summed per-match ADR in one season — the league-wide rows
- *  `getPlayerSeasonAdrTotals()` returns, which `adrBaselineFor()` folds into a baseline. */
-export interface PlayerSeasonAdrTotal {
+/** One player's damage and rounds played in one season — the league-wide rows
+ *  `getPlayerSeasonDamageTotals()` returns, which `adrBaselineFor()` folds into a baseline. */
+export interface PlayerSeasonDamageTotal {
   player_id: number;
   season_id: number;
   is_gauntlet: boolean;
-  games: number;
-  adr_sum: number;
+  damage: number;
+  rounds_played: number;
 }
 
 /**
@@ -354,15 +364,14 @@ export interface PlayerSeasonAdrTotal {
  * accepts — the page's season selection applied to the league-wide rows.
  */
 export function adrBaselineFor(
-  totals: PlayerSeasonAdrTotal[],
-  include: (total: PlayerSeasonAdrTotal) => boolean,
-): Map<number, AdrTotals> {
-  const baseline = new Map<number, AdrTotals>();
+  totals: PlayerSeasonDamageTotal[],
+  include: (total: PlayerSeasonDamageTotal) => boolean,
+): Map<number, DamageTotals> {
+  const baseline = new Map<number, DamageTotals>();
   for (const t of totals) {
     if (!include(t)) continue;
-    const sum = baseline.get(t.player_id) ?? { games: 0, adrSum: 0 };
-    sum.games += t.games;
-    sum.adrSum += t.adr_sum;
+    const sum = baseline.get(t.player_id) ?? emptyDamageTotals();
+    addDamage(sum, t);
     baseline.set(t.player_id, sum);
   }
   return baseline;
@@ -375,7 +384,7 @@ export function adrBaselineFor(
  * beforehand, since what counts as "played" and which seasons are in scope
  * varies by caller).
  *
- * `adrBaseline` is each player's total played games and summed ADR under the same selection, for
+ * `adrBaseline` is each player's total damage and rounds played under the same selection, for
  * `adrLift` ("ADR in every other game"). Omitted, it is summed from `matches`, which is right
  * whenever `matches` holds the whole league's games; a caller holding only some players' games
  * (the player page) passes the league-wide baseline (`adrBaselineFor()`).
@@ -383,20 +392,20 @@ export function adrBaselineFor(
 export function computeH2H(
   matches: H2HMatchInput[],
   players: Map<number, { name: string; steam_avatar_url: string | null }>,
-  adrBaseline?: Map<number, AdrTotals>,
+  adrBaseline?: Map<number, DamageTotals>,
 ): H2HData {
   const duoAgg = new Map<string, H2HDuoAgg>();
   const rivalAgg = new Map<string, H2HRivalAgg>();
   const playerIds = new Set<number>();
   // Every game each player played in the selection, for `adrGain()`'s "ADR in every other game".
-  const matchTotals = new Map<number, AdrTotals>();
+  const matchTotals = new Map<number, DamageTotals>();
 
   function getDuo(x: H2HRosterRow, y: H2HRosterRow): H2HDuoAgg {
     const [a, b] = x.player_id < y.player_id ? [x.player_id, y.player_id] : [y.player_id, x.player_id];
     const key = h2hPairKey(a, b);
     let agg = duoAgg.get(key);
     if (!agg) {
-      agg = { a, b, games: 0, wins: 0, losses: 0, adrSum: 0, kills: 0, assists: 0, deaths: 0, roundsWon: 0, roundsPlayed: 0, winsAboveExpected: 0, aStats: emptyH2HRivalPlayerAgg(), bStats: emptyH2HRivalPlayerAgg(), mapTotals: new Map(), matches: [] };
+      agg = { a, b, games: 0, wins: 0, losses: 0, kills: 0, assists: 0, deaths: 0, roundsWon: 0, roundsPlayed: 0, winsAboveExpected: 0, aStats: emptyH2HRivalPlayerAgg(), bStats: emptyH2HRivalPlayerAgg(), mapTotals: new Map(), matches: [] };
       duoAgg.set(key, agg);
     }
     return agg;
@@ -427,9 +436,8 @@ export function computeH2H(
     if (roster.length === 0) continue;
     for (const r of roster) {
       playerIds.add(r.player_id);
-      const totals = matchTotals.get(r.player_id) ?? { games: 0, adrSum: 0 };
-      totals.games += 1;
-      totals.adrSum += r.adr;
+      const totals = matchTotals.get(r.player_id) ?? emptyDamageTotals();
+      addDamage(totals, r);
       matchTotals.set(r.player_id, totals);
     }
 
@@ -458,7 +466,6 @@ export function computeH2H(
           else agg.losses += 1;
           const duoWinProb = teamWinProb(m.shirtsWinProb, x.faction);
           if (duoWinProb != null) agg.winsAboveExpected += (x.is_win ? 1 : 0) - duoWinProb;
-          agg.adrSum += x.adr + y.adr;
           agg.kills += x.kills + y.kills;
           agg.assists += (x.assists ?? 0) + (y.assists ?? 0);
           agg.deaths += x.deaths + y.deaths;
@@ -469,13 +476,11 @@ export function computeH2H(
           const aRow = x.player_id === agg.a ? x : y;
           const bRow = aRow === x ? y : x;
           for (const [statAgg, row] of [[agg.aStats, aRow], [agg.bStats, bRow]] as const) {
-            statAgg.games += 1;
             statAgg.kills += row.kills;
             statAgg.assists += row.assists ?? 0;
             statAgg.deaths += row.deaths;
-            statAgg.adrSum += row.adr;
             statAgg.roundsWon += row.rounds_won;
-            statAgg.roundsPlayed += row.rounds_played;
+            addDamage(statAgg, row);
           }
           if (playedMap) {
             const mapKey = playedMap.toLowerCase();
@@ -485,7 +490,8 @@ export function computeH2H(
             else mapAgg.losses += 1;
             mapAgg.roundsWon += x.rounds_won;
             mapAgg.roundsPlayed += x.rounds_played;
-            mapAgg.aAdrSum += x.adr + y.adr;
+            addDamage(mapAgg.a, aRow);
+            addDamage(mapAgg.b, bRow);
             agg.mapTotals.set(mapKey, mapAgg);
           }
           agg.matches.push({
@@ -524,13 +530,11 @@ export function computeH2H(
         if (bUpset > 0) agg.bUpsetWins += 1;
 
         for (const [statAgg, row] of [[agg.aStats, aRow], [agg.bStats, bRow]] as const) {
-          statAgg.games += 1;
           statAgg.kills += row.kills;
           statAgg.assists += row.assists ?? 0;
           statAgg.deaths += row.deaths;
-          statAgg.adrSum += row.adr;
           statAgg.roundsWon += row.rounds_won;
-          statAgg.roundsPlayed += row.rounds_played;
+          addDamage(statAgg, row);
         }
 
         if (playedMap) {
@@ -541,8 +545,8 @@ export function computeH2H(
           else mapAgg.losses += 1;
           mapAgg.roundsWon += aRow.rounds_won;
           mapAgg.roundsPlayed += aRow.rounds_played;
-          mapAgg.aAdrSum += aRow.adr;
-          mapAgg.bAdrSum += bRow.adr;
+          addDamage(mapAgg.a, aRow);
+          addDamage(mapAgg.b, bRow);
           agg.mapTotals.set(mapKey, mapAgg);
         }
 
@@ -574,7 +578,7 @@ export function computeH2H(
     gamesPlayed: d.games,
     wins: d.wins,
     losses: d.losses,
-    combinedAdr: d.games > 0 ? d.adrSum / d.games : 0,
+    combinedAdr: adrOf(d.aStats) + adrOf(d.bStats),
     combinedKills: d.kills,
     combinedAssists: d.assists,
     combinedDeaths: d.deaths,
@@ -583,7 +587,7 @@ export function computeH2H(
     aStats: finalizeH2HPlayerStats(d.aStats),
     bStats: finalizeH2HPlayerStats(d.bStats),
     bestMap: bestH2HMapFor(d.mapTotals),
-    mapBreakdown: finalizeMapBreakdown(d.mapTotals),
+    mapBreakdown: finalizeMapBreakdown(d.mapTotals, 'duo'),
     matches: [...d.matches].sort(compareMatchRefDesc), // most recent first
     winsAboveExpected: d.winsAboveExpected,
     adrLift: (adrGain(d.aStats, playerTotals.get(d.a)) + adrGain(d.bStats, playerTotals.get(d.b))) / 2,
@@ -600,7 +604,7 @@ export function computeH2H(
       lastMap: sortedMatches[0]?.map ?? null,
       aStats: finalizeH2HPlayerStats(r.aStats),
       bStats: finalizeH2HPlayerStats(r.bStats),
-      mapBreakdown: finalizeMapBreakdown(r.mapTotals),
+      mapBreakdown: finalizeMapBreakdown(r.mapTotals, 'rival'),
       matches: sortedMatches,
       aUpsetScore: r.aUpsetScore,
       bUpsetScore: r.bUpsetScore,
@@ -652,6 +656,7 @@ interface _H2HSourceStat {
   assists: number;
   deaths: number;
   adr: number;
+  damage: number;
   rounds_played: number;
   rounds_won: number;
   is_win: boolean;

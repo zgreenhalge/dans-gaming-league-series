@@ -28,6 +28,8 @@ function stat(overrides: Partial<H2HRosterRow> & { player_id: number; faction: '
     is_win: true,
     rounds_won: 13,
     rounds_played: 24,
+    // Damage follows the ADR over the rounds unless a case sets it.
+    damage: (overrides.adr ?? 80) * (overrides.rounds_played ?? 24),
     ...overrides,
   };
 }
@@ -46,6 +48,20 @@ function match(overrides: Partial<H2HMatchInput> & { matchId: number; roster: H2
     ...overrides,
   };
 }
+
+test('ADR is damage over rounds, so a longer game weighs more', () => {
+  const roster = (rounds: number, adr: number) => [
+    stat({ player_id: 1, faction: 'SHIRTS', adr, rounds_played: rounds }),
+    stat({ player_id: 2, faction: 'SHIRTS', adr, rounds_played: rounds }),
+    stat({ player_id: 3, faction: 'SKINS', adr, rounds_played: rounds, is_win: false }),
+  ];
+  const result = computeH2H([match({ matchId: 1, roster: roster(10, 120) }), match({ matchId: 2, roster: roster(30, 60) })], players);
+  const duo = findDuo(result.duos, 1, 2)!;
+  assert.equal(duo.aStats.adr, 75);
+  assert.equal(duo.combinedAdr, 150);
+  assert.equal(duo.mapBreakdown[0].aAdr, 150);
+  assert.equal(findRival(result.rivals, 1, 3)!.aStats.adr, 75);
+});
 
 // --- Empty input ---
 test('empty input returns empty duos/rivals/players', () => {
@@ -190,12 +206,12 @@ test('mapMatchRowsToH2HInput adapts a MapMatchRow-shaped source into computeH2H 
       shirts_pick: 'de_overpass',
       skins_starting_side: 'CT' as const,
       shirts_stats: [
-        { player_id: 1, faction: 'SHIRTS' as const, kills: 20, assists: 3, deaths: 10, adr: 90, rounds_played: 20, rounds_won: 13, is_win: true },
-        { player_id: 2, faction: 'SHIRTS' as const, kills: 18, assists: 5, deaths: 12, adr: 85, rounds_played: 20, rounds_won: 13, is_win: true },
+        { player_id: 1, faction: 'SHIRTS' as const, kills: 20, assists: 3, deaths: 10, adr: 90, damage: 1800, rounds_played: 20, rounds_won: 13, is_win: true },
+        { player_id: 2, faction: 'SHIRTS' as const, kills: 18, assists: 5, deaths: 12, adr: 85, damage: 1700, rounds_played: 20, rounds_won: 13, is_win: true },
       ],
       skins_stats: [
-        { player_id: 3, faction: 'SKINS' as const, kills: 12, assists: 2, deaths: 20, adr: 60, rounds_played: 20, rounds_won: 7, is_win: false },
-        { player_id: 4, faction: 'SKINS' as const, kills: 14, assists: 1, deaths: 19, adr: 65, rounds_played: 20, rounds_won: 7, is_win: false },
+        { player_id: 3, faction: 'SKINS' as const, kills: 12, assists: 2, deaths: 20, adr: 60, damage: 1200, rounds_played: 20, rounds_won: 7, is_win: false },
+        { player_id: 4, faction: 'SKINS' as const, kills: 14, assists: 1, deaths: 19, adr: 65, damage: 1300, rounds_played: 20, rounds_won: 7, is_win: false },
       ],
     },
   ];
@@ -570,11 +586,11 @@ test('adrLift: without a baseline, "other games" are the selection\'s own games'
 });
 
 test('adrLift: a league-wide baseline compares each player with their ADR in all their other games', () => {
-  // Beyond the selection's games, player 1 played one more game at ADR 120 (baseline: 3 games, ADR
-  // sum 300) and player 3 played three at ADR 60 (4 games, ADR sum 240).
+  // Beyond the selection's games, player 1 played one more game at ADR 120 (baseline: 3 games of 24
+  // rounds) and player 3 played three at ADR 60 (4 games).
   const baseline = new Map([
-    [1, { games: 3, adrSum: 100 + 80 + 120 }],
-    [3, { games: 4, adrSum: 60 + 60 * 3 }],
+    [1, { damage: (100 + 80 + 120) * 24, roundsPlayed: 72 }],
+    [3, { damage: (60 + 60 * 3) * 24, roundsPlayed: 96 }],
   ]);
   const result = computeH2H(onePlayerMatches().slice(1), players, baseline);
   // Player 1: 80 against (300 - 80) / 2 = 110 elsewhere. Player 3: 60 against (240 - 60) / 3 = 60.
@@ -582,20 +598,20 @@ test('adrLift: a league-wide baseline compares each player with their ADR in all
 });
 
 test('adrLift: a player missing from the baseline contributes 0', () => {
-  const result = computeH2H(onePlayerMatches().slice(1), players, new Map([[1, { games: 3, adrSum: 300 }]]));
+  const result = computeH2H(onePlayerMatches().slice(1), players, new Map([[1, { damage: 300 * 24, roundsPlayed: 72 }]]));
   near(findDuo(result.duos, 1, 3)!.adrLift, (80 / 110 - 1 + 0) / 2);
 });
 
 test('adrBaselineFor: sums the rows the season selection includes, per player', () => {
   const rows = [
-    { player_id: 1, season_id: 1, is_gauntlet: false, games: 2, adr_sum: 170 },
-    { player_id: 1, season_id: 2, is_gauntlet: false, games: 1, adr_sum: 90 },
-    { player_id: 1, season_id: 3, is_gauntlet: true, games: 1, adr_sum: 50 },
-    { player_id: 2, season_id: 1, is_gauntlet: false, games: 3, adr_sum: 240 },
+    { player_id: 1, season_id: 1, is_gauntlet: false, damage: 170, rounds_played: 40 },
+    { player_id: 1, season_id: 2, is_gauntlet: false, damage: 90, rounds_played: 20 },
+    { player_id: 1, season_id: 3, is_gauntlet: true, damage: 50, rounds_played: 10 },
+    { player_id: 2, season_id: 1, is_gauntlet: false, damage: 240, rounds_played: 60 },
   ];
-  assert.deepEqual([...adrBaselineFor(rows, () => true)], [[1, { games: 4, adrSum: 310 }], [2, { games: 3, adrSum: 240 }]]);
-  assert.deepEqual([...adrBaselineFor(rows, (r) => r.season_id === 1)], [[1, { games: 2, adrSum: 170 }], [2, { games: 3, adrSum: 240 }]]);
-  assert.deepEqual([...adrBaselineFor(rows, (r) => !r.is_gauntlet && r.season_id === 2)], [[1, { games: 1, adrSum: 90 }]]);
+  assert.deepEqual([...adrBaselineFor(rows, () => true)], [[1, { damage: 310, roundsPlayed: 70 }], [2, { damage: 240, roundsPlayed: 60 }]]);
+  assert.deepEqual([...adrBaselineFor(rows, (r) => r.season_id === 1)], [[1, { damage: 170, roundsPlayed: 40 }], [2, { damage: 240, roundsPlayed: 60 }]]);
+  assert.deepEqual([...adrBaselineFor(rows, (r) => !r.is_gauntlet && r.season_id === 2)], [[1, { damage: 90, roundsPlayed: 20 }]]);
 });
 
 test('duoAvgKda: mean of the two players own (K+A)/D, not the pooled ratio', () => {

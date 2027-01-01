@@ -18,7 +18,7 @@ __setTestAdminClient(
   }),
 );
 
-import { getMatch, getMatchSabremetrics, getMatchScoutingData, getMatchServerState } from './queries';
+import { getMatch, getMatchSabremetrics, getMatchScoutingData, getMatchServerState, getPlayer, isPlayedHistoryRow } from './queries';
 import { test, report } from './test-support/miniTest';
 
 async function main() {
@@ -59,6 +59,15 @@ async function main() {
     const data = await getMatchScoutingData(100);
     assert.notEqual(data, null);
     matchesSnapshot('getMatchScoutingData-100', data);
+  });
+
+  await test('getMatchScoutingData() — a player\'s ADR is their damage over their rounds', async () => {
+    const data = (await getMatchScoutingData(100))!;
+    for (const player of [...data.shirts, ...data.skins]) {
+      const played = (await getPlayer(player.id))!.history.filter(isPlayedHistoryRow);
+      const rounds = played.reduce((n, r) => n + r.rounds_played, 0);
+      assert.equal(player.adr, rounds > 0 ? played.reduce((n, r) => n + r.damage, 0) / rounds : 0);
+    }
   });
 
   await test('getMatchScoutingData(101) — pre-staged roster (zero stats), snapshot', async () => {

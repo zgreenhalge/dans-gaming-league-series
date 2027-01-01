@@ -3,84 +3,84 @@
     "player_id": 1,
     "season_id": 1,
     "is_gauntlet": false,
-    "games": 1,
-    "adr_sum": 85.5
+    "damage": 1881,
+    "rounds_played": 22
   },
   {
     "player_id": 1,
     "season_id": 1,
     "is_gauntlet": true,
-    "games": 1,
-    "adr_sum": 88
+    "damage": 2112,
+    "rounds_played": 24
   },
   {
     "player_id": 2,
     "season_id": 1,
     "is_gauntlet": false,
-    "games": 1,
-    "adr_sum": 78.18
+    "damage": 1720,
+    "rounds_played": 22
   },
   {
     "player_id": 2,
     "season_id": 1,
     "is_gauntlet": true,
-    "games": 1,
-    "adr_sum": 80
+    "damage": 1920,
+    "rounds_played": 24
   },
   {
     "player_id": 3,
     "season_id": 1,
     "is_gauntlet": false,
-    "games": 1,
-    "adr_sum": 65
+    "damage": 1430,
+    "rounds_played": 22
   },
   {
     "player_id": 3,
     "season_id": 4,
     "is_gauntlet": true,
-    "games": 1,
-    "adr_sum": 95
+    "damage": 1710,
+    "rounds_played": 18
   },
   {
     "player_id": 4,
     "season_id": 1,
     "is_gauntlet": false,
-    "games": 1,
-    "adr_sum": 60.09
+    "damage": 1322,
+    "rounds_played": 22
   },
   {
     "player_id": 4,
     "season_id": 4,
     "is_gauntlet": true,
-    "games": 1,
-    "adr_sum": 88
+    "damage": 1584,
+    "rounds_played": 18
   },
   {
     "player_id": 5,
     "season_id": 1,
     "is_gauntlet": true,
-    "games": 1,
-    "adr_sum": 70
+    "damage": 1680,
+    "rounds_played": 24
   },
   {
     "player_id": 6,
     "season_id": 1,
     "is_gauntlet": true,
-    "games": 1,
-    "adr_sum": 65
+    "damage": 1560,
+    "rounds_played": 24
   },
   {
     "player_id": 7,
     "season_id": 4,
     "is_gauntlet": true,
-    "games": 1,
-    "adr_sum": 45
+    "damage": 810,
+    "rounds_played": 18
   },
   {
     "player_id": 8,
     "season_id": 4,
     "is_gauntlet": true,
-    "games": 1,
-    "adr_sum": 40
+    "damage": 720,
+    "rounds_played": 18
   }
 ]

@@ -6,7 +6,7 @@ import type { RosterStat } from './schedule';
 import { getAllSeasonMedalists, type TrophyEntry } from './trophies';
 import { asPage, batchedIn, fetchAllPages, getWeekLookup, resolveAllMatches } from './_shared';
 import { getSeasons } from './seasons';
-import type { PlayerSeasonAdrTotal } from '../h2h';
+import type { PlayerSeasonDamageTotal } from '../h2h';
 import { effectivePickedMap } from '../veto';
 import { noPickPool } from '../mapSideStats';
 import { persistentQuery } from './_persistentCache';
@@ -132,6 +132,7 @@ type RosterStatRow = {
   assists: number;
   deaths: number;
   adr: number;
+  damage: number;
   is_win: boolean;
   rounds_won: number;
   rounds_played: number;
@@ -172,6 +173,7 @@ async function attachRosters<T extends { match_id: number }>(rows: T[]): Promise
       assists: st.assists ?? 0,
       deaths: st.deaths,
       adr: st.adr ?? 0,
+      damage: st.damage ?? 0,
       is_win: !!st.is_win,
       rounds_won: st.rounds_won,
       rounds_played: st.rounds_played,
@@ -351,29 +353,29 @@ export const getPlayer = persistentQuery('getPlayer', async (playerId: number): 
 });
 
 /**
- * Every player's played games and summed per-match ADR, one row per player per season, from the
+ * Every player's damage and rounds played, one row per player per season, from the
  * played matches with rounds played (the rows `isPlayedHistoryRow()` keeps). The player page sums
  * these under its season selection (`adrBaselineFor()`, `src/lib/h2h.ts`) into the league-wide
  * baseline `computeH2H()` measures a partner's ADR lift against, since the page holds only the viewed
  * player's own matches.
  */
-export const getPlayerSeasonAdrTotals = persistentQuery('getPlayerSeasonAdrTotals', async (): Promise<PlayerSeasonAdrTotal[]> => {
+export const getPlayerSeasonDamageTotals = persistentQuery('getPlayerSeasonDamageTotals', async (): Promise<PlayerSeasonDamageTotal[]> => {
   const [allMatches, statRows] = await Promise.all([
     resolveAllMatches(),
-    fetchAllPages<Pick<PlayerMatchStat, 'match_id' | 'player_id' | 'adr' | 'rounds_played'>>((from, to) =>
-      asPage(getAdminClient().from('player_match_stats').select('match_id, player_id, adr, rounds_played').order('id').range(from, to)),
+    fetchAllPages<Pick<PlayerMatchStat, 'match_id' | 'player_id' | 'damage' | 'rounds_played'>>((from, to) =>
+      asPage(getAdminClient().from('player_match_stats').select('match_id, player_id, damage, rounds_played').order('id').range(from, to)),
     ),
   ]);
   const playedById = new Map(allMatches.filter((m) => m.played).map((m) => [m.id, m]));
-  const totals = new Map<string, PlayerSeasonAdrTotal>();
+  const totals = new Map<string, PlayerSeasonDamageTotal>();
   for (const r of statRows) {
     const match = playedById.get(r.match_id);
     if (!match || !(r.rounds_played > 0)) continue;
     const { season_id: seasonId, is_playoff_game: isPlayoff } = match;
     const key = `${r.player_id}:${seasonId}:${isPlayoff}`;
-    const total = totals.get(key) ?? { player_id: r.player_id, season_id: seasonId, is_gauntlet: isPlayoff, games: 0, adr_sum: 0 };
-    total.games += 1;
-    total.adr_sum += r.adr ?? 0;
+    const total = totals.get(key) ?? { player_id: r.player_id, season_id: seasonId, is_gauntlet: isPlayoff, damage: 0, rounds_played: 0 };
+    total.damage += r.damage ?? 0;
+    total.rounds_played += r.rounds_played;
     totals.set(key, total);
   }
   return [...totals.values()].sort((a, b) => a.player_id - b.player_id || a.season_id - b.season_id);
