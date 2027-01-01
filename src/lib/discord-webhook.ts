@@ -12,9 +12,8 @@ export function matchNotificationsWebhookUrl(): string | undefined {
   return process.env.DISCORD_MATCH_NOTIFICATIONS_WEBHOOK_URL || undefined;
 }
 
-/** Discord's limits on one embed field's value and on a message's content. */
+/** Discord's limit on one embed field's value. */
 export const EMBED_FIELD_VALUE_MAX = 1024;
-export const MESSAGE_CONTENT_MAX = 2000;
 
 /** How long a webhook call may take before it is abandoned, so a stalled connection cannot hold the
  *  caller (a server boot, an ingest event) indefinitely. */
