@@ -40,60 +40,12 @@ git status --porcelain                     # anything here is uncommitted work
 
 The changeset is `git diff "$base"` plus the untracked files. If it is empty, say so
 and stop. Tell the user what is in scope (branch, commit count, files, anything
-uncommitted) in a line or two.
+uncommitted) in a line or two. Shell variables don't carry over between commands, so
+use the commit's hash wherever `$base` appears later.
 
 Each pass raises **candidates**. A candidate that survives evaluation is a
-**finding**.
-
-## Pass 1: repo guidance
-
-Read `CLAUDE.md`, `AGENTS.md`, [`docs/patterns.md`](../../../docs/patterns.md), and
-the doc that owns each touched area ([`docs/README.md`](../../../docs/README.md)'s
-index). Check the diff against what they say, rather than against memory of them.
-Include the obligations that sit outside the diff, such as an owning doc that the
-change makes stale or a missing test that the guidance calls for.
-
-Then run the verification for what changed, and report each result:
-
-- Code: `npm run typecheck`, `npm run lint`, `npm test`, `npm run build`.
-- Anything under `supabase/migrations/` or `supabase/tests/database/`:
-  `npm run db:test`.
-
-A check that can't run is reported as not run, with the reason. A failure caused by
-the change is a candidate.
-
-## Pass 2: simplify
-
-Invoke the `simplify` skill, telling it to **report only and apply nothing**. It
-covers reuse, simplification, efficiency and altitude.
-
-Give this skill, and `code-review` in pass 3, the scope explicitly: the `base` commit,
-the working tree, and the untracked files by name. Its own idea of "the current diff"
-may leave some out.
-
-Take this snapshot before each of the two skills and again after it:
-
-```bash
-{ git diff "$base"; git ls-files -z --others --exclude-standard | xargs -0r cat; } | git hash-object --stdin
-```
-
-If it differs, the skill edited the tree: find the edit, undo that edit alone, and treat
-it as a candidate.
-
-If either skill is unavailable, do that pass yourself and say so in the report.
-
-Now **evaluate**, **fix** and verify what passes 1 and 2 raised, as described below,
-before starting pass 3.
-
-## Pass 3: code review
-
-Invoke the `code-review` skill at `high` (or the level the user names), without `--fix`
-or `--comment`, on the changeset as it now stands, fixes included. Give it the intended
-behavior. It hunts for correctness bugs.
-
-Also trace the intended behavior through the code yourself, end to end, and confirm
-that the change still does it. Then **evaluate**, **fix** and verify what this pass
-raises. A fix here changes reviewed code, so review that fix for correctness too.
+**finding**. **Evaluate** and **Fix** below run twice: on what passes 1 and 2 raise,
+then on what pass 3 raises.
 
 ## Evaluate
 
@@ -126,6 +78,55 @@ a major change moves to **ask**.
 
 Commit in logical groups and push. If there was uncommitted work when the review
 started, ask before committing, so unfinished work doesn't go out with the fixes.
+
+## Pass 1: repo guidance
+
+Read `CLAUDE.md`, `AGENTS.md`, [`docs/patterns.md`](../../../docs/patterns.md), and
+the doc that owns each touched area ([`docs/README.md`](../../../docs/README.md)'s
+index). Check the diff against what they say, rather than against memory of them.
+Include the obligations that sit outside the diff, such as an owning doc that the
+change makes stale or a missing test that the guidance calls for.
+
+Then run the verification for what changed, and report each result:
+
+- Code: `npm run typecheck`, `npm run lint`, `npm test`, `npm run build`.
+- Anything under `supabase/migrations/` or `supabase/tests/database/`:
+  `npm run db:test`.
+
+A check that can't run is reported as not run, with the reason. A failure caused by
+the change is a candidate.
+
+## Pass 2: simplify
+
+Invoke the `simplify` skill, telling it to **report only and apply nothing**. It
+covers reuse, simplification, efficiency and altitude.
+
+Give this skill, and `code-review` in pass 3, the scope explicitly: the `base` commit,
+the working tree, and the untracked files by name. Its own idea of "the current diff"
+may leave some out.
+
+Take this snapshot before each of the two skills and again after it:
+
+```bash
+{ git diff "$(git merge-base origin/main HEAD)"; git ls-files -z --others --exclude-standard | xargs -0r cat; } | git hash-object --stdin
+```
+
+If it differs, the skill edited the tree: find the edit, undo that edit alone, and treat
+it as a candidate.
+
+If either skill is unavailable, do that pass yourself and say so in the report.
+
+Now **evaluate**, **fix** and verify what passes 1 and 2 raised before starting pass 3.
+
+## Pass 3: code review
+
+Invoke the `code-review` skill at `high` (or the level the user names), without `--fix`
+or `--comment`, on the changeset as it now stands, fixes included. Give it the intended
+behavior. It hunts for correctness bugs.
+
+Also trace the intended behavior through the code yourself, end to end, and confirm
+that the change still does it. Then **evaluate**, **fix** and verify what this pass
+raises. A fix here changes reviewed code, so review that fix for correctness too.
 
 ## Report and ask
 
