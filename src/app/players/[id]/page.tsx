@@ -62,7 +62,7 @@ export default async function PlayerPage({
   // `players`/`player_match_stats`/`matches`/`weeks` independently, but are each wrapped in React's
   // `cache()`, so calling them plainly here still collapses to one read per table across
   // this whole render pass rather than one per caller.
-  const [session, detail, careerLeaderboard, playersById, ehog, leagueSabremetrics, nameHistory, playerMeta, matchRounds, matchKills, matchWeaponClassStats, economyStats, adrTotals] = await Promise.all([
+  const [session, detail, careerLeaderboard, playersById, ehog, leagueSabremetrics, nameHistory, playerMeta, matchRounds, matchKills, matchWeaponClassStats, economyStats, damageTotals] = await Promise.all([
     getServerSession(authOptions),
     getPlayer(playerId),
     getCareerLeaderboard(),
@@ -77,7 +77,7 @@ export default async function PlayerPage({
     getAllMatchKills(),
     getAllWeaponClassStats(),
     getAllEconomyStats(),
-    // League-wide ADR sums: the baseline for a partner's ADR lift on the Matchups tab.
+    // League-wide damage and rounds: the baseline for a partner's ADR lift on the Matchups tab.
     getPlayerSeasonDamageTotals(),
   ]);
   const viewerId = session?.user?.playerId;
@@ -202,7 +202,7 @@ export default async function PlayerPage({
               matchKills={matchKills}
               matchWeaponClassStats={matchWeaponClassStats}
               economyStats={economyStats}
-              adrTotals={adrTotals}
+              damageTotals={damageTotals}
             />
           </UrlStateProvider>
         </Suspense>

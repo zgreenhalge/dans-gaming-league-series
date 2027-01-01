@@ -248,7 +248,7 @@ export default function MatchupsTab({ playerId, h2hData }: { playerId: number; h
     { col: 'assists', label: 'Comb. A',  title: 'Combined Assists' },
     { col: 'deaths',  label: 'Comb. D',  title: 'Combined Deaths' },
     { col: 'kd',      label: 'Comb. K/D', title: 'Combined K/D' },
-    { col: 'adr',     label: 'Comb. ADR', title: 'Combined ADR (both players per game)' },
+    { col: 'adr',     label: 'Comb. ADR', title: "Both players' ADR (damage per round) added together" },
   ];
 
   return (

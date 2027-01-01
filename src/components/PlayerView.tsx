@@ -96,7 +96,7 @@ export default function PlayerView({
   matchKills = [],
   matchWeaponClassStats = [],
   economyStats = [],
-  adrTotals,
+  damageTotals,
 }: {
   playerId: number;
   history: PlayerHistoryRow[];
@@ -124,9 +124,9 @@ export default function PlayerView({
   /** League-wide per-economy-tier breakdown rows — filtered down to this player's own (season-
    *  filtered) matches the same way `matchKills` is, and feeds the Economy sub-tab. */
   economyStats?: EconomyMatchRow[];
-  /** League-wide played games and summed ADR per player per season — the Matchups tab's ADR lift
+  /** League-wide damage and rounds played per player per season — the Matchups tab's ADR lift
    *  baseline, summed under the active season filter. */
-  adrTotals: PlayerSeasonDamageTotal[];
+  damageTotals: PlayerSeasonDamageTotal[];
 }) {
   const { data: session } = useSession();
   const loggedInPlayerId = session?.user?.playerId ?? null;
@@ -238,7 +238,7 @@ export default function PlayerView({
 
   // `playedHistory` holds only this player's games, so a partner's "ADR in every other game" comes
   // from the league-wide totals under the same season selection.
-  const adrBaseline = useMemo(() => adrBaselineFor(adrTotals, inSeasonSelection), [adrTotals, inSeasonSelection]);
+  const adrBaseline = useMemo(() => adrBaselineFor(damageTotals, inSeasonSelection), [damageTotals, inSeasonSelection]);
   const h2hData = useLiveH2HData(playedHistory, players, adrBaseline);
   // Falls back to "history" when the URL says "upcoming" but there's nothing upcoming under the
   // current season filter (e.g. an old link, or the filter just changed) — a derived read, not a
