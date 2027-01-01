@@ -50,8 +50,8 @@ function MatchLink({ matchId, children }: { matchId: number; children: React.Rea
   );
 }
 
-function Text({ parts }: { parts: RecapText[] }) {
-  return parts.map((part, i) => {
+function Text({ parts }: { parts: RecapText | RecapText[] }) {
+  return [parts].flat().map((part, i) => {
     if (typeof part === 'string') return <Fragment key={i}>{part}</Fragment>;
     if ('strong' in part) return <strong key={i}>{part.strong}</strong>;
     if ('player' in part) return <Name key={i} player={part.player} className="font-semibold" />;
@@ -76,7 +76,7 @@ function StoryTable({ table }: { table: RecapTable }) {
               <th />
               {table.columns.map((c, i) => (
                 <th key={i} title={c.title} className="pl-2 text-right align-bottom font-normal">
-                  <SectionLabel>{c.label}</SectionLabel>
+                  <SectionLabel>{c.player ? <Name player={c.player} /> : c.label}</SectionLabel>
                 </th>
               ))}
             </tr>
@@ -86,10 +86,10 @@ function StoryTable({ table }: { table: RecapTable }) {
           {table.rows.map((row, i) => (
             <tr key={i} className={`border-b border-[var(--color-border-primary)] last:border-b-0 ${row.muted ? 'text-[var(--color-text-secondary)]' : ''}`}>
               <th scope="row" className="py-1.5 text-left font-normal text-[14px]">
-                <Text parts={[row.label]} />
+                <Text parts={row.label} />
                 {row.detail && (
                   <div className="font-mono text-[10px] whitespace-nowrap">
-                    <Text parts={[row.detail]} />
+                    <Text parts={row.detail} />
                   </div>
                 )}
               </th>
@@ -360,7 +360,7 @@ export function Thanks({ recap }: { recap: SeasonRecapView }) {
   );
 }
 
-/** One card of the highlights deck: its title on an accent bar with its place in the deck. */
+/** One card of a deck: its title on an accent bar with its place in the deck. */
 export function StorySlide({ story, position, total }: { story: RecapStory; position: number; total: number }) {
   return (
     <section className="border-[3px] border-[var(--color-site-accent)] bg-[var(--color-bg-primary)] flex flex-col min-h-[260px] min-w-0">
@@ -389,7 +389,7 @@ export function StorySlide({ story, position, total }: { story: RecapStory; posi
         )}
         {story.detail && (
           <p className="font-mono text-[12px] -mt-2">
-            <Text parts={[story.detail]} />
+            <Text parts={story.detail} />
           </p>
         )}
         {story.tables?.map((t, i) => <StoryTable key={i} table={t} />)}

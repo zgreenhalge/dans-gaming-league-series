@@ -3,11 +3,14 @@
 // (`src/lib/queries/recap.ts`) does the reading. Figures are regular season only unless a field is
 // named for the gauntlet. Definitions: docs/calculations.md, "Season Recap".
 
-import { toSentenceCase } from './maps';
-import { effectivePickedMap } from './veto';
 import { groupName } from './crumbs';
 import { aggregatePlayerRecords, deriveGroupScorecard, type PlayerRecord } from './group-scorecard';
-import { deriveRwr, isPlayedScore, parseScore, weekLabel } from './util';
+import { findSubplots } from './season-subplots';
+import {
+  ADR_COLUMN, allStats, comparison, gauntletLink, headlineCard, listed, playedGames, playerOf, playersInLaterRounds,
+  RECORD_STATS, ref, regularsOf, roundName, streaks, timelineMatch, WIN_RECORD, type PlayedGame,
+} from './recap-shared';
+import { deriveRwr, isPlayedScore, parseScore } from './util';
 import type { GauntletMatch, GauntletPlayerStat, GauntletRound, RosterStat, WeekWithMatches } from './stage-types';
 import type { LeaderboardRowWithId } from './types';
 
@@ -23,8 +26,9 @@ export type RecapText = string | { strong: string } | { player: RecapPlayer } | 
 export interface RecapTable {
   /** Heading over the label column. */
   caption?: string;
-  columns: { label: string; title?: string; muted?: boolean }[];
-  rows: { label: RecapText; detail?: RecapText; cells: string[]; muted?: boolean }[];
+  /** A column about one player names them in `player`, which links the heading to their page. */
+  columns: { label: string; player?: RecapPlayer; title?: string; muted?: boolean }[];
+  rows: { label: RecapText | RecapText[]; detail?: RecapText | RecapText[]; cells: string[]; muted?: boolean }[];
 }
 
 /** A card or slide: it may headline a player, followed by figures and tables. */
@@ -35,7 +39,7 @@ export interface RecapStory {
   subtitle?: string;
   /** Headline figures, and where the headline player set theirs. */
   figures?: { label: string; title?: string; value: string }[];
-  detail?: RecapText;
+  detail?: RecapText | RecapText[];
   tables?: RecapTable[];
 }
 
@@ -93,6 +97,7 @@ export interface SeasonRecap {
   timeline: RecapEvent[];
   quickHits: RecapQuickHit[];
   stories: RecapStory[];
+  subplots: RecapStory[];
   /** The winning-margin figures, shown on their own. */
   margin: { subtitle: string; tiles: { label: string; value: string; unit: string }[] } | null;
 }
@@ -109,19 +114,6 @@ export interface SeasonRecapInput {
   gauntletTargetWinRounds: number;
 }
 
-interface PlayedGame {
-  matchId: number;
-  weekNumber: number;
-  matchNumber: number;
-  map: string | null;
-  shirts: number;
-  skins: number;
-  rounds: number;
-  stats: RosterStat[];
-  /** The match itself, for the scorecard rollup. */
-  match: WeekWithMatches['matches'][number];
-}
-
 /** Rows in the Lights Out table. */
 const BEST_GAMES = 5;
 /** A winning margin at or above this is a blowout, at or below `CLOSE_MARGIN` a close game. */
@@ -134,38 +126,6 @@ const NOTABLE_STREAK = 5;
 /** A player needs this many games in each half for a first-half vs second-half comparison. */
 const MIN_HALF_GAMES = 2;
 
-const playerOf = (p: RecapPlayer): RecapPlayer => ({ player_id: p.player_id, player_name: p.player_name });
-const ref = (p: RecapPlayer): RecapText => ({ player: playerOf(p) });
-
-/** `items` as a sentence list: "A", "A and B", "A, B and C". */
-function listed(items: RecapText[][]): RecapText[] {
-  return items.flatMap((item, i) => {
-    if (i === 0) return item;
-    return [i === items.length - 1 ? ' and ' : ', ', ...item];
-  });
-}
-
-function playedGames(weeks: WeekWithMatches[]): PlayedGame[] {
-  return weeks.flatMap((w) =>
-    w.matches.flatMap((m) => {
-      const score = isPlayedScore(m.final_score) ? parseScore(m.final_score) : null;
-      if (!score) return [];
-      return [{
-        matchId: m.id,
-        weekNumber: w.week_number,
-        matchNumber: m.match_number,
-        map: effectivePickedMap(m),
-        shirts: score.shirts,
-        skins: score.skins,
-        rounds: score.shirts + score.skins,
-        stats: [...m.shirts_stats, ...m.skins_stats],
-        match: m,
-      }];
-    }),
-  ).sort((a, b) => a.weekNumber - b.weekNumber || a.matchNumber - b.matchNumber);
-}
-
-const gameScore = (g: { shirts: number; skins: number }) => `${Math.max(g.shirts, g.skins)}-${Math.min(g.shirts, g.skins)}`;
 const margin = (g: PlayedGame) => Math.abs(g.shirts - g.skins);
 /** More rounds than regulation allows at `targetWinRounds`. */
 const isOvertime = (rounds: number, targetWinRounds: number) => rounds > 2 * (targetWinRounds - 1);
@@ -211,10 +171,8 @@ function leaders(
 
 function quickHits(standings: LeaderboardRowWithId[]): RecapQuickHit[] {
   if (standings.length === 0) return [];
-  // Rates and "least" categories need at least half as many games as the busiest player, so a
-  // one-game substitute can't top them.
-  const minGames = Math.ceil(Math.max(...standings.map((r) => r.matches_played)) / 2);
-  const regulars = standings.filter((r) => r.matches_played >= minGames);
+  // Rates and "least" categories take regulars only, so a one-game substitute can't top them.
+  const regulars = regularsOf(standings);
   const whole = (n: number) => n.toLocaleString('en-US');
   const twoDp = (n: number) => n.toFixed(2);
   const oneDp = (n: number) => n.toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
@@ -270,8 +228,6 @@ function singleGameHits(games: PlayedGame[]): RecapQuickHit[] {
 
 // ─── Gauntlet ─────────────────────────────────────────────────────────────────
 
-const allStats = (m: GauntletMatch): GauntletPlayerStat[] => [...m.shirts_stats, ...m.skins_stats];
-
 /** The gauntlet's rounds that have a result, in order, each holding its played games only. */
 function playedRounds(rounds: GauntletRound[]): GauntletRound[] {
   return [...rounds]
@@ -313,12 +269,6 @@ function edge(next: PlayerRecord, previous: PlayerRecord): RecapText[] {
   return [', moving ahead of ', ref(previous), ` on ${key.name}, ${a.toFixed(digits)}${key.unit} to ${b.toFixed(digits)}${key.unit}`];
 }
 
-/** How the timeline names a match, everywhere it mentions one: "13-7 on Memento", linked. */
-const matchLink = (matchId: number, score: string, map: string | null): RecapText => ({
-  matchId,
-  label: `${score}${map ? ` on ${toSentenceCase(map)}` : ''}`,
-});
-const timelineMatch = (g: PlayedGame) => matchLink(g.matchId, gameScore(g), g.map);
 
 const OVERTIME = { icon: '⏱️', name: 'Overtime' };
 const MARATHON = { icon: '🏃', name: 'Marathon' };
@@ -438,17 +388,16 @@ function roundPods(round: GauntletRound): [number, GauntletMatch[]][] {
 function overtimeLine(m: GauntletMatch, targetWinRounds: number): RecapText[][] {
   const score = parseScore(m.final_score!)!;
   if (!isOvertime(score.shirts + score.skins, targetWinRounds)) return [];
-  const link = matchLink(m.id, gameScore(score), effectivePickedMap(m));
-  return [resultLine([OVERTIME], allStats(m), link)];
+  return [resultLine([OVERTIME], allStats(m), gauntletLink(m))];
 }
 
 /** The whole gauntlet as one stop: each round's groups with every player's record, those who advanced
  *  first. */
 function gauntletEvents(rounds: GauntletRound[], champion: RecapPlayer | null, targetWinRounds: number): RecapEvent[] {
   if (rounds.length === 0) return [];
+  const later = playersInLaterRounds(rounds);
   const groups = rounds.flatMap((round, i) => {
-    const later = new Set(rounds.slice(i + 1).flatMap((r) => r.matches.flatMap(allStats).map((s) => s.player_id)));
-    const name = round.is_final_round ? 'Final' : weekLabel(round.round_number, true);
+    const name = roundName(round);
     const pods = roundPods(round);
     return pods.map(([podIndex, matches]): RecapGroup => {
       const tiles = deriveGroupScorecard(matches, 'wins').map((t) => {
@@ -457,7 +406,7 @@ function gauntletEvents(rounds: GauntletRound[], champion: RecapPlayer | null, t
           player_id: t.player_id,
           player_name: t.player_name,
           record: `${t.wins}-${t.losses}`,
-          advanced: isChampion || later.has(t.player_id),
+          advanced: isChampion || later[i].has(t.player_id),
           champion: isChampion,
         };
       });
@@ -491,55 +440,25 @@ function marginFigures(games: PlayedGame[], targetWinRounds: number): SeasonReca
   };
 }
 
-interface Streak {
-  player: RecapPlayer;
-  from: number;
-  to: number;
-  length: number;
-}
-
-/** Every run of consecutive wins (or losses) across each player's own games; byes don't break one. */
-function streaks(games: PlayedGame[], win: boolean): Streak[] {
-  const byPlayer = new Map<number, { week: number; stat: RosterStat }[]>();
-  for (const g of games) {
-    for (const stat of g.stats) {
-      byPlayer.set(stat.player_id, [...(byPlayer.get(stat.player_id) ?? []), { week: g.weekNumber, stat }]);
-    }
-  }
-  return [...byPlayer.values()].flatMap((results) => {
-    const runs: Streak[] = [];
-    let run: Streak | null = null;
-    for (const { week, stat } of results) {
-      if (stat.is_win !== win) {
-        run = null;
-      } else if (run) {
-        run.to = week;
-        run.length += 1;
-      } else {
-        run = { player: stat, from: week, to: week, length: 1 };
-        runs.push(run);
-      }
-    }
-    return runs;
-  });
-}
-
 function streakStory(games: PlayedGame[]): RecapStory | null {
   const tables = [true, false].flatMap((win): RecapTable[] => {
     const all = streaks(games, win);
-    const longest = Math.max(0, ...all.map((s) => s.length));
+    const longest = Math.max(0, ...all.map((s) => s.games.length));
     if (longest < MIN_STREAK) return [];
     const shown = all
-      .filter((s) => s.length === longest || s.length >= NOTABLE_STREAK)
-      .sort((a, b) => b.length - a.length || a.from - b.from);
+      .filter((s) => s.games.length === longest || s.games.length >= NOTABLE_STREAK)
+      .sort((a, b) => b.games.length - a.games.length || a.games[0].weekNumber - b.games[0].weekNumber);
     return [{
       caption: win ? 'Wins in a row' : 'Losses in a row',
       columns: [{ label: '' }, { label: '' }],
-      rows: shown.map((s) => ({
-        label: ref(s.player),
-        cells: [String(s.length), s.from === s.to ? `Wk ${s.from}` : `Wk ${s.from}–${s.to}`],
-        muted: s.length < longest,
-      })),
+      rows: shown.map((s) => {
+        const [from, to] = [s.games[0].weekNumber, s.games[s.games.length - 1].weekNumber];
+        return {
+          label: ref(s.player),
+          cells: [String(s.games.length), from === to ? `Wk ${from}` : `Wk ${from}–${to}`],
+          muted: s.games.length < longest,
+        };
+      }),
     }];
   });
   return tables.length > 0 ? { title: 'Streaks', tables } : null;
@@ -552,30 +471,15 @@ function bestGameStory(games: PlayedGame[]): RecapStory | null {
     // The stored per-match ADR, as the match card shows it; damage per round separates equal ones.
     .sort((a, b) => b.s.adr - a.s.adr || b.s.damage / b.s.rounds_played - a.s.damage / a.s.rounds_played)
     .slice(0, BEST_GAMES);
-  const [best, ...others] = performances;
-  if (!best) return null;
-  const columns = [
-    { label: 'K-D', title: 'Kills–Deaths' },
-    { label: 'ADR', title: 'Average Damage per Round' },
-    { label: 'RWR%', title: 'Round Win Rate' },
-  ];
+  const columns = [{ label: 'K-D', title: 'Kills–Deaths' }, ADR_COLUMN, { label: 'RWR%', title: 'Round Win Rate' }];
   const figures = ({ s }: (typeof performances)[number]) => [
     `${s.kills}-${s.deaths}`,
     String(s.adr),
     deriveRwr({ total_rounds_won: s.rounds_won, total_rounds_played: s.rounds_played }).toFixed(1),
   ];
-  return {
-    title: 'Lights Out',
-    player: playerOf(best.s),
-    subtitle: 'The best single game performance of the season',
-    figures: figures(best).map((value, i) => ({ ...columns[i], value })),
-    detail: timelineMatch(best.g),
-    tables: others.length === 0 ? [] : [{
-      caption: 'Other notable performances',
-      columns,
-      rows: others.map((p) => ({ label: ref(p.s), detail: timelineMatch(p.g), cells: figures(p) })),
-    }],
-  };
+  const rows = performances.map((p) => ({ player: p.s, detail: timelineMatch(p.g), cells: figures(p) }));
+  const card = headlineCard('Lights Out', columns, rows);
+  return card && { ...card, subtitle: 'The best single game performance of the season' };
 }
 
 /** Each player's record in the first and second half of the season, for those with enough games in
@@ -598,26 +502,16 @@ function halfStories(games: PlayedGame[]): RecapStory[] {
   const { splitWeek, lastWeek, players } = halfSplits(games);
   type Split = (typeof players)[number];
   /** `told` is the half the story is about; the other one is muted. */
-  const story = (title: string, p: Split, told: 'first' | 'second' = 'second'): RecapStory => {
-    const row = (label: string, value: (h: PlayerRecord) => string) => ({ label, cells: [value(p.first), value(p.second)] });
-    return {
-      title,
-      player: p.player,
-      tables: [{
-        columns: [
-          { label: `Wk 1–${splitWeek}`, muted: told !== 'first' },
-          { label: `Wk ${splitWeek + 1}–${lastWeek}`, muted: told !== 'second' },
-        ],
-        rows: [
-          row('Record', (h) => `${h.wins}-${h.losses}`),
-          row('Win %', (h) => h.win_rate.toFixed(1)),
-          row('Round win %', (h) => h.rwr_percentage.toFixed(1)),
-          row('K/D', (h) => h.kd_ratio.toFixed(2)),
-          row('ADR', (h) => h.adr.toFixed(2)),
-        ],
-      }],
-    };
-  };
+  const story = (title: string, p: Split, told: 'first' | 'second' = 'second'): RecapStory => ({
+    title,
+    player: p.player,
+    tables: [comparison<PlayerRecord>(
+      [`Wk 1–${splitWeek}`, `Wk ${splitWeek + 1}–${lastWeek}`],
+      [p.first, p.second],
+      [WIN_RECORD, { label: 'Win %', value: (h) => h.win_rate.toFixed(1) }, ...RECORD_STATS],
+      told === 'first' ? 1 : 0,
+    )],
+  });
   const adrGain = (p: Split) => p.second.adr - p.first.adr;
   // Results decide the surge: points of win rate plus points of RWR%, with ADR only separating ties.
   const resultsGain = (p: Split) => p.second.win_rate - p.first.win_rate + (p.second.rwr_percentage - p.first.rwr_percentage);
@@ -673,6 +567,7 @@ export function buildSeasonRecap({ standings, weeks, rounds, champion, targetWin
     timeline: [...weekEvents(games, targetWinRounds), ...gauntletEvents(gauntlet, champion, gauntletTargetWinRounds)],
     quickHits: [...quickHits(played), ...singleGameHits(games)],
     stories: storySlides(games),
+    subplots: findSubplots({ standings: played, weeks, rounds: gauntlet }),
     margin: marginFigures(games, targetWinRounds),
   };
 }
