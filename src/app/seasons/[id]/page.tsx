@@ -9,6 +9,7 @@ import {
   getSeasonLeaderboard,
   getSeasonMatchSummaries,
   getSeasonRoster,
+  hasPlayedRegularMatch,
   getKnownMapNames,
   getPlayersById,
   hasSeasonScheduleDraft,
@@ -156,6 +157,9 @@ export default async function SeasonPage({
   const { regular, playoffs } = season;
   const isAdmin = currentPlayerId != null ? !!playersById.get(currentPlayerId)?.is_admin : false;
   const isUpcoming = regular.status === 'UPCOMING';
+  // Admins edit the roster until the first match is played, which reaches into a live season.
+  const lateRosterEdits = isAdmin && regular.status === 'ACTIVE' && !(await hasPlayedRegularMatch(seasonId));
+  const showRoster = isUpcoming || lateRosterEdits;
   // An admin of a season planned from stored format settings can change them and plan the next stage
   // while stages remain.
   const format = isAdmin && (regular.status === 'ACTIVE' || isUpcoming) ? storedFormat(regular) : null;
@@ -171,7 +175,7 @@ export default async function SeasonPage({
     playoffs ? getGauntletSeasonProgress(seasonId) : Promise.resolve({ seeded: false, started: false }),
     isUpcoming && isAdmin ? hasSeasonScheduleDraft(seasonId) : Promise.resolve(false),
     isUpcoming && isAdmin ? isSeasonScheduleGenerated(seasonId) : Promise.resolve(false),
-    isUpcoming ? getSeasonRoster(seasonId) : Promise.resolve([]),
+    showRoster ? getSeasonRoster(seasonId) : Promise.resolve([]),
     format ? getSeasonRoster(seasonId).then((r) => r.length) : Promise.resolve(0),
     isUpcoming && isAdmin ? getKnownMapNames() : Promise.resolve([]),
     initialView === 'gauntlet' && playoffs
@@ -232,7 +236,7 @@ export default async function SeasonPage({
       <main className="max-w-[1080px] mx-auto px-6 pb-16">
         <div className="mt-8 mb-6">
           <div className="flex items-center gap-3">
-            <SeasonStatusTag status={regular.status} needsSignup={!roster.some((r) => r.player_id === currentPlayerId)} />
+            <SeasonStatusTag status={regular.status} needsSignup={!season.roster_locked && !roster.some((r) => r.player_id === currentPlayerId)} />
             <div className="font-display text-[36px] font-semibold leading-tight">
               {seasonTitle(season.name)}
             </div>
@@ -253,7 +257,7 @@ export default async function SeasonPage({
             }}
           />
         </div>
-        {isUpcoming && (
+        {showRoster && (
           <div className="mb-10 flex flex-col gap-3">
             <SeasonRosterPanel
               seasonId={season.id}
@@ -262,8 +266,10 @@ export default async function SeasonPage({
               isAdmin={isAdmin}
               currentPlayerId={currentPlayerId}
               buyInAmount={season.buy_in_amount}
+              locked={season.roster_locked}
+              live={!isUpcoming}
             />
-            {isAdmin && <SeasonScheduleEntryPoint seasonId={season.id} hasSchedule={hasSchedule} />}
+            {isUpcoming && isAdmin && <SeasonScheduleEntryPoint seasonId={season.id} hasSchedule={hasSchedule} />}
           </div>
         )}
         {format && (

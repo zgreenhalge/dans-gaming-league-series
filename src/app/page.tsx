@@ -139,7 +139,7 @@ export default async function Home() {
                 key={s.id}
                 season={s}
                 leaderboard={leaderboards.get(s.id) ?? []}
-                needsSignup={!rosterSeasonIds.has(s.id)}
+                needsSignup={!s.roster_locked && !rosterSeasonIds.has(s.id)}
               />
             ))}
           </div>

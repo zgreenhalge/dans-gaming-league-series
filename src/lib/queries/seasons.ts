@@ -2,7 +2,7 @@ import { cache } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { getAdminClient } from '../supabase-admin';
 import type { PhaseName, Player, Season, SeasonPhase } from '../types';
-import { allMatchesPlayed, extractSeasonNumber } from '../util';
+import { allMatchesPlayed, anyMatchPlayed, extractSeasonNumber } from '../util';
 import { computeH2H, scheduleToH2HInput, type H2HData } from '../h2h';
 import { getPlayersById } from './player';
 import { asPage, batchedIn, fetchAllPages, matchIdsForSeasons, resolveAllMatches } from './_shared';
@@ -50,6 +50,21 @@ export const getSeasons = persistentQuery('getSeasons', async (client?: Supabase
 export async function getActiveRegularSeason(client?: SupabaseClient): Promise<Season | null> {
   const seasons = await getSeasons(client);
   return seasons.find((s) => s.regular.status === 'ACTIVE') ?? null;
+}
+
+/** The season whose roster holds `@Participants`, or `null` if no season is locked, live or upcoming.
+ *  In order: the upcoming season with a locked roster, the season in its regular phase, the season
+ *  still playing its gauntlet, then the newest upcoming season. */
+export async function getParticipantSeason(client?: SupabaseClient): Promise<Season | null> {
+  const seasons = await getSeasons(client);
+  const upcoming = seasons.filter((s) => s.regular.status === 'UPCOMING').reverse();
+  return (
+    upcoming.find((s) => s.roster_locked) ??
+    seasons.find((s) => s.regular.status === 'ACTIVE') ??
+    seasons.find((s) => s.regular.status === 'ARCHIVED' && s.playoffs?.status === 'ACTIVE') ??
+    upcoming[0] ??
+    null
+  );
 }
 
 /** The season behind the home page's standings and what to say about it. */
@@ -101,6 +116,15 @@ export async function isSeasonFullyPlayed(seasonId: number, phase: PhaseName, cl
   if (weekErr) throw weekErr;
   const weekIds = ((weeks ?? []) as { id: number }[]).map((w) => w.id);
   return allMatchesPlayed(await getMatchScoresForWeeks(db, weekIds));
+}
+
+/** True once any regular-season match of the season has a played score. */
+export async function hasPlayedRegularMatch(seasonId: number, client?: SupabaseClient): Promise<boolean> {
+  const db = client ?? getAdminClient();
+  const { data: weeks, error } = await db.from('weeks').select('id').eq('season_id', seasonId).eq('phase', 'regular');
+  if (error) throw error;
+  const weekIds = ((weeks ?? []) as { id: number }[]).map((w) => w.id);
+  return anyMatchPlayed(await getMatchScoresForWeeks(db, weekIds));
 }
 
 /** `persistentQuery()`-wrapped so a route that reads it from both `generateMetadata` and the page

@@ -7,14 +7,13 @@
  * auto-trigger's own status write fails; every other transition is automatic,
  * detected from the score route:
  *   - The regular phase goes ACTIVE -> ARCHIVED once every match in it has been played
- *     (`checkSeasonCompletion`), which also best-effort seeds the season's gauntlet. `@Participants`
- *     stays granted to the roster at this point — a gauntlet outlives the regular phase's archival,
- *     so the role revoke is deferred to the gauntlet's own completion (see below) unless there's no
- *     gauntlet to defer to.
+ *     (`checkSeasonCompletion`), which also best-effort seeds the season's gauntlet.
  *   - The playoffs phase goes -> ARCHIVED once every match in it has been played *and* its Final pod
  *     is specifically decided (`checkGauntletCompletion`), which also archives the regular phase
  *     if it isn't already (a gauntlet repaired in the pod editor can still be going after the regular
- *     season archived), then best-effort revokes `@Participants` from the season's roster.
+ *     season archived).
+ * Each transition re-syncs `@Participants` to `getParticipantSeason()`, which keeps a season through
+ * its gauntlet.
  * All side effects are best-effort: a failure here never blocks the status transition that
  * triggered it. Every failure (or roster-drift outcome that needs admin attention) is recorded via
  * `recordOpsError()` (`src/lib/ops-errors.ts`, entity type `season`, operation
@@ -27,10 +26,10 @@
 
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { tryBuildGauntletShape, trySeedGauntlet, seedDriftMessage, isGauntletBracketDecided } from './gauntlet-engine';
-import { getSeasonParticipants, isSeasonFullyPlayed } from './queries';
+import { isSeasonFullyPlayed } from './queries';
 import type { PhaseName } from './types';
 import { recordOpsError, clearOpsError } from './ops-errors';
-import { grantParticipantRoleToRoster, revokeParticipantRoleFromRoster, type RosterRoleEntry } from './discord-roles';
+import { syncParticipantRoles } from './discord-roles';
 
 export interface ActivateSeasonResult {
   gauntletBuilt: boolean;
@@ -39,27 +38,15 @@ export interface ActivateSeasonResult {
   gauntletBuildError: string | null;
 }
 
-/** Shared shape behind the `@Participants` grant/revoke passes in `activateSeason()` and
- * `checkSeasonCompletion()` below — fetch the roster, hand it to whichever roster-wide sync
- * function the caller needs, and record (never throw) if the roster fetch itself fails. `sync`
- * (grant/revoke to the roster) never throws on its own — each per-player Discord API failure inside
- * it is already recorded to `ops_errors` at the player level (`discord-roles.ts`) — so the only
- * failure this can catch is `getSeasonParticipants()` itself, surfaced here at the season level so a
- * transient DB hiccup on this best-effort step is visible in the admin console instead of only a
- * Vercel function log, without ever blocking the season transition it rides along with. */
-async function syncParticipantRoleForRoster(
-  supabaseAdmin: SupabaseClient,
-  seasonId: number,
-  label: string,
-  sync: (supabaseAdmin: SupabaseClient, roster: RosterRoleEntry[]) => Promise<void>,
-): Promise<void> {
+/** `syncParticipantRoles()` behind a season transition. Never throws: a failed membership read is
+ * recorded against the season, and each Discord API failure against its player. */
+export async function syncParticipantRolesBestEffort(supabaseAdmin: SupabaseClient, seasonId: number): Promise<void> {
   try {
-    const roster = await getSeasonParticipants(seasonId);
-    await sync(supabaseAdmin, roster);
+    await syncParticipantRoles(supabaseAdmin);
     await clearOpsError(supabaseAdmin, 'season', seasonId, 'discord_role_sync');
   } catch (err) {
-    console.error(`@Participants ${label}(season ${seasonId}) failed:`, err);
-    await recordOpsError(supabaseAdmin, 'season', seasonId, 'discord_role_sync', `@Participants ${label} failed: ${(err as Error).message}`);
+    console.error(`@Participants sync(season ${seasonId}) failed:`, err);
+    await recordOpsError(supabaseAdmin, 'season', seasonId, 'discord_role_sync', `@Participants sync failed: ${(err as Error).message}`);
   }
 }
 
@@ -94,10 +81,8 @@ async function buildGauntletShapeBestEffort(supabaseAdmin: SupabaseClient, seaso
 }
 
 /** Transitions a regular season UPCOMING -> ACTIVE, then best-effort builds its gauntlet bracket
- * shape (sized from the roster at go-live time — see `tryBuildGauntletShape`) and grants
- * `@Participants` to the whole roster (a catch-up pass covering anyone whose individual
- * add-to-roster grant, `POST /api/seasons/[id]/players`, was a no-op because they linked Discord
- * after joining). The two run concurrently — neither depends on the other's result, and both are
+ * shape (sized from the roster at go-live time — see `tryBuildGauntletShape`) and syncs
+ * `@Participants` for the whole league. The two run concurrently — neither depends on the other's result, and both are
  * independently best-effort (never reject `Promise.all`). Throws only if the status update itself
  * fails; a shape-build failure is reported in the return value (and recorded as an `ops_error`), not
  * thrown — activation still succeeds either way. */
@@ -106,7 +91,7 @@ export async function activateSeason(supabaseAdmin: SupabaseClient, seasonId: nu
   if (error) throw error;
 
   const [, result] = await Promise.all([
-    syncParticipantRoleForRoster(supabaseAdmin, seasonId, 'catch-up grant', grantParticipantRoleToRoster),
+    syncParticipantRolesBestEffort(supabaseAdmin, seasonId),
     buildGauntletShapeBestEffort(supabaseAdmin, seasonId),
   ]);
   return result;
@@ -153,13 +138,9 @@ async function seedGauntletBestEffort(supabaseAdmin: SupabaseClient, seasonId: n
 
 /** Called from the score route's post-commit hook for every regular-season match. If this score
  * completed the regular season (every match now played) and its phase is still ACTIVE, marks it
- * ARCHIVED, then best-effort seeds the season's gauntlet from final standings.
- *
- * A gauntlet plays out entirely after the regular season is done, so `@Participants` must stay
- * granted through it. The revoke here only fires immediately when there's no gauntlet to defer to
- * (none was ever built, or it's somehow already `ARCHIVED`); otherwise it's left for
- * `checkGauntletCompletion()` to run once the gauntlet itself finishes. No-op for seasons whose
- * regular phase isn't ACTIVE or still has matches outstanding. */
+ * ARCHIVED, then best-effort seeds the season's gauntlet from final standings and re-syncs
+ * `@Participants`. No-op for seasons whose regular phase isn't ACTIVE or still has matches
+ * outstanding. */
 export async function checkSeasonCompletion(supabaseAdmin: SupabaseClient, seasonId: number): Promise<void> {
   const statuses = await readPhaseStatuses(supabaseAdmin, seasonId);
   if (statuses.regular !== 'ACTIVE') return;
@@ -172,10 +153,8 @@ export async function checkSeasonCompletion(supabaseAdmin: SupabaseClient, seaso
     throw updErr;
   }
 
-  const revokeNow = !statuses.playoffs || statuses.playoffs === 'ARCHIVED';
-
   await Promise.all([
-    revokeNow ? syncParticipantRoleForRoster(supabaseAdmin, seasonId, 'revoke', revokeParticipantRoleFromRoster) : Promise.resolve(),
+    syncParticipantRolesBestEffort(supabaseAdmin, seasonId),
     seedGauntletBestEffort(supabaseAdmin, seasonId),
   ]);
 }
@@ -192,8 +171,7 @@ export async function checkSeasonCompletion(supabaseAdmin: SupabaseClient, seaso
  * earlier-round game unrelated to the Final's path could still be unplayed), hence still checking
  * both. Idempotent: no-ops once both phases are ARCHIVED, or if either condition isn't met yet.
  *
- * Once both phases are archived, best-effort revokes `@Participants` from the season's roster — the
- * revoke `checkSeasonCompletion()` deferred while this gauntlet was still ahead of it. */
+ * Once both phases are archived, best-effort re-syncs `@Participants`. */
 export async function checkGauntletCompletion(supabaseAdmin: SupabaseClient, seasonId: number): Promise<void> {
   const statuses = await readPhaseStatuses(supabaseAdmin, seasonId);
   if (!statuses.playoffs) return;
@@ -214,5 +192,5 @@ export async function checkGauntletCompletion(supabaseAdmin: SupabaseClient, sea
     return;
   }
 
-  await syncParticipantRoleForRoster(supabaseAdmin, seasonId, 'revoke', revokeParticipantRoleFromRoster);
+  await syncParticipantRolesBestEffort(supabaseAdmin, seasonId);
 }

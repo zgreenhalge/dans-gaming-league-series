@@ -15,8 +15,7 @@ import { setDiscordEnv as setEnv, clearDiscordEnv as clearEnv, stubFetch, stubFe
 import {
   grantParticipantRole,
   revokeParticipantRole,
-  grantParticipantRoleToRoster,
-  revokeParticipantRoleFromRoster,
+  syncParticipantRoles,
   syncParticipantRoleForPlayer,
   createNameRole,
   renameNameRole,
@@ -44,7 +43,7 @@ function freshDb(): { db: FakeDb; client: ReturnType<typeof createFakeSupabaseCl
   // to that test instead of leaking into every later test in this file.
   const db = structuredClone(buildFakeDb());
   const client = createFakeSupabaseClient(db);
-  // syncParticipantRoleForPlayer() reads getActiveRegularSeason()/getSeasonRoster() through the
+  // syncParticipantRoleForPlayer() reads getParticipantSeason()/getSeasonParticipants() through the
   // query layer's own default-client singleton, not the explicit `client` param the rest of this file
   // passes around -- both need to point at the same fake db.
   __setTestAdminClient(client);
@@ -158,12 +157,11 @@ async function main() {
     assert.match(rows[0].message as string, /429/);
   });
 
-  await test('grantParticipantRoleToRoster: processes players sequentially, not concurrently', async () => {
-    // Regression test: firing a whole roster's worth of guild-member-role PUTs concurrently is what
-    // trips Discord's rate limit on that route in the first place -- sequential processing is what
-    // keeps a roster-sized batch clear of it.
+  await test('syncParticipantRoles: processes players sequentially, not concurrently', async () => {
+    // A league's worth of guild-member-role calls at once trips Discord's rate limit on that route.
     setEnv();
-    const { client } = freshDb();
+    const { db, client } = freshDb();
+    for (const p of db.players) p.discord_id = `user-${p.id}`;
     let concurrent = 0;
     let maxConcurrent = 0;
     (globalThis as unknown as { fetch: typeof fetch }).fetch = (async () => {
@@ -173,11 +171,7 @@ async function main() {
       concurrent--;
       return { ok: true, status: 204, headers: { get: () => null } } as unknown as Response;
     }) as typeof fetch;
-    await grantParticipantRoleToRoster(client, [
-      { player_id: 1, discord_id: 'user-1' },
-      { player_id: 2, discord_id: 'user-2' },
-      { player_id: 3, discord_id: 'user-3' },
-    ]);
+    await syncParticipantRoles(client);
     assert.equal(maxConcurrent, 1);
   });
 
@@ -193,32 +187,33 @@ async function main() {
     assert.equal(liveOpsErrors(db, PLAYER_ID).length, 0);
   });
 
-  await test('grantParticipantRoleToRoster: one call per linked player, skipping unlinked ones', async () => {
+  await test('syncParticipantRoles: grants the participant season and revokes everyone else linked', async () => {
     setEnv();
-    const { client } = freshDb();
+    const { db, client } = freshDb();
+    for (const p of db.players) p.discord_id = null;
+    for (const id of [ROSTERED_PLAYER_ID, UNROSTERED_PLAYER_ID]) db.players.find((p) => p.id === id)!.discord_id = `user-${id}`;
     const { calls } = stubFetch();
-    await grantParticipantRoleToRoster(client, [
-      { player_id: 1, discord_id: 'user-1' },
-      { player_id: 2, discord_id: null },
-      { player_id: 3, discord_id: 'user-2' },
-    ]);
-    assert.equal(calls.length, 2);
-    assert.deepEqual(calls.map((c) => c.url).sort(), [
-      'https://discord.com/api/v10/guilds/test-guild-id/members/user-1/roles/test-role-id',
-      'https://discord.com/api/v10/guilds/test-guild-id/members/user-2/roles/test-role-id',
+    await syncParticipantRoles(client);
+    assert.deepEqual(calls.map((c) => `${c.method} ${c.url.split('/members/')[1].split('/')[0]}`).sort(), [
+      `DELETE user-${UNROSTERED_PLAYER_ID}`,
+      `PUT user-${ROSTERED_PLAYER_ID}`,
     ]);
   });
 
-  await test('revokeParticipantRoleFromRoster: one call per linked player, skipping unlinked ones', async () => {
+  await test('syncParticipantRoles: a locked upcoming season takes the role over the active one', async () => {
     setEnv();
-    const { client } = freshDb();
+    const { db, client } = freshDb();
+    for (const p of db.players) p.discord_id = null;
+    for (const id of [ROSTERED_PLAYER_ID, UNROSTERED_PLAYER_ID]) db.players.find((p) => p.id === id)!.discord_id = `user-${id}`;
+    db.seasons.push({ id: 99, name: 'Season 99', roster_locked: true });
+    db.season_phases.push({ season_id: 99, phase: 'regular', status: 'UPCOMING' });
+    db.season_players.push({ id: 999, season_id: 99, player_id: UNROSTERED_PLAYER_ID });
     const { calls } = stubFetch();
-    await revokeParticipantRoleFromRoster(client, [
-      { player_id: 1, discord_id: null },
-      { player_id: 2, discord_id: 'user-3' },
+    await syncParticipantRoles(client);
+    assert.deepEqual(calls.map((c) => `${c.method} ${c.url.split('/members/')[1].split('/')[0]}`).sort(), [
+      `DELETE user-${ROSTERED_PLAYER_ID}`,
+      `PUT user-${UNROSTERED_PLAYER_ID}`,
     ]);
-    assert.equal(calls.length, 1);
-    assert.equal(calls[0].method, 'DELETE');
   });
 
   await test('syncParticipantRoleForPlayer: grants when the player is on the active season roster', async () => {
