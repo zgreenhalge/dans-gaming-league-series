@@ -258,9 +258,6 @@ export function ServerConsolePanel({
   const [registerCommandsError, setRegisterCommandsError] = useState<string | null>(null);
   const [registerCommandsMessage, setRegisterCommandsMessage] = useState<string | null>(null);
 
-  const [backfillRolesBusy, setBackfillRolesBusy] = useState(false);
-  const [backfillRolesError, setBackfillRolesError] = useState<string | null>(null);
-  const [backfillRolesMessage, setBackfillRolesMessage] = useState<string | null>(null);
 
   const refreshCleanup = useCallback(async () => {
     try {
@@ -368,23 +365,6 @@ export function ServerConsolePanel({
       setRegisterCommandsMessage(`Registered: ${(body.names as string[]).join(', ')}. Can take up to an hour to show up in Discord.`);
     } finally {
       setRegisterCommandsBusy(false);
-    }
-  };
-
-  const backfillNameRoles = async () => {
-    setBackfillRolesBusy(true);
-    setBackfillRolesError(null);
-    setBackfillRolesMessage(null);
-    try {
-      const res = await fetch('/api/admin/discord/backfill-name-roles', { method: 'POST' });
-      if (!res.ok) {
-        setBackfillRolesError(await routeError(res, 'Could not run the backfill'));
-        return;
-      }
-      const body = await res.json().catch(() => ({}));
-      setBackfillRolesMessage(`Attempted ${body.attempted} player(s). Check the Activity feed for any failures.`);
-    } finally {
-      setBackfillRolesBusy(false);
     }
   };
 
@@ -834,9 +814,7 @@ export function ServerConsolePanel({
       {/* Discord slash-command registration — a stand-in for running
           scripts/register-discord-commands.ts locally, for pushing a command definition change to
           Discord from anywhere admin access reaches (no .env.local needed). Remove this panel and its
-          route once local registration is no longer needed.
-          Shares the panel with the name-color-role backfill (same "manual trigger for the local
-          script" reasoning) since both are one-off Discord admin actions rather than live state. */}
+          route once local registration is no longer needed. */}
       <CollapsiblePanel title="Discord commands">
         <div className="flex flex-col gap-4">
           <div className="flex flex-col gap-2">
@@ -856,27 +834,6 @@ export function ServerConsolePanel({
             <ErrorText error={registerCommandsError} />
             {registerCommandsMessage && !registerCommandsError && (
               <div className="font-mono text-[11px] text-[var(--color-accent-green-fg)]">{registerCommandsMessage}</div>
-            )}
-          </div>
-
-          <div className="flex flex-col gap-2 pt-4 border-t border-[var(--color-border-tertiary)]">
-            <div className="font-mono text-[11px] text-[var(--color-text-secondary)]">
-              Creates each linked player&apos;s name-color role for anyone who linked Discord before
-              this feature existed. Safe to run repeatedly — only players still missing a role are
-              touched.
-            </div>
-            <div>
-              <button
-                onClick={backfillNameRoles}
-                disabled={backfillRolesBusy}
-                className="font-mono text-[11px] px-3 py-1.5 rounded border border-[var(--color-accent-blue-border)] text-[var(--color-accent-blue-fg)] hover:bg-[var(--color-accent-blue-bg)] disabled:opacity-50"
-              >
-                {backfillRolesBusy ? 'Backfilling…' : 'Backfill name-color roles'}
-              </button>
-            </div>
-            <ErrorText error={backfillRolesError} />
-            {backfillRolesMessage && !backfillRolesError && (
-              <div className="font-mono text-[11px] text-[var(--color-accent-green-fg)]">{backfillRolesMessage}</div>
             )}
           </div>
         </div>
