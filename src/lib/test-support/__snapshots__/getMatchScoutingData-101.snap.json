@@ -5,7 +5,7 @@
       "name": "Erin",
       "steam_avatar_url": null,
       "adr": 70,
-      "rwr": 0.4583333333333333,
+      "rwr": 45.83333333333333,
       "form": [
         false
       ],
@@ -22,7 +22,7 @@
           "wins": 0,
           "losses": 1,
           "adr": 70,
-          "rwr": 0.4583333333333333,
+          "rwr": 45.83333333333333,
           "avgKills": 17,
           "avgDeaths": 21,
           "avgAssists": 3
@@ -34,7 +34,7 @@
       "name": "Frank",
       "steam_avatar_url": null,
       "adr": 65,
-      "rwr": 0.4583333333333333,
+      "rwr": 45.83333333333333,
       "form": [
         false
       ],
@@ -51,7 +51,7 @@
           "wins": 0,
           "losses": 1,
           "adr": 65,
-          "rwr": 0.4583333333333333,
+          "rwr": 45.83333333333333,
           "avgKills": 15,
           "avgDeaths": 22,
           "avgAssists": 5
@@ -65,7 +65,7 @@
       "name": "Grace",
       "steam_avatar_url": null,
       "adr": 45,
-      "rwr": 0.2777777777777778,
+      "rwr": 27.77777777777778,
       "form": [
         false
       ],
@@ -82,7 +82,7 @@
           "wins": 0,
           "losses": 1,
           "adr": 45,
-          "rwr": 0.2777777777777778,
+          "rwr": 27.77777777777778,
           "avgKills": 8,
           "avgDeaths": 16,
           "avgAssists": 2
@@ -94,7 +94,7 @@
       "name": "Heidi",
       "steam_avatar_url": null,
       "adr": 40,
-      "rwr": 0.2777777777777778,
+      "rwr": 27.77777777777778,
       "form": [
         false
       ],
@@ -111,7 +111,7 @@
           "wins": 0,
           "losses": 1,
           "adr": 40,
-          "rwr": 0.2777777777777778,
+          "rwr": 27.77777777777778,
           "avgKills": 7,
           "avgDeaths": 17,
           "avgAssists": 1

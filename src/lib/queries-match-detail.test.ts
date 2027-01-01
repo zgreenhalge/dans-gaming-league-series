@@ -70,6 +70,15 @@ async function main() {
     }
   });
 
+  await test('getMatchScoutingData() — a player\'s RWR% is their rounds won over their rounds', async () => {
+    const data = (await getMatchScoutingData(100))!;
+    for (const player of [...data.shirts, ...data.skins]) {
+      const played = (await getPlayer(player.id))!.history.filter(isPlayedHistoryRow);
+      const rounds = played.reduce((n, r) => n + r.rounds_played, 0);
+      assert.equal(player.rwr, rounds > 0 ? (played.reduce((n, r) => n + r.rounds_won, 0) / rounds) * 100 : 0);
+    }
+  });
+
   await test('getMatchScoutingData(101) — pre-staged roster (zero stats), snapshot', async () => {
     matchesSnapshot('getMatchScoutingData-101', await getMatchScoutingData(101));
   });

@@ -47,7 +47,7 @@ import { InfoTooltip } from './InfoTooltip';
 import { aggregatePerSideStats, type MatchPickBanInput, type RoundOutcome } from '@/lib/mapSideStats';
 import type { RoundHistoryEntry } from '@/lib/types';
 import { sortRows } from '@/lib/sort-rows';
-import { tabCls, factionClass, fmtPct as pct, formatDiff, formatRatio, formatStat, roundTo } from '@/lib/util';
+import { tabCls, deriveRwr, factionClass, fmtPct as pct, formatDiff, formatRatio, formatStat, roundTo } from '@/lib/util';
 import EmptyState from './EmptyState';
 import StatTileGrid, { type StatTile } from './StatTileGrid';
 import { WeaponIcon } from './icons/WeaponIcon';
@@ -999,7 +999,7 @@ function SideSplitTable({ aggregated, includeCT, includeT, showHeading = true }:
     const roundsPlayed = splitStat(a, 'rounds_played_ct', 'rounds_played_t', includeCT, includeT);
     const roundsWon = splitStat(a, 'rounds_won_ct', 'rounds_won_t', includeCT, includeT);
     const adr = roundsPlayed > 0 ? damage / roundsPlayed : NaN;
-    const roundWinRate = roundsPlayed > 0 ? (roundsWon / roundsPlayed) * 100 : NaN;
+    const roundWinRate = roundsPlayed > 0 ? deriveRwr({ total_rounds_played: roundsPlayed, total_rounds_won: roundsWon }) : NaN;
     return {
       player_id: a.player_id, player_name: a.player_name, kills, assists, deaths,
       killDiff: kills - deaths, damage, adr, roundsWon, roundsLost: roundsPlayed - roundsWon, roundWinRate,

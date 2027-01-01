@@ -92,7 +92,7 @@ export function WeekScorecard({
               {r.wins}-{r.losses}
             </Td>
             <Td>{rateOrDash(r, pct(r.rwr_percentage))}</Td>
-            <Td>{rateOrDash(r, r.adr.toFixed(1))}</Td>
+            <Td>{rateOrDash(r, r.adr.toFixed(2))}</Td>
             <Td>{rateOrDash(r, r.kd_ratio.toFixed(2))}</Td>
             {showMovement && (
               <Td>
@@ -176,7 +176,7 @@ export function GroupScorecard({
             </NameTd>
             <Td bold>{rateOrDash(r, `${r.wins}-${r.losses}`)}</Td>
             <Td>{rateOrDash(r, pct(r.rwr_percentage))}</Td>
-            <Td>{rateOrDash(r, r.adr.toFixed(1))}</Td>
+            <Td>{rateOrDash(r, r.adr.toFixed(2))}</Td>
             <Td>
               <Outcome row={finished ? r : { ...r, rank: null }} isFinal={isFinal} />
             </Td>

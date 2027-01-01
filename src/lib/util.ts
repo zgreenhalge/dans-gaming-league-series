@@ -466,9 +466,14 @@ export function firstName(name: string): string {
   return name.trim().split(/\s+/)[0] ?? name;
 }
 
-/** Win rate as a rounded 0-100 percentage — drives the H2H matrix, detail cards, profile partner bars, and scouting cards. */
+/** The canonical win rate: matches won over matches played, 0–100, unrounded. */
+export function deriveWinRate(wins: number, gamesPlayed: number): number {
+  return gamesPlayed > 0 ? (wins / gamesPlayed) * 100 : 0;
+}
+
+/** `deriveWinRate()` as a whole number, for compact figures (bars, rings, chips). */
 export function winRatePct(wins: number, gamesPlayed: number): number {
-  return gamesPlayed > 0 ? Math.round((wins / gamesPlayed) * 100) : 0;
+  return Math.round(deriveWinRate(wins, gamesPlayed));
 }
 
 /** `n` rounded to `decimals` places — the value a figure shows, for deciding its sign or colour at
@@ -625,7 +630,7 @@ export function deriveRates(totals: {
 } {
   const { matches_played: mp, matches_won: mw, total_kills, total_deaths } = totals;
   return {
-    win_rate_percentage: mp > 0 ? (mw / mp) * 100 : 0,
+    win_rate_percentage: deriveWinRate(mw, mp),
     kd_ratio: deriveKd({ total_kills, total_deaths }),
     rwr_percentage: deriveRwr(totals),
     overall_adr: deriveAdr(totals),
