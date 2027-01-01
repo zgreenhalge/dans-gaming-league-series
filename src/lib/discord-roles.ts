@@ -7,7 +7,7 @@
 // live here:
 //
 // - @Participants: grants/revokes a single shared guild role (PUT/DELETE guild member role),
-//   tracking membership of `getParticipantSeason()`.
+//   tracking active-season roster membership.
 // - Name-color roles: a per-player cosmetic role named after the player's DGLS name, created at link
 //   time and positioned directly below the bot's own top role (so its color actually shows), kept in
 //   sync on rename, and deleted on unlink. `players.discord_name_role_id` is the id. Color itself is
@@ -15,13 +15,15 @@
 
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { recordOpsError, clearOpsError } from './ops-errors';
-import { getParticipantSeason, getPlayersById, getSeasonParticipants } from './queries';
+import { getActiveRegularSeason, getPlayersById, getSeasonParticipants } from './queries';
 import { sleep } from './dathost';
 
 const OPERATION = 'discord_role_sync';
 const NAME_ROLE_OPERATION = 'discord_name_role_sync';
 
-// A league-wide role sync fires one call per player, sequentially (see `syncParticipantRoles` below). MAX_ATTEMPTS bounds a single call to at most 2 retries — enough that a call
+// A roster-wide grant/revoke pass fires one call per player, sequentially (see
+// grantParticipantRoleToRoster/revokeParticipantRoleFromRoster below), synchronously inside an
+// admin request. MAX_ATTEMPTS bounds a single call to at most 2 retries — enough that a call
 // actually honoring Discord's own Retry-After has a real chance to clear a genuine rate-limit
 // window (the point of retrying at all — an admin no longer has to re-run this by hand), without
 // retrying forever against something that isn't a transient 429.
@@ -115,35 +117,56 @@ export async function revokeParticipantRole(
   if (discordId) await setGuildMemberRole(supabaseAdmin, playerId, discordId, false);
 }
 
-/** The players who should hold @Participants: those of `getParticipantSeason()`. */
-async function getParticipantIds(): Promise<Set<number>> {
-  const season = await getParticipantSeason();
-  return new Set(season ? (await getSeasonParticipants(season.id)).map((r) => r.player_id) : []);
+export interface RosterRoleEntry {
+  player_id: number;
+  discord_id: string | null;
 }
 
-/** Makes @Participants match the participant season for every linked player, or only for
- *  `playerIds` — granting it to those on the season and revoking it from the rest. Unlinked players
- *  are skipped. Throws only if the membership reads fail, before any role changes; each Discord
- *  failure is recorded against its player. Sequential, not `Promise.all`: a league's worth of
- *  guild-member-role calls at once trips Discord's rate limit on that route. */
-export async function syncParticipantRoles(supabaseAdmin: SupabaseClient, playerIds?: number[]): Promise<void> {
-  const [participants, playersById] = await Promise.all([getParticipantIds(), getPlayersById()]);
-  for (const player of playersById.values()) {
-    if (!player.discord_id || (playerIds && !playerIds.includes(player.id))) continue;
-    await setGuildMemberRole(supabaseAdmin, player.id, player.discord_id, participants.has(player.id));
+/** Grants @Participants to every linked player on a roster — the "go live" catch-up pass, covering
+ *  anyone who linked Discord after already being added to the roster (their individual add-hook
+ *  would have been a no-op at the time, since discord_id was still null then). Unlinked players are
+ *  silently skipped, same as the single-player path. Sequential, not `Promise.all` — firing a whole
+ *  roster's worth of guild-member-role calls at once is what trips Discord's rate limit on that
+ *  route in the first place; one at a time (each already retrying its own 429s, see
+ *  `discordApiCall`) keeps a roster-sized batch well clear of it. */
+export async function grantParticipantRoleToRoster(supabaseAdmin: SupabaseClient, roster: RosterRoleEntry[]): Promise<void> {
+  for (const r of roster) {
+    await grantParticipantRole(supabaseAdmin, r.player_id, r.discord_id);
   }
 }
 
-/** `syncParticipantRoles()` for one player whose `discord_id` was just written — self-service OAuth
- *  link or an admin override. Unlinking Discord never revokes the role, since roster membership (not
- *  having a linked account) is what makes a player a participant. No-op if `discordId` is null. */
+/** Revokes @Participants from every linked player on a roster — the season-completion pass.
+ *  Sequential for the same rate-limit reason as `grantParticipantRoleToRoster`. */
+export async function revokeParticipantRoleFromRoster(supabaseAdmin: SupabaseClient, roster: RosterRoleEntry[]): Promise<void> {
+  for (const r of roster) {
+    await revokeParticipantRole(supabaseAdmin, r.player_id, r.discord_id);
+  }
+}
+
+/** Reconciles one player's @Participants membership against whether they're on the current ACTIVE
+ *  regular season's roster right now. The functions above are all roster-event-driven (grant/revoke
+ *  fires when *roster membership* changes); this covers the other direction — a player linking
+ *  Discord after already being rostered, who would otherwise never get the role until some later
+ *  roster event happened to touch them. Call this after writing a new (non-null) `discord_id` —
+ *  self-service OAuth link or an admin override. Deliberately one-directional: unlinking Discord
+ *  never revokes the role, since roster membership (not having a linked account) is what makes a
+ *  player a participant — a player can be rostered and active without ever linking Discord. No-op if
+ *  `discordId` is null. */
 export async function syncParticipantRoleForPlayer(
   supabaseAdmin: SupabaseClient,
   playerId: number,
   discordId: string | null,
 ): Promise<void> {
   if (!discordId) return;
-  await setGuildMemberRole(supabaseAdmin, playerId, discordId, (await getParticipantIds()).has(playerId));
+  const activeSeason = await getActiveRegularSeason();
+  const onActiveRoster = activeSeason
+    ? (await getSeasonParticipants(activeSeason.id)).some((r) => r.player_id === playerId)
+    : false;
+  if (onActiveRoster) {
+    await grantParticipantRole(supabaseAdmin, playerId, discordId);
+  } else {
+    await revokeParticipantRole(supabaseAdmin, playerId, discordId);
+  }
 }
 
 /** The bot's own highest role position in the guild's hierarchy — a name-color role must sit below

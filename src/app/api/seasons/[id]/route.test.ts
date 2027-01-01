@@ -14,7 +14,6 @@ import { seasonDeleteRpcs } from '@/lib/test-support/seasonDeleteRpc';
 import { MALFORMED_ROUTE_IDS, sessionFor } from '@/lib/test-support/nextRequest';
 import { test, report } from '@/lib/test-support/miniTest';
 import { NextRequest } from 'next/server';
-import { __setTestAfterMode } from '@/lib/after';
 import { DELETE } from './route';
 import { seasonTables } from '@/lib/test-support/seasonRows';
 
@@ -111,10 +110,8 @@ async function main() {
   });
 
   await test('DELETE — an admin deletes an UPCOMING season with its roster and draft, and only those (200)', async () => {
-    __setTestAfterMode(true);
     const db = installFixture();
     assert.equal((await call(UPCOMING_ID, ADMIN_ID)).status, 200);
-    __setTestAfterMode(false);
 
     assert.deepEqual(seasonIds(db), [ACTIVE_ID, SCHEDULED_ID, OTHER_UPCOMING_ID]);
     assert.ok(db.season_players.every((p) => p.season_id !== UPCOMING_ID));

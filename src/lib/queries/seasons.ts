@@ -52,21 +52,6 @@ export async function getActiveRegularSeason(client?: SupabaseClient): Promise<S
   return seasons.find((s) => s.regular.status === 'ACTIVE') ?? null;
 }
 
-/** The season whose roster holds `@Participants`, or `null` if no season is locked, live or upcoming.
- *  In order: the upcoming season with a locked roster, the season in its regular phase, the season
- *  still playing its gauntlet, then the newest upcoming season. */
-export async function getParticipantSeason(client?: SupabaseClient): Promise<Season | null> {
-  const seasons = await getSeasons(client);
-  const upcoming = seasons.filter((s) => s.regular.status === 'UPCOMING').reverse();
-  return (
-    upcoming.find((s) => s.roster_locked) ??
-    seasons.find((s) => s.regular.status === 'ACTIVE') ??
-    seasons.find((s) => s.regular.status === 'ARCHIVED' && s.playoffs?.status === 'ACTIVE') ??
-    upcoming[0] ??
-    null
-  );
-}
-
 /** The season behind the home page's standings and what to say about it. */
 export interface HomeStandingsSeason {
   season: Season;

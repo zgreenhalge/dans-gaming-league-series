@@ -7,7 +7,6 @@
 import assert from 'node:assert/strict';
 import { __setTestSession } from '@/lib/session';
 import { __setTestAdminClient } from '@/lib/supabase-admin';
-import { __setTestAfterMode, __flushTestAfter } from '@/lib/after';
 import { createFakeSupabaseClient, type FakeDb } from '@/lib/test-support/fakeSupabase';
 import { jsonRequest, sessionFor } from '@/lib/test-support/nextRequest';
 import { test, report } from '@/lib/test-support/miniTest';
@@ -40,13 +39,10 @@ function installFixture(): FakeDb {
 }
 
 async function call(seasonId: number, sessionPlayerId: number, body: unknown) {
-  __setTestAfterMode(true);
   __setTestSession(sessionFor(sessionPlayerId));
   const res = await PATCH(jsonRequest(`http://localhost/api/seasons/${seasonId}/roster-lock`, 'PATCH', body), {
     params: Promise.resolve({ id: String(seasonId) }),
   });
-  await __flushTestAfter();
-  __setTestAfterMode(false);
   return res;
 }
 

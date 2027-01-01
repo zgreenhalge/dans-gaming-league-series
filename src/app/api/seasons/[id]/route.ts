@@ -5,8 +5,6 @@ import { deleteUpcomingSeason, SeasonDeleteRefusedError } from '@/lib/season-set
 import { parseRouteId } from '@/lib/util';
 import { accessDenied } from '@/lib/access-control';
 import { internalError } from '@/lib/route-errors';
-import { syncParticipantRoles } from '@/lib/discord-roles';
-import { afterBestEffort } from '@/lib/after';
 
 /**
  * Deletes an UPCOMING regular season outright (`deleteUpcomingSeason()`: its schedule draft, roster and
@@ -33,11 +31,6 @@ export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ 
     }
     return internalError(err, 'Deleting the season failed');
   }
-
-  // A deleted season may have held @Participants.
-  afterBestEffort(`discord-roles: sync @Participants after deleting season ${seasonId}`, () =>
-    syncParticipantRoles(getAdminClient()),
-  );
 
   return NextResponse.json({ ok: true });
 }

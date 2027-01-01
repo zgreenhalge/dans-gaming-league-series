@@ -146,8 +146,8 @@ mutation route writes through a lib function that throws on failure — see
 | `POST` | `/api/seasons/[id]/gauntlet/seed` | Seed an existing shape from the season's current leaderboard order and materialize round 1 (admin only) |
 | `DELETE` | `/api/seasons/[id]/gauntlet` | Reset a gauntlet — deletes it and everything materialized under it; refuses if any match has a score unless `{ force: true }` is passed (admin only) |
 | `POST` | `/api/seasons/[id]/gauntlet/pods` | Lock the pod editor's whole draft in as the unseeded bracket (`lockInCustomBracket()`), adding the playoffs phase if needed; 409 once the bracket is seeded. With `repair: true`, reconcile the draft into a seeded bracket instead (`saveManualDraft()`) (admin only) |
-| `POST/DELETE` | `/api/seasons/[id]/players` | Add/remove a player from a season's roster (`season_players`) — players add/remove only themselves, while the season is `UPCOMING` and its roster isn't locked; admins manage any player until the season's first match is played. Best-effort syncs that player's `@Participants` Discord role |
-| `PATCH` | `/api/seasons/[id]/roster-lock` | `{ locked }`: closes or reopens an `UPCOMING` season's signups (`seasons.roster_locked`), then re-syncs `@Participants` (admin only) |
+| `POST/DELETE` | `/api/seasons/[id]/players` | Add/remove a player from a season's roster (`season_players`) — players add/remove only themselves, while the season is `UPCOMING` and its roster isn't locked; admins manage any player until the season's first match is played. Best-effort grants/revokes the `@Participants` Discord role for that one player if they're linked |
+| `PATCH` | `/api/seasons/[id]/roster-lock` | `{ locked }`: closes or reopens an `UPCOMING` season's signups (`seasons.roster_locked`; admin only) |
 | `POST/PUT/PATCH/DELETE` | `/api/seasons/[id]/survey` | Open a regular season's post-season survey (`{ questions }` — custom questions and `{ core: index }` references in display order, any core question left out following them; one per season, starts open unless `{ open: false }` saves it closed), replace its questions (`PUT { questions, open? }`, one `replace_survey_questions()` RPC call that saves only while the survey is closed with no response, else 409), close/reopen it (`{ open }`), or reset it (`DELETE` — one `reset_survey()` RPC call that closes the survey and deletes every response, keeping the questions) (admin only) |
 | `PUT` | `/api/seasons/[id]/survey/response` | Save the caller's survey answers (`{ answers: { [questionId]: value } }`). Players who played the season only (`requireSeasonFeedbackAccess()`); one response per player, edited in place while the survey is open — answers left out are cleared; one `save_survey_response()` RPC call that stores only while the survey is open, else 409 |
 | `POST/DELETE/PATCH` | `/api/seasons/[id]/superlatives` | Add a superlative (`{ title }`, creating the season's vote, closed, on the first), remove one (`{ superlative_id }`), `PUT` a new order (`{ order: [superlative_id, …] }`, one `reorder_superlatives()` RPC call), `PATCH` a rename (`{ superlative_id, title }`) or open/close voting (`{ open }`; needs at least one superlative) (admin only) |
@@ -737,15 +737,27 @@ stateDiagram-v2
     }
 ```
 
-**`@Participants` Discord role sync.** The role belongs to one season's participants, picked by
-`getParticipantSeason()`: the `UPCOMING` season with a locked roster, else the season in its regular
-phase, else the season still playing its gauntlet, else the newest `UPCOMING` season.
-`syncParticipantRoles()` grants it to every linked (`discord_id` set) player of that season
-(`getSeasonParticipants()`) and revokes it from every other linked player. It runs for the whole
-league on locking or reopening signups, deleting a season, and each status transition
-(`activateSeason()`, `checkSeasonCompletion()`, `checkGauntletCompletion()`), and for the one
-affected player on a roster edit. `syncParticipantRoleForPlayer()` covers a player linking Discord
-after already being rostered; unlinking never revokes.
+**`@Participants` Discord role sync.** `activateSeason()` best-effort grants the role to
+every linked (`discord_id` set) player on the roster — a catch-up pass covering anyone who linked
+Discord after already being added, since `POST /api/seasons/[id]/players`'s own per-player grant
+(see below) would have been a no-op at that time. The role tracks whether a player is currently
+part of an *in-progress* season, regular or gauntlet — not a career badge — so it stays granted for
+the whole regular-season-then-gauntlet lifecycle rather than dropping the moment the regular phase
+itself archives. A gauntlet always outlives its regular phase's own archival, so
+`checkSeasonCompletion()` only best-effort revokes the role immediately when there's no gauntlet to
+wait for (none was ever built, or it's somehow already `ARCHIVED`); otherwise the revoke is left for
+`checkGauntletCompletion()`, which best-effort revokes it from the season's roster
+once both phases are actually `ARCHIVED`. `syncParticipantRoleForPlayer()` covers the other
+trigger — a player linking Discord after already being rostered — by granting the role right away if
+they're on the active roster; it's called from the OAuth callback and the admin override's link
+path. The role is always driven by roster membership: unlinking Discord never revokes it, since a
+player can be rostered and participating without ever linking their account. Everything here goes
+through `src/lib/discord-roles.ts`, which no-ops unconditionally (no error, no throw) when
+`DISCORD_BOT_TOKEN`/`DISCORD_GUILD_ID`/`DISCORD_PARTICIPANTS_ROLE_ID` aren't all set, or when a given
+player has no linked `discord_id`. A roster-wide grant/revoke pass runs one Discord call at a time
+(not concurrently) and each call retries its own 429s (honoring `Retry-After`, up to 2 retries capped
+at 5s each) before giving up — a real Discord API failure past that is recorded to `ops_errors`
+(`discord_role_sync`), see below.
 
 #### Surfacing best-effort failures (`ops_errors`)
 
