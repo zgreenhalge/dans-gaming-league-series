@@ -91,7 +91,7 @@ Once linked, `session.user.playerId` is set. Admin players (`players.is_admin = 
 **Staying on next-auth v4.** Sessions run on `next-auth` v4, whose peer range covers Next 16, and the v5 line (Auth.js) is published only as a beta prerelease, so v4 stays until v5 ships stable or a Next major drops v4 support. Auth is deliberately thin — Steam OpenID lives in our own `/api/auth/steam*` routes and reaches NextAuth only as the signed-token `CredentialsProvider` in `src/lib/authOptions.ts` — so the migration surface is small and mechanical:
 
 - `src/lib/authOptions.ts` → an `auth.ts` exporting `{ handlers, auth, signIn, signOut }` from `NextAuth(config)`; the `steam-credentials` and dev mock providers and the `jwt`/`session` callbacks port as-is.
-- `src/app/api/auth/[...nextauth]/route.js` → re-export `handlers.GET`/`handlers.POST`.
+- `src/app/api/auth/[...nextauth]/route.ts` → re-export `handlers.GET`/`handlers.POST`.
 - `src/lib/session.ts` (`getSession()` / `requireSession()`) → wrap `auth()` instead of `getServerSession(authOptions)`; it is the one server-side seam, so its callers are unchanged. Its test-session override keeps working unchanged.
 - `next-auth/react` (`SessionProvider`, `useSession`, `signIn`, `signOut`) keeps its API; client components change only if imports move.
 - `src/types/next-auth.d.ts` module augmentation moves to the v5 `next-auth` / `next-auth/jwt` declarations, and `src/lib/test-support/mockNextAuth.ts` follows the new server entry point.
@@ -776,7 +776,7 @@ NULL`; `getOpsErrorHistory()` reads every row from the last 8 weeks regardless o
 grouped into a flat `(operation, week)` failure count, for the admin console's Activity → History
 tab.
 
-Wired into thirty-three operations today:
+Wired into these operations:
 
 | Operation | Entity | Recorded from |
 |---|---|---|
@@ -803,6 +803,7 @@ Wired into thirty-three operations today:
 | `discord_schedule_reminder` | `match` | A failure to *schedule* the 1-hour-out reminder, recorded by the shared `scheduleMatchReminder()` helper (`discord-notify.ts`) that `PATCH /api/matches/[id]/schedule`, `discord-event-sync.ts`'s `syncMatchScheduledEvent()`, and the admin "Retry" action (`POST /api/matches/[id]/schedule/retry-reminder`) all call — the `schedule_match_reminder` RPC call itself errored or threw, or `schedule_match_reminder()` (Postgres function) recorded that the `cron_secret` Vault secret is missing. Cleared when a later reschedule (or retry) for the same match succeeds; the row itself carries a "Retry" button (`retryEndpointFor()`, `OpsErrorList.tsx`) that re-runs `scheduleMatchReminder()` against the match's current `scheduled_at` |
 | `discord_notify_reminder` | `match` | A failure to *deliver* the already-scheduled 1-hour-out reminder — `notifyMatchReminder()` (`discord-notify.ts`) recording a real webhook failure. Kept distinct from `discord_schedule_reminder` (a config/scheduling problem, fixed differently than a delivery problem) so one's success can't silently clear the other's still-live error for the same match. Also carries a "Retry" button pointed at the same `retry-reminder` route — since `schedule_match_reminder()` always resets `match_discord_state.reminder_sent_at` before anything else, retrying re-fires delivery immediately when the reminder window has already passed |
 | `discord_role_sync` | `player`, or `season`  for a roster-fetch failure | `discord-roles.ts`'s `setGuildMemberRole()` for the per-player case — a real Discord API failure, not just the role sync being unconfigured or the player having no `discord_id`; `season-lifecycle.ts`'s `syncParticipantRoleForRoster()` for the season-level case, when fetching the roster itself fails ahead of the (never-throwing) per-player grant/revoke pass |
+| `steam_profile_refresh` | `player` | The `jwt` callback (`authOptions.ts`) failing to write a player's `steam_nickname`/`steam_avatar_url` at sign-in. Sign-in still succeeds, and the player's next one writes again |
 | `discord_link` | `player`, or `system` (id `0`) for a config failure | `GET /api/auth/discord/callback` — a genuine failure (bad response from Discord, an unhandled exception, missing `DISCORD_CLIENT_ID`/`SECRET`), not the expected "denied"/"taken" outcomes, which redirect the one affected player but aren't logged |
 | `discord_thread_publish` | `season` | `publishWeekThreads()` (`discord-threads.ts`) — the season-level forum channel couldn't be resolved (missing/misnamed/wrong-type `season-{N}` channel, or the guild-channels listing call itself failed), before any per-match thread is attempted |
 | `discord_thread_create` | `match` | `publishWeekThreads()` (`discord-threads.ts`) — either a real Discord API failure creating that match's thread, or an idempotency skip (a thread for this match already exists — found by a previously-recorded `match_discord_state.thread_id` if still live, else by exact title match against `listChannelThreads()`'s read of the channel's actual threads, so a thread an admin created by hand is adopted instead of duplicated), recorded the same "needs admin eyes" way as the gauntlet roster-drift case |

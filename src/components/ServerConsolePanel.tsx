@@ -258,7 +258,6 @@ export function ServerConsolePanel({
   const [registerCommandsError, setRegisterCommandsError] = useState<string | null>(null);
   const [registerCommandsMessage, setRegisterCommandsMessage] = useState<string | null>(null);
 
-
   const refreshCleanup = useCallback(async () => {
     try {
       const res = await fetch('/api/admin/dathost-cleanup/status');

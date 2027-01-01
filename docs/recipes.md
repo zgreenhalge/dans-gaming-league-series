@@ -288,8 +288,9 @@ A migration that adds a function or trigger also adds a pgTAP test for it under
 
 No code change. A map is a row in the `maps` table.
 
-1. In a season's map pool editor, add the map by name and Steam Workshop link. `upsertNewMaps()`
-   (`src/lib/season-map-pool.ts`) stores the row with the Workshop preview as its `image_url`.
+1. In a season's map pool editor, add the map by name and Steam Workshop link, and save it as one
+   of the pool's five maps. `upsertNewMaps()` (`src/lib/season-map-pool.ts`) stores the row with the
+   Workshop preview as its `image_url`.
 2. For a hand-picked image instead, add `public/maps/<slug>.jpg` and set the row's `image_url` to
    `/maps/<slug>.jpg` (a live write, so it needs approval per [`AGENTS.md`](../AGENTS.md)).
 
