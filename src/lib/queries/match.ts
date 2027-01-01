@@ -1,7 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { getAdminClient } from '../supabase-admin';
 import type { Match, Week, Season, SeasonPhase, PlayerMatchStat, PlayerMatchSabremetrics, Faction } from '../types';
-import { isPlayedScore, avgOf, compareMatchRefDesc, extractSeasonNumber, matchLabel, matchWeekLabel, seasonPhase, seasonPhaseName } from '../util';
+import { isPlayedScore, avgOf, compareMatchRefDesc, extractSeasonNumber, matchLabel, matchWeekLabel, seasonPhase, seasonPhaseName, deriveAdr } from '../util';
 import { mapSlug } from '../maps';
 import type { ScheduledMatchRef } from '../server-schedule-collision';
 import { getPlayersById } from './player';
@@ -431,7 +431,7 @@ export interface ScoutingPlayer {
   id: number;
   name: string;
   steam_avatar_url: string | null;
-  /** Average ADR across all played matches. */
+  /** ADR across all played matches: damage over rounds played. */
   adr: number;
   /** Average rounds-won rate across all played matches. */
   rwr: number;
@@ -448,6 +448,14 @@ export interface MatchScoutingData {
   shirts: [ScoutingPlayer, ScoutingPlayer];
   skins: [ScoutingPlayer, ScoutingPlayer];
   mapLeagueAverages: Record<string, MapLeagueAvg>;
+}
+
+/** ADR over several stat rows: their summed damage over their summed rounds played. */
+function pooledAdr(rows: { damage: number; rounds_played: number }[]): number {
+  return deriveAdr({
+    total_damage: rows.reduce((sum, r) => sum + r.damage, 0),
+    total_rounds_played: rows.reduce((sum, r) => sum + r.rounds_played, 0),
+  });
 }
 
 /**
@@ -474,7 +482,7 @@ export const getMatchScoutingData = persistentQuery('getMatchScoutingData', asyn
   const playerIds = rosterRows.map((r) => r.player_id);
 
   type LeagueMatchRow = { id: number; final_score: string | null; shirts_pick: string | null; skins_pick: string | null; week_id: number | null; match_number: number; is_playoff_game: boolean | null };
-  type LeagueStatRow = { match_id: number; adr: number; kills: number; deaths: number; assists: number; is_win: boolean };
+  type LeagueStatRow = { match_id: number; damage: number; rounds_played: number; kills: number; deaths: number; assists: number; is_win: boolean };
 
   const [statRows, players, leagueStatRows, leagueMatchRows, weekLookup] = await Promise.all([
     fetchAllPages<PlayerMatchStat>((from, to) =>
@@ -485,7 +493,7 @@ export const getMatchScoutingData = persistentQuery('getMatchScoutingData', asyn
       asPage(
         getAdminClient()
           .from('player_match_stats')
-          .select('match_id, adr, kills, deaths, assists, is_win')
+          .select('match_id, damage, rounds_played, kills, deaths, assists, is_win')
           .gt('rounds_played', 0)
           .order('id')
           .range(from, to),
@@ -543,8 +551,7 @@ export const getMatchScoutingData = persistentQuery('getMatchScoutingData', asyn
         ),
       ); // chronological, oldest first
 
-    const adrAll = rows.map((r) => r.stat.adr);
-    const adr = adrAll.length > 0 ? avgOf(adrAll) : 0;
+    const adr = pooledAdr(rows.map((r) => r.stat));
 
     const form = rows.slice(-5).map((r) => r.stat.is_win);
 
@@ -575,7 +582,7 @@ export const getMatchScoutingData = persistentQuery('getMatchScoutingData', asyn
         games: n,
         wins: mRows.filter((r) => r.stat.is_win).length,
         losses: mRows.filter((r) => !r.stat.is_win).length,
-        adr: mRows.reduce((s, r) => s + r.stat.adr, 0) / n,
+        adr: pooledAdr(mRows.map((r) => r.stat)),
         rwr: mRows.reduce((s, r) => s + r.stat.rounds_won / Math.max(1, r.stat.rounds_played), 0) / n,
         avgKills: mRows.reduce((s, r) => s + r.stat.kills, 0) / n,
         avgDeaths: mRows.reduce((s, r) => s + r.stat.deaths, 0) / n,
@@ -598,15 +605,15 @@ export const getMatchScoutingData = persistentQuery('getMatchScoutingData', asyn
 
   // Use a Set of match IDs to count unique matches (not player-stat rows).
   // Each Wingman match has 2 player rows per side, so row-counting would inflate counts by 2×.
-  const leagueMapGroups = new Map<string, { adr: number[]; kills: number[]; deaths: number[]; assists: number[]; matches: Set<number> }>();
+  const leagueMapGroups = new Map<string, { rows: LeagueStatRow[]; kills: number[]; deaths: number[]; assists: number[]; matches: Set<number> }>();
   for (const s of leagueStatRows) {
     const mm = leagueMatchById.get(s.match_id);
     if (!mm || !isPlayedScore(mm.final_score)) continue;
     const slug = mapSlug(effectivePickedMap(mm) ?? '');
     if (!slug) continue;
-    if (!leagueMapGroups.has(slug)) leagueMapGroups.set(slug, { adr: [], kills: [], deaths: [], assists: [], matches: new Set() });
+    if (!leagueMapGroups.has(slug)) leagueMapGroups.set(slug, { rows: [], kills: [], deaths: [], assists: [], matches: new Set() });
     const g = leagueMapGroups.get(slug)!;
-    g.adr.push(s.adr);
+    g.rows.push(s);
     g.kills.push(s.kills);
     g.deaths.push(s.deaths);
     g.assists.push(s.assists);
@@ -617,7 +624,7 @@ export const getMatchScoutingData = persistentQuery('getMatchScoutingData', asyn
     mapLeagueAverages[slug] = {
       wins: g.matches.size,
       losses: 0,
-      adr: avgOf(g.adr),
+      adr: pooledAdr(g.rows),
       avgKills: avgOf(g.kills),
       avgDeaths: avgOf(g.deaths),
       avgAssists: avgOf(g.assists),

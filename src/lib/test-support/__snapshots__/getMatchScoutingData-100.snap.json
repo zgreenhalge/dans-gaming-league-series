@@ -4,7 +4,7 @@
       "id": 1,
       "name": "Alice",
       "steam_avatar_url": null,
-      "adr": 86.75,
+      "adr": 86.80434782608695,
       "rwr": 0.5662878787878788,
       "form": [
         true,
@@ -23,7 +23,7 @@
           "games": 2,
           "wins": 2,
           "losses": 0,
-          "adr": 86.75,
+          "adr": 86.80434782608695,
           "rwr": 0.5662878787878788,
           "avgKills": 21,
           "avgDeaths": 16.5,
@@ -35,7 +35,7 @@
       "id": 2,
       "name": "Bob",
       "steam_avatar_url": null,
-      "adr": 79.09,
+      "adr": 79.1304347826087,
       "rwr": 0.5662878787878788,
       "form": [
         true,
@@ -54,7 +54,7 @@
           "games": 2,
           "wins": 2,
           "losses": 0,
-          "adr": 79.09,
+          "adr": 79.1304347826087,
           "rwr": 0.5662878787878788,
           "avgKills": 18.5,
           "avgDeaths": 17.5,
@@ -68,7 +68,7 @@
       "id": 3,
       "name": "Carol",
       "steam_avatar_url": null,
-      "adr": 80,
+      "adr": 78.5,
       "rwr": 0.5656565656565656,
       "form": [
         true,
@@ -109,7 +109,7 @@
       "id": 4,
       "name": "Dave",
       "steam_avatar_url": null,
-      "adr": 74.045,
+      "adr": 72.65,
       "rwr": 0.5656565656565656,
       "form": [
         true,
@@ -138,7 +138,7 @@
           "games": 1,
           "wins": 0,
           "losses": 1,
-          "adr": 60.09,
+          "adr": 60.09090909090909,
           "rwr": 0.4090909090909091,
           "avgKills": 12,
           "avgDeaths": 20,
@@ -151,7 +151,7 @@
     "foroglio": {
       "wins": 2,
       "losses": 0,
-      "adr": 73.97125,
+      "adr": 74.04891304347827,
       "avgKills": 17.125,
       "avgDeaths": 18.75,
       "avgAssists": 4
