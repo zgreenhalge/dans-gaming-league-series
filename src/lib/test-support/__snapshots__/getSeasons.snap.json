@@ -1,6 +1,7 @@
 [
   {
     "buy_in_amount": 20,
+    "roster_locked": false,
     "map_pool": [
       "Foroglio",
       "Cobblestone",
@@ -32,6 +33,7 @@
   },
   {
     "buy_in_amount": 20,
+    "roster_locked": false,
     "map_pool": [
       "Foroglio"
     ],
@@ -52,6 +54,7 @@
   },
   {
     "buy_in_amount": null,
+    "roster_locked": false,
     "map_pool": null,
     "schedule_requirement": "round-robin",
     "id": 4,
