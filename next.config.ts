@@ -6,7 +6,8 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   // `playwright.config.ts`'s webServer sets DGLS_E2E: a `next dev` that restores Turbopack's on-disk
   // cache can come up serving 404 for routes that exist (docs/e2e.md), so the e2e server starts cold.
-  experimental: { turbopackFileSystemCacheForDev: !process.env.DGLS_E2E },
+  // `agentUpgrade: false` keeps `next dev` from writing upgrade reminders into AGENTS.md.
+  experimental: { turbopackFileSystemCacheForDev: !process.env.DGLS_E2E, agentUpgrade: false },
   async redirects() {
     return [
       { source: '/career-stats', destination: '/statistics', permanent: false },
