@@ -66,7 +66,7 @@ export const getPlayerMeta = cache(async (playerId: number) => {
   const ehog: number | null = (ratingRow as { ehog_v1?: number } | null)?.ehog_v1 ?? null;
 
   const rates = deriveRates({ ...agg, total_rounds_won: 0 });
-  const wr = agg.matches_played > 0 ? rates.win_rate_percentage.toFixed(0) : null;
+  const wr = agg.matches_played > 0 ? rates.win_rate_percentage.toFixed(1) : null;
   const kd = agg.total_deaths > 0 ? rates.kd_ratio.toFixed(2) : null;
   const adr = agg.total_rounds_played > 0 ? rates.overall_adr.toFixed(2) : null;
   const record = agg.matches_played > 0 ? `${agg.matches_won}–${agg.matches_played - agg.matches_won}` : null;

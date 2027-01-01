@@ -1,5 +1,5 @@
 import { rivalEvenness, type DuoStats, type H2HStats } from './h2h';
-import { deriveRwr } from './util';
+import { deriveRwr, deriveWinRate } from './util';
 
 // ─── Friends and Rival ratings ───────────────────────────────────────────────
 //
@@ -68,7 +68,7 @@ const duoPoints = (t: FriendsTerms) => t.games + t.winRate + t.rwr + t.odds + t.
 function duoTermsScorer(duos: DuoStats[]): (d: DuoStats) => FriendsTerms {
   const eligible = playedDuos(duos);
   const maxGames = Math.max(1, ...eligible.map((d) => d.gamesPlayed));
-  const maxWinRate = Math.max(0, ...eligible.map((d) => d.wins / d.gamesPlayed));
+  const maxWinRate = Math.max(0, ...eligible.map((d) => deriveWinRate(d.wins, d.gamesPlayed)));
   const maxRwr = Math.max(0, ...eligible.map(roundWinRate));
   const w = FRIENDS_WEIGHTS;
   return (d) => {
@@ -79,7 +79,7 @@ function duoTermsScorer(duos: DuoStats[]): (d: DuoStats) => FriendsTerms {
     const settled = confidence(g) / confidence(maxGames);
     return {
       games: w.games * (g / maxGames),
-      winRate: w.winRate * settled * fractionOf(d.wins / g, maxWinRate),
+      winRate: w.winRate * settled * fractionOf(deriveWinRate(d.wins, g), maxWinRate),
       rwr: w.rwr * settled * fractionOf(roundWinRate(d), maxRwr),
       odds: w.odds * capped(d.winsAboveExpected / (g + RATING_K), ODDS_FULL),
       lift: w.lift * capped(d.adrLift * confidence(g), LIFT_FULL),

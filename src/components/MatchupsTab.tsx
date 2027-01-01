@@ -2,7 +2,7 @@
 
 import { Fragment, useMemo, useState } from 'react';
 import { PlayerLink } from './PlayerLink';
-import { winRatePct, tabCls } from '@/lib/util';
+import { deriveRwr, deriveWinRate, tabCls } from '@/lib/util';
 import type { H2HData } from '@/lib/queries';
 import { duoBlendedScorer, duoBreakdownScorer, rivalBlendedScorer, rivalBreakdownScorer, ratingPoints } from '@/lib/h2h-ratings';
 import { unevenRivalryNote } from '@/lib/h2h';
@@ -89,7 +89,7 @@ export default function MatchupsTab({ playerId, h2hData }: { playerId: number; h
           const myWins = isA ? r.aWins : r.bWins;
           const myLosses = isA ? r.bWins : r.aWins;
           const games = myWins + myLosses;
-          const wr = winRatePct(myWins, games);
+          const wr = deriveWinRate(myWins, games);
           const kd = myStats.deaths > 0 ? myStats.kills / myStats.deaths : myStats.kills;
           return {
             other,
@@ -99,7 +99,7 @@ export default function MatchupsTab({ playerId, h2hData }: { playerId: number; h
             wr,
             roundsWon: myStats.roundsWon,
             roundsPlayed: myStats.roundsPlayed,
-            rwr: winRatePct(myStats.roundsWon, myStats.roundsPlayed),
+            rwr: myStats.rwr,
             kills: myStats.kills,
             assists: myStats.assists,
             deaths: myStats.deaths,
@@ -127,10 +127,10 @@ export default function MatchupsTab({ playerId, h2hData }: { playerId: number; h
             wins: d.wins,
             losses: d.losses,
             games: d.gamesPlayed,
-            wr: winRatePct(d.wins, d.gamesPlayed),
+            wr: deriveWinRate(d.wins, d.gamesPlayed),
             roundsWon: d.roundsWon,
             roundsPlayed: d.roundsPlayed,
-            rwr: winRatePct(d.roundsWon, d.roundsPlayed),
+            rwr: deriveRwr({ total_rounds_played: d.roundsPlayed, total_rounds_won: d.roundsWon }),
             kills: d.combinedKills,
             assists: d.combinedAssists,
             deaths: d.combinedDeaths,

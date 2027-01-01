@@ -1,7 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { getAdminClient } from '../supabase-admin';
 import type { Match, Week, Season, SeasonPhase, PlayerMatchStat, PlayerMatchSabremetrics, Faction } from '../types';
-import { isPlayedScore, avgOf, compareMatchRefDesc, extractSeasonNumber, matchLabel, matchWeekLabel, seasonPhase, seasonPhaseName, deriveAdr } from '../util';
+import { isPlayedScore, avgOf, compareMatchRefDesc, extractSeasonNumber, matchLabel, matchWeekLabel, seasonPhase, seasonPhaseName, deriveAdr, deriveRwr } from '../util';
 import { mapSlug } from '../maps';
 import type { ScheduledMatchRef } from '../server-schedule-collision';
 import { getPlayersById } from './player';
@@ -433,7 +433,7 @@ export interface ScoutingPlayer {
   steam_avatar_url: string | null;
   /** ADR across all played matches: damage over rounds played. */
   adr: number;
-  /** Average rounds-won rate across all played matches. */
+  /** RWR% (0–100) across all played matches: rounds won over rounds played. */
   rwr: number;
   /** Last-5 results, oldest → most recent. */
   form: boolean[];
@@ -454,6 +454,14 @@ export interface MatchScoutingData {
 function pooledAdr(rows: { damage: number; rounds_played: number }[]): number {
   return deriveAdr({
     total_damage: rows.reduce((sum, r) => sum + r.damage, 0),
+    total_rounds_played: rows.reduce((sum, r) => sum + r.rounds_played, 0),
+  });
+}
+
+/** RWR% over several stat rows: their summed rounds won over their summed rounds played. */
+function pooledRwr(rows: { rounds_won: number; rounds_played: number }[]): number {
+  return deriveRwr({
+    total_rounds_won: rows.reduce((sum, r) => sum + r.rounds_won, 0),
     total_rounds_played: rows.reduce((sum, r) => sum + r.rounds_played, 0),
   });
 }
@@ -565,8 +573,7 @@ export const getMatchScoutingData = persistentQuery('getMatchScoutingData', asyn
 
     const adrSeries = rows.slice(-6).map((r) => r.stat.adr);
 
-    const rwrAll = rows.map((r) => r.stat.rounds_won / Math.max(1, r.stat.rounds_played));
-    const rwr = rwrAll.length > 0 ? avgOf(rwrAll) : 0;
+    const rwr = pooledRwr(rows.map((r) => r.stat));
 
     const mapGroups = new Map<string, typeof rows>();
     for (const r of rows) {
@@ -583,7 +590,7 @@ export const getMatchScoutingData = persistentQuery('getMatchScoutingData', asyn
         wins: mRows.filter((r) => r.stat.is_win).length,
         losses: mRows.filter((r) => !r.stat.is_win).length,
         adr: pooledAdr(mRows.map((r) => r.stat)),
-        rwr: mRows.reduce((s, r) => s + r.stat.rounds_won / Math.max(1, r.stat.rounds_played), 0) / n,
+        rwr: pooledRwr(mRows.map((r) => r.stat)),
         avgKills: mRows.reduce((s, r) => s + r.stat.kills, 0) / n,
         avgDeaths: mRows.reduce((s, r) => s + r.stat.deaths, 0) / n,
         avgAssists: mRows.reduce((s, r) => s + r.stat.assists, 0) / n,

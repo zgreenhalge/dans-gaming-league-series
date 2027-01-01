@@ -5,7 +5,7 @@
       "name": "Alice",
       "steam_avatar_url": null,
       "adr": 86.80434782608695,
-      "rwr": 0.5662878787878788,
+      "rwr": 56.52173913043478,
       "form": [
         true,
         true
@@ -24,7 +24,7 @@
           "wins": 2,
           "losses": 0,
           "adr": 86.80434782608695,
-          "rwr": 0.5662878787878788,
+          "rwr": 56.52173913043478,
           "avgKills": 21,
           "avgDeaths": 16.5,
           "avgAssists": 2.5
@@ -36,7 +36,7 @@
       "name": "Bob",
       "steam_avatar_url": null,
       "adr": 79.1304347826087,
-      "rwr": 0.5662878787878788,
+      "rwr": 56.52173913043478,
       "form": [
         true,
         true
@@ -55,7 +55,7 @@
           "wins": 2,
           "losses": 0,
           "adr": 79.1304347826087,
-          "rwr": 0.5662878787878788,
+          "rwr": 56.52173913043478,
           "avgKills": 18.5,
           "avgDeaths": 17.5,
           "avgAssists": 4.5
@@ -69,7 +69,7 @@
       "name": "Carol",
       "steam_avatar_url": null,
       "adr": 78.5,
-      "rwr": 0.5656565656565656,
+      "rwr": 55.00000000000001,
       "form": [
         true,
         false
@@ -88,7 +88,7 @@
           "wins": 1,
           "losses": 0,
           "adr": 95,
-          "rwr": 0.7222222222222222,
+          "rwr": 72.22222222222221,
           "avgKills": 16,
           "avgDeaths": 10,
           "avgAssists": 1
@@ -98,7 +98,7 @@
           "wins": 0,
           "losses": 1,
           "adr": 65,
-          "rwr": 0.4090909090909091,
+          "rwr": 40.909090909090914,
           "avgKills": 14,
           "avgDeaths": 19,
           "avgAssists": 4
@@ -110,7 +110,7 @@
       "name": "Dave",
       "steam_avatar_url": null,
       "adr": 72.65,
-      "rwr": 0.5656565656565656,
+      "rwr": 55.00000000000001,
       "form": [
         true,
         false
@@ -129,7 +129,7 @@
           "wins": 1,
           "losses": 0,
           "adr": 88,
-          "rwr": 0.7222222222222222,
+          "rwr": 72.22222222222221,
           "avgKills": 14,
           "avgDeaths": 11,
           "avgAssists": 3
@@ -139,7 +139,7 @@
           "wins": 0,
           "losses": 1,
           "adr": 60.09090909090909,
-          "rwr": 0.4090909090909091,
+          "rwr": 40.909090909090914,
           "avgKills": 12,
           "avgDeaths": 20,
           "avgAssists": 6

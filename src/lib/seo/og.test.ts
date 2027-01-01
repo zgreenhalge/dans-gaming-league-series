@@ -36,7 +36,7 @@ async function main() {
       total_rounds_won: 0,
       total_damage: 3993,
     });
-    assert.equal(meta!.stats.wr, rates.win_rate_percentage.toFixed(0));
+    assert.equal(meta!.stats.wr, rates.win_rate_percentage.toFixed(1));
     assert.equal(meta!.stats.kd, rates.kd_ratio.toFixed(2));
     assert.equal(meta!.stats.adr, rates.overall_adr.toFixed(2));
   });

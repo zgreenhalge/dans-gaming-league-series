@@ -111,10 +111,10 @@ export default async function Image({
                   {p.player_name}
                 </span>
                 <span style={{ width: '120px', textAlign: 'right', fontFamily: 'JetBrains Mono', fontSize: '32px', color: colors.GREEN }}>
-                  {p.win_rate_percentage.toFixed(0)}%
+                  {p.win_rate_percentage.toFixed(1)}%
                 </span>
                 <span style={{ width: '120px', textAlign: 'right', fontFamily: 'JetBrains Mono', fontSize: '32px' }}>
-                  {p.rwr_percentage.toFixed(0)}%
+                  {p.rwr_percentage.toFixed(1)}%
                 </span>
                 <span style={{ width: '120px', textAlign: 'right', fontFamily: 'JetBrains Mono', fontSize: '32px' }}>
                   {p.overall_adr.toFixed(2)}

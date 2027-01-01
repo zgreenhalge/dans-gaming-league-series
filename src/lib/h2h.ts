@@ -1,4 +1,4 @@
-import { parseScore, compareMatchRefDesc, isPlayedScore, deriveAdr, deriveKda } from './util';
+import { parseScore, compareMatchRefDesc, isPlayedScore, deriveAdr, deriveKda, deriveRwr } from './util';
 import { effectivePickedMap } from './veto';
 
 // ─── H2H aggregation ─────────────────────────────────────────────────────────
@@ -229,7 +229,7 @@ function finalizeH2HPlayerStats(agg: H2HRivalPlayerAgg): H2HPlayerStats {
     assists: agg.assists,
     deaths: agg.deaths,
     adr: adrOf(agg),
-    rwr: agg.roundsPlayed > 0 ? (agg.roundsWon / agg.roundsPlayed) * 100 : 0,
+    rwr: deriveRwr({ total_rounds_played: agg.roundsPlayed, total_rounds_won: agg.roundsWon }),
     roundsWon: agg.roundsWon,
     roundsPlayed: agg.roundsPlayed,
   };

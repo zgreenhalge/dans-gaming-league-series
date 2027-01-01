@@ -1,4 +1,4 @@
-import { canonicalSort, deriveAdr, deriveKd, deriveRwr, isPlayedScore, parseScore } from './util';
+import { canonicalSort, deriveAdr, deriveKd, deriveRwr, deriveWinRate, isPlayedScore, parseScore } from './util';
 
 // The one place a set of matches (a gauntlet pod's two games, a gauntlet round, a regular-season
 // week) is rolled up into per-player records and ranked. `canonicalGauntletRankMap()`
@@ -93,7 +93,7 @@ export function aggregatePlayerRecords(matches: ScorecardMatch[]): Map<number, P
     }
   }
   for (const r of records.values()) {
-    r.win_rate = (r.wins / r.matches_played) * 100;
+    r.win_rate = deriveWinRate(r.wins, r.matches_played);
     r.kd_ratio = deriveKd({ total_kills: r.kills, total_deaths: r.deaths });
     r.rwr_percentage = deriveRwr({ total_rounds_played: r.rounds_played, total_rounds_won: r.rounds_won });
     r.adr = deriveAdr({ total_rounds_played: r.rounds_played, total_damage: r.total_damage });

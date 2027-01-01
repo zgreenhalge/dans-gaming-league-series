@@ -147,8 +147,8 @@ function MapCard({
                     <Td>{Math.round(stat.avgDeaths)}</Td>
                   </>
                 )}
-                <Td style={{ color: heatColor(stat.rwr * 100, player.rwr * 100, 3) }} title={heatTitle(stat.rwr * 100, player.rwr * 100, '%', 1)}>
-                  {(stat.rwr * 100).toFixed(1)}%
+                <Td style={{ color: heatColor(stat.rwr, player.rwr, 3) }} title={heatTitle(stat.rwr, player.rwr, '%', 1)}>
+                  {stat.rwr.toFixed(1)}%
                 </Td>
                 <Td bold style={{ color: heatColor(stat.adr, player.adr, 5) }} title={heatTitle(stat.adr, player.adr, ' ADR', 1)}>
                   {stat.adr.toFixed(1)}
@@ -169,7 +169,7 @@ function MapCard({
                   <Td muted title="Avg of Players D">{avg.avgDeaths.toFixed(1)}</Td>
                 </>
               )}
-              <Td muted title="Avg of Players RWR%">{(avg.rwr * 100).toFixed(1)}%</Td>
+              <Td muted title="Avg of Players RWR%">{avg.rwr.toFixed(1)}%</Td>
               <Td muted title="Avg of Players ADR">{avg.adr.toFixed(1)}</Td>
             </Tr>
             <Tr variant="summary">

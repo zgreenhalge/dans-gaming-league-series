@@ -40,11 +40,15 @@ Raw numbers, direct from the game scoreboard
 
 - Games = Games played
 - W-L = Wins "-" Losses
-- WR% = Wins / Games played
+- WR% = Wins / Games played (`deriveWinRate()`, `src/lib/util.ts`)
 - Rounds = Rounds played
 - RW-L = Round wins - Round losses
 - Round difference = Rounds won - Rounds lost
-- RWR% = Round wins / Rounds played
+- RWR% = Round wins / Rounds played (`deriveRwr()`, `src/lib/util.ts`)
+
+WR% and RWR% over several matches divide the summed totals; per-match percentages are never
+averaged. Both show one decimal place in tables, stat figures and link previews, and whole numbers
+in compact graphics (H2H bars and rings, recap chips).
 
 ### Average Game Stats
 
