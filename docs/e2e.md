@@ -35,7 +35,7 @@ time.
 The migration was verified against production before being trusted: applying it to a fresh local
 Postgres reproduces the exact same table/column/constraint/index counts as the live project
 (25 tables, 252 columns, 91 constraints, 53 indexes), and the `enforce_season_players_upcoming()`
-trigger was exercised directly (blocks a roster edit on a non-`UPCOMING` season, allows one on an
+trigger was exercised directly (blocks a roster edit on an `ARCHIVED` season, allows one on an
 `UPCOMING` season) to confirm behavior, not just structure, matches.
 
 **Player ids 1 and 7 in `seed.sql` are load-bearing** — `authOptions.js`'s dev-mode mock providers
@@ -97,7 +97,7 @@ the schedule specs fail with a 404 on `/admin/seasons/schedule/[id]`, restart th
 `teardownSeason()` and `teardownMatch()` (`e2e/support/db.ts`) throw when a cleanup write fails, so a
 test that leaves rows behind fails loudly rather than leaving a season that changes what the next run
 sees (the home page's standings pick the latest `ACTIVE` season). A confirmed schedule makes its season
-`ACTIVE`, and the roster can only change while a season is `UPCOMING`, so `teardownSeason()` moves the
+`ACTIVE`, and a live season's roster is closed once a match is played, so `teardownSeason()` moves the
 season back to `UPCOMING` before removing its roster.
 
 After a fresh `supabase start`, delete `.next/` before running the suite again. The persistent read

@@ -16,7 +16,7 @@ import {
 import type { LeaderboardRowWithId, Season } from '@/lib/types';
 import { UpcomingSeasonTag } from '@/components/UpcomingSeasonTag';
 import { StatusPill } from '@/components/StatusPill';
-import { seasonTitle, extractSeasonNumber, canonicalSort, fmtDateOnly } from '@/lib/util';
+import { seasonTitle, extractSeasonNumber, canonicalSort, fmtDateOnly, needsSignup } from '@/lib/util';
 import SectionLabel from '@/components/SectionLabel';
 
 export const metadata = {
@@ -254,7 +254,7 @@ export default async function SeasonsPage() {
                   key={s.id}
                   season={s}
                   leaderboard={allLeaderboards.get(s.id) ?? []}
-                  needsSignup={!s.roster_locked && !rosterSeasonIds.has(s.id)}
+                  needsSignup={needsSignup(s, rosterSeasonIds.has(s.id))}
                 />
               ))}
             </div>

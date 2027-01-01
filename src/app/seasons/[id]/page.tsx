@@ -9,7 +9,7 @@ import {
   getSeasonLeaderboard,
   getSeasonMatchSummaries,
   getSeasonRoster,
-  hasPlayedRegularMatch,
+  canAdminsEditRoster,
   getKnownMapNames,
   getPlayersById,
   hasSeasonScheduleDraft,
@@ -44,7 +44,7 @@ import { SeasonFeedbackTabs } from '@/components/SeasonFeedbackTabs';
 import { buildRecapTab, buildSurveyTab, buildSuperlativesTab } from '@/components/feedbackTabs';
 import { authOptions } from '@/lib/authOptions';
 import { stageCount, storedFormat } from '@/lib/season-format';
-import { seasonTitle, weekWindow, matchTitle, extractSeasonNumber, parseRouteId } from '@/lib/util';
+import { seasonTitle, weekWindow, matchTitle, extractSeasonNumber, parseRouteId, needsSignup } from '@/lib/util';
 import { buildSeasonJsonLd } from '@/lib/seo/structured-data';
 import { JsonLd } from '@/components/JsonLd';
 import { RefreshOnServerState } from '@/components/RefreshOnServerState';
@@ -157,9 +157,12 @@ export default async function SeasonPage({
   const { regular, playoffs } = season;
   const isAdmin = currentPlayerId != null ? !!playersById.get(currentPlayerId)?.is_admin : false;
   const isUpcoming = regular.status === 'UPCOMING';
-  // Admins edit the roster until the first match is played, which reaches into a live season.
-  const lateRosterEdits = isAdmin && regular.status === 'ACTIVE' && !(await hasPlayedRegularMatch(seasonId));
-  const showRoster = isUpcoming || lateRosterEdits;
+  // Everyone sees an UPCOMING season's roster; admins also see a live one they can still edit.
+  const showRosterPromise = isUpcoming
+    ? Promise.resolve(true)
+    : isAdmin
+      ? canAdminsEditRoster(seasonId, regular.status)
+      : Promise.resolve(false);
   // An admin of a season planned from stored format settings can change them and plan the next stage
   // while stages remain.
   const format = isAdmin && (regular.status === 'ACTIVE' || isUpcoming) ? storedFormat(regular) : null;
@@ -170,12 +173,13 @@ export default async function SeasonPage({
   // tab `initialView` names (the other tab's light view is fetched lazily, client-side, once it's
   // actually opened — see CombinedSeasonTabView; either tab's own Stats/Advanced Stats data is a
   // further lazy fetch on top of that, owned by SeasonTabView itself).
-  const [gauntletBracketShape, gauntletSeasonProgress, hasSchedule, scheduleGenerated, roster, formatRosterSize, knownMaps, initialLight, leaderboard, matchSummaries, surveyView, superlativesView, matchesFilter, statsVersion, recap] = await Promise.all([
+  const [gauntletBracketShape, gauntletSeasonProgress, hasSchedule, scheduleGenerated, showRoster, roster, formatRosterSize, knownMaps, initialLight, leaderboard, matchSummaries, surveyView, superlativesView, matchesFilter, statsVersion, recap] = await Promise.all([
     playoffs ? getGauntletBracketShape(seasonId) : Promise.resolve([]),
     playoffs ? getGauntletSeasonProgress(seasonId) : Promise.resolve({ seeded: false, started: false }),
     isUpcoming && isAdmin ? hasSeasonScheduleDraft(seasonId) : Promise.resolve(false),
     isUpcoming && isAdmin ? isSeasonScheduleGenerated(seasonId) : Promise.resolve(false),
-    showRoster ? getSeasonRoster(seasonId) : Promise.resolve([]),
+    showRosterPromise,
+    showRosterPromise.then((show) => (show ? getSeasonRoster(seasonId) : [])),
     format ? getSeasonRoster(seasonId).then((r) => r.length) : Promise.resolve(0),
     isUpcoming && isAdmin ? getKnownMapNames() : Promise.resolve([]),
     initialView === 'gauntlet' && playoffs
@@ -236,7 +240,7 @@ export default async function SeasonPage({
       <main className="max-w-[1080px] mx-auto px-6 pb-16">
         <div className="mt-8 mb-6">
           <div className="flex items-center gap-3">
-            <SeasonStatusTag status={regular.status} needsSignup={!season.roster_locked && !roster.some((r) => r.player_id === currentPlayerId)} />
+            <SeasonStatusTag status={regular.status} needsSignup={needsSignup(season, roster.some((r) => r.player_id === currentPlayerId))} />
             <div className="font-display text-[36px] font-semibold leading-tight">
               {seasonTitle(season.name)}
             </div>

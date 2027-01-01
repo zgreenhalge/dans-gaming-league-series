@@ -7,8 +7,9 @@
 import { NextRequest } from 'next/server';
 import { requireSession } from './session';
 import { getAdminClient } from './supabase-admin';
-import { hasPlayedRegularMatch, isPlayerAdmin } from './queries';
+import { canAdminsEditRoster, isPlayerAdmin } from './queries';
 import { selfOrAdminTarget, type AccessResult } from './access-control';
+import type { SeasonStatus } from './types';
 
 export type SeasonRosterAccess = AccessResult<{ targetPlayerId: number }>;
 
@@ -38,7 +39,7 @@ export async function requireSeasonRosterAccess(req: NextRequest, seasonId: numb
   const target = selfOrAdminTarget(body, requestingPlayerId, admin);
   if (!target.ok) return target;
 
-  const { status } = phase as { status: string };
+  const { status } = phase as { status: SeasonStatus };
   if (!admin) {
     if (status !== 'UPCOMING') {
       return { ok: false, status: 400, error: 'Signups are only open while the season is UPCOMING' };
@@ -46,7 +47,7 @@ export async function requireSeasonRosterAccess(req: NextRequest, seasonId: numb
     if ((season as { roster_locked: boolean }).roster_locked) {
       return { ok: false, status: 400, error: 'Signups are closed for this season' };
     }
-  } else if (status !== 'UPCOMING' && (status !== 'ACTIVE' || (await hasPlayedRegularMatch(seasonId, supabaseAdmin)))) {
+  } else if (!(await canAdminsEditRoster(seasonId, status, supabaseAdmin))) {
     return { ok: false, status: 400, error: CLOSED_ERROR };
   }
 
