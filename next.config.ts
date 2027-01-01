@@ -7,6 +7,13 @@ const nextConfig: NextConfig = {
   // `playwright.config.ts`'s webServer sets DGLS_E2E: a `next dev` that restores Turbopack's on-disk
   // cache can come up serving 404 for routes that exist (docs/e2e.md), so the e2e server starts cold.
   experimental: { turbopackFileSystemCacheForDev: !process.env.DGLS_E2E },
+  async redirects() {
+    return [
+      { source: '/career-stats', destination: '/statistics', permanent: false },
+      { source: '/players', destination: '/statistics', permanent: false },
+      { source: '/scrim', destination: '/scrims', permanent: false },
+    ];
+  },
   serverExternalPackages: ['@laihoe/demoparser2'],
   outputFileTracingExcludes: {
     '*': [

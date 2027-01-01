@@ -24,7 +24,6 @@ For domain vocabulary see [`glossary.md`](./glossary.md); for stat formulas see
 | `/seasons/[id]/rounds/[round]` | Gauntlet **round** page — every group in the round (real or not yet scheduled) as a `GroupPanel`: scorecard + games (a collapsible title bar in the season schedule's week-row style for every group, whether the round has one or several), plus a labelled chip strip across the rounds and a Regular season chip back to the season. `round` is the round number within the gauntlet; a round has a page as soon as the bracket does, scheduled or not. `[id]` is the season hub; a gauntlet's own id redirects to it |
 | `/seasons/[id]/groups/[podId]` | Gauntlet **group** (pod) page — one group's type (Elimination / Wildcard / Final), scorecard (seed, W-L, RWR%, ADR, who advances or the final place), its games or "not yet scheduled" lineup, a chip strip across the round's groups and a Regular season chip. `podId` is `gauntlet_pods.id`. The week, round and group pages refresh on any change to a match they cover (`RefreshOnServerState` on `matches`: the week's own, or every match of the gauntlet, since a result fills later rounds, plus the gauntlet's `gauntlet_pods` for a group scheduled into a round's new week) |
 | `/matches/[id]` | Match detail — veto banner, scoreboards, score entry, demo upload. An unplayed match's page refreshes itself (`RefreshAt`) when its veto window opens (`vetoWindowOpensAt()`) and, while it shows pre-match scouting, when its week's window opens or closes (`weekWindowBoundaries()`), since the rating projections and win probability show only inside that window |
-| `/players` | Player index |
 | `/players/[id]` | Player profile — career stats + per-season breakdown + match log. Shows a "Formerly …" line if the player has past names. The viewer can rename themself in place here (`PlayerNameEditor`) if it's their own profile. An admin also gets **Manage accounts** (`AdminAccountLinks`), a modal that links or unlinks the player's Discord and Steam accounts by id and copies their claim link |
 | `/statistics` | Cross-season career leaderboard + gauntlet stats. Static (`revalidate = 60`). Loads in two tiers: the page awaits what the Leaderboard tab needs, and `getStatisticsDetail()` (`queries/statistics.ts`) — the Stats, Advanced Stats and H2H tabs' league-wide per-match rows — streams in behind the first paint, read by `CareerDetailTabs` through `use()` under a `Suspense` boundary |
 | `/tools` | Tools index — a card per open tool, from `TOOLS` (`src/lib/tools.ts`). Tools are public sandbox pages with no sign-in and no side effects: each reads league data and computes in the browser. Linked from the side nav |
@@ -43,7 +42,7 @@ For domain vocabulary see [`glossary.md`](./glossary.md); for stat formulas see
 | `/admin/seasons/superlatives/[id]` | Admin view of a regular season's superlatives vote: choose superlatives, open/close voting, tallies, reset the vote. Linked as "Superlatives" from the same Manage → Season row; independent of the survey page |
 | `/auth/steam` | Steam auth landing — completes `signIn()` after the OpenID bounce |
 
-`/career-stats` is a permanent redirect to `/statistics`, and `/scrim` one to `/scrims`; neither is a standalone page.
+`/career-stats` and `/players` redirect to `/statistics`, and `/scrim` to `/scrims` (`redirects()` in `next.config.ts`).
 
 ### Week, round and group pages
 
@@ -89,9 +88,9 @@ Once linked, `session.user.playerId` is set. Admin players (`players.is_admin = 
 
 **Development shortcut:** When `NODE_ENV=development`, two mock login providers (`dev-zach-mock` / `dev-dan-mock`) appear that skip Steam auth entirely and sign you in as a known player. No `STEAM_API_KEY` needed locally.
 
-**Staying on next-auth v4.** Sessions run on `next-auth` v4, whose peer range covers Next 16, and the v5 line (Auth.js) is published only as a beta prerelease, so v4 stays until v5 ships stable or a Next major drops v4 support. Auth is deliberately thin — Steam OpenID lives in our own `/api/auth/steam*` routes and reaches NextAuth only as the signed-token `CredentialsProvider` in `src/lib/authOptions.js` — so the migration surface is small and mechanical:
+**Staying on next-auth v4.** Sessions run on `next-auth` v4, whose peer range covers Next 16, and the v5 line (Auth.js) is published only as a beta prerelease, so v4 stays until v5 ships stable or a Next major drops v4 support. Auth is deliberately thin — Steam OpenID lives in our own `/api/auth/steam*` routes and reaches NextAuth only as the signed-token `CredentialsProvider` in `src/lib/authOptions.ts` — so the migration surface is small and mechanical:
 
-- `src/lib/authOptions.js` → an `auth.ts` exporting `{ handlers, auth, signIn, signOut }` from `NextAuth(config)`; the `steam-credentials` and dev mock providers and the `jwt`/`session` callbacks port as-is.
+- `src/lib/authOptions.ts` → an `auth.ts` exporting `{ handlers, auth, signIn, signOut }` from `NextAuth(config)`; the `steam-credentials` and dev mock providers and the `jwt`/`session` callbacks port as-is.
 - `src/app/api/auth/[...nextauth]/route.js` → re-export `handlers.GET`/`handlers.POST`.
 - `src/lib/session.ts` (`getSession()` / `requireSession()`) → wrap `auth()` instead of `getServerSession(authOptions)`; it is the one server-side seam, so its callers are unchanged. Its test-session override keeps working unchanged.
 - `next-auth/react` (`SessionProvider`, `useSession`, `signIn`, `signOut`) keeps its API; client components change only if imports move.
