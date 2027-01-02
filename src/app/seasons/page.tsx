@@ -42,6 +42,8 @@ function ActiveSeasonRow({ season, leaderboard, playerCount }: { season: Season;
   const sorted = podiumSort(leaderboard);
   const hasData = sorted.length > 0 && sorted[0].matches_played > 0;
   const top3 = sorted.slice(0, 3);
+  // The standings are the regular season's, which stays listed here until its gauntlet is over.
+  const leaderLabel = season.regular.status === 'ARCHIVED' ? 'Regular season winner' : 'Leader';
 
   return (
     <div className="border border-[var(--color-border-primary)] bg-[var(--color-bg-primary)]">
@@ -70,7 +72,7 @@ function ActiveSeasonRow({ season, leaderboard, playerCount }: { season: Season;
               <div className="flex items-center gap-3 mb-2">
                 <PlayerAvatar name={p.player_name} imageUrl={null} size="sm" />
                 <div className="tracked text-[9px] text-[var(--color-text-secondary)]">
-                  {i === 0 ? 'Leader' : i === 1 ? '2nd' : '3rd'}
+                  {i === 0 ? leaderLabel : i === 1 ? '2nd' : '3rd'}
                 </div>
               </div>
               <div className="font-display text-[16px] font-semibold leading-tight truncate">{p.player_name}</div>
@@ -123,7 +125,7 @@ function PastSeasonRow({
 }: {
   season: Season;
   regularLeaderboard: LeaderboardRowWithId[];
-  /** Undefined until the season's gauntlet is over. */
+  /** Undefined for a season with no gauntlet. */
   gauntletSummary: GauntletSummary | undefined;
   gauntletLeaderboard: LeaderboardRowWithId[];
 }) {
@@ -206,14 +208,13 @@ export default async function SeasonsPage() {
 
   const staged = seasons.map((season) => ({ season, stage: seasonStage(season) }));
   const upcoming = staged.filter(({ stage }) => stage === 'signups-open' || stage === 'signups-locked').map(({ season }) => season);
-  const past = staged
-    .filter(({ stage }) => stage === 'complete')
-    .map(({ season }) => season)
-    .sort((a, b) => (extractSeasonNumber(b.name) ?? b.id) - (extractSeasonNumber(a.name) ?? a.id));
+  const newestFirst = (a: Season, b: Season) => (extractSeasonNumber(b.name) ?? b.id) - (extractSeasonNumber(a.name) ?? a.id);
+  const past = staged.filter(({ stage }) => stage === 'complete').map(({ season }) => season).sort(newestFirst);
   // Everything between its first game and its last: either phase under way, or the wait between them.
   const active = await Promise.all(
     seasons
       .filter((s) => !upcoming.includes(s) && !past.includes(s))
+      .sort(newestFirst)
       .map(async (season) => {
         const leaderboard = allLeaderboards.get(season.id) ?? [];
         return { season, leaderboard, playerCount: await getSeasonPlayerCount(season.id, leaderboard) };
@@ -272,18 +273,15 @@ export default async function SeasonsPage() {
           <>
             <SectionLabel className="mb-3">Past</SectionLabel>
             <div className="border border-[var(--color-border-primary)] bg-[var(--color-bg-primary)]">
-              {past.map((s) => {
-                const gauntletOver = s.playoffs?.status === 'ARCHIVED';
-                return (
-                  <PastSeasonRow
-                    key={s.id}
-                    season={s}
-                    regularLeaderboard={allLeaderboards.get(s.id) ?? []}
-                    gauntletSummary={gauntletOver ? gauntletSummaries.get(s.id) : undefined}
-                    gauntletLeaderboard={gauntletStats.bySeason[s.id] ?? []}
-                  />
-                );
-              })}
+              {past.map((s) => (
+                <PastSeasonRow
+                  key={s.id}
+                  season={s}
+                  regularLeaderboard={allLeaderboards.get(s.id) ?? []}
+                  gauntletSummary={gauntletSummaries.get(s.id)}
+                  gauntletLeaderboard={gauntletStats.bySeason[s.id] ?? []}
+                />
+              ))}
             </div>
           </>
         )}
