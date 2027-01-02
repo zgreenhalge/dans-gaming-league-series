@@ -382,12 +382,11 @@ conventions, distinct from the content-page patterns above:
 - **The same header menu carries a section's setup on a player-facing page.** Several read-only
   lines that each need an admin edit keep the form every viewer sees, with their edits in one
   `AdminMenu` beside them. An item whose editor needs the page's width is one-click and opens that
-  editor in place of its line; a one-way action expands (`content`) into an `ArmedConfirmButton`: unarmed,
-  as the scrim menus' **Discard…** and **Remove…** do, or already armed when the panel carries its own
-  warning, as **Mark active…** does. `SeasonSetupDetails` (an UPCOMING season's start
-  date, map pool, buy-in and **Mark active…**) is the worked example. Every item is held while an editor is open, while a save's refresh is pending and
-  while the season is activating, so switching can't drop an unsaved draft and an editor never opens
-  on values the page is about to replace.
+  editor in place of its line; a one-way action expands (`content`) into an `ArmedConfirmButton`, as the
+  scrim menus' **Discard…** and **Remove…** do. `SeasonSetupDetails` (a season's start date, map pool
+  and buy-in during setup) is the worked example. Every item is held while an editor is open and while a
+  save's refresh is pending, so switching can't drop an unsaved draft and an editor never opens on
+  values the page is about to replace.
 - **A lone admin control stays inline.** A menu that would hold one item adds a click without
   removing anything, so a single admin link or button on a section stays where it is: a tab's
   **Manage →** link to its admin page (the season Survey and Superlatives tabs), the Gauntlet tab's
