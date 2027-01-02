@@ -1,6 +1,6 @@
 /**
  * Unit tests for payloadSignature.ts — the shared HMAC signer/verifier behind the Steam login handoff
- * token (authOptions.js, api/auth/steam/callback) and player claim links (playerClaim.ts).
+ * token (authOptions.ts, api/auth/steam/callback) and player claim links (playerClaim.ts).
  *
  * Run:  npx vitest run src/lib/payloadSignature.test.ts
  */

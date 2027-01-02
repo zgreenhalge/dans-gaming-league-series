@@ -1,7 +1,10 @@
 import { getAdminClient } from "@/lib/supabase-admin";
 import { fetchAllPages } from "@/lib/queries/_paging";
 
-export async function GET(request) {
+/** The fields read off a Steam `GetPlayerSummaries` profile. */
+type SteamProfile = { steamid: string; personaname?: string; avatarfull?: string };
+
+export async function GET(request: Request) {
   const auth = request.headers.get("authorization");
   if (auth !== `Bearer ${process.env.CRON_SECRET}`) {
     return Response.json({ error: "Unauthorized" }, { status: 401 });
@@ -17,7 +20,7 @@ export async function GET(request) {
       supabase.from("players").select("id, steam_id").not("steam_id", "is", null).order("id").range(from, to),
     );
   } catch (fetchError) {
-    return Response.json({ error: fetchError.message }, { status: 500 });
+    return Response.json({ error: (fetchError as Error).message }, { status: 500 });
   }
 
   if (!players.length) {
@@ -45,10 +48,10 @@ export async function GET(request) {
       continue;
     }
 
-    const profileMap = Object.fromEntries(profiles.map((p) => [p.steamid, p]));
+    const profileMap = Object.fromEntries((profiles as SteamProfile[]).map((p) => [p.steamid, p]));
 
     for (const player of batch) {
-      const profile = profileMap[player.steam_id];
+      const profile = profileMap[player.steam_id!];
       if (!profile) {
         failed++;
         continue;

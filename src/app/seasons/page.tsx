@@ -11,6 +11,7 @@ import {
   getGauntletStats,
   isPlayerAdmin,
   getPlayerRosterSeasonIds,
+  getSeasonPlayerCount,
   type GauntletSummary,
 } from '@/lib/queries';
 import type { LeaderboardRowWithId, Season } from '@/lib/types';
@@ -37,7 +38,7 @@ function Stat({ v, l }: { v: string; l: string }) {
   );
 }
 
-function ActiveSeasonRow({ season, leaderboard }: { season: Season; leaderboard: LeaderboardRowWithId[] }) {
+function ActiveSeasonRow({ season, leaderboard, playerCount }: { season: Season; leaderboard: LeaderboardRowWithId[]; playerCount: number }) {
   const sorted = podiumSort(leaderboard);
   const hasData = sorted.length > 0 && sorted[0].matches_played > 0;
   const top3 = sorted.slice(0, 3);
@@ -55,7 +56,7 @@ function ActiveSeasonRow({ season, leaderboard }: { season: Season; leaderboard:
           {seasonTitle(season.name)}
         </div>
         <div className="font-mono text-[12px] text-[var(--color-text-secondary)] mt-1.5">
-          {leaderboard.length} players
+          {playerCount} players
         </div>
       </Link>
       {hasData ? (
@@ -203,7 +204,14 @@ export default async function SeasonsPage() {
     playerId != null ? getPlayerRosterSeasonIds(playerId) : new Set<number>(),
   ]);
 
-  const active = seasons.filter((s) => s.regular.status === 'ACTIVE');
+  const active = await Promise.all(
+    seasons
+      .filter((s) => s.regular.status === 'ACTIVE')
+      .map(async (season) => {
+        const leaderboard = allLeaderboards.get(season.id) ?? [];
+        return { season, leaderboard, playerCount: await getSeasonPlayerCount(season.id, leaderboard) };
+      }),
+  );
   const upcoming = seasons.filter((s) => s.regular.status === 'UPCOMING');
   const past = seasons
     .filter((s) => s.regular.status === 'ARCHIVED')
@@ -234,12 +242,8 @@ export default async function SeasonsPage() {
           <>
             <SectionLabel className="mb-3">Active</SectionLabel>
             <div className="flex flex-col gap-4 mb-10">
-              {active.map((s) => (
-                <ActiveSeasonRow
-                  key={s.id}
-                  season={s}
-                  leaderboard={allLeaderboards.get(s.id) ?? []}
-                />
+              {active.map((row) => (
+                <ActiveSeasonRow key={row.season.id} {...row} />
               ))}
             </div>
           </>

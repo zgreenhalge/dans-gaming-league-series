@@ -114,37 +114,6 @@ export interface Player {
   name_changed_at: string | null;
 }
 
-/** One row per player on a season's roster — explicit since a season with no matches yet has no
- * roster derivable from `player_match_stats`. Unique per `(season_id, player_id)`. */
-export interface SeasonPlayer {
-  id: number;
-  season_id: number;
-  player_id: number;
-}
-
-/** A regular season's editable matchup draft — mirrors `Week`/`Match` in shape (its byes live in
- * `season_schedule_draft_byes`, as a real week's do in `week_byes`) but lives in its own tables
- * until confirmed, so generating or hand-editing it never touches real `weeks`/`matches` rows. See
- * `season-schedule.ts` / `season-schedule-engine.ts` for generation and
- * `season-schedule-draft-engine.ts` for persistence. */
-export interface SeasonScheduleDraftWeek {
-  id: number;
-  season_id: number;
-  week_number: number;
-}
-
-export interface SeasonScheduleDraftMatch {
-  id: number;
-  draft_week_id: number;
-  match_number: number;
-  shirts_player1_id: number;
-  shirts_player2_id: number;
-  skins_player1_id: number;
-  skins_player2_id: number;
-  pod_number: number | null;
-  division: number | null;
-}
-
 export interface PlayerMatchStat {
   id: number;
   match_id: number;

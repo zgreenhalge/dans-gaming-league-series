@@ -18,13 +18,12 @@ reliable source of truth.
 | `golden-server-settings.json` | DatHost `cs2_settings` (game mode, GOTV, plugins, bots) in the shape `scripts/seed-config-set.ts` reads. Map selection is **not** in here — see below. | seed input for the `golden` config set + DR snapshot |
 | `cfg/` | In-game `.cfg` files (MatchZy cvars, server.cfg) in the shape `scripts/seed-config-set.ts` reads. | seed input for the `golden` config set's cfg files + DR snapshot |
 
-`game_mode` is currently `competitive` — a **"competitive-style wingman" hybrid** for this season
-(for consistency with xplay), with the wingman-specific rules (round count, warmup, overtime,
+`game_mode` is `competitive` — a **"competitive-style wingman" hybrid**, with the wingman-specific rules (round count, warmup, overtime,
 economy) layered on top via `cfg/gamemode_competitive2v2_server.cfg` and
 `cfg/MatchZy/live_override.cfg`, not via the `wingman` game mode preset.
 
 **Map selection is always per-match, never a static collection.** `workshop_collection` mode does
-not behave reliably on this server (confirmed live) — every launch pins a single workshop map
+not behave reliably on this server, so every launch pins a single workshop map
 (`cs2_settings.maps_source=workshop_single_map` + `workshop_single_map_id`) via `applyConfigSet()` in
 `src/lib/dathost.ts`, which **throws** if a match's map hasn't been resolved yet rather than falling
 back to the collection.

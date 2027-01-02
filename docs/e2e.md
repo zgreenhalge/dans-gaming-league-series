@@ -18,10 +18,8 @@ small, deliberately separate suite from the Vitest unit/component tests in `src/
 
 ## Database isolation: a local Supabase stack, never production
 
-`supabase/` is this repo's first tracked local-dev Supabase setup — `config.toml` plus
-`migrations/20260101000000_init_schema.sql` (the full production schema, reconstructed via
-`pg_catalog` introspection since no migration files existed before this) and `seed.sql` (baseline
-`players`/`maps` rows). Running `supabase start` (Docker required) brings up a throwaway
+`supabase/` holds the local-dev Supabase setup: `config.toml`, `migrations/` (the schema, starting
+from `20260101000000_init_schema.sql`) and `seed.sql` (baseline `players`/`maps` rows). Running `supabase start` (Docker required) brings up a throwaway
 Postgres + PostgREST + Realtime stack — no GoTrue/Storage, since this app's own auth is `next-auth`
 and it doesn't use Supabase Storage — with that schema and seed data applied automatically.
 
@@ -32,22 +30,15 @@ carefully scoped ones, would still be live writes against real league data. A lo
 gives every run a byte-identical, fully isolated schema that's wiped and rebuilt from scratch each
 time.
 
-The migration was verified against production before being trusted: applying it to a fresh local
-Postgres reproduces the exact same table/column/constraint/index counts as the live project
-(25 tables, 252 columns, 91 constraints, 53 indexes), and the `enforce_season_players_upcoming()`
-trigger was exercised directly (blocks a roster edit on an `ARCHIVED` season, allows one on an
-`UPCOMING` season) to confirm behavior, not just structure, matches.
-
-**Player ids 1 and 7 in `seed.sql` are load-bearing** — `authOptions.js`'s dev-mode mock providers
+**Player ids 1 and 7 in `seed.sql` are load-bearing** — `authOptions.ts`'s dev-mode mock providers
 (`dev-zach-mock`/`dev-dan-mock`) hardcode `devPlayerId: 1`/`7`, so the topbar's dev-login dropdown
 only resolves to a real player when those exact ids exist. Don't reorder or renumber the seeded
 players without updating that hardcoding too.
 
-**Keeping the migration current**: this repo still applies day-to-day schema changes straight to the
-live project (`apply_migration`, per `AGENTS.md`'s live-approval rule) rather than through local
-migration files. When a change lands that way, port it into a new file under `supabase/migrations/`
-(or regenerate the baseline) so this local schema doesn't drift from production — a stale local
-schema would make E2E runs silently stop testing what the app actually does.
+**Every schema change is a migration file** under `supabase/migrations/`
+([`recipes.md`](./recipes.md)'s "Add a new table"), and the same SQL is applied to the live project
+with `apply_migration` under [`AGENTS.md`](../AGENTS.md)'s live-approval rule. A live change without
+its file leaves the local schema behind production, so E2E runs stop testing what the app does.
 
 **A migration's name is its identifier, not its version.** The live project records its own version for
 a migration (the timestamp `apply_migration` ran it), not the filename's `<version>_` prefix, so the two
@@ -114,7 +105,7 @@ see "Claude Code sessions" below.
 `e2e/support/auth.ts`'s `loginAs()` drives the topbar's "dev" dropdown (`TopbarShell.tsx`'s
 `DevToggle`, which calls `next-auth`'s `signIn('dev-zach-mock' | 'dev-dan-mock')`) rather than a real
 Steam OpenID round-trip — there's no way to script Steam's login page, and there shouldn't need to
-be. Those providers only register when `NODE_ENV === "development"` (`authOptions.js`), which is
+be. Those providers only register when `NODE_ENV === "development"` (`authOptions.ts`), which is
 **why the config runs `next dev`, not `next build && next start`** — the mock providers don't exist
 in a production build.
 

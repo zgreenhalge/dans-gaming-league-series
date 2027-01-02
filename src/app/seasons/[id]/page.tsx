@@ -10,6 +10,7 @@ import {
   getSeasonMatchSummaries,
   getSeasonRoster,
   canAdminsEditRoster,
+  getSeasonPlayerCount,
   getKnownMapNames,
   getPlayersById,
   hasSeasonScheduleDraft,
@@ -215,6 +216,7 @@ export default async function SeasonPage({
   const feedbackTabs = [...buildRecapTab(recap, superlativesView), ...buildSurveyTab(season.id, surveyView, isAdmin), ...buildSuperlativesTab(season.id, superlativesView, isAdmin)];
 
   const matchCount = matchSummaries.matches.length;
+  const playerCount = await getSeasonPlayerCount(seasonId, leaderboard);
   // `matchSummaries.matches` is already sorted ascending by week/match number, so the last entry's
   // week_number is the max without a second pass over the array.
   const finalWeek = matchSummaries.matches.at(-1)?.week_number ?? null;
@@ -246,7 +248,7 @@ export default async function SeasonPage({
             </div>
           </div>
           <div className="font-mono text-[12px] text-[var(--color-text-secondary)] mt-1.5">
-            {leaderboard.length} players · {matchCount} matches · {matchSummaries.weekCount} weeks
+            {playerCount} players · {matchCount} matches · {matchSummaries.weekCount} weeks
           </div>
           <SeasonSetupDetails
             seasonId={season.id}

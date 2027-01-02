@@ -1,15 +1,16 @@
+import type { Session } from "next-auth";
 import { requireSession } from "@/lib/session";
 import { getAdminClient } from "@/lib/supabase-admin";
 import { verifyPlayerClaim } from "@/lib/playerClaim";
 import { parsePlayerName } from "@/lib/util";
 
-function requireUnlinkedSession(session) {
+function requireUnlinkedSession(session: Session | null) {
   if (!session?.user?.steamId) return { error: "Not authenticated", status: 401 };
   if (session.user.playerId != null) return { error: "Already registered", status: 400 };
   return null;
 }
 
-export async function POST(request) {
+export async function POST(request: Request) {
   // Resolved per-request, not at module scope, so a test can inject a fresh fake client and so a
   // sandbox with no Supabase credentials falls back to fixture data (see dev-fallback-supabase.ts).
   const supabase = getAdminClient();
@@ -18,7 +19,7 @@ export async function POST(request) {
   const err = requireUnlinkedSession(session);
   if (err) return Response.json({ error: err.error }, { status: err.status });
 
-  const steamId = String(session.user.steamId);
+  const steamId = String(session!.user.steamId);
   const body = await request.json();
 
   // Fetch Steam profile to store alongside the player record

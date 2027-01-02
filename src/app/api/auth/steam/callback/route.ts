@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { signPayload } from "@/lib/payloadSignature";
 
-export async function GET(request) {
+export async function GET(request: Request) {
   try {
     const { searchParams } = new URL(request.url);
     const claimedId = searchParams.get("openid.claimed_id") ?? "";

@@ -286,12 +286,16 @@ A migration that adds a function or trigger also adds a pgTAP test for it under
 
 ## Recipe: Add a new map
 
-Pure asset task, no query changes:
+No code change. A map is a row in the `maps` table.
 
-1. Drop a `.jpg` into `public/maps/<slug>.jpg`
-2. Add an entry to `MAP_IMAGES` in `src/lib/maps.ts`
-3. Use `mapSlug()` for the URL segment — map names are user-typed strings, always compare
-   case-insensitively
+1. In a season's map pool editor, add the map by name and Steam Workshop link, and save it as one
+   of the pool's five maps. `upsertNewMaps()` (`src/lib/season-map-pool.ts`) stores the row with the
+   Workshop preview as its `image_url`.
+2. For a hand-picked image instead, add `public/maps/<slug>.jpg` and set the row's `image_url` to
+   `/maps/<slug>.jpg` (a live write, so it needs approval per [`AGENTS.md`](../AGENTS.md)).
+
+Use `mapSlug()` for URL segments. Map names are user-typed strings, so compare them
+case-insensitively.
 
 ## Recipe: Add a new season-scoped view (career-style filtering)
 

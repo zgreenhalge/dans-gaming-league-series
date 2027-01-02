@@ -156,6 +156,12 @@ export const getPlayerRosterSeasonIds = persistentQuery('getPlayerRosterSeasonId
   return new Set((data ?? []).map((r) => (r as { season_id: number }).season_id));
 });
 
+/** The player count a season is headlined with. The leaderboard holds only players with a result,
+ *  so before any the roster is the count. */
+export async function getSeasonPlayerCount(seasonId: number, leaderboard: readonly unknown[]): Promise<number> {
+  return leaderboard.length || (await getSeasonRoster(seasonId)).length;
+}
+
 /** Everyone currently part of a season, unioning `season_players` with anyone who already has a
  *  scheduled or played regular-season match under it (`resolveAllMatches()` → `player_match_stats`). `season_players`
  *  alone is the pre-schedule signup list; once a schedule exists, a season's real participants are

@@ -44,6 +44,8 @@ async function clickThroughTabs(page: Page): Promise<void> {
         clicked.add(key);
         clickedThisRound = true;
         await tabs.nth(i).click();
+        // The tab's content renders after the click returns, and with it which tablists the page has.
+        await expect(tabs.nth(i)).toHaveAttribute('aria-selected', 'true');
         await assertNoErrorBoundary(page);
       }
     }
