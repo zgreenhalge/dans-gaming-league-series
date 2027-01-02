@@ -27,14 +27,14 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     playerId: access.targetPlayerId,
     onRoster: true,
     selfService: access.selfService,
+    voidPlayed: access.voidPlayed,
   });
   if (!result.ok) return NextResponse.json({ error: result.error }, { status: result.status });
 
   return NextResponse.json({ ok: true }, { status: 201 });
 }
 
-/** Takes a player off the roster before the season's first game, voiding its schedule. A live season's
- * removal is `POST /api/seasons/[id]/players/void-removal`. */
+/** Takes a player off the roster, voiding the season's schedule. */
 export async function DELETE(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const seasonId = parseRouteId(id);
@@ -48,6 +48,7 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
     playerId: access.targetPlayerId,
     onRoster: false,
     selfService: access.selfService,
+    voidPlayed: access.voidPlayed,
   });
   if (!result.ok) return NextResponse.json({ error: result.error }, { status: result.status });
 

@@ -9,17 +9,17 @@ import { requireSession } from './session';
 import { getAdminClient } from './supabase-admin';
 import { isPlayerAdmin } from './queries';
 import { selfOrAdminTarget, type AccessResult } from './access-control';
-import { isPreGame } from './util';
 import type { SeasonStatus } from './types';
 
-export type SeasonRosterAccess = AccessResult<{ targetPlayerId: number; selfService: boolean }>;
+export type SeasonRosterAccess = AccessResult<{ targetPlayerId: number; selfService: boolean; voidPlayed: boolean }>;
 
-export const CLOSED_ERROR = "Roster can only be edited until the season's first match is played";
+export const LIVE_ERROR = "A game has been played: confirm that the change deletes the season's played matches";
 export const SIGNUPS_CLOSED_ERROR = 'Signups are closed for this season';
 
 // Players join and leave only while signups are open (the regular phase is UPCOMING). Admins edit any
-// roster until the season's first match is played. This pre-check is a friendly rejection;
-// `change_season_roster()` re-checks both windows in the same transaction as the write.
+// roster until the season is over; once a game is played the body must carry `void_played: true`,
+// since the change deletes the played matches. `change_season_roster()` checks all of this in the same
+// transaction as the write; the signup check here is a friendly early rejection.
 export async function requireSeasonRosterAccess(req: NextRequest, seasonId: number): Promise<SeasonRosterAccess> {
   const session = await requireSession();
   const requestingPlayerId = session?.user?.playerId;
@@ -42,9 +42,10 @@ export async function requireSeasonRosterAccess(req: NextRequest, seasonId: numb
   if (!admin && status !== 'UPCOMING') {
     return { ok: false, status: 400, error: SIGNUPS_CLOSED_ERROR };
   }
-  if (admin && !isPreGame(status)) {
-    return { ok: false, status: 400, error: CLOSED_ERROR };
-  }
-
-  return { ok: true, targetPlayerId: target.targetPlayerId, selfService: !admin };
+  return {
+    ok: true,
+    targetPlayerId: target.targetPlayerId,
+    selfService: !admin,
+    voidPlayed: admin && (body as { void_played?: unknown } | null)?.void_played === true,
+  };
 }

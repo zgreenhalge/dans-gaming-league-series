@@ -5,7 +5,7 @@
  */
 
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { CLOSED_ERROR, SIGNUPS_CLOSED_ERROR } from './season-roster-access';
+import { LIVE_ERROR, SIGNUPS_CLOSED_ERROR } from './season-roster-access';
 import { grantParticipantRole, revokeParticipantRole } from './discord-roles';
 import { after, afterBestEffort } from './after';
 import { clearOpsError } from './ops-errors';
@@ -17,7 +17,7 @@ export interface RosterChange {
   onRoster: boolean;
   /** A player editing their own place, allowed only while signups are open. */
   selfService?: boolean;
-  /** Lets a removal from a live season delete its played matches. */
+  /** Lets a change to a live season delete its played matches. */
   voidPlayed?: boolean;
 }
 
@@ -28,7 +28,7 @@ type RpcResult =
 const REFUSALS = {
   'not-found': { status: 404, error: 'Season not found' },
   closed: { status: 400, error: SIGNUPS_CLOSED_ERROR },
-  live: { status: 400, error: CLOSED_ERROR },
+  live: { status: 400, error: LIVE_ERROR },
   complete: { status: 400, error: 'This season is over' },
 } as const;
 

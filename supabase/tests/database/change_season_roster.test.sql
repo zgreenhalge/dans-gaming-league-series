@@ -1,5 +1,5 @@
 begin;
-select plan(13);
+select plan(14);
 
 insert into public.players (id, name) values (9001, 'Void One'), (9002, 'Void Two'), (9003, 'Void Three');
 insert into public.seasons (id, name) values (9001, 'Void Season');
@@ -30,9 +30,9 @@ update public.matches set final_score = '13-7' where id = 9001;
 
 select is(public.change_season_roster(9001, 9001, false)->>'status', 'live', 'a live season keeps its roster');
 select is(
-  public.change_season_roster(9001, 9003, true, false, true)->>'status',
+  public.change_season_roster(9001, 9003, true)->>'status',
   'live',
-  'a live season takes no adds'
+  'a live season takes no add without voiding its played matches'
 );
 select is(
   public.change_season_roster(9001, 9001, false, false, true),
@@ -61,6 +61,13 @@ select is(
 insert into public.season_schedule_draft_weeks (season_id, week_number) values (9001, 1);
 select is(public.change_season_roster(9001, 9003, true)->>'status', 'changed', 'an admin add goes through before the first game');
 select is((select count(*)::int from public.season_schedule_draft_weeks where season_id = 9001), 0, 'an add voids the draft');
+
+update public.season_phases set status = 'ACTIVE' where season_id = 9001 and phase = 'regular';
+select is(
+  public.change_season_roster(9001, 9001, true, false, true)->>'status',
+  'changed',
+  'a voiding add puts a player on a live season'
+);
 
 update public.season_phases set status = 'ARCHIVED' where season_id = 9001 and phase = 'regular';
 select is(

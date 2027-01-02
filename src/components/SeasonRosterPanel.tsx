@@ -34,8 +34,10 @@ interface Props {
   buyInAmount: number | null;
   /** Closed to player signups. */
   locked: boolean;
-  /** The schedule is confirmed with no match played, where only admins see this panel. */
+  /** The schedule is confirmed, where only admins see this panel. */
   scheduled: boolean;
+  /** A game has been played, so a roster change deletes played matches. */
+  live: boolean;
   /** A draft or confirmed schedule exists, which any roster change voids. Read for admins only. */
   hasSchedule: boolean;
 }
@@ -45,11 +47,16 @@ interface Props {
  * with "Signups closed" for everyone but admins. An admin manages everyone else from `AdminMenu`s:
  * one on each other player's row (Remove) and one on the roster header (Add player…, and locking or
  * reopening signups). Rendered until the schedule is confirmed, and then for admins until
- * the first match is played (the API enforces the same gates). Every change voids the season's
- * schedule, so once there is one an admin confirms each change. The season's buy-in, when set, shows
+ * the season is over (the API enforces the same gates). Every change voids the season's
+ * schedule, so once there is one an admin confirms each change. In a live season that change deletes played matches too, and says so. The season's buy-in, when set, shows
  * in the header so players see the cost before joining. */
-export function SeasonRosterPanel({ seasonId, roster, allPlayers, isAdmin, currentPlayerId, buyInAmount, locked, scheduled, hasSchedule }: Props) {
-  const voidsSchedule = isAdmin && hasSchedule;
+export function SeasonRosterPanel({ seasonId, roster, allPlayers, isAdmin, currentPlayerId, buyInAmount, locked, scheduled, live, hasSchedule }: Props) {
+  const voidsSchedule = isAdmin && (hasSchedule || live);
+  // What a confirmed change deletes, as the controls name it.
+  const voided = live ? 'delete played matches' : 'void schedule';
+  const cost = live
+    ? 'deletes every match of the season, played ones included, with their stats and ratings. This can\u2019t be undone.'
+    : 'voids the schedule. Generate it again afterwards.';
   const router = useRouter();
   const { busy: writing, error, run } = useAsyncAction();
   const [refreshing, startTransition] = useTransition();
@@ -71,7 +78,7 @@ export function SeasonRosterPanel({ seasonId, roster, allPlayers, isAdmin, curre
   function mutate(playerId: number, method: 'POST' | 'DELETE') {
     setTarget(playerId);
     return run(async () => {
-      await sendJsonRequest(method, `/api/seasons/${seasonId}/players`, { player_id: playerId });
+      await sendJsonRequest(method, `/api/seasons/${seasonId}/players`, { player_id: playerId, ...(live && { void_played: true }) });
       startTransition(() => router.refresh());
     });
   }
@@ -90,10 +97,10 @@ export function SeasonRosterPanel({ seasonId, roster, allPlayers, isAdmin, curre
     excludeIds: pickerExcludeIds,
     placeholder: 'Add a player…',
     busy,
-    warning: voidsSchedule ? 'Adding a player voids the schedule. Generate it again afterwards.' : undefined,
+    warning: voidsSchedule ? `Adding a player ${cost}` : undefined,
     actions: [
       {
-        label: voidsSchedule ? 'Add and void schedule' : 'Add',
+        label: voidsSchedule ? `Add and ${voided}` : 'Add',
         onAdd: (playerId) => mutate(playerId, 'POST'),
         activeCls: `${SMALL_GREEN_BUTTON_CLS} disabled:opacity-40`,
         idleCls: `${SMALL_BUTTON_CLS} disabled:opacity-40`,
@@ -112,7 +119,7 @@ export function SeasonRosterPanel({ seasonId, roster, allPlayers, isAdmin, curre
       content: (close) => (
         <div className="flex flex-col items-start gap-2">
           <p className="text-[12px] text-[var(--color-accent-amber-fg)]">
-            Removing a player voids the schedule. Generate it again afterwards.
+            Removing a player {cost}
           </p>
           <button
             type="button"
@@ -123,7 +130,7 @@ export function SeasonRosterPanel({ seasonId, roster, allPlayers, isAdmin, curre
             }}
             className={`${SMALL_BUTTON_CLS} disabled:opacity-40`}
           >
-            Remove and void schedule
+            Remove and {voided}
           </button>
         </div>
       ),
@@ -148,7 +155,7 @@ export function SeasonRosterPanel({ seasonId, roster, allPlayers, isAdmin, curre
                 onConfirm={() => mutate(currentPlayerId, selfMethod)}
                 busy={busy}
                 triggerLabel={selfLabel}
-                confirmLabel={`${selfOnRoster ? 'Leave' : 'Join'} and void schedule`}
+                confirmLabel={`${selfOnRoster ? 'Leave' : 'Join'} and ${voided}`}
                 busyLabel="…"
                 variant="danger"
               />
@@ -178,7 +185,7 @@ export function SeasonRosterPanel({ seasonId, roster, allPlayers, isAdmin, curre
 
       {scheduled && (
         <div className="px-4 py-2 border-b border-[var(--color-accent-amber-border)] bg-[var(--color-accent-amber-bg)] text-[12px] text-[var(--color-accent-amber-fg)]">
-          Signups are over. Changing the roster voids the schedule.
+          {live ? 'Games have been played. Changing the roster deletes them.' : 'Signups are over. Changing the roster voids the schedule.'}
         </div>
       )}
 

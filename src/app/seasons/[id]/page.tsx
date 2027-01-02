@@ -34,7 +34,6 @@ import type { Season } from '@/lib/types';
 import { SEASON_ID_ALIASES } from '@/lib/season-id-aliases';
 import { SeasonSetupDetails } from '@/components/SeasonSetupDetails';
 import { SeasonRosterPanel } from '@/components/SeasonRosterPanel';
-import { EmergencyRemoval } from '@/components/EmergencyRemoval';
 import { SeasonScheduleEntryPoint } from '@/components/SeasonScheduleEntryPoint';
 import { PlanNextStage } from '@/components/PlanNextStage';
 import { SeasonFormatSettingsForm } from '@/components/SeasonFormatSettingsForm';
@@ -150,10 +149,8 @@ export default async function SeasonPage({
   const scheduled = season.schedule_confirmed;
   // The season is still being set up: no game played and no schedule confirmed.
   const setupOpen = preGame && !scheduled;
-  // Everyone sees the roster during setup; admins also see it until the first match is played.
-  const showRoster = setupOpen || (isAdmin && preGame);
-  // A live season's roster changes only by an admin's emergency removal.
-  const showEmergencyRemoval = isAdmin && !preGame && !isSeasonOver(season);
+  // Everyone sees the roster during setup; admins also see it until the season is over.
+  const showRoster = setupOpen || (isAdmin && !isSeasonOver(season));
   // An admin of a season planned from stored format settings can change them and plan the next stage
   // while stages remain.
   const format = isAdmin && regular.status !== 'ARCHIVED' ? storedFormat(regular) : null;
@@ -168,7 +165,7 @@ export default async function SeasonPage({
     playoffs ? getGauntletBracketShape(seasonId) : Promise.resolve([]),
     playoffs ? getGauntletSeasonProgress(seasonId) : Promise.resolve({ seeded: false, started: false }),
     setupOpen && isAdmin ? hasSeasonScheduleDraft(seasonId) : Promise.resolve(false),
-    showRoster || showEmergencyRemoval ? getSeasonRoster(seasonId) : [],
+    showRoster ? getSeasonRoster(seasonId) : [],
     format ? getSeasonRoster(seasonId).then((r) => r.length) : Promise.resolve(0),
     setupOpen && isAdmin ? getKnownMapNames() : Promise.resolve([]),
     initialView === 'gauntlet' && playoffs
@@ -262,6 +259,7 @@ export default async function SeasonPage({
               buyInAmount={season.buy_in_amount}
               locked={regular.status === 'LOCKED'}
               scheduled={scheduled}
+              live={!preGame}
               hasSchedule={scheduled || hasSchedule}
             />
             {setupOpen && isAdmin && <SeasonScheduleEntryPoint seasonId={season.id} hasSchedule={hasSchedule} />}
@@ -271,11 +269,6 @@ export default async function SeasonPage({
           <div className="mb-10 flex flex-col gap-3">
             <SeasonFormatSettingsForm seasonId={season.id} settings={format.settings} plannedWeeks={format.plannedWeeks} rosterSize={formatRosterSize} />
             {canPlanNextStage && <PlanNextStage seasonId={season.id} />}
-          </div>
-        )}
-        {showEmergencyRemoval && (
-          <div className="mb-10">
-            <EmergencyRemoval seasonId={season.id} seasonName={season.name} roster={roster} />
           </div>
         )}
         <FeedbackBanner seasonId={season.id} survey={surveyView} superlatives={superlativesView} />

@@ -28,7 +28,7 @@ export const seasonRosterRpcs: Record<string, RpcHandler> = {
     if (!isPreGame(regular.status as SeasonStatus)) {
       const playoffs = findPhase(db, seasonId, 'playoffs');
       if (regular.status === 'ARCHIVED' && (playoffs?.status ?? 'ARCHIVED') === 'ARCHIVED') return { status: 'complete' };
-      if (onRoster || !args.p_void_played) return { status: 'live' };
+      if (!args.p_void_played) return { status: 'live' };
       played = matches.filter((m) => m.final_score != null).length;
       regular.status = 'LOCKED';
     }

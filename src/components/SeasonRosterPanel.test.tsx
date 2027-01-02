@@ -19,7 +19,7 @@ const ADMIN_ID = 1;
 const OTHER_ID = 2;
 const PLAYER_ID = 3;
 
-function renderPanel(overrides: { locked?: boolean; scheduled?: boolean; hasSchedule?: boolean; isAdmin?: boolean; currentPlayerId?: number | null; rosterIds?: number[] } = {}) {
+function renderPanel(overrides: { locked?: boolean; scheduled?: boolean; live?: boolean; hasSchedule?: boolean; isAdmin?: boolean; currentPlayerId?: number | null; rosterIds?: number[] } = {}) {
   const rosterIds = overrides.rosterIds ?? [OTHER_ID];
   render(
     <SeasonRosterPanel
@@ -35,6 +35,7 @@ function renderPanel(overrides: { locked?: boolean; scheduled?: boolean; hasSche
       buyInAmount={null}
       locked={overrides.locked ?? false}
       scheduled={overrides.scheduled ?? false}
+      live={overrides.live ?? false}
       hasSchedule={overrides.hasSchedule ?? false}
     />,
   );
@@ -201,5 +202,19 @@ describe('SeasonRosterPanel with a schedule', () => {
 
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
     expectRosterWrite(fetchMock, 'POST', ADMIN_ID);
+  });
+
+  test("a live season's removal says it deletes played matches, and asks the route to", async () => {
+    const fetchMock = stubFetch();
+    renderPanel({ isAdmin: true, scheduled: true, hasSchedule: true, live: true });
+
+    await userEvent.click(screen.getByRole('button', { name: `Admin actions for Player ${OTHER_ID}` }));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Remove' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Remove and delete played matches' }));
+
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/seasons/9/players', expect.objectContaining({
+      method: 'DELETE',
+      body: JSON.stringify({ player_id: OTHER_ID, void_played: true }),
+    })));
   });
 });

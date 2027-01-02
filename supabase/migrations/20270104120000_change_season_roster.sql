@@ -6,8 +6,8 @@
 -- gauntlet bracket. A call that leaves the roster as it is voids nothing.
 --
 -- `p_self_service` is a player editing their own place, allowed only while signups are open.
--- `p_void_played` lets a removal from a live season delete its played matches too; without it a
--- season with a game played keeps its roster.
+-- `p_void_played` lets a change to a live season delete its played matches too; without it a season
+-- with a game played keeps its roster.
 create function public.change_season_roster(
   p_season_id integer,
   p_player_id integer,
@@ -44,7 +44,7 @@ begin
     if v_regular = 'ARCHIVED' and coalesce(v_playoffs, 'ARCHIVED') = 'ARCHIVED' then
       return jsonb_build_object('status', 'complete');
     end if;
-    if p_on_roster or not p_void_played then
+    if not p_void_played then
       return jsonb_build_object('status', 'live');
     end if;
     select count(*) into v_played
