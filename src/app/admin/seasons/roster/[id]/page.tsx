@@ -50,7 +50,7 @@ export default async function SeasonRosterEditorPage({ params }: { params: Promi
           locked={season.regular.status === 'LOCKED'}
           scheduled={season.schedule_confirmed}
           live={!isPreGame(season.regular.status)}
-          hasSchedule={hasSchedule}
+          hasSchedule={hasSchedule || !!season.playoffs}
         />
       </main>
     </div>

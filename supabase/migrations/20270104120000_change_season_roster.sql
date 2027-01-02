@@ -33,6 +33,10 @@ begin
   if p_self_service and v_regular <> 'UPCOMING' then
     return jsonb_build_object('status', 'closed');
   end if;
+  select status into v_playoffs from season_phases where season_id = p_season_id and phase = 'playoffs';
+  if v_regular = 'ARCHIVED' and coalesce(v_playoffs, 'ARCHIVED') = 'ARCHIVED' then
+    return jsonb_build_object('status', 'complete');
+  end if;
   if p_on_roster = exists (
     select 1 from season_players where season_id = p_season_id and player_id = p_player_id
   ) then
@@ -40,10 +44,6 @@ begin
   end if;
 
   if v_regular not in ('UPCOMING', 'LOCKED') then
-    select status into v_playoffs from season_phases where season_id = p_season_id and phase = 'playoffs';
-    if v_regular = 'ARCHIVED' and coalesce(v_playoffs, 'ARCHIVED') = 'ARCHIVED' then
-      return jsonb_build_object('status', 'complete');
-    end if;
     if not p_void_played then
       return jsonb_build_object('status', 'live');
     end if;
@@ -53,6 +53,12 @@ begin
     -- Signups stay closed; the roster trigger takes the write from here.
     update season_phases set status = 'LOCKED' where season_id = p_season_id and phase = 'regular';
   end if;
+
+  -- An error about a deleted match can never clear itself.
+  update ops_errors set dismissed_at = now()
+  where entity_type = 'match'
+    and dismissed_at is null
+    and entity_id in (select m.id from matches m join weeks w on w.id = m.week_id where w.season_id = p_season_id);
 
   -- Pods point at weeks and matches without a cascade, so they go first.
   delete from gauntlet_pod_slots where pod_id in (select id from gauntlet_pods where season_id = p_season_id);

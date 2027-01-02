@@ -19,6 +19,8 @@ export const seasonRosterRpcs: Record<string, RpcHandler> = {
     const regular = findPhase(db, seasonId, 'regular');
     if (!regular) return { status: 'not-found' };
     if (args.p_self_service && regular.status !== 'UPCOMING') return { status: 'closed' };
+    const playoffs = findPhase(db, seasonId, 'playoffs');
+    if (regular.status === 'ARCHIVED' && (playoffs?.status ?? 'ARCHIVED') === 'ARCHIVED') return { status: 'complete' };
     const isThisPlayer = (r: Record<string, unknown>) => r.season_id === seasonId && r.player_id === playerId;
     if ((db.season_players ?? []).some(isThisPlayer) === onRoster) return { status: 'unchanged' };
 
@@ -26,8 +28,6 @@ export const seasonRosterRpcs: Record<string, RpcHandler> = {
     const matches = (db.matches ?? []).filter((m) => weekIds.includes(m.week_id));
     let played = 0;
     if (!isPreGame(regular.status as SeasonStatus)) {
-      const playoffs = findPhase(db, seasonId, 'playoffs');
-      if (regular.status === 'ARCHIVED' && (playoffs?.status ?? 'ARCHIVED') === 'ARCHIVED') return { status: 'complete' };
       if (!args.p_void_played) return { status: 'live' };
       played = matches.filter((m) => isPlayedScore(m.final_score as string | null)).length;
       regular.status = 'LOCKED';

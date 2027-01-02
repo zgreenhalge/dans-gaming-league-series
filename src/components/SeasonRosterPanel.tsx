@@ -38,7 +38,8 @@ interface Props {
   scheduled: boolean;
   /** A game has been played, so a roster change deletes played matches. */
   live: boolean;
-  /** A draft or confirmed schedule exists, which any roster change voids. Read for admins only. */
+  /** A draft, confirmed schedule or gauntlet bracket exists, which any roster change voids. Read for
+   *  admins only. */
   hasSchedule: boolean;
 }
 
@@ -56,7 +57,7 @@ export function SeasonRosterPanel({ seasonId, roster, allPlayers, isAdmin, curre
   const voided = live ? 'delete played matches' : 'void schedule';
   const cost = live
     ? 'deletes every match of the season, played ones included, with their stats and ratings. This can\u2019t be undone.'
-    : 'voids the schedule. Generate it again afterwards.';
+    : 'voids the schedule and gauntlet bracket. Generate the schedule again afterwards.';
   const router = useRouter();
   const { busy: writing, error, run } = useAsyncAction();
   const [refreshing, startTransition] = useTransition();

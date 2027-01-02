@@ -262,7 +262,8 @@ export default async function SeasonPage({
               locked={regular.status === 'LOCKED'}
               scheduled={false}
               live={false}
-              hasSchedule={hasSchedule}
+              // A bracket locked in from the pod editor can exist before any schedule.
+              hasSchedule={hasSchedule || !!playoffs}
             />
             {isAdmin && <SeasonScheduleEntryPoint seasonId={season.id} hasSchedule={hasSchedule} />}
           </div>

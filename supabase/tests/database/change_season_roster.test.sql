@@ -1,5 +1,5 @@
 begin;
-select plan(14);
+select plan(16);
 
 insert into public.players (id, name) values (9001, 'Void One'), (9002, 'Void Two'), (9003, 'Void Three');
 insert into public.seasons (id, name) values (9001, 'Void Season');
@@ -11,6 +11,7 @@ insert into public.season_phases (season_id, phase) values (9001, 'playoffs');
 insert into public.weeks (id, season_id, week_number, phase) values (9001, 9001, 1, 'regular'), (9002, 9001, 1, 'playoffs');
 insert into public.matches (id, week_id, match_number, is_playoff_game) values (9001, 9001, 1, false);
 insert into public.season_schedule_draft_weeks (season_id, week_number) values (9001, 1);
+insert into public.ops_errors (entity_type, entity_id, operation, message) values ('match', 9001, 'discord_thread_create', 'boom');
 insert into public.gauntlet_pods (season_id, round_number, pod_index, advance_rule, is_final, week_id)
 values (9001, 1, 1, 'single', true, 9002);
 
@@ -47,6 +48,10 @@ select is(
   0,
   'the schedule, draft and bracket are gone'
 );
+select ok(
+  (select bool_and(dismissed_at is not null) from public.ops_errors where entity_type = 'match' and entity_id = 9001),
+  'errors about the deleted matches are dismissed'
+);
 select is(
   (select array_agg(phase || ':' || status) from public.season_phases where season_id = 9001),
   array['regular:LOCKED'],
@@ -74,6 +79,12 @@ select is(
   public.change_season_roster(9001, 9002, false, false, true)->>'status',
   'complete',
   'a finished season keeps its roster'
+);
+
+select is(
+  public.change_season_roster(9001, 9002, true)->>'status',
+  'complete',
+  'a finished season refuses even a change that would do nothing'
 );
 
 select ok(

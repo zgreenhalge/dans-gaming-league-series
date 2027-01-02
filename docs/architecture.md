@@ -731,6 +731,8 @@ stateDiagram-v2
         LOCKED --> ACTIVE : first match played
         ACTIVE --> ARCHIVED : every match played (checkSeasonCompletion)
         ARCHIVED --> ACTIVE : gauntlet reset (deleteGauntlet)
+        ACTIVE --> LOCKED : roster change (change_season_roster)
+        ARCHIVED --> LOCKED : roster change, gauntlet unfinished
         ACTIVE --> ARCHIVED : rebuilt gauntlet finishes (checkGauntletCompletion)
         UPCOMING --> [*] : DELETE /api/seasons/[id]
         LOCKED --> [*] : DELETE /api/seasons/[id] (unscheduled only)
@@ -746,6 +748,9 @@ stateDiagram-v2
         G_ACTIVE --> G_ARCHIVED : final pod and every match played (checkGauntletCompletion)
         G_UPCOMING --> [*] : reset (deleteGauntlet)
         G_ARCHIVED --> [*] : reset with force (deleteGauntlet)
+        G_UPCOMING --> [*] : roster change (change_season_roster)
+        G_LOCKED --> [*] : roster change
+        G_ACTIVE --> [*] : roster change
     }
 ```
 

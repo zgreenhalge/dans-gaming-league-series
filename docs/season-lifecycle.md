@@ -75,6 +75,8 @@ stateDiagram-v2
     draft --> none : delete (deleteSeasonScheduleDraft)
     draft --> real : confirm (confirmSeasonScheduleDraft), season is LOCKED
     real --> real : rollback deletes unplayed weeks (rollbackSeasonScheduleDraft)
+    draft --> none : roster change (change_season_roster)
+    real --> none : roster change
 ```
 
 The draft routes accept an `UPCOMING` or `LOCKED` season, so a schedule rolled back before any match
