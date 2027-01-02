@@ -116,22 +116,20 @@ export function SeasonRosterPanel({ seasonId, roster, allPlayers, isAdmin, curre
       label: 'Remove',
       disabled: busy,
       danger: true,
-      content: (close) => (
+      content: () => (
         <div className="flex flex-col items-start gap-2">
           <p className="text-[12px] text-[var(--color-accent-amber-fg)]">
             Removing a player {cost}
           </p>
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => {
-              close();
-              remove();
-            }}
-            className={`${SMALL_BUTTON_CLS} disabled:opacity-40`}
-          >
-            Remove and {voided}
-          </button>
+          <ArmedConfirmButton
+            onConfirm={remove}
+            busy={busy}
+            error={error}
+            triggerLabel="Remove"
+            confirmLabel={`Remove and ${voided}`}
+            busyLabel="Removing…"
+            variant="danger"
+          />
         </div>
       ),
     };

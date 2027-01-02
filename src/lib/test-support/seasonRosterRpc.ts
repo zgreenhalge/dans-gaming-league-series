@@ -8,7 +8,7 @@
 import type { RpcHandler } from './fakeSupabase';
 import { deleteDraft } from './seasonScheduleDraftRpc';
 import { findPhase } from './seasonRows';
-import { isPreGame } from '../util';
+import { isPlayedScore, isPreGame } from '../util';
 import type { SeasonStatus } from '../types';
 
 export const seasonRosterRpcs: Record<string, RpcHandler> = {
@@ -29,7 +29,7 @@ export const seasonRosterRpcs: Record<string, RpcHandler> = {
       const playoffs = findPhase(db, seasonId, 'playoffs');
       if (regular.status === 'ARCHIVED' && (playoffs?.status ?? 'ARCHIVED') === 'ARCHIVED') return { status: 'complete' };
       if (!args.p_void_played) return { status: 'live' };
-      played = matches.filter((m) => m.final_score != null).length;
+      played = matches.filter((m) => isPlayedScore(m.final_score as string | null)).length;
       regular.status = 'LOCKED';
     }
 

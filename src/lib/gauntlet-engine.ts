@@ -483,6 +483,14 @@ async function seedBracket(
   }
 }
 
+/** Dismisses the errors recorded about building, seeding and archiving a season's gauntlet, for when
+ * that gauntlet is gone. */
+export async function clearGauntletOpsErrors(supabaseAdmin: SupabaseClient, seasonId: number): Promise<void> {
+  await Promise.all(
+    (['gauntlet_build', 'gauntlet_seed', 'gauntlet_archive'] as const).map((op) => clearOpsError(supabaseAdmin, 'season', seasonId, op)),
+  );
+}
+
 /** Deletes a season's gauntlet — everything materialized under its playoffs phase (pod slots, pods,
  * player_match_stats, matches, weeks) and the phase itself. Slots are deleted before pods
  * since `gauntlet_pod_slots` has two FKs into `gauntlet_pods` (`pod_id` and `source_pod_id`) and
@@ -550,9 +558,7 @@ export async function deleteGauntlet(supabaseAdmin: SupabaseClient, seasonId: nu
       .eq('phase', 'playoffs');
     if (phaseDelErr) throw phaseDelErr;
 
-    await clearOpsError(supabaseAdmin, 'season', seasonId, 'gauntlet_build');
-    await clearOpsError(supabaseAdmin, 'season', seasonId, 'gauntlet_seed');
-    await clearOpsError(supabaseAdmin, 'season', seasonId, 'gauntlet_archive');
+    await clearGauntletOpsErrors(supabaseAdmin, seasonId);
   } catch (err) {
     // Mid-sequence failure leaves the gauntlet partially deleted — safe to retry (each step is a
     // no-op against an already-empty target), but worth a persistent trace so an admin isn't left

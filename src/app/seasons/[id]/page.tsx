@@ -152,7 +152,6 @@ export default async function SeasonPage({
   // The season is still being set up: no game played and no schedule confirmed.
   const setupOpen = preGame && !scheduled;
   // The roster shows here during setup; after that an admin edits it on its own page.
-  const showRoster = setupOpen;
   const showRosterLink = isAdmin && !setupOpen && !isSeasonOver(season);
   // An admin of a season planned from stored format settings can change them and plan the next stage
   // while stages remain.
@@ -168,7 +167,7 @@ export default async function SeasonPage({
     playoffs ? getGauntletBracketShape(seasonId) : Promise.resolve([]),
     playoffs ? getGauntletSeasonProgress(seasonId) : Promise.resolve({ seeded: false, started: false }),
     setupOpen && isAdmin ? hasSeasonScheduleDraft(seasonId) : Promise.resolve(false),
-    showRoster ? getSeasonRoster(seasonId) : [],
+    setupOpen ? getSeasonRoster(seasonId) : [],
     format ? getSeasonRoster(seasonId).then((r) => r.length) : Promise.resolve(0),
     setupOpen && isAdmin ? getKnownMapNames() : Promise.resolve([]),
     initialView === 'gauntlet' && playoffs
@@ -251,7 +250,7 @@ export default async function SeasonPage({
             }}
           />
         </div>
-        {showRoster && (
+        {setupOpen && (
           <div className="mb-10 flex flex-col gap-3">
             <SeasonRosterPanel
               seasonId={season.id}
@@ -265,7 +264,7 @@ export default async function SeasonPage({
               live={false}
               hasSchedule={hasSchedule}
             />
-            {setupOpen && isAdmin && <SeasonScheduleEntryPoint seasonId={season.id} hasSchedule={hasSchedule} />}
+            {isAdmin && <SeasonScheduleEntryPoint seasonId={season.id} hasSchedule={hasSchedule} />}
           </div>
         )}
         {showRosterLink && (

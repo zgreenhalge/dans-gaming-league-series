@@ -6,6 +6,7 @@ import { PlayerLink } from './PlayerLink';
 import PlayerAvatar from './PlayerAvatar';
 import { PlayerName } from './PlayerName';
 import { SELECT_CLS } from './formStyles';
+import { ArmedConfirmButton } from './ArmedConfirmButton';
 
 // The pieces a signup list is built from — a season roster (`SeasonRosterPanel`) and a scrim night's
 // signups (`ScrimNightRoster`): a player row with room for row actions, and the admin's "add a player"
@@ -97,7 +98,7 @@ export function useAddPlayerMenuItem({
   placeholder: string;
   actions: AddPlayerAction[];
   busy: boolean;
-  /** What adding costs, shown above the picker. */
+  /** What adding costs, shown above the picker. With it, every action arms before it fires. */
   warning?: string;
 }): AdminMenuItem {
   const [pickedPlayerId, setPickedPlayerId] = useState('');
@@ -108,22 +109,22 @@ export function useAddPlayerMenuItem({
       <div className="flex flex-wrap items-center gap-2">
         {warning && <p className="w-full text-[12px] text-[var(--color-accent-amber-fg)]">{warning}</p>}
         <AddPlayerSelect players={players} excludeIds={excludeIds} value={addPlayerId} onChange={setPickedPlayerId} placeholder={placeholder} />
-        {actions.map((a) => (
-          <button
-            key={a.label}
-            type="button"
-            onClick={() => {
-              const playerId = Number(addPlayerId);
-              setPickedPlayerId('');
-              close();
-              a.onAdd(playerId);
-            }}
-            disabled={!addPlayerId || busy}
-            className={addPlayerId ? a.activeCls : a.idleCls}
-          >
-            {a.label}
-          </button>
-        ))}
+        {actions.map((a) => {
+          const add = () => {
+            const playerId = Number(addPlayerId);
+            setPickedPlayerId('');
+            close();
+            a.onAdd(playerId);
+          };
+          if (warning && addPlayerId) {
+            return <ArmedConfirmButton key={a.label} onConfirm={add} busy={busy} triggerLabel="Add" confirmLabel={a.label} busyLabel="Adding…" variant="danger" />;
+          }
+          return (
+            <button key={a.label} type="button" onClick={add} disabled={!addPlayerId || busy} className={addPlayerId ? a.activeCls : a.idleCls}>
+              {a.label}
+            </button>
+          );
+        })}
       </div>
     ),
   };

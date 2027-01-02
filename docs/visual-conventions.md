@@ -367,7 +367,7 @@ conventions, distinct from the content-page patterns above:
   (`content`, rendered with a `close` callback — the **Add player…** item both rosters share, `useAddPlayerMenuItem()` in `RosterPlayerRow.tsx`, opens
   `AddPlayerSelect` that way). An item that needs a confirm expands into an `ArmedConfirmButton` the same
   way (`ScrimPendingMatchActions`' Discard…; `ScrimNightRoster`'s Remove… for the night's only player, whose
-  removal deletes a night with no matches — any other Remove is one click). The trigger carries `aria-haspopup="menu"`/`aria-expanded`; opening
+  removal deletes a night with no matches, and `SeasonRosterPanel`'s, when the change voids a schedule — any other Remove is one click). The trigger carries `aria-haspopup="menu"`/`aria-expanded`; opening
   focuses the first item, arrow keys move between items, and Escape, a press outside or tabbing away
   closes it, with Escape and a pick returning focus to the trigger. The popup anchors to the trigger's
   right edge and is capped to the viewport width, so it fits at phone width. An action any player may

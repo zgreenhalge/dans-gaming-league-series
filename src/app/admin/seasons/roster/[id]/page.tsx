@@ -1,9 +1,8 @@
 import { notFound, redirect } from 'next/navigation';
-import { getServerSession } from 'next-auth';
 import { TopbarShell } from '@/components/TopbarShell';
 import { SeasonRosterPanel } from '@/components/SeasonRosterPanel';
-import { authOptions } from '@/lib/authOptions';
-import { getPlayersById, getSeason, getSeasonRoster, hasSeasonScheduleDraft, isSeasonOver } from '@/lib/queries';
+import { sessionPlayerId } from '@/lib/session';
+import { getPlayersById, getSeason, getSeasonRoster, isSeasonScheduleGenerated, isSeasonOver } from '@/lib/queries';
 import { isPreGame, parseRouteId, seasonTitle } from '@/lib/util';
 
 export const metadata = {
@@ -18,12 +17,12 @@ export default async function SeasonRosterEditorPage({ params }: { params: Promi
   const seasonId = parseRouteId(id);
   if (seasonId === null) notFound();
 
-  const [season, session, roster, playersById, hasDraft] = await Promise.all([
+  const [season, currentPlayerId, roster, playersById, hasSchedule] = await Promise.all([
     getSeason(seasonId),
-    getServerSession(authOptions),
+    sessionPlayerId(),
     getSeasonRoster(seasonId),
     getPlayersById(),
-    hasSeasonScheduleDraft(seasonId),
+    isSeasonScheduleGenerated(seasonId),
   ]);
   if (!season) notFound();
   // A finished season's roster is fixed.
@@ -46,12 +45,12 @@ export default async function SeasonRosterEditorPage({ params }: { params: Promi
           roster={roster}
           allPlayers={Array.from(playersById.values()).map((p) => ({ id: p.id, name: p.name }))}
           isAdmin
-          currentPlayerId={session?.user?.playerId ?? null}
+          currentPlayerId={currentPlayerId}
           buyInAmount={season.buy_in_amount}
           locked={season.regular.status === 'LOCKED'}
           scheduled={season.schedule_confirmed}
           live={!isPreGame(season.regular.status)}
-          hasSchedule={season.schedule_confirmed || hasDraft}
+          hasSchedule={hasSchedule}
         />
       </main>
     </div>

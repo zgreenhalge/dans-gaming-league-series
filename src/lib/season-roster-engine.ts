@@ -8,7 +8,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { LIVE_ERROR, SIGNUPS_CLOSED_ERROR } from './season-roster-access';
 import { grantParticipantRole, revokeParticipantRole } from './discord-roles';
 import { after, afterBestEffort } from './after';
-import { clearOpsError } from './ops-errors';
+import { clearGauntletOpsErrors } from './gauntlet-engine';
 import { triggerRatingRecompute } from './ehog-recompute';
 
 export interface RosterChange {
@@ -52,9 +52,7 @@ export async function changeSeasonRoster(supabaseAdmin: SupabaseClient, change: 
   if (result.status !== 'changed' && result.status !== 'unchanged') return { ok: false, ...REFUSALS[result.status] };
 
   if (result.status === 'changed') {
-    await Promise.all(
-      (['gauntlet_build', 'gauntlet_seed', 'gauntlet_archive'] as const).map((op) => clearOpsError(supabaseAdmin, 'season', seasonId, op)),
-    );
+    await clearGauntletOpsErrors(supabaseAdmin, seasonId);
     if (result.played_voided > 0) after(() => triggerRatingRecompute(supabaseAdmin));
   }
 

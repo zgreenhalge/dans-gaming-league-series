@@ -185,6 +185,7 @@ describe('SeasonRosterPanel with a schedule', () => {
 
     await userEvent.click(screen.getByRole('button', { name: `Admin actions for Player ${OTHER_ID}` }));
     await userEvent.click(screen.getByRole('menuitem', { name: 'Remove' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Remove' }));
     expect(fetchMock).not.toHaveBeenCalled();
     await userEvent.click(screen.getByRole('button', { name: 'Remove and void schedule' }));
 
@@ -210,6 +211,7 @@ describe('SeasonRosterPanel with a schedule', () => {
 
     await userEvent.click(screen.getByRole('button', { name: `Admin actions for Player ${OTHER_ID}` }));
     await userEvent.click(screen.getByRole('menuitem', { name: 'Remove' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Remove' }));
     await userEvent.click(screen.getByRole('button', { name: 'Remove and delete played matches' }));
 
     await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/seasons/9/players', expect.objectContaining({
