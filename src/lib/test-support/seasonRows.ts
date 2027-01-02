@@ -29,7 +29,7 @@ export function phaseRow(seasonId: number, phase: 'regular' | 'playoffs', column
 export function seasonTables(...specs: SeasonSpec[]): { seasons: Row[]; season_phases: Row[] } {
   return {
     seasons: specs.map((spec) => {
-      const season: Row = { buy_in_amount: null, roster_locked: false, map_pool: null, schedule_requirement: 'round-robin', ...spec };
+      const season: Row = { buy_in_amount: null, map_pool: null, schedule_requirement: 'round-robin', ...spec };
       delete season.regular;
       delete season.playoffs;
       return season;

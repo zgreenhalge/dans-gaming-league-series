@@ -1,8 +1,8 @@
 import { cache } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { getAdminClient } from '../supabase-admin';
-import type { PhaseName, Player, Season, SeasonPhase, SeasonStatus } from '../types';
-import { allMatchesPlayed, anyMatchPlayed, extractSeasonNumber } from '../util';
+import type { PhaseName, Player, Season, SeasonPhase } from '../types';
+import { allMatchesPlayed, extractSeasonNumber } from '../util';
 import { computeH2H, scheduleToH2HInput, type H2HData } from '../h2h';
 import { getPlayersById } from './player';
 import { asPage, batchedIn, fetchAllPages, matchIdsForSeasons, resolveAllMatches } from './_shared';
@@ -61,9 +61,10 @@ export interface HomeStandingsSeason {
 
 /** Which seasons the home page's panels read. */
 export interface HomeSeasons {
-  /** The first season with an active regular phase; the Upcoming Games source. */
+  /** The first season with an active regular phase, or, with no gauntlet to show, a locked one; the
+   *  Upcoming Games source. */
   regular: Season | null;
-  /** The first season with an active gauntlet; the Upcoming Games source when `regular` is `null`. */
+  /** The first season with a seeded or running gauntlet; the Upcoming Games source when `regular` is `null`. */
   gauntlet: Season | null;
   /** The standings source: `regular`, else the most recently finished regular season (highest
    *  season number), else `null` — a league whose only seasons are upcoming has no standings. */
@@ -73,11 +74,13 @@ export interface HomeSeasons {
 /** Resolves "which season is current" for the home page once, so the games and the standings
  *  share one rule. */
 export function resolveHomeSeasons(seasons: Season[]): HomeSeasons {
-  const regular = seasons.find((s) => s.regular.status === 'ACTIVE') ?? null;
-  const gauntlet = seasons.find((s) => s.playoffs?.status === 'ACTIVE') ?? null;
+  const active = seasons.find((s) => s.regular.status === 'ACTIVE') ?? null;
+  const gauntlet = seasons.find((s) => s.playoffs?.status === 'LOCKED' || s.playoffs?.status === 'ACTIVE') ?? null;
+  // A confirmed schedule with nothing played yields games but no standings.
+  const regular = active ?? (gauntlet ? null : seasons.find((s) => s.regular.status === 'LOCKED') ?? null);
 
   const standingsSeason =
-    regular ??
+    active ??
     seasons
       .filter((s) => s.regular.status === 'ARCHIVED')
       .sort((a, b) => (extractSeasonNumber(b.name) ?? b.id) - (extractSeasonNumber(a.name) ?? a.id))[0];
@@ -104,14 +107,6 @@ async function getPhaseMatchScores(db: SupabaseClient, seasonId: number, phase: 
  * to `ACTIVE`) without the season's own match history changing. */
 export async function isSeasonFullyPlayed(seasonId: number, phase: PhaseName, client?: SupabaseClient): Promise<boolean> {
   return allMatchesPlayed(await getPhaseMatchScores(client ?? getAdminClient(), seasonId, phase));
-}
-
-/** Whether an admin can still change a season's roster: while it is `UPCOMING`, and while it is
- *  `ACTIVE` with no played regular-season match. The `season_players_upcoming_only` trigger enforces
- *  the same window. */
-export async function canAdminsEditRoster(seasonId: number, status: SeasonStatus, client?: SupabaseClient): Promise<boolean> {
-  if (status !== 'ACTIVE') return status === 'UPCOMING';
-  return !anyMatchPlayed(await getPhaseMatchScores(client ?? getAdminClient(), seasonId, 'regular'));
 }
 
 /** `persistentQuery()`-wrapped so a route that reads it from both `generateMetadata` and the page

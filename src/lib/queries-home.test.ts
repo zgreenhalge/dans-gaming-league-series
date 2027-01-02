@@ -65,7 +65,7 @@ function season({ id, name, status = 'ARCHIVED', playoffs }: { id: number; name:
   return {
     id,
     name,
-    buy_in_amount: null, roster_locked: false,
+    buy_in_amount: null,
     map_pool: null,
     schedule_requirement: 'round-robin',
     regular: phase('regular', status),

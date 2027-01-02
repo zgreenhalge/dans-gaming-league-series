@@ -17,7 +17,7 @@ import {
 import type { LeaderboardRowWithId, Season } from '@/lib/types';
 import { UpcomingSeasonTag } from '@/components/UpcomingSeasonTag';
 import { StatusPill } from '@/components/StatusPill';
-import { seasonTitle, extractSeasonNumber, canonicalSort, fmtDateOnly, needsSignup } from '@/lib/util';
+import { isPreGame, seasonStage, seasonTitle, extractSeasonNumber, canonicalSort, fmtDateOnly, needsSignup } from '@/lib/util';
 import SectionLabel from '@/components/SectionLabel';
 
 export const metadata = {
@@ -143,7 +143,9 @@ function PastSeasonRow({
         <div className="font-display text-[18px] font-semibold leading-tight truncate">
           Season {extractSeasonNumber(season.name) ?? season.id}
         </div>
-        <div className="font-mono text-[11px] text-[var(--color-text-secondary)] mt-1">{regularLeaderboard.length} players</div>
+        <div className="font-mono text-[11px] text-[var(--color-text-secondary)] mt-1">
+          {regularLeaderboard.length} players{seasonStage(season) === 'awaiting-seeding' && ' · Awaiting seeding'}
+        </div>
       </div>
       <div className="flex flex-wrap sm:flex-nowrap items-start sm:items-center gap-4 sm:gap-8">
         {regWinner ? (
@@ -212,7 +214,7 @@ export default async function SeasonsPage() {
         return { season, leaderboard, playerCount: await getSeasonPlayerCount(season.id, leaderboard) };
       }),
   );
-  const upcoming = seasons.filter((s) => s.regular.status === 'UPCOMING');
+  const upcoming = seasons.filter((s) => isPreGame(s.regular.status));
   const past = seasons
     .filter((s) => s.regular.status === 'ARCHIVED')
     .sort((a, b) => (extractSeasonNumber(b.name) ?? b.id) - (extractSeasonNumber(a.name) ?? a.id));

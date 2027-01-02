@@ -1,5 +1,5 @@
 /**
- * Coverage for season status transitions and their gauntlet side effects: activateSeason() (explicit
+ * Coverage for season status transitions and their gauntlet side effects: prepareConfirmedSeason() (explicit
  * admin UPCOMING -> ACTIVE, plus its best-effort gauntlet-build), checkSeasonCompletion() (auto
  * ACTIVE -> ARCHIVED once every match is played, plus its best-effort gauntlet auto-seed), and
  * checkGauntletCompletion() (auto -> ARCHIVED once the gauntlet's Final pod is decided, archiving
@@ -19,7 +19,7 @@ import { createFakeSupabaseClient, type FakeDb } from './test-support/fakeSupaba
 import { makeReplaceGauntletShapeRpc } from './test-support/replaceGauntletShapeRpc';
 import { setDiscordEnv, clearDiscordEnv, stubFetch } from './test-support/discordFetchStub';
 import { test, report } from './test-support/miniTest';
-import { activateSeason, checkSeasonCompletion, checkGauntletCompletion } from './season-lifecycle';
+import { prepareConfirmedSeason, checkSeasonCompletion, checkGauntletCompletion } from './season-lifecycle';
 import { findPhase, seasonTables } from './test-support/seasonRows';
 
 function makePlayers(ids: number[]): FakeDb['players'] {
@@ -40,56 +40,51 @@ function opsErrorFor(db: FakeDb, entityId: number, operation: string) {
   return db.ops_errors.filter((e) => e.entity_id === entityId && e.operation === operation && e.dismissed_at == null);
 }
 
-// ─── activateSeason ──────────────────────────────────────────────────────────
+// ─── prepareConfirmedSeason ────────────────────────────────────────────────────────
 
-async function testActivateSeason() {
-  await test('activateSeason: transitions UPCOMING -> ACTIVE and builds an eligible gauntlet bracket', async () => {
+async function testPrepareConfirmedSeason() {
+  await test('prepareConfirmedSeason: builds an eligible gauntlet bracket', async () => {
     const db: FakeDb = {
       players: makePlayers([1, 2, 3, 4]),
-      ...seasonTables({ id: 10, name: 'Season 70', regular: { status: 'UPCOMING' } }),
+      ...seasonTables({ id: 10, name: 'Season 70', regular: { status: 'LOCKED' } }),
       player_season_leaderboard: leaderboardFor(10, [1, 2, 3, 4]),
       gauntlet_pods: [],
       gauntlet_pod_slots: [],
       ops_errors: [],
     };
     const client = installFixture(db);
-    const result = await activateSeason(client as never, 10);
-    assert.deepEqual(result, { gauntletBuilt: true, gauntletBuildError: null });
-    assert.equal(findPhase(db, 10, 'regular')!.status, 'ACTIVE');
-    assert.ok(findPhase(db, 10, 'playoffs'));
+    await prepareConfirmedSeason(client as never, 10);
+    assert.equal(findPhase(db, 10, 'regular')!.status, 'LOCKED');
+    assert.equal(findPhase(db, 10, 'playoffs')!.status, 'UPCOMING');
   });
 
-  await test('activateSeason: still activates when the gauntlet build isn\'t eligible, and records an ops-error', async () => {
+  await test('prepareConfirmedSeason: a gauntlet build that isn\'t eligible records an ops-error', async () => {
     const db: FakeDb = {
       players: [],
-      ...seasonTables({ id: 11, name: 'Season 71', regular: { status: 'UPCOMING' } }),
+      ...seasonTables({ id: 11, name: 'Season 71', regular: { status: 'LOCKED' } }),
       player_season_leaderboard: [], // N=0 -> buildGauntletBracket throws -> not-eligible
       gauntlet_pods: [],
       gauntlet_pod_slots: [],
       ops_errors: [],
     };
     const client = installFixture(db);
-    const result = await activateSeason(client as never, 11);
-    assert.equal(result.gauntletBuilt, false);
-    assert.ok(result.gauntletBuildError);
-    assert.equal(findPhase(db, 11, 'regular')!.status, 'ACTIVE');
+    await prepareConfirmedSeason(client as never, 11);
+    assert.equal(findPhase(db, 11, 'playoffs'), undefined);
     assert.equal(opsErrorFor(db, 11, 'gauntlet_build').length, 1);
   });
 
-  await test('activateSeason: reports "already exists" when the season already has a gauntlet', async () => {
+  await test('prepareConfirmedSeason: keeps an existing gauntlet without an ops-error', async () => {
     const db: FakeDb = {
       players: [],
-      ...seasonTables({ id: 12, name: 'Season 72', regular: { status: 'UPCOMING' }, playoffs: { status: 'ACTIVE' } }),
+      ...seasonTables({ id: 12, name: 'Season 72', regular: { status: 'LOCKED' }, playoffs: { status: 'ACTIVE' } }),
       player_season_leaderboard: [],
       gauntlet_pods: [],
       gauntlet_pod_slots: [],
       ops_errors: [],
     };
     const client = installFixture(db);
-    const result = await activateSeason(client as never, 12);
-    assert.equal(result.gauntletBuilt, false);
-    assert.equal(result.gauntletBuildError, 'A gauntlet already exists for this season');
-    assert.equal(findPhase(db, 12, 'regular')!.status, 'ACTIVE');
+    await prepareConfirmedSeason(client as never, 12);
+    assert.equal(opsErrorFor(db, 12, 'gauntlet_build').length, 0);
   });
 }
 
@@ -320,7 +315,7 @@ async function testCheckGauntletCompletion() {
 }
 
 async function main() {
-  await testActivateSeason();
+  await testPrepareConfirmedSeason();
   await testCheckSeasonCompletion();
   await testCheckGauntletCompletion();
   await testParticipantRoleDeferral();

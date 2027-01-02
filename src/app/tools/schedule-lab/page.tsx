@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { TopbarShell } from '@/components/TopbarShell';
 import { ScheduleLabView } from '@/components/ScheduleLabView';
 import { getScheduleLabData, getSeasons } from '@/lib/queries';
-import { seasonTitle } from '@/lib/util';
+import { isPreGame, seasonTitle } from '@/lib/util';
 import { getTool, toolCrumbs } from '@/lib/tools';
 
 export const revalidate = 60;
@@ -19,7 +19,7 @@ export const metadata: Metadata = {
 export default async function ScheduleLabPage() {
   const [data, seasons] = await Promise.all([getScheduleLabData(), getSeasons()]);
   const upcoming = seasons
-    .filter((s) => s.regular.status === 'UPCOMING')
+    .filter((s) => isPreGame(s.regular.status))
     .map((s) => ({ id: s.id, label: seasonTitle(s.name) }));
   return (
     <div className="min-h-screen">

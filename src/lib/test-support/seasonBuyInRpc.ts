@@ -14,7 +14,7 @@ export const seasonBuyInRpcs: Record<string, RpcHandler> = {
     const seasonId = args.p_season_id as number;
     const season = (db.seasons ?? []).find((s) => s.id === seasonId);
     if (!season) return { status: 'not-found' };
-    if (findPhase(db, seasonId, 'regular')?.status !== 'UPCOMING') return { status: 'not-upcoming' };
+    if (!['UPCOMING', 'LOCKED'].includes(findPhase(db, seasonId, 'regular')?.status as string)) return { status: 'not-upcoming' };
     if (draftWeeksOf(db, seasonId).length > 0 || isMaterialized(db, seasonId)) return { status: 'schedule-generated' };
     season.buy_in_amount = args.p_amount;
     return { status: 'ok' };

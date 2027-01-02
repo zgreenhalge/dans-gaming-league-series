@@ -217,6 +217,10 @@ function makeConfirm(): RpcHandler {
       }
     }
 
+    // The `matches_advance_phase` trigger's effect.
+    const regular = findPhase(db, seasonId, 'regular');
+    if (regular) regular.status = 'LOCKED';
+
     return { status: 'confirmed', weeks_created: weeksCreated, matches_created: matchesCreated };
   };
 }

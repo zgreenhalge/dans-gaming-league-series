@@ -19,7 +19,7 @@ const ADMIN_ID = 1;
 const OTHER_ID = 2;
 const PLAYER_ID = 3;
 
-function renderPanel(overrides: { locked?: boolean; active?: boolean; isAdmin?: boolean; currentPlayerId?: number | null; rosterIds?: number[] } = {}) {
+function renderPanel(overrides: { locked?: boolean; scheduled?: boolean; isAdmin?: boolean; currentPlayerId?: number | null; rosterIds?: number[] } = {}) {
   const rosterIds = overrides.rosterIds ?? [OTHER_ID];
   render(
     <SeasonRosterPanel
@@ -34,7 +34,7 @@ function renderPanel(overrides: { locked?: boolean; active?: boolean; isAdmin?: 
       currentPlayerId={overrides.currentPlayerId === undefined ? ADMIN_ID : overrides.currentPlayerId}
       buyInAmount={null}
       locked={overrides.locked ?? false}
-      active={overrides.active ?? false}
+      scheduled={overrides.scheduled ?? false}
     />,
   );
 }

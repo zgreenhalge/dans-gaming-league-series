@@ -1,12 +1,18 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireAdminAccess } from '@/lib/admin-access';
 import { getAdminClient } from '@/lib/supabase-admin';
-import { getSeason } from '@/lib/queries';
 import { parseRouteId } from '@/lib/util';
 import { accessDenied } from '@/lib/access-control';
 
+const REFUSALS = {
+  'not-found': { error: 'Season not found', status: 404 },
+  started: { error: 'This season has already been played', status: 409 },
+  'schedule-confirmed': { error: 'Signups can’t reopen once the schedule is confirmed', status: 409 },
+} as const;
+
 /**
- * Locks or reopens an UPCOMING season's signups (`{ locked: boolean }`). Admin-only.
+ * Locks or reopens a season's signups (`{ locked: boolean }`): the regular phase between `UPCOMING`
+ * and `LOCKED` (`set_season_signups_lock()`). Admin-only.
  */
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const access = await requireAdminAccess();
@@ -20,15 +26,14 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   const locked = body?.locked;
   if (typeof locked !== 'boolean') return NextResponse.json({ error: 'locked must be true or false' }, { status: 400 });
 
-  const season = await getSeason(seasonId);
-  if (!season) return NextResponse.json({ error: 'Season not found' }, { status: 404 });
-  if (season.regular.status !== 'UPCOMING') {
-    return NextResponse.json({ error: `Season is ${season.regular.status}, not UPCOMING` }, { status: 409 });
-  }
-
-  const supabaseAdmin = getAdminClient();
-  const { error } = await supabaseAdmin.from('seasons').update({ roster_locked: locked }).eq('id', seasonId);
+  const { data, error } = await getAdminClient().rpc('set_season_signups_lock', { p_season_id: seasonId, p_locked: locked });
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+
+  const { status } = data as { status: 'ok' | 'not-found' | 'started' | 'schedule-confirmed' };
+  if (status !== 'ok') {
+    const refusal = REFUSALS[status];
+    return NextResponse.json({ error: refusal.error }, { status: refusal.status });
+  }
 
   return NextResponse.json({ ok: true });
 }

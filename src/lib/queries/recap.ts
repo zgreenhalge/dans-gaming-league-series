@@ -25,7 +25,7 @@ export function findNextSeason(season: Season, seasons: Season[]): Season | null
   const number = (s: Season) => extractSeasonNumber(s.name) ?? s.id;
   return (
     seasons
-      .filter((s) => s.regular.status === 'UPCOMING' && !s.roster_locked && number(s) > number(season))
+      .filter((s) => s.regular.status === 'UPCOMING' && number(s) > number(season))
       .sort((a, b) => number(a) - number(b))[0] ?? null
   );
 }

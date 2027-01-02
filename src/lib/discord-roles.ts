@@ -122,7 +122,7 @@ export interface RosterRoleEntry {
   discord_id: string | null;
 }
 
-/** Grants @Participants to every linked player on a roster — the "go live" catch-up pass, covering
+/** Grants @Participants to every linked player on a roster — the schedule-confirm catch-up pass, covering
  *  anyone who linked Discord after already being added to the roster (their individual add-hook
  *  would have been a no-op at the time, since discord_id was still null then). Unlinked players are
  *  silently skipped, same as the single-player path. Sequential, not `Promise.all` — firing a whole

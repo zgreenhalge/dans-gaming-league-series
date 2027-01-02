@@ -21,9 +21,7 @@ import CombinedSeasonTabView from './CombinedSeasonTabView';
 vi.mock('next/navigation', () => createNextNavigationMock());
 vi.mock('next-auth/react', () => createNextAuthMock());
 
-// A season auto-activates on schedule confirm (before any match is played), so `seasonStatus: 'ACTIVE'`
-// alone no longer implies real standings exist — SeasonTabView's Leaderboard/Stats tabs also need at
-// least one played match. This fixture stands in for that.
+// SeasonTabView's Leaderboard/Stats tabs need at least one played match. This fixture stands in for that.
 const PLAYED_WEEK = {
   id: 1,
   season_id: 1,

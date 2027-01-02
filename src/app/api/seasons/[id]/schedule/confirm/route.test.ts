@@ -165,7 +165,7 @@ async function main() {
     assert.equal((await res.json()).error, 'This season already has a real schedule');
   });
 
-  await test('POST — admin confirms a ready draft, materializing real weeks/matches (201) and auto-activating', async () => {
+  await test('POST — admin confirms a ready draft, materializing real weeks/matches (201) and closing signups', async () => {
     __setTestAfterMode(true);
     const db = installFixture();
     const expectedMatches = FULL_PLAN.reduce((n, w) => n + w.matches.length, 0);
@@ -179,10 +179,9 @@ async function main() {
     assert.equal(db.matches.length, expectedMatches);
     assert.equal(db.player_match_stats.length, expectedMatches * 4);
 
-    // Confirming the schedule is also what flips the season live now — deferred past the response
-    // via after(), so it only shows up once that queued work is flushed.
+    assert.equal(findPhase(db, READY_DRAFT_SEASON_ID, 'regular')!.status, 'LOCKED');
+    // The gauntlet shape and role grant are deferred past the response via after().
     await __flushTestAfter();
-    assert.equal(findPhase(db, READY_DRAFT_SEASON_ID, 'regular')!.status, 'ACTIVE');
     __setTestAfterMode(false);
   });
 

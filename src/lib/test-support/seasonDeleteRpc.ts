@@ -15,7 +15,7 @@ export const seasonDeleteRpcs: Record<string, RpcHandler> = {
     const seasonId = args.p_season_id as number;
     const season = (db.seasons ?? []).find((s) => s.id === seasonId);
     if (!season) throw new FakeRpcError('season-not-found');
-    if (findPhase(db, seasonId, 'regular')?.status !== 'UPCOMING' || findPhase(db, seasonId, 'playoffs')) throw new FakeRpcError('season-not-upcoming');
+    if (!['UPCOMING', 'LOCKED'].includes(findPhase(db, seasonId, 'regular')?.status as string) || findPhase(db, seasonId, 'playoffs')) throw new FakeRpcError('season-not-upcoming');
     if (isMaterialized(db, seasonId)) throw new FakeRpcError('season-has-schedule');
 
     deleteDraft(db, seasonId);

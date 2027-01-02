@@ -128,8 +128,8 @@ export async function teardownSeason(seasonId: number): Promise<void> {
     if (draftWeekDeleteErr) throw draftWeekDeleteErr;
   }
 
-  // Confirming a schedule makes the season ACTIVE, and the `season_players_upcoming_only` trigger
-  // closes a live season's roster once a match is played — so move it back before removing the roster.
+  // A played match makes the season ACTIVE, and the `season_players_upcoming_only` trigger closes a
+  // played season's roster — so move it back before removing the roster.
   await setRegularPhase(supabase, seasonId, { status: 'UPCOMING' });
   const { error: rosterErr } = await supabase.from('season_players').delete().eq('season_id', seasonId);
   if (rosterErr) throw rosterErr;

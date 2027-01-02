@@ -32,15 +32,18 @@ export async function hasSeasonScheduleDraft(seasonId: number): Promise<boolean>
   return (data ?? []).length > 0;
 }
 
+/** Whether a season's regular schedule is confirmed into real `weeks`. */
+export async function hasSeasonSchedule(seasonId: number): Promise<boolean> {
+  const { data, error } = await getAdminClient().from('weeks').select('id').eq('season_id', seasonId).eq('phase', 'regular').limit(1);
+  if (error) throw error;
+  return (data ?? []).length > 0;
+}
+
 /** Whether a season's schedule has been generated at all: a matchup draft exists, or it has already
  * been confirmed into real `weeks`. The gate for anything that freezes once the schedule exists. */
 export async function isSeasonScheduleGenerated(seasonId: number): Promise<boolean> {
-  const [hasDraft, { data, error }] = await Promise.all([
-    hasSeasonScheduleDraft(seasonId),
-    getAdminClient().from('weeks').select('id').eq('season_id', seasonId).eq('phase', 'regular').limit(1),
-  ]);
-  if (error) throw error;
-  return hasDraft || (data ?? []).length > 0;
+  const [hasDraft, confirmed] = await Promise.all([hasSeasonScheduleDraft(seasonId), hasSeasonSchedule(seasonId)]);
+  return hasDraft || confirmed;
 }
 
 /** A season's editable schedule draft (`season_schedule_draft_weeks`/`_matches`), fully joined to

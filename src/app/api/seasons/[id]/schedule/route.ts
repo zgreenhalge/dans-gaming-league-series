@@ -12,7 +12,7 @@ import {
 import { MIN_SEED_COUNT, MAX_SEED_COUNT, type DoubleheaderPolicy } from '@/lib/season-schedule';
 import { isCompletenessRequirement, isDraftScheduleWeeks, type CompletenessRequirement } from '@/lib/season-schedule-validation';
 import { isFormatSettings } from '@/lib/season-format';
-import { parseRouteId } from '@/lib/util';
+import { isPreGame, parseRouteId } from '@/lib/util';
 import { accessDenied } from '@/lib/access-control';
 
 /** A body's optional `requirement`: absent or null leaves the season's stored one unchanged, anything
@@ -29,8 +29,8 @@ function parseRequirement(body: unknown): { ok: true; requirement: CompletenessR
 /**
  * Generates (or fully regenerates) a regular season's matchup draft from its current roster
  * (`season_players`) — `buildRosterSchedule()`'s output persisted into
- * `season_schedule_draft_weeks`/`_matches`. Admin-only, and only while the season is `UPCOMING`,
- * matching the window `SeasonRosterPanel` keeps the roster editable in — the draft is meant to be
+ * `season_schedule_draft_weeks`/`_matches`. Admin-only, and only before the season's first
+ * game — the draft is meant to be
  * generated once the roster is settled, then hand-edited, then confirmed. A body with `weeks` (a
  * Schedule Lab plan's first stage, from `stageDraftWeeks()`) stores those instead of generating the
  * round robin, after `createSeasonScheduleDraftFromWeeks()` validates them; the optional `settings`
@@ -63,7 +63,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   if (!season) {
     return NextResponse.json({ error: 'Regular season not found' }, { status: 404 });
   }
-  if (season.regular.status !== 'UPCOMING') {
+  if (!isPreGame(season.regular.status)) {
     return NextResponse.json({ error: 'Season must be UPCOMING to generate its matchup draft' }, { status: 400 });
   }
 
@@ -128,8 +128,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
 
 /**
  * Saves a hand-edit to a season's matchup draft — reassigns players within the existing generated
- * week/match structure via `saveSeasonScheduleDraft()`. Admin-only, only while the season is
- * `UPCOMING`. Refuses with 400 (and the specific issues) if the edit fails
+ * week/match structure via `saveSeasonScheduleDraft()`. Admin-only, only before the season's first
+ * game. Refuses with 400 (and the specific issues) if the edit fails
  * `validateDraftIntegrity()` — nothing is written in that case, so a rejected save can just be
  * retried after fixing the flagged slots. Also refuses with 409 once the season's schedule has
  * already been confirmed (saveSeasonScheduleDraft()'s ScheduleAlreadyMaterializedError).
@@ -149,7 +149,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   if (!season) {
     return NextResponse.json({ error: 'Regular season not found' }, { status: 404 });
   }
-  if (season.regular.status !== 'UPCOMING') {
+  if (!isPreGame(season.regular.status)) {
     return NextResponse.json({ error: 'Season must be UPCOMING to edit its matchup draft' }, { status: 400 });
   }
 

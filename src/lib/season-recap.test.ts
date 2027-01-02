@@ -173,7 +173,7 @@ function main() {
     assert.equal(findNextSeason(all[1], all)?.id, 3);
     assert.equal(findNextSeason(all[2], all), null);
     // A locked season takes no signups, so the next open one is offered.
-    assert.equal(findNextSeason(all[1], [all[1], { ...season(3, 'UPCOMING', null), roster_locked: true }, all[2]])?.id, 4);
+    assert.equal(findNextSeason(all[1], [all[1], season(3, 'LOCKED', null), all[2]])?.id, 4);
     // Signups close when a season leaves UPCOMING.
     assert.equal(findNextSeason(all[1], [all[1], season(3, 'ACTIVE', null)]), null);
   });

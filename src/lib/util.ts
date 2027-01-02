@@ -1,5 +1,5 @@
 import { mapSlug } from './maps';
-import type { LeaderboardRowWithId, PhaseName, Season, SeasonPhase } from './types';
+import type { LeaderboardRowWithId, PhaseName, Season, SeasonPhase, SeasonStatus } from './types';
 
 /**
  * Whether a DatHost server is actually up and reachable — the shared "on and done booting" check
@@ -871,6 +871,34 @@ export const DISCORD_ID_RE = /^\d{17,20}$/;
 
 /** Whether an upcoming season still wants the viewer's signup: they aren't on its roster and its
  *  signups aren't locked. */
-export function needsSignup(season: { roster_locked: boolean }, onRoster: boolean): boolean {
-  return !season.roster_locked && !onRoster;
+export function needsSignup(season: Pick<Season, 'regular'>, onRoster: boolean): boolean {
+  return season.regular.status === 'UPCOMING' && !onRoster;
+}
+
+/** No game of the phase has been played: it is `UPCOMING` or `LOCKED`. */
+export function isPreGame(status: SeasonStatus): boolean {
+  return status === 'UPCOMING' || status === 'LOCKED';
+}
+
+/** Where a season is as a whole, from its two phase statuses (`seasonStage()`). */
+export type SeasonStage =
+  | 'signups-open'
+  | 'signups-locked'
+  | 'regular'
+  | 'awaiting-seeding'
+  | 'awaiting-gauntlet'
+  | 'gauntlet'
+  | 'complete';
+
+/** The one derivation of a season's stage. A season with no playoffs phase is complete once its
+ *  regular phase is archived. */
+export function seasonStage({ regular, playoffs }: Pick<Season, 'regular' | 'playoffs'>): SeasonStage {
+  if (regular.status === 'UPCOMING') return 'signups-open';
+  if (regular.status === 'LOCKED') return 'signups-locked';
+  if (regular.status === 'ACTIVE') return 'regular';
+  if (!playoffs) return 'complete';
+  if (playoffs.status === 'UPCOMING') return 'awaiting-seeding';
+  if (playoffs.status === 'LOCKED') return 'awaiting-gauntlet';
+  if (playoffs.status === 'ACTIVE') return 'gauntlet';
+  return 'complete';
 }

@@ -7,12 +7,11 @@ import { accessDenied } from '@/lib/access-control';
 import { internalError } from '@/lib/route-errors';
 
 /**
- * Deletes an UPCOMING regular season outright (`deleteUpcomingSeason()`: its schedule draft, roster and
- * the season, in one transaction). UPCOMING is the one stage a season has no schedule or results yet —
- * nothing in this app ever writes `weeks` rows for a season before it goes live, so there's nothing to
- * lose. Refuses anything else: a season with a gauntlet has it cleared
- * through its own route (`DELETE /api/seasons/[id]/gauntlet`); ACTIVE/ARCHIVED seasons always carry real history,
- * with no force override here; a season with `weeks` already has a schedule. Admin only.
+ * Deletes a regular season with no schedule and no game played, outright (`deleteUpcomingSeason()`: its
+ * schedule draft, roster and the season, in one transaction). Without `weeks` rows there are no results
+ * to lose. Refuses anything else: a season with a gauntlet has it cleared through its own route
+ * (`DELETE /api/seasons/[id]/gauntlet`); `ACTIVE`/`ARCHIVED` seasons carry real history, with no force
+ * override here; a season with `weeks` already has a schedule. Admin only.
  */
 export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const access = await requireAdminAccess();

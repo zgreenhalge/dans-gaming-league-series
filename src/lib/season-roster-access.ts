@@ -7,18 +7,19 @@
 import { NextRequest } from 'next/server';
 import { requireSession } from './session';
 import { getAdminClient } from './supabase-admin';
-import { canAdminsEditRoster, isPlayerAdmin } from './queries';
+import { isPlayerAdmin } from './queries';
 import { selfOrAdminTarget, type AccessResult } from './access-control';
+import { isPreGame } from './util';
 import type { SeasonStatus } from './types';
 
 export type SeasonRosterAccess = AccessResult<{ targetPlayerId: number }>;
 
 const CLOSED_ERROR = "Roster can only be edited until the season's first match is played";
 
-// Players join and leave only while the season is UPCOMING and its roster isn't locked. Admins edit
-// any roster until the season's first match is played. This pre-check is a friendly rejection; the
-// `season_players_upcoming_only` DB trigger is the atomic source of truth for the played-match
-// window. The lock is checked here alone, since the trigger can't tell an admin from a player.
+// Players join and leave only while signups are open (the regular phase is UPCOMING). Admins edit any
+// roster until the season's first match is played. This pre-check is a friendly rejection; the
+// `season_players_upcoming_only` DB trigger is the atomic source of truth for the admin window. It
+// can't tell an admin from a player, so closed signups are checked here alone.
 export async function requireSeasonRosterAccess(req: NextRequest, seasonId: number): Promise<SeasonRosterAccess> {
   const session = await requireSession();
   const requestingPlayerId = session?.user?.playerId;
@@ -26,28 +27,22 @@ export async function requireSeasonRosterAccess(req: NextRequest, seasonId: numb
 
   const supabaseAdmin = getAdminClient();
   // Independent reads — none depends on another's result — so they run concurrently.
-  const [{ data: phase, error: phaseErr }, { data: season, error: seasonErr }, body, admin] = await Promise.all([
+  const [{ data: phase, error: phaseErr }, body, admin] = await Promise.all([
     supabaseAdmin.from('season_phases').select('status').eq('season_id', seasonId).eq('phase', 'regular').maybeSingle(),
-    supabaseAdmin.from('seasons').select('roster_locked').eq('id', seasonId).maybeSingle(),
     req.json().catch(() => null),
     isPlayerAdmin(requestingPlayerId),
   ]);
-  const readErr = phaseErr ?? seasonErr;
-  if (readErr) return { ok: false, status: 500, error: readErr.message };
-  if (!phase || !season) return { ok: false, status: 404, error: 'Season not found' };
+  if (phaseErr) return { ok: false, status: 500, error: phaseErr.message };
+  if (!phase) return { ok: false, status: 404, error: 'Season not found' };
 
   const target = selfOrAdminTarget(body, requestingPlayerId, admin);
   if (!target.ok) return target;
 
   const { status } = phase as { status: SeasonStatus };
-  if (!admin) {
-    if (status !== 'UPCOMING') {
-      return { ok: false, status: 400, error: 'Signups are only open while the season is UPCOMING' };
-    }
-    if ((season as { roster_locked: boolean }).roster_locked) {
-      return { ok: false, status: 400, error: 'Signups are closed for this season' };
-    }
-  } else if (!(await canAdminsEditRoster(seasonId, status, supabaseAdmin))) {
+  if (!admin && status !== 'UPCOMING') {
+    return { ok: false, status: 400, error: 'Signups are closed for this season' };
+  }
+  if (admin && !isPreGame(status)) {
     return { ok: false, status: 400, error: CLOSED_ERROR };
   }
 
