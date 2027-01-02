@@ -135,7 +135,7 @@ export function SeasonManager({
                     </div>
                     <ErrorText error={error && `⚠ ${error.message}`} className="mt-1 break-words" />
                   </div>
-                  {(s.status === 'ACTIVE' || s.status === 'ARCHIVED') && (
+                  {s.scheduled && (
                     <div className="shrink-0 flex items-center gap-2">
                       <Link href={`/admin/seasons/survey/${s.id}`} className={SMALL_BUTTON_CLS}>
                         Survey

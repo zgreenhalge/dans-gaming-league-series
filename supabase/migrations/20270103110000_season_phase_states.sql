@@ -23,6 +23,19 @@ where p.status = 'ACTIVE'
     where w.season_id = p.season_id and w.phase = p.phase and m.final_score is not null
   );
 
+-- A phase holding a match has started: ACTIVE once one is played, else LOCKED.
+update public.season_phases p set status = case when exists (
+      select 1 from public.weeks w join public.matches m on m.week_id = w.id
+      where w.season_id = p.season_id and w.phase = p.phase and m.final_score is not null
+    ) then 'ACTIVE'::public.season_status_type
+    else 'LOCKED'::public.season_status_type
+  end
+where p.status in ('UPCOMING', 'LOCKED')
+  and exists (
+    select 1 from public.weeks w join public.matches m on m.week_id = w.id
+    where w.season_id = p.season_id and w.phase = p.phase
+  );
+
 alter table public.seasons drop column roster_locked;
 
 -- ─── Matches move their phase forward ──────────────────────────────────────────
@@ -50,6 +63,13 @@ create trigger matches_advance_phase
   after insert or update of final_score, week_id on public.matches
   for each row when (new.week_id is not null)
   execute function public.advance_phase_on_match();
+
+-- The trigger above writes `season_phases` inside every match write, so that table's `data_version`
+-- bump is deferred to commit like every other content table's: the `data_version` row lock is the
+-- last one a transaction takes.
+drop trigger bump_data_version on public.season_phases;
+create constraint trigger bump_data_version after insert or update or delete on public.season_phases
+deferrable initially deferred for each row execute function public.bump_data_version();
 
 -- ─── Status checks ─────────────────────────────────────────────────────────────
 

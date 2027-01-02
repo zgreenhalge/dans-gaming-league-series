@@ -143,7 +143,7 @@ export async function revokeParticipantRoleFromRoster(supabaseAdmin: SupabaseCli
   }
 }
 
-/** Reconciles one player's @Participants membership against whether they're on the current ACTIVE
+/** Reconciles one player's @Participants membership against whether they're on the current
  *  regular season's roster right now. The functions above are all roster-event-driven (grant/revoke
  *  fires when *roster membership* changes); this covers the other direction — a player linking
  *  Discord after already being rostered, who would otherwise never get the role until some later

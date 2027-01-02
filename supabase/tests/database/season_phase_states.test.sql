@@ -3,7 +3,7 @@
 -- Run with `npx supabase test db` against the local stack (docs/e2e.md). Everything happens inside
 -- one transaction that rolls back, so the stack's data is untouched.
 begin;
-select plan(12);
+select plan(13);
 
 insert into public.seasons (id, name) values (9701, 'pgtap phase states');
 insert into public.season_phases (season_id, phase, veto_format) values (9701, 'playoffs', 'gauntlet');
@@ -37,6 +37,11 @@ update public.matches set final_score = '13-9' where id = 9701;
 select is(pg_temp.status_of('regular'), 'ARCHIVED', 'a corrected score leaves an ARCHIVED phase alone');
 
 select is(public.set_season_signups_lock(9999, true)->>'status', 'not-found', 'a missing season is refused');
+
+-- A deferred bump leaves the flag unset until commit; an immediate one holds the `data_version` row
+-- lock from here on.
+select isnt(coalesce(current_setting('app.data_version_bumped', true), ''), 'on',
+  'no write above has bumped data_version before commit');
 
 select * from finish();
 rollback;

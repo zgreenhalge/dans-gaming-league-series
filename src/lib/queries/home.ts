@@ -32,7 +32,7 @@ export interface HomeGames {
   boundaries: number[];
 }
 
-/** `HomeGames` for an active regular season, with its current week as of `now` (epoch ms, the
+/** `HomeGames` for a regular season, with its current week as of `now` (epoch ms, the
  *  current time by default). */
 export function buildRegularHomeGames(season: Pick<Season, 'id' | 'regular'>, schedule: WeekWithMatches[], now: number = Date.now()): HomeGames {
   const { scheduled, unscheduled } = getUpcomingGames(schedule, season.regular.start_date, now);
@@ -46,7 +46,7 @@ export function buildRegularHomeGames(season: Pick<Season, 'id' | 'regular'>, sc
   };
 }
 
-/** `HomeGames` for an active gauntlet of season `seasonId`. A gauntlet has no weekly structure, so every unplayed bracket match counts. */
+/** `HomeGames` for the gauntlet of season `seasonId`. A gauntlet has no weekly structure, so every unplayed bracket match counts. */
 export function buildGauntletHomeGames(seasonId: number, rounds: GauntletRound[]): HomeGames {
   const { scheduled, unscheduled } = getUpcomingGauntletGames(rounds);
   const round = findCurrentGauntletRound(rounds);
@@ -60,7 +60,7 @@ export function buildGauntletHomeGames(seasonId: number, rounds: GauntletRound[]
 }
 
 /** The home page's games for already-resolved seasons as of `now` (epoch ms, the current time by
- *  default): the active regular season's, else the active gauntlet's; `null` when neither is active.
+ *  default): `home.regular`'s, else `home.gauntlet`'s; `null` with neither.
  *  The page passes the `now` it computes its refresh from, so both read the same instant. */
 export async function getHomeGames(home: HomeSeasons, now: number = Date.now()): Promise<HomeGames | null> {
   if (home.regular) return buildRegularHomeGames(home.regular, await getSeasonSchedule(home.regular.id), now);

@@ -39,7 +39,7 @@ function parseRequirement(body: unknown): { ok: true; requirement: CompletenessR
  * (`round-robin`, `every-pair-meets` or `none`) is stored with the draft. Always a full regenerate.
  * Refuses with 409 once the season's schedule has already been confirmed
  * (generateSeasonScheduleDraft()'s ScheduleAlreadyMaterializedError) — the pre-game check above
- * doesn't catch this, since confirming deliberately leaves the season's status alone.
+ * doesn't catch this, since a confirmed, unplayed season passes it.
  */
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const access = await requireAdminAccess();

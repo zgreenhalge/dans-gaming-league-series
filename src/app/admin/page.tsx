@@ -10,7 +10,8 @@ import {
   getMapsForWorkshopPicker,
   getSeasons,
   getGauntletSeasonProgress,
-  getSeasonLeaderboard } from '@/lib/queries';
+  getSeasonLeaderboard,
+} from '@/lib/queries';
 import { getActiveServerMatch } from '@/lib/dathost-lifecycle';
 import { listConfigSets } from '@/lib/dathost-config';
 import { getAdminClient } from '@/lib/supabase-admin';
