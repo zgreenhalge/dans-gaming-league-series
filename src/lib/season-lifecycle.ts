@@ -31,13 +31,6 @@ import type { PhaseName } from './types';
 import { recordOpsError, clearOpsError } from './ops-errors';
 import { grantParticipantRoleToRoster, revokeParticipantRoleFromRoster, type RosterRoleEntry } from './discord-roles';
 
-export interface ActivateSeasonResult {
-  gauntletBuilt: boolean;
-  /** Why the gauntlet wasn't built, when `gauntletBuilt` is false — surfaced by the PATCH route so
-   * the admin sees it in the UI at the moment of the click, not just in server logs. */
-  gauntletBuildError: string | null;
-}
-
 /** Shared shape behind the `@Participants` grant/revoke passes in `prepareConfirmedSeason()` and
  * `checkSeasonCompletion()` below — fetch the roster, hand it to whichever roster-wide sync
  * function the caller needs, and record (never throw) if the roster fetch itself fails. `sync`
@@ -62,8 +55,8 @@ async function syncParticipantRoleForRoster(
   }
 }
 
-function setPhaseStatus(supabaseAdmin: SupabaseClient, seasonId: number, phase: PhaseName, status: 'ARCHIVED') {
-  return supabaseAdmin.from('season_phases').update({ status }).eq('season_id', seasonId).eq('phase', phase);
+function archivePhase(supabaseAdmin: SupabaseClient, seasonId: number, phase: PhaseName) {
+  return supabaseAdmin.from('season_phases').update({ status: 'ARCHIVED' }).eq('season_id', seasonId).eq('phase', phase);
 }
 
 /** A season's phase statuses, read fresh: a phase absent from the result doesn't exist. */
@@ -134,7 +127,7 @@ export async function checkSeasonCompletion(supabaseAdmin: SupabaseClient, seaso
 
   if (!(await isSeasonFullyPlayed(seasonId, 'regular', supabaseAdmin))) return;
 
-  const { error: updErr } = await setPhaseStatus(supabaseAdmin, seasonId, 'regular', 'ARCHIVED');
+  const { error: updErr } = await archivePhase(supabaseAdmin, seasonId, 'regular');
   if (updErr) {
     await recordOpsError(supabaseAdmin, 'season', seasonId, 'season_complete', `Marking season ARCHIVED failed: ${updErr.message}`);
     throw updErr;

@@ -2,7 +2,7 @@ import { cache } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { getAdminClient } from '../supabase-admin';
 import type { PhaseName, Player, Season, SeasonPhase } from '../types';
-import { allMatchesPlayed, extractSeasonNumber } from '../util';
+import { allMatchesPlayed, extractSeasonNumber, isGauntletUnderway, isRegularUnderway } from '../util';
 import { computeH2H, scheduleToH2HInput, type H2HData } from '../h2h';
 import { getPlayersById } from './player';
 import { asPage, batchedIn, fetchAllPages, matchIdsForSeasons, resolveAllMatches } from './_shared';
@@ -14,14 +14,16 @@ import { getAllMatchKills, type MatchKillRow } from './kills';
 import { getAllWeaponClassStats, getAllEconomyStats, type WeaponClassMatchRow, type EconomyMatchRow } from './weaponStats';
 import { persistentQuery } from './_persistentCache';
 
-type SeasonRow = Omit<Season, 'regular' | 'playoffs'>;
+type SeasonRow = Omit<Season, 'regular' | 'playoffs' | 'schedule_confirmed'>;
 type PhaseRow = SeasonPhase & { season_id: number; phase: PhaseName };
 
 /** A `seasons` row and its `season_phases` rows as one `Season`. */
-function toSeason(row: SeasonRow, phases: PhaseRow[]): Season {
+function toSeason(row: SeasonRow, phases: PhaseRow[], scheduled: Set<number>): Season {
   const regular = phases.find((p) => p.phase === 'regular');
   if (!regular) throw new Error(`Season ${row.id} has no regular phase`);
-  return { ...row, regular, playoffs: phases.find((p) => p.phase === 'playoffs') ?? null };
+  // A match moves a phase past `UPCOMING`, so only a `LOCKED` one needs its weeks read to say.
+  const schedule_confirmed = regular.status === 'LOCKED' ? scheduled.has(row.id) : regular.status !== 'UPCOMING';
+  return { ...row, schedule_confirmed, regular, playoffs: phases.find((p) => p.phase === 'playoffs') ?? null };
 }
 
 export interface SeasonRosterEntry {
@@ -42,14 +44,23 @@ export const getSeasons = persistentQuery('getSeasons', async (client?: Supabase
       asPage(db.from('season_phases').select('*').order('season_id').order('phase').range(from, to)),
     ),
   ]);
-  return rows.map((row) => toSeason(row, phases.filter((p) => p.season_id === row.id)));
+  const lockedIds = phases.filter((p) => p.phase === 'regular' && p.status === 'LOCKED').map((p) => p.season_id);
+  const weeks = lockedIds.length === 0 ? [] : await fetchAllPages<{ season_id: number }>((from, to) =>
+    asPage(db.from('weeks').select('season_id').eq('phase', 'regular').in('season_id', lockedIds).order('id').range(from, to)),
+  );
+  const scheduled = new Set(weeks.map((w) => w.season_id));
+  return rows.map((row) => toSeason(row, phases.filter((p) => p.season_id === row.id), scheduled));
 });
 
-/** The season whose regular phase is `ACTIVE`, or `null` if none is. Ties resolve to the lowest id,
- *  the same as the home page's own pick. */
+/** The season whose regular season is underway (`isRegularUnderway()`), one with a played game
+ *  first, or `null` if none is. Ties resolve to the lowest id, the same as the home page's own pick. */
 export async function getActiveRegularSeason(client?: SupabaseClient): Promise<Season | null> {
   const seasons = await getSeasons(client);
-  return seasons.find((s) => s.regular.status === 'ACTIVE') ?? null;
+  return pickRegularSeason(seasons);
+}
+
+function pickRegularSeason(seasons: Season[]): Season | null {
+  return seasons.find((s) => s.regular.status === 'ACTIVE') ?? seasons.find(isRegularUnderway) ?? null;
 }
 
 /** The season behind the home page's standings and what to say about it. */
@@ -61,8 +72,8 @@ export interface HomeStandingsSeason {
 
 /** Which seasons the home page's panels read. */
 export interface HomeSeasons {
-  /** The first season with an active regular phase, or, with no gauntlet to show, a locked one; the
-   *  Upcoming Games source. */
+  /** The season with a played regular season underway, or, with no gauntlet underway, one whose
+   *  confirmed schedule is unplayed; the Upcoming Games source. */
   regular: Season | null;
   /** The first season with a seeded or running gauntlet; the Upcoming Games source when `regular` is `null`. */
   gauntlet: Season | null;
@@ -75,9 +86,9 @@ export interface HomeSeasons {
  *  share one rule. */
 export function resolveHomeSeasons(seasons: Season[]): HomeSeasons {
   const active = seasons.find((s) => s.regular.status === 'ACTIVE') ?? null;
-  const gauntlet = seasons.find((s) => s.playoffs?.status === 'LOCKED' || s.playoffs?.status === 'ACTIVE') ?? null;
+  const gauntlet = seasons.find(isGauntletUnderway) ?? null;
   // A confirmed schedule with nothing played yields games but no standings.
-  const regular = active ?? (gauntlet ? null : seasons.find((s) => s.regular.status === 'LOCKED') ?? null);
+  const regular = active ?? (gauntlet ? null : pickRegularSeason(seasons));
 
   const standingsSeason =
     active ??

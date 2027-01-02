@@ -15,7 +15,7 @@ interface Props {
   onDone: (saved: boolean) => void;
 }
 
-/** An admin's editor for an UPCOMING season's buy-in, opened from `SeasonSetupDetails`' admin menu
+/** An admin's editor for a season's buy-in during setup, opened from `SeasonSetupDetails`' admin menu
  *  until the season's schedule is generated (the API refuses after that too). Blank saves as TBD. */
 export function SeasonBuyInForm({ seasonId, buyInAmount, onDone }: Props) {
   const [draft, setDraft] = useState(buyInAmount != null ? String(buyInAmount) : '');

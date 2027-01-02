@@ -13,7 +13,7 @@ interface Props {
   onDone: (saved: boolean) => void;
 }
 
-/** An admin's editor for an UPCOMING season's start date, opened from `SeasonSetupDetails`' admin
+/** An admin's editor for a season's start date during setup, opened from `SeasonSetupDetails`' admin
  *  menu: a date, Save, ✕ to clear a set date, and Cancel. */
 export function SeasonStartDateForm({ seasonId, startDate, onDone }: Props) {
   const [value, setValue] = useState(startDate ?? '');

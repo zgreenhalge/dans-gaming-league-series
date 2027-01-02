@@ -391,7 +391,7 @@ conventions, distinct from the content-page patterns above:
   removing anything, so a single admin link or button on a section stays where it is: a tab's
   **Manage →** link to its admin page (the season Survey and Superlatives tabs), the Gauntlet tab's
   **Manage Bracket →**, the seasons list's **+ Create Season**, and the season page's schedule entry
-  point (`SeasonScheduleEntryPoint`, the primary next step while a season is UPCOMING). So does a
+  point (`SeasonScheduleEntryPoint`, the primary next step until the schedule is confirmed). So does a
   control any match player has too (`MatchHeaderSection`'s schedule edit, the match server and
   demo review panels, the results and recording forms): it isn't an admin power. `VetoSequence`'s
   per-step ✕ and **Clear all pick/bans** stay on the pick/ban strip, where a per-tile menu would be
@@ -408,8 +408,7 @@ conventions, distinct from the content-page patterns above:
   (`src/components/ArmedConfirmButton.tsx`): the trigger swaps for a confirm button plus Cancel. The
   button owns its armed state — it disarms on Cancel and once `onConfirm`'s promise settles, success
   or failure, leaving any `error` beside the trigger — so a caller passes only `onConfirm`, its
-  `busy`/`error` and the labels. A caller that needs different arming passes `armed` with
-  `onArm`/`onCancel` to control it.
+  `busy`/`error` and the labels.
 - **A failed action's error line** is `<ErrorText error={error} />` (`src/components/ErrorText.tsx`),
   which renders nothing when `error` is empty. `as` swaps the element (`div`, `span`, `p`), `size`
   picks 10/11/12px, and `className` carries spacing or wrapping (`mt-2`, `break-words`) — use it

@@ -36,6 +36,7 @@
     "schedule_requirement": "round-robin",
     "id": 1,
     "name": "Season 5",
+    "schedule_confirmed": true,
     "regular": {
       "season_id": 1,
       "phase": "regular",

@@ -880,6 +880,17 @@ export function isPreGame(status: SeasonStatus): boolean {
   return status === 'UPCOMING' || status === 'LOCKED';
 }
 
+/** The regular season has matches and isn't finished: its schedule is confirmed and it is `LOCKED` or
+ *  `ACTIVE`. */
+export function isRegularUnderway({ regular, schedule_confirmed }: Pick<Season, 'regular' | 'schedule_confirmed'>): boolean {
+  return regular.status === 'ACTIVE' || (regular.status === 'LOCKED' && schedule_confirmed);
+}
+
+/** The gauntlet is seeded and isn't finished. */
+export function isGauntletUnderway({ playoffs }: Pick<Season, 'playoffs'>): boolean {
+  return playoffs?.status === 'LOCKED' || playoffs?.status === 'ACTIVE';
+}
+
 /** Where a season is as a whole, from its two phase statuses (`seasonStage()`). */
 export type SeasonStage =
   | 'signups-open'
@@ -889,6 +900,11 @@ export type SeasonStage =
   | 'awaiting-gauntlet'
   | 'gauntlet'
   | 'complete';
+
+/** A game of the season's current phase has been played and the phase isn't finished. */
+export function isLiveStage(stage: SeasonStage): boolean {
+  return stage === 'regular' || stage === 'gauntlet';
+}
 
 /** The one derivation of a season's stage. A season with no playoffs phase is complete once its
  *  regular phase is archived. */

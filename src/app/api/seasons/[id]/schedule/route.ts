@@ -38,7 +38,7 @@ function parseRequirement(body: unknown): { ok: true; requirement: CompletenessR
  * its next stage from them (`POST /api/seasons/[id]/schedule/append`). An optional `requirement`
  * (`round-robin`, `every-pair-meets` or `none`) is stored with the draft. Always a full regenerate.
  * Refuses with 409 once the season's schedule has already been confirmed
- * (generateSeasonScheduleDraft()'s ScheduleAlreadyMaterializedError) — the UPCOMING check above
+ * (generateSeasonScheduleDraft()'s ScheduleAlreadyMaterializedError) — the pre-game check above
  * doesn't catch this, since confirming deliberately leaves the season's status alone.
  */
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -64,7 +64,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     return NextResponse.json({ error: 'Regular season not found' }, { status: 404 });
   }
   if (!isPreGame(season.regular.status)) {
-    return NextResponse.json({ error: 'Season must be UPCOMING to generate its matchup draft' }, { status: 400 });
+    return NextResponse.json({ error: 'A matchup draft can only be generated before the season’s first game' }, { status: 400 });
   }
 
   const requestedPolicy = (body as { doubleheaderPolicy?: unknown })?.doubleheaderPolicy;
@@ -150,7 +150,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     return NextResponse.json({ error: 'Regular season not found' }, { status: 404 });
   }
   if (!isPreGame(season.regular.status)) {
-    return NextResponse.json({ error: 'Season must be UPCOMING to edit its matchup draft' }, { status: 400 });
+    return NextResponse.json({ error: 'A matchup draft can only be edited before the season’s first game' }, { status: 400 });
   }
 
   const weeks = (body as { weeks?: unknown } | null)?.weeks;

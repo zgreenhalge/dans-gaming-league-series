@@ -9,13 +9,15 @@
 import { FakeRpcError, type RpcHandler } from './fakeSupabase';
 import { deleteDraft, isMaterialized } from './seasonScheduleDraftRpc';
 import { findPhase } from './seasonRows';
+import { isPreGame } from '../util';
+import type { SeasonStatus } from '../types';
 
 export const seasonDeleteRpcs: Record<string, RpcHandler> = {
   delete_upcoming_season: (args, db) => {
     const seasonId = args.p_season_id as number;
     const season = (db.seasons ?? []).find((s) => s.id === seasonId);
     if (!season) throw new FakeRpcError('season-not-found');
-    if (!['UPCOMING', 'LOCKED'].includes(findPhase(db, seasonId, 'regular')?.status as string) || findPhase(db, seasonId, 'playoffs')) throw new FakeRpcError('season-not-upcoming');
+    if (!isPreGame(findPhase(db, seasonId, 'regular')?.status as SeasonStatus) || findPhase(db, seasonId, 'playoffs')) throw new FakeRpcError('season-not-upcoming');
     if (isMaterialized(db, seasonId)) throw new FakeRpcError('season-has-schedule');
 
     deleteDraft(db, seasonId);

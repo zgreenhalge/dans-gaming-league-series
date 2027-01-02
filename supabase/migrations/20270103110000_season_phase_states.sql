@@ -1,6 +1,5 @@
 -- Both season phases move UPCOMING -> LOCKED -> ACTIVE -> ARCHIVED. LOCKED is closed to signups
--- (regular) or seeded (playoffs) with no game played; ACTIVE means a game has been played. A LOCKED
--- regular phase takes the place of `seasons.roster_locked`.
+-- (regular) or seeded (playoffs) with no game played; ACTIVE means a game has been played.
 
 -- Deferred triggers (`bump_data_version`) fire per statement here: a pending one blocks `alter table`.
 set constraints all immediate;
@@ -12,11 +11,10 @@ from public.seasons s
 where s.id = p.season_id and p.phase = 'regular' and p.status = 'UPCOMING' and s.roster_locked;
 
 update public.season_phases p set status = case
-    when exists (
+    when p.phase = 'regular' or exists (
       select 1 from public.weeks w join public.matches m on m.week_id = w.id
       where w.season_id = p.season_id and w.phase = p.phase
     ) then 'LOCKED'::public.season_status_type
-    when p.phase = 'regular' then 'LOCKED'::public.season_status_type
     else 'UPCOMING'::public.season_status_type
   end
 where p.status = 'ACTIVE'

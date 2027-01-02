@@ -14,7 +14,7 @@ interface Props {
   onDone: (saved: boolean) => void;
 }
 
-/** An admin's editor for an UPCOMING season's map pool (a season can't go live without one), opened
+/** An admin's editor for a season's map pool during setup (a schedule can't be confirmed without one), opened
  *  from `SeasonSetupDetails`' admin menu. */
 export function SeasonMapPoolForm({ seasonId, mapPool, knownMaps, onDone }: Props) {
   const selection = useMapPoolSelection(mapPool ?? []);

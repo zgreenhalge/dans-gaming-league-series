@@ -10,11 +10,11 @@ import {
   getMapsForWorkshopPicker,
   getSeasons,
   getGauntletSeasonProgress,
-  getSeasonLeaderboard, hasSeasonSchedule } from '@/lib/queries';
+  getSeasonLeaderboard } from '@/lib/queries';
 import { getActiveServerMatch } from '@/lib/dathost-lifecycle';
 import { listConfigSets } from '@/lib/dathost-config';
 import { getAdminClient } from '@/lib/supabase-admin';
-import { isPreGame, nextRegularSeasonName, seasonPhaseName } from '@/lib/util';
+import { nextRegularSeasonName, seasonPhaseName } from '@/lib/util';
 import { storedPlayoffsPhase } from '@/lib/playoffs-format';
 import { loadPanel, mapPanel, type PanelData } from '@/lib/panel-load';
 import type { OpsErrorItem } from '@/components/OpsErrorList';
@@ -64,17 +64,15 @@ async function loadSeasonPanel(opsErrorsPanel: Promise<PanelData<OpsErrorItem[]>
   // there.
   const nextSeasonName = nextRegularSeasonName(seasons);
 
-  const allSeasons = await Promise.all(
-    [...seasons]
-      .sort((a, b) => b.id - a.id)
-      .map(async (s) => ({
-        id: s.id,
-        name: s.name,
-        status: s.regular.status,
-        scheduled: isPreGame(s.regular.status) ? await hasSeasonSchedule(s.id) : true,
-        gauntletStatus: s.playoffs?.status ?? null,
-      })),
-  );
+  const allSeasons = [...seasons]
+    .sort((a, b) => b.id - a.id)
+    .map((s) => ({
+      id: s.id,
+      name: s.name,
+      status: s.regular.status,
+      scheduled: s.schedule_confirmed,
+      gauntletStatus: s.playoffs?.status ?? null,
+    }));
 
   return { allSeasons, gauntletsInProgress, seasonOpsErrors, nextSeasonName };
 }

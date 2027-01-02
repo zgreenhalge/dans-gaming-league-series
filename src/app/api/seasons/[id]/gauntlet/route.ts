@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireAdminAccess } from '@/lib/admin-access';
 import { getAdminClient } from '@/lib/supabase-admin';
-import { hasSeasonSchedule, getSeason, getGauntletRounds, getGauntletBracketShape } from '@/lib/queries';
-import { isDateOnly, isPlayedScore, parseRouteId } from '@/lib/util';
+import { getSeason, getGauntletRounds, getGauntletBracketShape } from '@/lib/queries';
+import { isRegularUnderway, isDateOnly, isPlayedScore, parseRouteId } from '@/lib/util';
 import { tryBuildGauntletShape, tryReplaceGauntletSettings, tryReplacePairingAndVeto, trySetGauntletVetoFormat, deleteGauntlet } from '@/lib/gauntlet-engine';
 import { isPlayoffsSettings } from '@/lib/playoffs-format';
 import { isVetoFormatName } from '@/lib/veto';
@@ -46,8 +46,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   if (!season) {
     return NextResponse.json({ error: 'Regular season not found' }, { status: 404 });
   }
-  const { status } = season.regular;
-  if (status !== 'ACTIVE' && !(status === 'LOCKED' && (await hasSeasonSchedule(seasonId)))) {
+  if (!isRegularUnderway(season)) {
     return NextResponse.json({ error: 'The season’s schedule must be confirmed to start its gauntlet' }, { status: 400 });
   }
 

@@ -9,6 +9,7 @@
     "schedule_requirement": "round-robin",
     "id": 1,
     "name": "Season 5",
+    "schedule_confirmed": true,
     "regular": {
       "season_id": 1,
       "phase": "regular",
@@ -38,6 +39,7 @@
     "schedule_requirement": "round-robin",
     "id": 3,
     "name": "Season 6",
+    "schedule_confirmed": true,
     "regular": {
       "season_id": 3,
       "phase": "regular",
@@ -56,6 +58,7 @@
     "schedule_requirement": "round-robin",
     "id": 4,
     "name": "Season 4",
+    "schedule_confirmed": true,
     "regular": {
       "season_id": 4,
       "phase": "regular",

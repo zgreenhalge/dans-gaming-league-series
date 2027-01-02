@@ -9,12 +9,10 @@ import {
   getSeasonLeaderboard,
   getSeasonMatchSummaries,
   getSeasonRoster,
-  hasSeasonSchedule,
   getSeasonPlayerCount,
   getKnownMapNames,
   getPlayersById,
   hasSeasonScheduleDraft,
-  isSeasonScheduleGenerated,
   getGauntletBracketShape,
   getGauntletSeasonProgress,
   getRegularSeasonLightView,
@@ -45,7 +43,7 @@ import { SeasonFeedbackTabs } from '@/components/SeasonFeedbackTabs';
 import { buildRecapTab, buildSurveyTab, buildSuperlativesTab } from '@/components/feedbackTabs';
 import { authOptions } from '@/lib/authOptions';
 import { stageCount, storedFormat } from '@/lib/season-format';
-import { seasonTitle, weekWindow, matchTitle, extractSeasonNumber, parseRouteId, needsSignup, isPreGame, seasonStage, type SeasonStage } from '@/lib/util';
+import { seasonTitle, weekWindow, matchTitle, extractSeasonNumber, parseRouteId, needsSignup, isPreGame, seasonStage, isLiveStage, type SeasonStage } from '@/lib/util';
 import { buildSeasonJsonLd } from '@/lib/seo/structured-data';
 import { JsonLd } from '@/components/JsonLd';
 import { RefreshOnServerState } from '@/components/RefreshOnServerState';
@@ -62,7 +60,7 @@ export async function generateMetadata({
 
   const title = seasonTitle(season.name);
   const stage = seasonStage(season);
-  const statusLabel = stage === 'regular' || stage === 'gauntlet' ? ' · Live' : isPreGame(season.regular.status) ? ' · Soon' : '';
+  const statusLabel = isLiveStage(stage) ? ' · Live' : isPreGame(season.regular.status) ? ' · Soon' : '';
   const description = `${title}${statusLabel} — standings, schedule, and match results in DGLS.`;
 
   return {
@@ -166,11 +164,11 @@ export default async function SeasonPage({
   const { regular, playoffs } = season;
   const isAdmin = currentPlayerId != null ? !!playersById.get(currentPlayerId)?.is_admin : false;
   const preGame = isPreGame(regular.status);
-  const scheduled = preGame ? await hasSeasonSchedule(seasonId) : true;
+  const scheduled = season.schedule_confirmed;
   // The season is still being set up: no game played and no schedule confirmed.
-  const isUpcoming = preGame && !scheduled;
+  const setupOpen = preGame && !scheduled;
   // Everyone sees the roster during setup; admins also see it until the first match is played.
-  const showRoster = isUpcoming || (isAdmin && preGame);
+  const showRoster = setupOpen || (isAdmin && preGame);
   // An admin of a season planned from stored format settings can change them and plan the next stage
   // while stages remain.
   const format = isAdmin && regular.status !== 'ARCHIVED' ? storedFormat(regular) : null;
@@ -181,14 +179,13 @@ export default async function SeasonPage({
   // tab `initialView` names (the other tab's light view is fetched lazily, client-side, once it's
   // actually opened — see CombinedSeasonTabView; either tab's own Stats/Advanced Stats data is a
   // further lazy fetch on top of that, owned by SeasonTabView itself).
-  const [gauntletBracketShape, gauntletSeasonProgress, hasSchedule, scheduleGenerated, roster, formatRosterSize, knownMaps, initialLight, leaderboard, matchSummaries, surveyView, superlativesView, matchesFilter, statsVersion, recap] = await Promise.all([
+  const [gauntletBracketShape, gauntletSeasonProgress, hasSchedule, roster, formatRosterSize, knownMaps, initialLight, leaderboard, matchSummaries, surveyView, superlativesView, matchesFilter, statsVersion, recap] = await Promise.all([
     playoffs ? getGauntletBracketShape(seasonId) : Promise.resolve([]),
     playoffs ? getGauntletSeasonProgress(seasonId) : Promise.resolve({ seeded: false, started: false }),
-    isUpcoming && isAdmin ? hasSeasonScheduleDraft(seasonId) : Promise.resolve(false),
-    isUpcoming && isAdmin ? isSeasonScheduleGenerated(seasonId) : Promise.resolve(false),
+    setupOpen && isAdmin ? hasSeasonScheduleDraft(seasonId) : Promise.resolve(false),
     showRoster ? getSeasonRoster(seasonId) : [],
     format ? getSeasonRoster(seasonId).then((r) => r.length) : Promise.resolve(0),
-    isUpcoming && isAdmin ? getKnownMapNames() : Promise.resolve([]),
+    setupOpen && isAdmin ? getKnownMapNames() : Promise.resolve([]),
     initialView === 'gauntlet' && playoffs
       ? getGauntletSeasonLightView(seasonId, seasonNumber)
       : getRegularSeasonLightView(seasonId, seasonNumber),
@@ -258,14 +255,14 @@ export default async function SeasonPage({
           </div>
           <SeasonSetupDetails
             seasonId={season.id}
-            setupOpen={isUpcoming}
+            setupOpen={setupOpen}
             isAdmin={isAdmin}
             startDate={regular.start_date}
             regular={{
               mapPool: season.map_pool,
               knownMaps,
               buyInAmount: season.buy_in_amount,
-              buyInEditable: !scheduleGenerated,
+              buyInEditable: !hasSchedule,
             }}
           />
         </div>
@@ -281,7 +278,7 @@ export default async function SeasonPage({
               locked={regular.status === 'LOCKED'}
               scheduled={scheduled}
             />
-            {isUpcoming && isAdmin && <SeasonScheduleEntryPoint seasonId={season.id} hasSchedule={hasSchedule} />}
+            {setupOpen && isAdmin && <SeasonScheduleEntryPoint seasonId={season.id} hasSchedule={hasSchedule} />}
           </div>
         )}
         {format && (

@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireAdminAccess } from '@/lib/admin-access';
-import { hasSeasonSchedule, getSeason, getSeasonLeaderboard } from '@/lib/queries';
+import { getSeason, getSeasonLeaderboard } from '@/lib/queries';
 import { defaultPlayoffsSettings, PLAYOFFS_MAX_FIELD, PLAYOFFS_MIN_FIELD } from '@/lib/playoffs-format';
-import { parseRouteId } from '@/lib/util';
+import { isRegularUnderway, parseRouteId } from '@/lib/util';
 import { accessDenied } from '@/lib/access-control';
 
 /**
@@ -25,8 +25,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   if (!regularSeason) {
     return NextResponse.json({ error: 'Regular season not found' }, { status: 404 });
   }
-  const { status } = regularSeason.regular;
-  if (status !== 'ACTIVE' && !(status === 'LOCKED' && (await hasSeasonSchedule(seasonId)))) {
+  if (!isRegularUnderway(regularSeason)) {
     return NextResponse.json({ error: 'The season’s schedule must be confirmed to preview its gauntlet' }, { status: 400 });
   }
 

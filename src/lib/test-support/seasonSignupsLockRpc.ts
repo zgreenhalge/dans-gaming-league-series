@@ -8,13 +8,15 @@
 import type { RpcHandler } from './fakeSupabase';
 import { isMaterialized } from './seasonScheduleDraftRpc';
 import { findPhase } from './seasonRows';
+import { isPreGame } from '../util';
+import type { SeasonStatus } from '../types';
 
 export const seasonSignupsLockRpcs: Record<string, RpcHandler> = {
   set_season_signups_lock: (args, db) => {
     const seasonId = args.p_season_id as number;
     const phase = findPhase(db, seasonId, 'regular');
     if (!phase) return { status: 'not-found' };
-    if (phase.status !== 'UPCOMING' && phase.status !== 'LOCKED') return { status: 'started' };
+    if (!isPreGame(phase.status as SeasonStatus)) return { status: 'started' };
     if (!args.p_locked && isMaterialized(db, seasonId)) return { status: 'schedule-confirmed' };
     phase.status = args.p_locked ? 'LOCKED' : 'UPCOMING';
     return { status: 'ok' };

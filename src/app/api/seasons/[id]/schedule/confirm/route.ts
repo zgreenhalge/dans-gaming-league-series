@@ -39,7 +39,7 @@ export async function POST(_req: NextRequest, { params }: { params: Promise<{ id
     return NextResponse.json({ error: 'Regular season not found' }, { status: 404 });
   }
   if (!isPreGame(season.regular.status)) {
-    return NextResponse.json({ error: 'Season must be UPCOMING to confirm its matchup draft' }, { status: 400 });
+    return NextResponse.json({ error: 'A matchup draft can only be confirmed before the season’s first game' }, { status: 400 });
   }
 
   // A confirmed schedule can be played, and vetoes need the map pool.

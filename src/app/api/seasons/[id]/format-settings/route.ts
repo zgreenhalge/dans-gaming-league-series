@@ -25,7 +25,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   const season = await getSeason(seasonId);
   if (!season) return NextResponse.json({ error: 'Regular season not found' }, { status: 404 });
   if (season.regular.status === 'ARCHIVED') {
-    return NextResponse.json({ error: 'Season must be UPCOMING or ACTIVE to change its format settings' }, { status: 400 });
+    return NextResponse.json({ error: 'An archived season’s format settings can’t change' }, { status: 400 });
   }
   const format = storedFormat(season.regular);
   if (!format) {

@@ -3,8 +3,7 @@
 // Shared arm -> confirm/cancel control for a destructive or one-way action (delete, reset, go-live,
 // end a scrim night). It owns the `armed` state: the trigger arms it, Cancel disarms it, and it
 // disarms once `onConfirm`'s returned promise settles, whether the action succeeded or failed — a
-// failure's `error` still shows beside the trigger. A caller that needs different arming passes
-// `armed` (with `onArm`/`onCancel`) to control it instead. The caller owns the mutation itself
+// failure's `error` still shows beside the trigger. The caller owns the mutation itself
 // (`onConfirm`) and its `busy`/`error` state, since each caller's request/response handling differs
 // too much to generalize (warnings, redirects, retries).
 
@@ -27,15 +26,7 @@ const TRIGGER_STYLE: Record<'bordered' | 'link', string> = {
   link: 'font-mono text-[10px] text-[var(--color-text-secondary)] hover:text-[var(--color-accent-red-fg)] transition-colors underline decoration-dotted',
 };
 
-/** Leave all three unset to let the button own its armed state, or pass all three to control it. */
-type ArmedControl =
-  | { armed: boolean; onArm: () => void; onCancel: () => void }
-  | { armed?: undefined; onArm?: undefined; onCancel?: undefined };
-
 export function ArmedConfirmButton({
-  armed,
-  onArm,
-  onCancel,
   onConfirm,
   busy,
   error,
@@ -44,7 +35,7 @@ export function ArmedConfirmButton({
   confirmLabel,
   busyLabel,
   variant,
-}: ArmedControl & {
+}: {
   onConfirm: () => void | Promise<unknown>;
   busy: boolean;
   error?: string | null;
@@ -54,31 +45,19 @@ export function ArmedConfirmButton({
   busyLabel: string;
   variant: 'primary' | 'danger';
 }) {
-  const [ownArmed, setOwnArmed] = useState(false);
-  const controlled = armed !== undefined;
-  const isArmed = controlled ? armed : ownArmed;
-
-  function arm() {
-    if (!controlled) setOwnArmed(true);
-    onArm?.();
-  }
-
-  function cancel() {
-    if (!controlled) setOwnArmed(false);
-    onCancel?.();
-  }
+  const [armed, setArmed] = useState(false);
 
   async function confirm() {
     try {
       await onConfirm();
     } finally {
-      if (!controlled) setOwnArmed(false);
+      setArmed(false);
     }
   }
 
   return (
     <div className="flex items-center gap-2">
-      {isArmed ? (
+      {armed ? (
         <>
           <button
             onClick={confirm}
@@ -88,7 +67,7 @@ export function ArmedConfirmButton({
             {busy ? busyLabel : confirmLabel}
           </button>
           <button
-            onClick={cancel}
+            onClick={() => setArmed(false)}
             disabled={busy}
             className="font-mono text-[10px] text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] transition-colors"
           >
@@ -96,7 +75,7 @@ export function ArmedConfirmButton({
           </button>
         </>
       ) : (
-        <button onClick={arm} className={TRIGGER_STYLE[triggerStyle]}>
+        <button onClick={() => setArmed(true)} className={TRIGGER_STYLE[triggerStyle]}>
           {triggerLabel}
         </button>
       )}

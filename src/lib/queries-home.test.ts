@@ -68,6 +68,7 @@ function season({ id, name, status = 'ARCHIVED', playoffs }: { id: number; name:
     buy_in_amount: null,
     map_pool: null,
     schedule_requirement: 'round-robin',
+    schedule_confirmed: status !== 'UPCOMING',
     regular: phase('regular', status),
     playoffs: playoffs ? phase('playoffs', playoffs) : null,
   };
@@ -365,6 +366,21 @@ test('buildPlayerSummary: carries the avatar, caps recent results at five and le
   assert.deepEqual(summary.recent.map((m) => m.matchId), [19, 18, 17, 16, 15]);
   assert.equal(summary.ehog, 12.5);
   assert.deepEqual(summary.record, { wins: 8, losses: 2 });
+});
+
+// ─── resolveHomeSeasons (games) ──────────────────────────────────────────────
+
+test('resolveHomeSeasons games: a confirmed unplayed schedule, but not closed signups alone', () => {
+  const signupsOnly = { ...season({ id: 1, name: 'Season 3', status: 'LOCKED' }), schedule_confirmed: false };
+  const confirmed = season({ id: 2, name: 'Season 4', status: 'LOCKED' });
+  assert.equal(resolveHomeSeasons([signupsOnly, confirmed]).regular?.id, 2);
+  assert.equal(resolveHomeSeasons([signupsOnly]).regular, null);
+});
+
+test('resolveHomeSeasons games: a seeded gauntlet comes before an unplayed regular season', () => {
+  const picked = resolveHomeSeasons([season({ id: 1, name: 'Season 3', playoffs: 'LOCKED' }), season({ id: 2, name: 'Season 4', status: 'LOCKED' })]);
+  assert.equal(picked.regular, null);
+  assert.equal(picked.gauntlet?.id, 1);
 });
 
 // ─── resolveHomeSeasons (standings) ──────────────────────────────────────────

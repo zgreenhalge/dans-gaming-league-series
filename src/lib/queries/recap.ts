@@ -1,6 +1,6 @@
 import { buildSeasonRecap, type SeasonRecap } from '../season-recap';
 import type { Season } from '../types';
-import { extractSeasonNumber } from '../util';
+import { extractSeasonNumber, seasonStage } from '../util';
 import { getSeasonEhogRatings } from './ehog';
 import { getAllGauntletSummaries, getGauntletRounds } from './gauntlet';
 import { getSeasonLeaderboard } from './leaderboard';
@@ -17,7 +17,7 @@ export interface SeasonRecapView extends SeasonRecap {
 
 /** Whether every phase the season has is finished. */
 export function isSeasonOver(season: Season): boolean {
-  return season.regular.status === 'ARCHIVED' && (!season.playoffs || season.playoffs.status === 'ARCHIVED');
+  return seasonStage(season) === 'complete';
 }
 
 /** The `UPCOMING` season with open signups and the lowest season number above `season`'s. */

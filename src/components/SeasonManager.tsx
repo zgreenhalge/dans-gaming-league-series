@@ -64,7 +64,7 @@ export function SeasonManager({
   // Gauntlet lifecycle controls (build/seed/reset, or the eligible "create" form) and the Discord
   // match-thread publisher both live in the expansion.
   function expandable(s: SeasonSummary): boolean {
-    return s.status === 'ACTIVE' || (s.status === 'LOCKED' && s.scheduled) || gauntletBySeasonId.has(s.id);
+    return (s.scheduled && s.status !== 'ARCHIVED') || gauntletBySeasonId.has(s.id);
   }
 
   // Opens the jump target's row at mount time. `AdminConsole` remounts this component (via `key`)
@@ -145,7 +145,7 @@ export function SeasonManager({
                       </Link>
                     </div>
                   )}
-                  {(s.status === 'UPCOMING' || s.status === 'LOCKED') && !s.scheduled && (
+                  {!s.scheduled && (
                     <div className="shrink-0 flex items-center gap-3">
                       <DeleteSeasonButton seasonId={s.id} />
                     </div>

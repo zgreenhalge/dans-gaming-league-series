@@ -34,6 +34,9 @@ export interface Season {
   map_pool: string[] | null;
   /** What the season's schedule draft must cover before it can be confirmed. */
   schedule_requirement: CompletenessRequirement;
+  /** The regular schedule is confirmed into real weeks. Read with the season, so a `LOCKED` season
+   *  with a schedule is told apart from one whose signups are only closed. */
+  schedule_confirmed: boolean;
   regular: SeasonPhase;
   /** Null until the season's gauntlet is built. */
   playoffs: SeasonPhase | null;
