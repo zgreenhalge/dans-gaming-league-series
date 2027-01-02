@@ -1,7 +1,7 @@
 /**
  * Covers `requireSeasonRosterAccess()`'s admin-or-self decision directly (as opposed to
  * `src/app/api/seasons/[id]/players/route.test.ts`, which exercises it indirectly through the
- * route) plus `mapSeasonRosterWriteError()`'s error-code-to-status mapping. Uses the shared
+ * route). Uses the shared
  * `test-support/fixtures.ts` `PLAYERS` list (Alice, id 1, `is_admin: true`; everyone else
  * `is_admin: false`) for the admin-vs-self distinction, wired as the server client
  * both `isPlayerAdmin()` and the `seasons` read go through — the same fixture pattern the route
@@ -17,7 +17,7 @@ import { createFakeSupabaseClient, type FakeDb } from './test-support/fakeSupaba
 import { PLAYERS } from './test-support/fixtures';
 import { jsonRequest, sessionFor } from './test-support/nextRequest';
 import { test, report } from './test-support/miniTest';
-import { requireSeasonRosterAccess, mapSeasonRosterWriteError } from './season-roster-access';
+import { requireSeasonRosterAccess } from './season-roster-access';
 import { seasonTables } from '@/lib/test-support/seasonRows';
 
 const ADMIN_ID = 1; // Alice — is_admin: true
@@ -60,21 +60,6 @@ async function main() {
     __setTestSession(sessionFor(PLAYER_ID));
     const result = await requireSeasonRosterAccess(request(OTHER_PLAYER_ID), UPCOMING_SEASON_ID);
     assert.deepEqual(result, { ok: false, status: 403, error: 'Forbidden' });
-  });
-
-  await test('mapSeasonRosterWriteError maps the trigger error code to 400', () => {
-    const mapped = mapSeasonRosterWriteError({ code: 'P0001', message: 'season_players_upcoming_only violated' });
-    assert.deepEqual(mapped, { error: "Roster can only be edited until the season's first match is played", status: 400 });
-  });
-
-  await test('mapSeasonRosterWriteError maps any other error code to 500', () => {
-    const mapped = mapSeasonRosterWriteError({ code: '23505', message: 'duplicate key value' });
-    assert.deepEqual(mapped, { error: 'duplicate key value', status: 500 });
-  });
-
-  await test('mapSeasonRosterWriteError maps a missing error code to 500', () => {
-    const mapped = mapSeasonRosterWriteError({ message: 'connection reset' });
-    assert.deepEqual(mapped, { error: 'connection reset', status: 500 });
   });
 
   __setTestSession(undefined);

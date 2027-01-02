@@ -4,7 +4,8 @@ import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import EmptyState from './EmptyState';
 import { RosterPlayerRow, useAddPlayerMenuItem } from './RosterPlayerRow';
-import { AdminMenu } from './AdminMenu';
+import { AdminMenu, type AdminMenuItem } from './AdminMenu';
+import { ArmedConfirmButton } from './ArmedConfirmButton';
 import { SMALL_BUTTON_CLS, SMALL_GREEN_BUTTON_CLS } from './buttonStyles';
 import { sendJsonRequest } from './sendJsonRequest';
 import { useAsyncAction } from './useAsyncAction';
@@ -35,6 +36,8 @@ interface Props {
   locked: boolean;
   /** The schedule is confirmed with no match played, where only admins see this panel. */
   scheduled: boolean;
+  /** A draft or confirmed schedule exists, which any roster change voids. Read for admins only. */
+  hasSchedule: boolean;
 }
 
 /** Roster editor for a season's `season_players` — every viewer signed in as a player, an admin
@@ -42,9 +45,11 @@ interface Props {
  * with "Signups closed" for everyone but admins. An admin manages everyone else from `AdminMenu`s:
  * one on each other player's row (Remove) and one on the roster header (Add player…, and locking or
  * reopening signups). Rendered until the schedule is confirmed, and then for admins until
- * the first match is played (the API enforces the same gates). The season's buy-in, when set, shows
+ * the first match is played (the API enforces the same gates). Every change voids the season's
+ * schedule, so once there is one an admin confirms each change. The season's buy-in, when set, shows
  * in the header so players see the cost before joining. */
-export function SeasonRosterPanel({ seasonId, roster, allPlayers, isAdmin, currentPlayerId, buyInAmount, locked, scheduled }: Props) {
+export function SeasonRosterPanel({ seasonId, roster, allPlayers, isAdmin, currentPlayerId, buyInAmount, locked, scheduled, hasSchedule }: Props) {
+  const voidsSchedule = isAdmin && hasSchedule;
   const router = useRouter();
   const { busy: writing, error, run } = useAsyncAction();
   const [refreshing, startTransition] = useTransition();
@@ -85,15 +90,48 @@ export function SeasonRosterPanel({ seasonId, roster, allPlayers, isAdmin, curre
     excludeIds: pickerExcludeIds,
     placeholder: 'Add a player…',
     busy,
+    warning: voidsSchedule ? 'Adding a player voids the schedule. Generate it again afterwards.' : undefined,
     actions: [
       {
-        label: 'Add',
+        label: voidsSchedule ? 'Add and void schedule' : 'Add',
         onAdd: (playerId) => mutate(playerId, 'POST'),
         activeCls: `${SMALL_GREEN_BUTTON_CLS} disabled:opacity-40`,
         idleCls: `${SMALL_BUTTON_CLS} disabled:opacity-40`,
       },
     ],
   });
+
+  // A row's Remove runs at once, unless it voids a schedule: then it asks first, inside the menu.
+  function removeItem(playerId: number): AdminMenuItem {
+    const remove = () => mutate(playerId, 'DELETE');
+    if (!voidsSchedule) return { label: 'Remove', onSelect: remove, disabled: busy, danger: true };
+    return {
+      label: 'Remove',
+      disabled: busy,
+      danger: true,
+      content: (close) => (
+        <div className="flex flex-col items-start gap-2">
+          <p className="text-[12px] text-[var(--color-accent-amber-fg)]">
+            Removing a player voids the schedule. Generate it again afterwards.
+          </p>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => {
+              close();
+              remove();
+            }}
+            className={`${SMALL_BUTTON_CLS} disabled:opacity-40`}
+          >
+            Remove and void schedule
+          </button>
+        </div>
+      ),
+    };
+  }
+
+  const selfMethod = selfOnRoster ? 'DELETE' : 'POST';
+  const selfLabel = selfOnRoster ? 'Leave Season' : 'Join Season';
 
   return (
     <div className="border border-[var(--color-border-primary)] bg-[var(--color-bg-primary)]">
@@ -105,14 +143,25 @@ export function SeasonRosterPanel({ seasonId, roster, allPlayers, isAdmin, curre
         <div className="flex items-center gap-2 shrink-0">
           {locked && !scheduled && <span className="font-mono text-[11px] text-[var(--color-text-secondary)]">Signups closed</span>}
           {currentPlayerId != null && (isAdmin || !locked) && (
-            <button
-              type="button"
-              onClick={() => mutate(currentPlayerId, selfOnRoster ? 'DELETE' : 'POST')}
-              disabled={busy}
-              className={`${selfOnRoster ? SMALL_BUTTON_CLS : SMALL_GREEN_BUTTON_CLS} disabled:opacity-40`}
-            >
-              {pending === currentPlayerId ? '…' : selfOnRoster ? 'Leave Season' : 'Join Season'}
-            </button>
+            voidsSchedule ? (
+              <ArmedConfirmButton
+                onConfirm={() => mutate(currentPlayerId, selfMethod)}
+                busy={busy}
+                triggerLabel={selfLabel}
+                confirmLabel={`${selfOnRoster ? 'Leave' : 'Join'} and void schedule`}
+                busyLabel="…"
+                variant="danger"
+              />
+            ) : (
+              <button
+                type="button"
+                onClick={() => mutate(currentPlayerId, selfMethod)}
+                disabled={busy}
+                className={`${selfOnRoster ? SMALL_BUTTON_CLS : SMALL_GREEN_BUTTON_CLS} disabled:opacity-40`}
+              >
+                {pending === currentPlayerId ? '…' : selfLabel}
+              </button>
+            )
           )}
           {isAdmin && (
             <AdminMenu
@@ -129,7 +178,7 @@ export function SeasonRosterPanel({ seasonId, roster, allPlayers, isAdmin, curre
 
       {scheduled && (
         <div className="px-4 py-2 border-b border-[var(--color-accent-amber-border)] bg-[var(--color-accent-amber-bg)] text-[12px] text-[var(--color-accent-amber-fg)]">
-          Signups are over. Roster changes don&apos;t alter scheduled matches.
+          Signups are over. Changing the roster voids the schedule.
         </div>
       )}
 
@@ -154,7 +203,7 @@ export function SeasonRosterPanel({ seasonId, roster, allPlayers, isAdmin, curre
                   {pending === r.player_id && <span className="font-mono text-[11px] text-[var(--color-text-secondary)]">…</span>}
                   <AdminMenu
                     label={`Admin actions for ${r.player_name}`}
-                    items={[{ label: 'Remove', onSelect: () => mutate(r.player_id, 'DELETE'), disabled: busy, danger: true }]}
+                    items={[removeItem(r.player_id)]}
                   />
                 </div>
               )}

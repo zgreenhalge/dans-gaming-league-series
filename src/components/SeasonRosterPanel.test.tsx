@@ -19,7 +19,7 @@ const ADMIN_ID = 1;
 const OTHER_ID = 2;
 const PLAYER_ID = 3;
 
-function renderPanel(overrides: { locked?: boolean; scheduled?: boolean; isAdmin?: boolean; currentPlayerId?: number | null; rosterIds?: number[] } = {}) {
+function renderPanel(overrides: { locked?: boolean; scheduled?: boolean; hasSchedule?: boolean; isAdmin?: boolean; currentPlayerId?: number | null; rosterIds?: number[] } = {}) {
   const rosterIds = overrides.rosterIds ?? [OTHER_ID];
   render(
     <SeasonRosterPanel
@@ -35,6 +35,7 @@ function renderPanel(overrides: { locked?: boolean; scheduled?: boolean; isAdmin
       buyInAmount={null}
       locked={overrides.locked ?? false}
       scheduled={overrides.scheduled ?? false}
+      hasSchedule={overrides.hasSchedule ?? false}
     />,
   );
 }
@@ -173,5 +174,32 @@ describe('SeasonRosterPanel locked roster', () => {
       method: 'PATCH',
       body: JSON.stringify({ locked: false }),
     }));
+  });
+});
+
+describe('SeasonRosterPanel with a schedule', () => {
+  test('an admin confirms a removal that voids it', async () => {
+    const fetchMock = stubFetch();
+    renderPanel({ isAdmin: true, hasSchedule: true });
+
+    await userEvent.click(screen.getByRole('button', { name: `Admin actions for Player ${OTHER_ID}` }));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Remove' }));
+    expect(fetchMock).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('button', { name: 'Remove and void schedule' }));
+
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    expectRosterWrite(fetchMock, 'DELETE', OTHER_ID);
+  });
+
+  test('an admin confirms joining, which voids it', async () => {
+    const fetchMock = stubFetch(201);
+    renderPanel({ isAdmin: true, hasSchedule: true });
+
+    await userEvent.click(screen.getByRole('button', { name: 'Join Season' }));
+    expect(fetchMock).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('button', { name: 'Join and void schedule' }));
+
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    expectRosterWrite(fetchMock, 'POST', ADMIN_ID);
   });
 });

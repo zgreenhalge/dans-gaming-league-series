@@ -20,6 +20,7 @@ import { jsonRequest, MALFORMED_ROUTE_IDS, sessionFor } from '@/lib/test-support
 import { test, report } from '@/lib/test-support/miniTest';
 import { POST, DELETE } from './route';
 import { findPhase, seasonTables } from '@/lib/test-support/seasonRows';
+import { seasonRosterRpcs } from '@/lib/test-support/seasonRosterRpc';
 
 const ADMIN_ID = 1;
 const PLAYER_ID = 2;
@@ -49,7 +50,7 @@ function makeDb(): FakeDb {
  * `requireSeasonRosterAccess()` and the route all read and write through. */
 function installFixture(): FakeDb {
   const db = makeDb();
-  const client = createFakeSupabaseClient(db);
+  const client = createFakeSupabaseClient(db, seasonRosterRpcs);
   __setTestAdminClient(client);
   return db;
 }
@@ -106,7 +107,7 @@ async function main() {
     });
   }
 
-  await test('POST — admin adds a player to a LOCKED season with a schedule; the player cannot (201/400)', async () => {
+  await test('POST — admin adds a player to a LOCKED season, voiding its schedule; the player cannot (201/400)', async () => {
     __setTestAfterMode(true);
     const db = installFixture();
     db.matches[0].final_score = null;
@@ -117,6 +118,8 @@ async function main() {
     assert.equal((await call(POST, 'POST', ACTIVE_SEASON_ID, OTHER_PLAYER_ID)).status, 201);
     await __flushTestAfter();
     assert.equal(seasonPlayersOf(db, ACTIVE_SEASON_ID).length, 1);
+    assert.equal(db.weeks.length, 0);
+    assert.equal(db.matches.length, 0);
     __setTestAfterMode(false);
   });
 

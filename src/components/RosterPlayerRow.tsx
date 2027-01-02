@@ -90,12 +90,15 @@ export function useAddPlayerMenuItem({
   placeholder,
   actions,
   busy,
+  warning,
 }: {
   players: { id: number; name: string }[];
   excludeIds: Set<number>;
   placeholder: string;
   actions: AddPlayerAction[];
   busy: boolean;
+  /** What adding costs, shown above the picker. */
+  warning?: string;
 }): AdminMenuItem {
   const [pickedPlayerId, setPickedPlayerId] = useState('');
   const addPlayerId = pickedPlayerId !== '' && excludeIds.has(Number(pickedPlayerId)) ? '' : pickedPlayerId;
@@ -103,6 +106,7 @@ export function useAddPlayerMenuItem({
     label: 'Add player…',
     content: (close) => (
       <div className="flex flex-wrap items-center gap-2">
+        {warning && <p className="w-full text-[12px] text-[var(--color-accent-amber-fg)]">{warning}</p>}
         <AddPlayerSelect players={players} excludeIds={excludeIds} value={addPlayerId} onChange={setPickedPlayerId} placeholder={placeholder} />
         {actions.map((a) => (
           <button

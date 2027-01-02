@@ -12,14 +12,14 @@ import { selfOrAdminTarget, type AccessResult } from './access-control';
 import { isPreGame } from './util';
 import type { SeasonStatus } from './types';
 
-export type SeasonRosterAccess = AccessResult<{ targetPlayerId: number }>;
+export type SeasonRosterAccess = AccessResult<{ targetPlayerId: number; selfService: boolean }>;
 
-const CLOSED_ERROR = "Roster can only be edited until the season's first match is played";
+export const CLOSED_ERROR = "Roster can only be edited until the season's first match is played";
+export const SIGNUPS_CLOSED_ERROR = 'Signups are closed for this season';
 
 // Players join and leave only while signups are open (the regular phase is UPCOMING). Admins edit any
-// roster until the season's first match is played. This pre-check is a friendly rejection; the
-// `season_players_upcoming_only` DB trigger is the atomic source of truth for the admin window. It
-// can't tell an admin from a player, so closed signups are checked here alone.
+// roster until the season's first match is played. This pre-check is a friendly rejection;
+// `change_season_roster()` re-checks both windows in the same transaction as the write.
 export async function requireSeasonRosterAccess(req: NextRequest, seasonId: number): Promise<SeasonRosterAccess> {
   const session = await requireSession();
   const requestingPlayerId = session?.user?.playerId;
@@ -40,19 +40,11 @@ export async function requireSeasonRosterAccess(req: NextRequest, seasonId: numb
 
   const { status } = phase as { status: SeasonStatus };
   if (!admin && status !== 'UPCOMING') {
-    return { ok: false, status: 400, error: 'Signups are closed for this season' };
+    return { ok: false, status: 400, error: SIGNUPS_CLOSED_ERROR };
   }
   if (admin && !isPreGame(status)) {
     return { ok: false, status: 400, error: CLOSED_ERROR };
   }
 
-  return { ok: true, targetPlayerId: target.targetPlayerId };
-}
-
-/** Maps the `season_players_upcoming_only` trigger's raised exception (Postgres default SQLSTATE
- * P0001) to the 400 `requireSeasonRosterAccess()` returns, and everything else to a 500. The trigger
- * row-locks the season and re-checks the window inside the same transaction as the write. */
-export function mapSeasonRosterWriteError(error: { code?: string; message: string }) {
-  if (error.code === 'P0001') return { error: CLOSED_ERROR, status: 400 as const };
-  return { error: error.message, status: 500 as const };
+  return { ok: true, targetPlayerId: target.targetPlayerId, selfService: !admin };
 }

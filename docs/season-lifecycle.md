@@ -41,13 +41,25 @@ starts the next. The status transitions themselves are drawn in
 | Configure | Admin | Schedule not confirmed, for map pool and buy-in | `PATCH /api/seasons/[id]/map-pool`, `/buy-in`, `/start-date`, from the season page's setup admin menu (`SeasonSetupDetails`) |
 | Roster signup | A player for themself | Season `UPCOMING` | `POST`/`DELETE /api/seasons/[id]/players`, from `SeasonRosterPanel`'s Join / Leave Season button |
 | Lock signups (optional) | Admin | Schedule not confirmed; moves the season between `UPCOMING` and `LOCKED` | `PATCH /api/seasons/[id]/roster-lock`, from the roster header's `AdminMenu`: Lock signups / Reopen signups. |
-| Roster edits | Admin | Until the season's first match is played | The same players route, from `SeasonRosterPanel`'s `AdminMenu`s: Remove on each other player's row, Add player… on the roster header. Once the schedule is confirmed an edit leaves the scheduled matches as they are |
+| Roster edits | Admin | Until the season's first match is played | The same players route, from `SeasonRosterPanel`'s `AdminMenu`s: Remove on each other player's row, Add player… on the roster header. Any roster change [voids the schedule](#roster-changes-void-the-schedule) |
+| Emergency removal | Admin | A game played, season not over; the season's name typed to confirm | `POST /api/seasons/[id]/players/void-removal`, from `EmergencyRemoval` on the season page |
 | Schedule draft | Admin | No confirmed schedule; roster of `MIN_SEED_COUNT`–`MAX_SEED_COUNT` | `generateSeasonScheduleDraft()` → `buildRosterSchedule()`, or a Schedule Lab plan through `createSeasonScheduleDraftFromWeeks()` (`stageDraftWeeks()`, with its settings stored as the regular phase's `format_settings`; a staged plan stores its first stage); hand-edits through `saveSeasonScheduleDraft()` |
 | Confirm | Admin | Map pool set; `validateDraftIntegrity()` and `validateDraftCompleteness()` (against the season's `schedule_requirement`) pass | `confirmSeasonScheduleDraft()`, then `prepareConfirmedSeason()` → `tryBuildGauntletShape()` |
 
 A new player first registers through Steam sign-in (`POST /api/players/register`), creating a record
 or claiming an existing one with an admin-issued link
 ([`architecture.md`](./architecture.md#auth-system)).
+
+### Roster changes void the schedule
+
+A player added to a season has no matches in its schedule, and a removed player can't play any game
+of it, so every roster change goes through `change_season_roster()`, which in one transaction
+changes the roster and deletes the draft, the weeks and matches, and the gauntlet. The admin then
+generates and confirms a schedule again, which also rebuilds the gauntlet's shape. Once there is a
+schedule, the roster panel asks an admin to confirm each change.
+
+In a live season only the emergency removal changes the roster. It deletes played matches too, with
+their stats, and recomputes ratings without them; the season returns to `LOCKED`.
 
 The schedule draft stays in its own tables until it is confirmed
 ([`architecture.md`](./architecture.md#tables), `season_schedule_draft_weeks`):
