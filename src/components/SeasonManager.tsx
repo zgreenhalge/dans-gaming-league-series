@@ -2,15 +2,14 @@
 
 // Manage -> Season for the unified admin console. Every season is one row, with its gauntlet shown
 // as a badge on that row; gauntlet build/seed/reset for the season lives inline in its expansion. A
-// season is expandable while its regular phase is ACTIVE, or once ARCHIVED while its gauntlet is
-// still open; every other row is a plain, non-interactive line, with "go live" as the one action
-// UPCOMING seasons get inline instead of behind an expand. Every mutation goes through the
-// existing components (`CreateGauntletForm`, `GauntletLifecycleList`, `MarkSeasonActiveButton`)
+// season is expandable while its schedule is confirmed and its regular phase is unarchived, or while
+// its gauntlet is still open; every other row is a plain, non-interactive line, with delete as the one
+// action an unscheduled season gets inline. Every mutation goes through the
+// existing components (`CreateGauntletForm`, `GauntletLifecycleList`, `DeleteSeasonButton`)
 // scoped to a single season — this is composition, not new mutation logic.
 
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import MarkSeasonActiveButton from './MarkSeasonActiveButton';
 import DeleteSeasonButton from './DeleteSeasonButton';
 import { CreateGauntletForm } from './CreateGauntletForm';
 import { GauntletLifecycleList, type GauntletRow } from './GauntletLifecycleList';
@@ -26,12 +25,15 @@ export interface SeasonSummary {
   id: number;
   name: string;
   status: string;
+  /** The regular schedule is confirmed. */
+  scheduled: boolean;
   /** Status of the season's gauntlet, or null when it has none. */
   gauntletStatus: string | null;
 }
 
 const STATUS_BADGE: Record<string, string> = {
   ACTIVE: 'bg-[var(--color-accent-green-bg)] text-[var(--color-accent-green-strong)] border-[var(--color-accent-green-border)]',
+  LOCKED: 'bg-[var(--color-accent-amber-bg)] text-[var(--color-accent-amber-strong)] border-[var(--color-accent-amber-border)]',
   UPCOMING: 'bg-[var(--color-accent-amber-bg)] text-[var(--color-accent-amber-strong)] border-[var(--color-accent-amber-border)]',
   ARCHIVED: 'border-[var(--color-border-secondary)] text-[var(--color-text-secondary)]',
 };
@@ -54,7 +56,7 @@ export function SeasonManager({
   // Per-season warnings come from the loaded ops errors; a failed read shows its error above instead.
   const errorsByLabel = new Map((seasonOpsErrors.ok ? seasonOpsErrors.data : []).map((e) => [e.label, e]));
 
-  // Every ACTIVE season is expandable, and so is an ARCHIVED one whose gauntlet is
+  // Every scheduled, unarchived season is expandable, and so is an ARCHIVED one whose gauntlet is
   // still open (`gauntletBySeasonId` only carries seasons whose gauntlet lifecycle isn't done yet —
   // see `admin/page.tsx`'s `gauntletsInProgress`) — a season archives the moment its last match is
   // played, which is typically before its gauntlet has even started, so gating this on ACTIVE alone
@@ -62,7 +64,7 @@ export function SeasonManager({
   // Gauntlet lifecycle controls (build/seed/reset, or the eligible "create" form) and the Discord
   // match-thread publisher both live in the expansion.
   function expandable(s: SeasonSummary): boolean {
-    return s.status === 'ACTIVE' || gauntletBySeasonId.has(s.id);
+    return (s.scheduled && s.status !== 'ARCHIVED') || gauntletBySeasonId.has(s.id);
   }
 
   // Opens the jump target's row at mount time. `AdminConsole` remounts this component (via `key`)
@@ -133,7 +135,7 @@ export function SeasonManager({
                     </div>
                     <ErrorText error={error && `⚠ ${error.message}`} className="mt-1 break-words" />
                   </div>
-                  {s.status !== 'UPCOMING' && (
+                  {s.scheduled && (
                     <div className="shrink-0 flex items-center gap-2">
                       <Link href={`/admin/seasons/survey/${s.id}`} className={SMALL_BUTTON_CLS}>
                         Survey
@@ -143,9 +145,8 @@ export function SeasonManager({
                       </Link>
                     </div>
                   )}
-                  {s.status === 'UPCOMING' && (
+                  {!s.scheduled && (
                     <div className="shrink-0 flex items-center gap-3">
-                      <MarkSeasonActiveButton seasonId={s.id} seasonStatus={s.status} />
                       <DeleteSeasonButton seasonId={s.id} />
                     </div>
                   )}

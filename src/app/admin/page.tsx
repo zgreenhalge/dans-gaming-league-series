@@ -71,6 +71,7 @@ async function loadSeasonPanel(opsErrorsPanel: Promise<PanelData<OpsErrorItem[]>
       id: s.id,
       name: s.name,
       status: s.regular.status,
+      scheduled: s.schedule_confirmed,
       gauntletStatus: s.playoffs?.status ?? null,
     }));
 

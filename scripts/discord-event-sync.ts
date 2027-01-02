@@ -6,6 +6,7 @@
 //   set -a; . ./.env.local; set +a
 //   npx tsx scripts/discord-event-sync.ts
 
+import { isGauntletUnderway, isRegularUnderway } from '../src/lib/util';
 import { getSeasons } from '../src/lib/queries';
 import { syncSeasonScheduledEvents, type SyncSeasonEventsResult } from '../src/lib/discord-event-sync';
 import { getAdminClient } from '../src/lib/supabase-admin';
@@ -24,9 +25,9 @@ function report(result: SyncSeasonEventsResult | { error: string }): boolean {
 
 async function main() {
   const admin = getAdminClient();
-  const activeSeasons = (await getSeasons(admin)).filter((s) => s.regular.status === 'ACTIVE' || s.playoffs?.status === 'ACTIVE');
+  const activeSeasons = (await getSeasons(admin)).filter((s) => isRegularUnderway(s) || isGauntletUnderway(s));
   if (activeSeasons.length === 0) {
-    console.log('No ACTIVE seasons — nothing to sync.');
+    console.log('No season underway — nothing to sync.');
     return;
   }
 

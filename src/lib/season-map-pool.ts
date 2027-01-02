@@ -3,8 +3,8 @@ import { mapSlug } from './maps';
 import { fetchWorkshopItem, isValidWorkshopUrl, workshopIdFromUrl } from './workshop';
 
 /** A regular season's map pool is either unset (signups can open before maps are decided) or
- * exactly this many maps. A season can't go live — confirm its schedule or be marked active —
- * until the pool is set. */
+ * exactly this many maps. A season's schedule can't be confirmed until the
+ * pool is set. */
 export const MAP_POOL_SIZE = 5;
 
 export type NewMap = { name: string; workshopUrl: string };

@@ -83,6 +83,8 @@ see [`season-lifecycle.md`](./season-lifecycle.md).
 - **Phase** — a season runs a regular phase and then a playoffs phase, each a `season_phases` row
   (`season.regular` / `season.playoffs`). The roster, name, map pool and buy-in belong to the season;
   status, start date, pick/ban format and planned settings belong to the phase.
+- **Season stage** — where a season is as a whole (`seasonStage()`, `src/lib/util.ts`), derived from
+  the two phase statuses ([`architecture.md`](./architecture.md#season-status-lifecycle)).
 - **Gauntlet** — a season's playoffs phase, which runs as a single-elimination bracket instead of
   round-robin weeks. **Gauntlet = playoffs**: there is no separate non-gauntlet "playoff" format
   anywhere in the app. The phase is created with `veto_format = 'gauntlet'`, which its playoffs
@@ -298,7 +300,7 @@ see [`season-lifecycle.md`](./season-lifecycle.md).
 | Pages (routes) | `src/app/**` — see the route table in [`architecture.md`](./architecture.md) |
 | Discord account linking (OAuth2 → `players.discord_id`) | `src/lib/discordLinkState.ts`, `src/lib/discord-link.ts`, `src/lib/player-identity.ts` (`linkDiscordId()`/`unlinkDiscordId()`), `src/app/api/auth/discord/`, `src/components/DiscordLinkButton.tsx`, `src/components/AdminAccountLinks.tsx` (admin, by id) |
 | Discord `#announcements` webhook alerts (matches and scrim nights) | `src/lib/discord-notify.ts` |
-| Discord `@Participants` role sync | `src/lib/discord-roles.ts`, hooked from `src/app/api/seasons/[id]/players/route.ts` (POST/DELETE) and `src/lib/season-lifecycle.ts` (`activateSeason()`/`checkSeasonCompletion()`/`checkGauntletCompletion()`) |
+| Discord `@Participants` role sync | `src/lib/discord-roles.ts`, hooked from `src/app/api/seasons/[id]/players/route.ts` (POST/DELETE) and `src/lib/season-lifecycle.ts` (`prepareConfirmedSeason()`/`checkSeasonCompletion()`/`checkGauntletCompletion()`) |
 | Discord name-color roles (per-player cosmetic role, `players.discord_name_role_id`) | `src/lib/discord-roles.ts` (`createNameRole()`/`renameNameRole()`/`deleteNameRole()`/`setDiscordRoleColor()`), hooked from the link/unlink/rename routes (`src/app/api/auth/discord/callback/`, `src/app/api/players/[id]/`, `src/app/api/players/me/discord/`, `src/app/api/players/me/name/`) |
 | Discord slash commands (`/leaderboard`, `/scheduled`, `/player`, `/name-color`) | `src/lib/discordInteractions.ts` (Ed25519 verification, response shapes), `src/lib/discord-commands.ts` (handlers), `src/app/api/discord/interactions/route.ts`, `scripts/register-discord-commands.ts` (registers the command *definitions*, separate from serving them) |
 | Discord weekly match-thread publish (`season-{N}` forum channel, `match_discord_state.thread_id`) | `src/lib/discord-threads.ts` (`publishWeekThreads()`), `src/app/api/seasons/[id]/discord-threads/route.ts`, `src/components/DiscordThreadPublisher.tsx` (admin console → Manage → Season) |

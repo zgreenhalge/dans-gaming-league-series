@@ -12,6 +12,7 @@
 
 import assert from 'node:assert/strict';
 import {
+  seasonStage,
   routeError,
   formatLeagueDate,
   formatLeagueDateTime,
@@ -67,7 +68,7 @@ import {
   includesSeasonKind,
   seasonSelectionPredicate,
 } from './util';
-import type { LeaderboardRowWithId } from './types';
+import type { LeaderboardRowWithId, SeasonPhase, SeasonStatus } from './types';
 import { mapSlug } from './maps';
 import { test, report } from './test-support/miniTest';
 
@@ -119,6 +120,19 @@ test('playersOnServer: counts players only while the server is running', () => {
   assert.equal(playersOnServer({ on: true, booting: true, players_online: 5 }), 0, 'a booting server has none yet');
   assert.equal(playersOnServer({ on: true, booting: false, players_online: null }), 0);
   assert.equal(playersOnServer(null), 0);
+});
+
+test('seasonStage: derives the season\'s stage from its two phase statuses', () => {
+  const stage = (regular: SeasonStatus, playoffs: SeasonStatus | null) =>
+    seasonStage({ regular: { status: regular } as SeasonPhase, playoffs: playoffs ? ({ status: playoffs } as SeasonPhase) : null });
+  assert.equal(stage('UPCOMING', null), 'signups-open');
+  assert.equal(stage('LOCKED', null), 'signups-locked');
+  assert.equal(stage('ACTIVE', 'UPCOMING'), 'regular');
+  assert.equal(stage('ARCHIVED', 'UPCOMING'), 'awaiting-seeding');
+  assert.equal(stage('ARCHIVED', 'LOCKED'), 'awaiting-gauntlet');
+  assert.equal(stage('ARCHIVED', 'ACTIVE'), 'gauntlet');
+  assert.equal(stage('ARCHIVED', 'ARCHIVED'), 'complete');
+  assert.equal(stage('ARCHIVED', null), 'complete');
 });
 
 test('parseScore: hyphen and em-dash both parse', () => {

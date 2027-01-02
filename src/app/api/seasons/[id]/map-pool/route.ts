@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { requireAdminAccess } from '@/lib/admin-access';
 import { getAdminClient } from '@/lib/supabase-admin';
 import { getSeason } from '@/lib/queries';
-import { parseRouteId } from '@/lib/util';
+import { isPreGame, parseRouteId } from '@/lib/util';
 import { parseMapPoolInput } from '@/lib/season-map-pool';
 import { setSeasonMapPool } from '@/lib/season-setup';
 import { accessDenied } from '@/lib/access-control';
@@ -28,7 +28,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   if (!season) {
     return NextResponse.json({ error: 'Regular season not found' }, { status: 404 });
   }
-  if (season.regular.status !== 'UPCOMING') {
+  if (!isPreGame(season.regular.status) || season.schedule_confirmed) {
     return NextResponse.json({ error: 'Only an upcoming season’s map pool can be edited' }, { status: 400 });
   }
 

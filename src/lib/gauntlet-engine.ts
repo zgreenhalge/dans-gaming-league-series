@@ -639,7 +639,7 @@ export async function resolveAndPropagate(supabaseAdmin: SupabaseClient, matchId
   }
 }
 
-/** Adds the playoffs phase to a season: live at once, playing to the regular phase's
+/** Adds the playoffs phase to a season: `UPCOMING` until its bracket is seeded, playing to the regular phase's
  * `target_win_rounds` under the gauntlet pick/ban format. `'already-exists'` when it has one. */
 async function createPlayoffsPhase(
   supabaseAdmin: SupabaseClient,
@@ -650,7 +650,7 @@ async function createPlayoffsPhase(
     season_id: season.id,
     phase: 'playoffs',
     veto_format: 'gauntlet',
-    status: 'ACTIVE',
+    status: 'UPCOMING',
     start_date: opts.startDate ?? null,
     target_win_rounds: season.regular.target_win_rounds,
   });
@@ -668,7 +668,7 @@ export type BuildShapeResult =
 /** Adds a season's playoffs phase and persists an unseeded bracket shape for the regular season's
  * current roster, planned from `opts.settings` or, by default, the standard gauntlet for that field
  * (`defaultPlayoffsSettings()`). The settings and the field size are stored on the phase
- * (`PlayoffsPhase`). Shared by the admin creation route and `activateSeason()`'s auto-build — both
+ * (`PlayoffsPhase`). Shared by the admin creation route and `prepareConfirmedSeason()`'s auto-build — both
  * just need to interpret the result differently. */
 export async function tryBuildGauntletShape(
   supabaseAdmin: SupabaseClient,

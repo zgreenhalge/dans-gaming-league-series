@@ -87,8 +87,8 @@ the schedule specs fail with a 404 on `/admin/seasons/schedule/[id]`, restart th
 
 `teardownSeason()` and `teardownMatch()` (`e2e/support/db.ts`) throw when a cleanup write fails, so a
 test that leaves rows behind fails loudly rather than leaving a season that changes what the next run
-sees (the home page's standings pick the latest `ACTIVE` season). A confirmed schedule makes its season
-`ACTIVE`, and a live season's roster is closed once a match is played, so `teardownSeason()` moves the
+sees (the home page's standings pick the latest `ACTIVE` season). A played match makes its season
+`ACTIVE`, which closes its roster, so `teardownSeason()` moves the
 season back to `UPCOMING` before removing its roster.
 
 After a fresh `supabase start`, delete `.next/` before running the suite again. The persistent read

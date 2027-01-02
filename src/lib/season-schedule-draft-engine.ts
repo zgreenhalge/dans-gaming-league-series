@@ -96,8 +96,7 @@ export function toDraftWeeksPayload(weeks: DraftScheduleWeek[]) {
  * `generate_season_schedule_draft()` DB function (delete the existing draft, insert the new plan
  * week by week, one transaction). Always a full regenerate of the draft. Refuses with
  * `ScheduleAlreadyMaterializedError` once the season's schedule has been
- * confirmed — `season.status === 'UPCOMING'` alone doesn't rule this out, since confirming
- * deliberately doesn't change status (that's a separate admin action).
+ * confirmed — a `LOCKED` season may or may not have a confirmed schedule.
  *
  * `options.requirement` is stored on the season with the draft (`seasons.schedule_requirement`) and is
  * what confirming later checks coverage against; omitted, the stored one stands. The generator always

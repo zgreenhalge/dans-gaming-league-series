@@ -1,8 +1,7 @@
 // @vitest-environment jsdom
 /**
- * Component tests for `ArmedConfirmButton`: the uncontrolled form arms on the trigger, disarms on
- * Cancel and once `onConfirm` settles (resolved or rejected), and the controlled form defers to the
- * caller's `armed`.
+ * Component tests for `ArmedConfirmButton`: it arms on the trigger and disarms on Cancel and
+ * once `onConfirm` settles (resolved or rejected).
  * Run: npx vitest run src/components/ArmedConfirmButton.test.tsx
  */
 
@@ -22,7 +21,7 @@ function deferred() {
   return { promise, resolve, reject };
 }
 
-describe('ArmedConfirmButton (uncontrolled)', () => {
+describe('ArmedConfirmButton', () => {
   test('the trigger arms it and Cancel disarms it without confirming', () => {
     const onConfirm = vi.fn();
     render(<ArmedConfirmButton onConfirm={onConfirm} busy={false} {...LABELS} />);
@@ -81,26 +80,5 @@ describe('ArmedConfirmButton (uncontrolled)', () => {
     rerender(<ArmedConfirmButton onConfirm={vi.fn()} busy {...LABELS} />);
     expect(screen.getByText('Deleting…')).toBeDisabled();
     expect(screen.getByText('Cancel')).toBeDisabled();
-  });
-});
-
-describe('ArmedConfirmButton (controlled)', () => {
-  test('renders from the caller\'s armed and reports arm/cancel without changing on its own', async () => {
-    const onArm = vi.fn();
-    const onCancel = vi.fn();
-    const props = { onArm, onCancel, onConfirm: vi.fn(async () => {}), busy: false, ...LABELS };
-    const { rerender } = render(<ArmedConfirmButton armed={false} {...props} />);
-    fireEvent.click(screen.getByText('Delete'));
-    expect(onArm).toHaveBeenCalledTimes(1);
-    expect(screen.getByText('Delete')).toBeInTheDocument();
-
-    rerender(<ArmedConfirmButton armed {...props} />);
-    await act(async () => fireEvent.click(screen.getByText('Confirm Delete')));
-    expect(props.onConfirm).toHaveBeenCalledTimes(1);
-    expect(screen.getByText('Confirm Delete')).toBeInTheDocument();
-
-    fireEvent.click(screen.getByText('Cancel'));
-    expect(onCancel).toHaveBeenCalledTimes(1);
-    expect(screen.getByText('Confirm Delete')).toBeInTheDocument();
   });
 });

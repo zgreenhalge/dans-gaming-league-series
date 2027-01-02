@@ -1,6 +1,6 @@
 import { buildSeasonRecap, type SeasonRecap } from '../season-recap';
 import type { Season } from '../types';
-import { extractSeasonNumber } from '../util';
+import { extractSeasonNumber, seasonStage } from '../util';
 import { getSeasonEhogRatings } from './ehog';
 import { getAllGauntletSummaries, getGauntletRounds } from './gauntlet';
 import { getSeasonLeaderboard } from './leaderboard';
@@ -17,7 +17,7 @@ export interface SeasonRecapView extends SeasonRecap {
 
 /** Whether every phase the season has is finished. */
 export function isSeasonOver(season: Season): boolean {
-  return season.regular.status === 'ARCHIVED' && (!season.playoffs || season.playoffs.status === 'ARCHIVED');
+  return seasonStage(season) === 'complete';
 }
 
 /** The `UPCOMING` season with open signups and the lowest season number above `season`'s. */
@@ -25,7 +25,7 @@ export function findNextSeason(season: Season, seasons: Season[]): Season | null
   const number = (s: Season) => extractSeasonNumber(s.name) ?? s.id;
   return (
     seasons
-      .filter((s) => s.regular.status === 'UPCOMING' && !s.roster_locked && number(s) > number(season))
+      .filter((s) => s.regular.status === 'UPCOMING' && number(s) > number(season))
       .sort((a, b) => number(a) - number(b))[0] ?? null
   );
 }

@@ -224,9 +224,7 @@ export default function SeasonTabView(props: SeasonTabViewProps) {
   // getSeasonLeaderboard() merges in zero-stat placeholder rows for every rostered player regardless
   // of whether a match exists yet, so `leaderboard.length > 0` alone is true from roster size — any
   // rows before the first played match are leftover/placeholder, not real standings, for either tab.
-  // A season auto-activates on schedule confirm (see activateSeasonBestEffort()), so `seasonStatus`
-  // alone can't tell "just confirmed, nothing played" apart from "well underway" — hence the played
-  // check rather than gating on UPCOMING.
+  // Read off the matches on screen, which the score route's own refresh keeps current.
   const notRealStandingsYet =
     !isGauntlet && !anyMatchPlayed(schedule.flatMap((w) => w.matches));
   const hasLeaderboard = leaderboard.length > 0 && !notRealStandingsYet;

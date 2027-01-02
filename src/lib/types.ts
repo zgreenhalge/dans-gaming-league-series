@@ -1,6 +1,8 @@
 import type { CompletenessRequirement } from './season-schedule-validation';
 
-export type SeasonStatus = 'UPCOMING' | 'ACTIVE' | 'ARCHIVED';
+/** A phase's state, in order. `LOCKED` is closed to signups (regular) or seeded (playoffs) with no
+ *  game played; `ACTIVE` means a game has been played. */
+export type SeasonStatus = 'UPCOMING' | 'LOCKED' | 'ACTIVE' | 'ARCHIVED';
 export type Faction = 'SHIRTS' | 'SKINS';
 
 /** A match's 2D-replay job status — gates the Recap tab's 2D Replay/Heatmap/Pathing UI. */
@@ -28,12 +30,13 @@ export interface Season {
   id: number;
   name: string;
   buy_in_amount: number | null;
-  /** Closed to player signups; admins still edit the roster. */
-  roster_locked: boolean;
   /** The pool both phases pick and ban from. */
   map_pool: string[] | null;
   /** What the season's schedule draft must cover before it can be confirmed. */
   schedule_requirement: CompletenessRequirement;
+  /** The regular schedule is confirmed into real weeks. Read with the season, so a `LOCKED` season
+   *  with a schedule is told apart from one whose signups are only closed. */
+  schedule_confirmed: boolean;
   regular: SeasonPhase;
   /** Null until the season's gauntlet is built. */
   playoffs: SeasonPhase | null;

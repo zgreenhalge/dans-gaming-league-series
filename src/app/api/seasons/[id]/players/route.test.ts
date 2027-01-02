@@ -19,7 +19,7 @@ import { createFakeSupabaseClient, type FakeDb, type Row } from '@/lib/test-supp
 import { jsonRequest, MALFORMED_ROUTE_IDS, sessionFor } from '@/lib/test-support/nextRequest';
 import { test, report } from '@/lib/test-support/miniTest';
 import { POST, DELETE } from './route';
-import { seasonTables } from '@/lib/test-support/seasonRows';
+import { findPhase, seasonTables } from '@/lib/test-support/seasonRows';
 
 const ADMIN_ID = 1;
 const PLAYER_ID = 2;
@@ -106,10 +106,11 @@ async function main() {
     });
   }
 
-  await test('POST — admin adds a player to an ACTIVE season with no played match; the player cannot (201/400)', async () => {
+  await test('POST — admin adds a player to a LOCKED season with a schedule; the player cannot (201/400)', async () => {
     __setTestAfterMode(true);
     const db = installFixture();
     db.matches[0].final_score = null;
+    findPhase(db, ACTIVE_SEASON_ID, 'regular')!.status = 'LOCKED';
     __setTestSession(sessionFor(OTHER_PLAYER_ID));
     assert.equal((await call(POST, 'POST', ACTIVE_SEASON_ID, OTHER_PLAYER_ID)).status, 400);
     __setTestSession(sessionFor(ADMIN_ID));
@@ -122,7 +123,7 @@ async function main() {
   await test('POST and DELETE — a locked roster refuses the player and accepts the admin', async () => {
     __setTestAfterMode(true);
     const db = installFixture();
-    db.seasons.find((s) => s.id === UPCOMING_SEASON_ID)!.roster_locked = true;
+    findPhase(db, UPCOMING_SEASON_ID, 'regular')!.status = 'LOCKED';
     __setTestSession(sessionFor(PLAYER_ID));
     assert.equal((await call(DELETE, 'DELETE', UPCOMING_SEASON_ID, PLAYER_ID)).status, 400);
     __setTestSession(sessionFor(OTHER_PLAYER_ID));

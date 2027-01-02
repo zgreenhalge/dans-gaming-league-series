@@ -6,7 +6,7 @@ import { getSeason } from '@/lib/queries';
 import { nextStageLength, storedFormat } from '@/lib/season-format';
 import { isDraftScheduleWeeks } from '@/lib/season-schedule-validation';
 import { appendSeasonWeeks, planNextStage } from '@/lib/season-stage-engine';
-import { parseRouteId } from '@/lib/util';
+import { isRegularUnderway, parseRouteId } from '@/lib/util';
 
 /**
  * Plans and stores the next stage of a regular season that is under way. `POST {}` plans it from the
@@ -28,7 +28,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
 
   const season = await getSeason(seasonId);
   if (!season) return NextResponse.json({ error: 'Regular season not found' }, { status: 404 });
-  if (season.regular.status !== 'ACTIVE') return NextResponse.json({ error: 'Season must be ACTIVE to plan its next stage' }, { status: 400 });
+  if (!isRegularUnderway(season)) return NextResponse.json({ error: 'The season’s schedule must be confirmed to plan its next stage' }, { status: 400 });
 
   const format = storedFormat(season.regular);
   if (!format) {

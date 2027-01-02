@@ -17,7 +17,7 @@
 // `threadTitle()`/`podThreadTitle()`) without losing sync coverage.
 //
 // No gateway bot required — this is a plain REST poll (`discord-event-sync.yml`) against whichever
-// season is currently `ACTIVE`. A real Discord bot's gateway would push a `MESSAGE_CREATE` event the
+// season is under way. A real Discord bot's gateway would push a `MESSAGE_CREATE` event the
 // instant a share link lands, but that needs a persistent websocket connection somewhere, and nothing
 // in this project's hosting (Vercel serverless + GitHub Actions' ephemeral runners) can hold one — so
 // this polls instead, but avoids paying history-scan cost on every tick: `match_discord_state.event_id`

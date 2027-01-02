@@ -10,7 +10,8 @@ import { __setTestAdminClient } from '@/lib/supabase-admin';
 import { createFakeSupabaseClient, type FakeDb } from '@/lib/test-support/fakeSupabase';
 import { jsonRequest, sessionFor } from '@/lib/test-support/nextRequest';
 import { test, report } from '@/lib/test-support/miniTest';
-import { seasonTables } from '@/lib/test-support/seasonRows';
+import { findPhase, seasonTables } from '@/lib/test-support/seasonRows';
+import { seasonSignupsLockRpcs } from '@/lib/test-support/seasonSignupsLockRpc';
 import { PATCH } from './route';
 
 const ADMIN_ID = 1;
@@ -34,7 +35,7 @@ function installFixture(): FakeDb {
     player_match_stats: [],
     ops_errors: [],
   };
-  __setTestAdminClient(createFakeSupabaseClient(db));
+  __setTestAdminClient(createFakeSupabaseClient(db, seasonSignupsLockRpcs));
   return db;
 }
 
@@ -49,11 +50,11 @@ async function call(seasonId: number, sessionPlayerId: number, body: unknown) {
 async function main() {
   await test('an admin locks and reopens an UPCOMING season', async () => {
     const db = installFixture();
-    const season = () => db.seasons.find((s) => s.id === UPCOMING_ID)!;
+    const regular = () => findPhase(db, UPCOMING_ID, 'regular')!;
     assert.equal((await call(UPCOMING_ID, ADMIN_ID, { locked: true })).status, 200);
-    assert.equal(season().roster_locked, true);
+    assert.equal(regular().status, 'LOCKED');
     assert.equal((await call(UPCOMING_ID, ADMIN_ID, { locked: false })).status, 200);
-    assert.equal(season().roster_locked, false);
+    assert.equal(regular().status, 'UPCOMING');
   });
 
   await test('a non-admin, a live season and a bad body are refused', async () => {
@@ -61,7 +62,15 @@ async function main() {
     assert.equal((await call(UPCOMING_ID, PLAYER_ID, { locked: true })).status, 403);
     assert.equal((await call(ACTIVE_ID, ADMIN_ID, { locked: true })).status, 409);
     assert.equal((await call(UPCOMING_ID, ADMIN_ID, { locked: 'yes' })).status, 400);
-    assert.ok(db.seasons.every((s) => s.roster_locked === false));
+    assert.equal(findPhase(db, UPCOMING_ID, 'regular')!.status, 'UPCOMING');
+  });
+
+  await test('signups can’t reopen once the schedule is confirmed', async () => {
+    const db = installFixture();
+    findPhase(db, UPCOMING_ID, 'regular')!.status = 'LOCKED';
+    db.weeks.push({ id: 1, season_id: UPCOMING_ID, phase: 'regular', week_number: 1 });
+    assert.equal((await call(UPCOMING_ID, ADMIN_ID, { locked: false })).status, 409);
+    assert.equal(findPhase(db, UPCOMING_ID, 'regular')!.status, 'LOCKED');
   });
 
   __setTestSession(undefined);

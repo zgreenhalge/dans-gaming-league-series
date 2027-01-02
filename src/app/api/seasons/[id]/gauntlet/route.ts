@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { requireAdminAccess } from '@/lib/admin-access';
 import { getAdminClient } from '@/lib/supabase-admin';
 import { getSeason, getGauntletRounds, getGauntletBracketShape } from '@/lib/queries';
-import { isDateOnly, isPlayedScore, parseRouteId } from '@/lib/util';
+import { isRegularUnderway, isDateOnly, isPlayedScore, parseRouteId } from '@/lib/util';
 import { tryBuildGauntletShape, tryReplaceGauntletSettings, tryReplacePairingAndVeto, trySetGauntletVetoFormat, deleteGauntlet } from '@/lib/gauntlet-engine';
 import { isPlayoffsSettings } from '@/lib/playoffs-format';
 import { isVetoFormatName } from '@/lib/veto';
@@ -17,9 +17,8 @@ import { accessDenied } from '@/lib/access-control';
  * bracket is planned from the body's `settings` (`PlayoffsSettings`) or, without them, the standard
  * gauntlet for the roster.
  *
- * This is also called automatically by `activateSeason()` when a season goes live — this route is
- * the manual/admin equivalent for building a shape by hand (e.g. for a season that was already
- * ACTIVE before that automation existed).
+ * `prepareConfirmedSeason()` builds the shape automatically when a schedule is confirmed — this route
+ * is the admin equivalent, for a season whose automatic build failed or whose gauntlet was reset.
  */
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const access = await requireAdminAccess();
@@ -47,8 +46,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   if (!season) {
     return NextResponse.json({ error: 'Regular season not found' }, { status: 404 });
   }
-  if (season.regular.status !== 'ACTIVE') {
-    return NextResponse.json({ error: 'Season must be ACTIVE to start its gauntlet' }, { status: 400 });
+  if (!isRegularUnderway(season)) {
+    return NextResponse.json({ error: 'The season’s schedule must be confirmed to start its gauntlet' }, { status: 400 });
   }
 
   let result;

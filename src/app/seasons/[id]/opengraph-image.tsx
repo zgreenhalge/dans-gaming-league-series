@@ -1,7 +1,7 @@
 import { ImageResponse } from 'next/og';
 import { getSeason } from '@/lib/queries';
 import { getSeasonMetaLeaderboard } from '@/lib/seo/og';
-import { parseRouteId, seasonTitle } from '@/lib/util';
+import { isPreGame, isLiveStage, seasonStage, parseRouteId, seasonTitle } from '@/lib/util';
 import { OG_SIZE, colors, loadFonts, fontConfig, CardShell } from '@/lib/seo/og-card';
 
 export const alt = 'DGLS Season';
@@ -30,8 +30,9 @@ export default async function Image({
   }
 
   const title = seasonTitle(season.name);
-  const isLive = season.regular.status === 'ACTIVE';
-  const isUpcoming = season.regular.status === 'UPCOMING';
+  const stage = seasonStage(season);
+  const isLive = isLiveStage(stage);
+  const isUpcoming = isPreGame(season.regular.status);
 
   const cols = [
     { key: 'WR%', width: '120px' },

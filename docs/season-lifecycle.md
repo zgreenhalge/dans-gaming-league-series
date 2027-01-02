@@ -15,7 +15,7 @@ flowchart TD
     signup --> draft["Schedule draft<br/>generate, hand-edit"]
     draft --> confirm{"Confirm<br/>schedule?"}
     confirm -- "a gate fails" --> draft
-    confirm -- "season ACTIVE" --> schedule["Schedule a match"]
+    confirm -- "season LOCKED" --> schedule["Schedule a match"]
     schedule --> veto["Veto"]
     veto --> play["Server up, match played"]
     play --> review["Result review"]
@@ -29,21 +29,21 @@ flowchart TD
 ```
 
 Three things move a season forward without anyone pressing a button: confirming the schedule makes
-it `ACTIVE`, every committed score recomputes standings and ratings, and the last score of each phase
+it `LOCKED` and the first played match `ACTIVE`, every committed score recomputes standings and ratings, and the last score of each phase
 starts the next. The status transitions themselves are drawn in
 [`architecture.md`](./architecture.md#season-status-lifecycle).
 
-## Setup (`UPCOMING`)
+## Setup (`UPCOMING`, `LOCKED`)
 
 | Stage | Who | Gate | Code |
 |---|---|---|---|
 | Create season | Admin | — | `POST /api/seasons` names it with `nextRegularSeasonName()` |
-| Configure | Admin | Season `UPCOMING` for map pool and buy-in | `PATCH /api/seasons/[id]/map-pool`, `/buy-in`, `/start-date`, from the season page's setup admin menu (`SeasonSetupDetails`) |
-| Roster signup | A player for themself | Season `UPCOMING` and roster not locked | `POST`/`DELETE /api/seasons/[id]/players`, from `SeasonRosterPanel`'s Join / Leave Season button |
-| Lock signups (optional) | Admin | Season `UPCOMING` | `PATCH /api/seasons/[id]/roster-lock`, from the roster header's `AdminMenu`: Lock signups / Reopen signups. |
-| Roster edits | Admin | Until the season's first match is played | The same players route, from `SeasonRosterPanel`'s `AdminMenu`s: Remove on each other player's row, Add player… on the roster header. On an `ACTIVE` season an edit leaves the scheduled matches as they are |
-| Schedule draft | Admin | Season `UPCOMING`; roster of `MIN_SEED_COUNT`–`MAX_SEED_COUNT` | `generateSeasonScheduleDraft()` → `buildRosterSchedule()`, or a Schedule Lab plan through `createSeasonScheduleDraftFromWeeks()` (`stageDraftWeeks()`, with its settings stored as the regular phase's `format_settings`; a staged plan stores its first stage); hand-edits through `saveSeasonScheduleDraft()` |
-| Confirm (go live) | Admin | Map pool set; `validateDraftIntegrity()` and `validateDraftCompleteness()` (against the season's `schedule_requirement`) pass | `confirmSeasonScheduleDraft()`, then `activateSeason()` → `tryBuildGauntletShape()` |
+| Configure | Admin | Schedule not confirmed, for map pool and buy-in | `PATCH /api/seasons/[id]/map-pool`, `/buy-in`, `/start-date`, from the season page's setup admin menu (`SeasonSetupDetails`) |
+| Roster signup | A player for themself | Season `UPCOMING` | `POST`/`DELETE /api/seasons/[id]/players`, from `SeasonRosterPanel`'s Join / Leave Season button |
+| Lock signups (optional) | Admin | Schedule not confirmed; moves the season between `UPCOMING` and `LOCKED` | `PATCH /api/seasons/[id]/roster-lock`, from the roster header's `AdminMenu`: Lock signups / Reopen signups. |
+| Roster edits | Admin | Until the season's first match is played | The same players route, from `SeasonRosterPanel`'s `AdminMenu`s: Remove on each other player's row, Add player… on the roster header. Once the schedule is confirmed an edit leaves the scheduled matches as they are |
+| Schedule draft | Admin | No confirmed schedule; roster of `MIN_SEED_COUNT`–`MAX_SEED_COUNT` | `generateSeasonScheduleDraft()` → `buildRosterSchedule()`, or a Schedule Lab plan through `createSeasonScheduleDraftFromWeeks()` (`stageDraftWeeks()`, with its settings stored as the regular phase's `format_settings`; a staged plan stores its first stage); hand-edits through `saveSeasonScheduleDraft()` |
+| Confirm | Admin | Map pool set; `validateDraftIntegrity()` and `validateDraftCompleteness()` (against the season's `schedule_requirement`) pass | `confirmSeasonScheduleDraft()`, then `prepareConfirmedSeason()` → `tryBuildGauntletShape()` |
 
 A new player first registers through Steam sign-in (`POST /api/players/register`), creating a record
 or claiming an existing one with an admin-issued link
@@ -61,14 +61,14 @@ stateDiagram-v2
     none --> draft : generate (generateSeasonScheduleDraft)
     draft --> draft : hand-edit (saveSeasonScheduleDraft) or regenerate
     draft --> none : delete (deleteSeasonScheduleDraft)
-    draft --> real : confirm (confirmSeasonScheduleDraft), season goes ACTIVE
+    draft --> real : confirm (confirmSeasonScheduleDraft), season is LOCKED
     real --> real : rollback deletes unplayed weeks (rollbackSeasonScheduleDraft)
 ```
 
-Rollback leaves the season `ACTIVE`, and the draft routes accept only an `UPCOMING` season, so a
-rolled-back schedule can't be regenerated or confirmed again.
+The draft routes accept an `UPCOMING` or `LOCKED` season, so a schedule rolled back before any match
+is played can be regenerated and confirmed again.
 
-## Regular season (`ACTIVE`)
+## Regular season (`LOCKED` until the first match, then `ACTIVE`)
 
 | Stage | Who | Gate | Code |
 |---|---|---|---|

@@ -3,9 +3,8 @@
  * Component tests for `SeasonSetupDetails`: every viewer sees the same start date / map pool / buy-in
  * lines, and only an admin gets the setup `AdminMenu`, whose items open each line's editor in place
  * (saving PATCHes that field and closes the editor; a failed save keeps it open with the route's
- * error; every item is held while one is open or while a save's refresh is pending), leave out the
- * buy-in once it's fixed, expand Mark active… into the go-live confirm (Confirm Go Live, with a Cancel
- * that closes the menu), and drop a failed activation's error once an editor is opened.
+ * error; every item is held while one is open or while a save's refresh is pending) and leave out the
+ * buy-in once it's fixed.
  * Run: npx vitest run src/components/SeasonSetupDetails.test.tsx
  */
 
@@ -17,11 +16,11 @@ import { SeasonSetupDetails } from './SeasonSetupDetails';
 const refresh = vi.hoisted(() => vi.fn());
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh }) }));
 
-function renderDetails(overrides: { isAdmin?: boolean; buyInEditable?: boolean; seasonStatus?: string } = {}) {
+function renderDetails(overrides: { isAdmin?: boolean; buyInEditable?: boolean; setupOpen?: boolean } = {}) {
   render(
     <SeasonSetupDetails
       seasonId={9}
-      seasonStatus={overrides.seasonStatus ?? 'UPCOMING'}
+      setupOpen={overrides.setupOpen ?? true}
       isAdmin={overrides.isAdmin ?? true}
       startDate="2026-12-01"
       regular={{ mapPool: null, knownMaps: [], buyInAmount: 20, buyInEditable: overrides.buyInEditable ?? true }}
@@ -37,12 +36,6 @@ function stubFetch(status = 200, body: unknown = { ok: true }) {
 
 async function openMenu() {
   await userEvent.click(screen.getByRole('button', { name: 'Season setup admin actions' }));
-}
-
-/** Opens Mark active…, leaving its Confirm Go Live and Cancel showing. */
-async function openGoLive() {
-  await openMenu();
-  await userEvent.click(screen.getByRole('menuitem', { name: 'Mark active…' }));
 }
 
 const expectItemsDisabled = (names: string[]) => {
@@ -63,8 +56,8 @@ describe('SeasonSetupDetails', () => {
     expect(screen.queryByRole('button', { name: 'Season setup admin actions' })).toBeNull();
   });
 
-  test('renders nothing once the season is not UPCOMING', () => {
-    renderDetails({ seasonStatus: 'ACTIVE' });
+  test('renders nothing once setup is closed', () => {
+    renderDetails({ setupOpen: false });
     expect(screen.queryByText(/Starts:/)).toBeNull();
     expect(screen.queryByRole('button', { name: 'Season setup admin actions' })).toBeNull();
   });
@@ -105,41 +98,14 @@ describe('SeasonSetupDetails', () => {
     expect(screen.getByRole('menuitem', { name: 'Set map pool…' })).toBeInTheDocument();
   });
 
-  test('Mark active… expands into the confirm, which PATCHes the status', async () => {
-    const fetchMock = stubFetch();
-    renderDetails();
-
-    await openGoLive();
-    expect(fetchMock).not.toHaveBeenCalled();
-    await userEvent.click(screen.getByRole('button', { name: 'Confirm Go Live' }));
-
-    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
-    expect(fetchMock).toHaveBeenCalledWith('/api/seasons/9/status', expect.objectContaining({
-      method: 'PATCH',
-      body: JSON.stringify({ status: 'ACTIVE' }),
-    }));
-    expect(screen.queryByRole('group')).toBeNull();
-  });
-
-  test("Mark active…'s Cancel closes the confirm without a write", async () => {
-    const fetchMock = stubFetch();
-    renderDetails();
-
-    await openGoLive();
-    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
-
-    expect(screen.queryByRole('group')).toBeNull();
-    expect(fetchMock).not.toHaveBeenCalled();
-  });
-
-  test('while one editor is open, every menu item is disabled, Mark active… included', async () => {
+  test('while one editor is open, every menu item is disabled', async () => {
     renderDetails();
 
     await openMenu();
     await userEvent.click(screen.getByRole('menuitem', { name: 'Set map pool…' }));
     await openMenu();
 
-    expectItemsDisabled(['Edit start date…', 'Edit buy-in…', 'Mark active…']);
+    expectItemsDisabled(['Edit start date…', 'Edit buy-in…']);
   });
 
   test("after a save, the menu stays held until the page's refresh lands, so an editor can't reopen on the old values", async () => {
@@ -155,22 +121,9 @@ describe('SeasonSetupDetails', () => {
     await screen.findByText(/Starts:/);
 
     await openMenu();
-    expectItemsDisabled(['Edit start date…', 'Set map pool…', 'Edit buy-in…', 'Mark active…']);
+    expectItemsDisabled(['Edit start date…', 'Set map pool…', 'Edit buy-in…']);
 
     landed();
     await waitFor(() => expect(screen.getByRole('menuitem', { name: 'Edit start date…' })).toBeEnabled());
-  });
-
-  test("a failed activation's error shows beside the lines and goes once an editor is opened", async () => {
-    stubFetch(409, { error: 'Set the map pool first.' });
-    renderDetails();
-
-    await openGoLive();
-    await userEvent.click(screen.getByRole('button', { name: 'Confirm Go Live' }));
-    expect(await screen.findByText('Set the map pool first.')).toBeInTheDocument();
-
-    await openMenu();
-    await userEvent.click(screen.getByRole('menuitem', { name: 'Set map pool…' }));
-    expect(screen.queryByText('Set the map pool first.')).toBeNull();
   });
 });

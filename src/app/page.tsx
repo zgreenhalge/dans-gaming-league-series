@@ -19,7 +19,7 @@ import {
 import type { LeaderboardRowWithId, Season } from '@/lib/types';
 import { gauntletHref, seasonHref } from '@/lib/crumbs';
 import { TopbarShell } from '@/components/TopbarShell';
-import { fmtDateOnly, nextRefreshInstant, seasonTitle, needsSignup } from '@/lib/util';
+import { isPreGame, fmtDateOnly, nextRefreshInstant, seasonTitle, needsSignup } from '@/lib/util';
 import { scrimNightEnd } from '@/lib/scrim-schedule';
 import { RefreshAt } from '@/components/RefreshAt';
 import { UpcomingSeasonTag } from '@/components/UpcomingSeasonTag';
@@ -83,7 +83,7 @@ export default async function Home() {
   ]);
 
   const upcoming = seasons
-    .filter((s) => s.regular.status === 'UPCOMING')
+    .filter((s) => isPreGame(s.regular.status))
     .sort((a, b) => a.id - b.id);
 
   // Games (Upcoming Games + To Be Scheduled) come from the active regular season, else the active
@@ -169,7 +169,7 @@ export default async function Home() {
                 title={seasonTitle(standings.season.name)}
                 seasonHref={seasonHref(standings.season.id)}
                 live={standings.live}
-                gauntletHref={standings.season.playoffs?.status === 'ACTIVE' ? gauntletHref(standings.season.id) : undefined}
+                gauntletHref={standings.season.playoffs && standings.season.playoffs.status !== 'ARCHIVED' ? gauntletHref(standings.season.id) : undefined}
                 rows={leaderboards.get(standings.season.id) ?? []}
                 form={form}
                 rankChanges={rankChanges}
