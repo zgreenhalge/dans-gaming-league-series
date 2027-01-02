@@ -34,6 +34,8 @@ import type { Season } from '@/lib/types';
 import { SEASON_ID_ALIASES } from '@/lib/season-id-aliases';
 import { SeasonSetupDetails } from '@/components/SeasonSetupDetails';
 import { SeasonRosterPanel } from '@/components/SeasonRosterPanel';
+import Link from 'next/link';
+import { SMALL_BUTTON_CLS } from '@/components/buttonStyles';
 import { SeasonScheduleEntryPoint } from '@/components/SeasonScheduleEntryPoint';
 import { PlanNextStage } from '@/components/PlanNextStage';
 import { SeasonFormatSettingsForm } from '@/components/SeasonFormatSettingsForm';
@@ -149,8 +151,9 @@ export default async function SeasonPage({
   const scheduled = season.schedule_confirmed;
   // The season is still being set up: no game played and no schedule confirmed.
   const setupOpen = preGame && !scheduled;
-  // Everyone sees the roster during setup; admins also see it until the season is over.
-  const showRoster = setupOpen || (isAdmin && !isSeasonOver(season));
+  // The roster shows here during setup; after that an admin edits it on its own page.
+  const showRoster = setupOpen;
+  const showRosterLink = isAdmin && !setupOpen && !isSeasonOver(season);
   // An admin of a season planned from stored format settings can change them and plan the next stage
   // while stages remain.
   const format = isAdmin && regular.status !== 'ARCHIVED' ? storedFormat(regular) : null;
@@ -258,11 +261,18 @@ export default async function SeasonPage({
               currentPlayerId={currentPlayerId}
               buyInAmount={season.buy_in_amount}
               locked={regular.status === 'LOCKED'}
-              scheduled={scheduled}
-              live={!preGame}
-              hasSchedule={scheduled || hasSchedule}
+              scheduled={false}
+              live={false}
+              hasSchedule={hasSchedule}
             />
             {setupOpen && isAdmin && <SeasonScheduleEntryPoint seasonId={season.id} hasSchedule={hasSchedule} />}
+          </div>
+        )}
+        {showRosterLink && (
+          <div className="mb-10">
+            <Link href={`/admin/seasons/roster/${season.id}`} className={SMALL_BUTTON_CLS}>
+              Edit Roster →
+            </Link>
           </div>
         )}
         {format && (

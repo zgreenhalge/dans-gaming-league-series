@@ -34,7 +34,7 @@ interface Props {
   buyInAmount: number | null;
   /** Closed to player signups. */
   locked: boolean;
-  /** The schedule is confirmed, where only admins see this panel. */
+  /** The schedule is confirmed. */
   scheduled: boolean;
   /** A game has been played, so a roster change deletes played matches. */
   live: boolean;
@@ -46,8 +46,8 @@ interface Props {
  * included, gets the same Join / Leave Season button for themselves, which a locked roster replaces
  * with "Signups closed" for everyone but admins. An admin manages everyone else from `AdminMenu`s:
  * one on each other player's row (Remove) and one on the roster header (Add player…, and locking or
- * reopening signups). Rendered until the schedule is confirmed, and then for admins until
- * the season is over (the API enforces the same gates). Every change voids the season's
+ * reopening signups). Rendered on the season page until the schedule is confirmed, and on
+ * the admin roster page until the season is over (the API enforces the same gates). Every change voids the season's
  * schedule, so once there is one an admin confirms each change. In a live season that change deletes played matches too, and says so. The season's buy-in, when set, shows
  * in the header so players see the cost before joining. */
 export function SeasonRosterPanel({ seasonId, roster, allPlayers, isAdmin, currentPlayerId, buyInAmount, locked, scheduled, live, hasSchedule }: Props) {
