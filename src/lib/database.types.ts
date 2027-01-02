@@ -1632,7 +1632,6 @@ export type Database = {
           id: number
           map_pool: string[] | null
           name: string
-          roster_locked: boolean
           schedule_requirement: string
         }
         Insert: {
@@ -1640,7 +1639,6 @@ export type Database = {
           id?: number
           map_pool?: string[] | null
           name: string
-          roster_locked?: boolean
           schedule_requirement?: string
         }
         Update: {
@@ -1648,7 +1646,6 @@ export type Database = {
           id?: number
           map_pool?: string[] | null
           name?: string
-          roster_locked?: boolean
           schedule_requirement?: string
         }
         Relationships: []
@@ -2057,6 +2054,10 @@ export type Database = {
         Args: { p_match_id: number; p_shirts: number[]; p_skins: number[] }
         Returns: undefined
       }
+      set_season_signups_lock: {
+        Args: { p_locked: boolean; p_season_id: number }
+        Returns: Json
+      }
       set_season_buy_in: {
         Args: { p_amount: number | null; p_season_id: number }
         Returns: Json
@@ -2088,7 +2089,7 @@ export type Database = {
     }
     Enums: {
       faction_side_type: "SHIRTS" | "SKINS"
-      season_status_type: "ARCHIVED" | "ACTIVE" | "UPCOMING"
+      season_status_type: "ARCHIVED" | "LOCKED" | "ACTIVE" | "UPCOMING"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -2217,7 +2218,7 @@ export const Constants = {
   public: {
     Enums: {
       faction_side_type: ["SHIRTS", "SKINS"],
-      season_status_type: ["ARCHIVED", "ACTIVE", "UPCOMING"],
+      season_status_type: ["ARCHIVED", "LOCKED", "ACTIVE", "UPCOMING"],
     },
   },
 } as const
