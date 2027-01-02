@@ -89,7 +89,8 @@ see [`season-lifecycle.md`](./season-lifecycle.md).
   settings' `veto` (`PlayoffsSettings`, `src/lib/playoffs-format.ts`) can change until a gauntlet game
   is played. Every match in a playoffs week is written with `is_playoff_game = true` and a regular week
   holds none, so either scopes a read to the playoffs; `materializePod()` (`src/lib/gauntlet-engine.ts`)
-  keeps that pairing, not a DB constraint. Code holding a match reads the match's `is_playoff_game`.
+  writes that pairing, and the database refuses a write that breaks it
+  (`enforce_match_playoff_flag()`, `enforce_week_phase_matches()`). Code holding a match reads the match's `is_playoff_game`.
   - `weeks` rows represent **bracket rounds**, not calendar weeks
   - **`gauntlet` format** (the default for a gauntlet) — the 4 rostered players ban 4 maps total from the season's 5-map
     `map_pool`, into two slots per faction (`shirts_ban`/`shirts_ban2` for SHIRTS,
