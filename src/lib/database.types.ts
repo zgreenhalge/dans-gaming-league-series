@@ -1944,6 +1944,16 @@ export type Database = {
         Args: { p_match_id: number; p_revision?: number }
         Returns: number
       }
+      change_season_roster: {
+        Args: {
+          p_on_roster: boolean
+          p_player_id: number
+          p_season_id: number
+          p_self_service?: boolean
+          p_void_played?: boolean
+        }
+        Returns: Json
+      }
       clear_season_schedule_draft: {
         Args: { p_season_id: number }
         Returns: undefined
