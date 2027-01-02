@@ -26,14 +26,13 @@ import {
   type RegularSeasonLightView,
   type GauntletSeasonLightView,
 } from '@/lib/queries';
-import { StatusPill } from '@/components/StatusPill';
+import { SeasonStatusTag } from '@/components/SeasonStatusTag';
 import SeasonTabView from '@/components/SeasonTabView';
 import CombinedSeasonTabView from '@/components/CombinedSeasonTabView';
 import { UrlStateProvider } from '@/components/UrlStateProvider';
 import type { Season } from '@/lib/types';
 import { SEASON_ID_ALIASES } from '@/lib/season-id-aliases';
 import { SeasonSetupDetails } from '@/components/SeasonSetupDetails';
-import { UpcomingSeasonTag } from '@/components/UpcomingSeasonTag';
 import { SeasonRosterPanel } from '@/components/SeasonRosterPanel';
 import { SeasonScheduleEntryPoint } from '@/components/SeasonScheduleEntryPoint';
 import { PlanNextStage } from '@/components/PlanNextStage';
@@ -43,7 +42,7 @@ import { SeasonFeedbackTabs } from '@/components/SeasonFeedbackTabs';
 import { buildRecapTab, buildSurveyTab, buildSuperlativesTab } from '@/components/feedbackTabs';
 import { authOptions } from '@/lib/authOptions';
 import { stageCount, storedFormat } from '@/lib/season-format';
-import { seasonTitle, weekWindow, matchTitle, extractSeasonNumber, parseRouteId, needsSignup, isPreGame, seasonStage, isLiveStage, type SeasonStage } from '@/lib/util';
+import { seasonTitle, weekWindow, matchTitle, extractSeasonNumber, parseRouteId, needsSignup, isPreGame, seasonStage, isLiveStage } from '@/lib/util';
 import { buildSeasonJsonLd } from '@/lib/seo/structured-data';
 import { JsonLd } from '@/components/JsonLd';
 import { RefreshOnServerState } from '@/components/RefreshOnServerState';
@@ -88,23 +87,6 @@ function seasonEndDate(startDate: string | null, finalWeekNumber: number | null)
 
 function Topbar({ season }: { season: Season }) {
   return <TopbarShell crumbs={buildCrumbs({ season })} />;
-}
-
-function SeasonStatusTag({ stage, needsSignup }: { stage: SeasonStage; needsSignup: boolean }) {
-  switch (stage) {
-    case 'signups-open':
-    case 'signups-locked':
-      return <UpcomingSeasonTag needsSignup={needsSignup} />;
-    case 'regular':
-    case 'gauntlet':
-      return <StatusPill variant="live">Live</StatusPill>;
-    case 'awaiting-seeding':
-      return <StatusPill variant="amber">Awaiting seeding</StatusPill>;
-    case 'awaiting-gauntlet':
-      return <StatusPill variant="amber">Gauntlet next</StatusPill>;
-    case 'complete':
-      return null;
-  }
 }
 
 // ─── Page ─────────────────────────────────────────────────────────────────────

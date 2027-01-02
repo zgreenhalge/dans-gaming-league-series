@@ -16,8 +16,8 @@ import {
 } from '@/lib/queries';
 import type { LeaderboardRowWithId, Season } from '@/lib/types';
 import { UpcomingSeasonTag } from '@/components/UpcomingSeasonTag';
-import { StatusPill } from '@/components/StatusPill';
-import { isPreGame, seasonStage, seasonTitle, extractSeasonNumber, canonicalSort, fmtDateOnly, needsSignup } from '@/lib/util';
+import { SeasonStatusTag } from '@/components/SeasonStatusTag';
+import { seasonStage, seasonTitle, extractSeasonNumber, canonicalSort, fmtDateOnly, needsSignup } from '@/lib/util';
 import SectionLabel from '@/components/SectionLabel';
 
 export const metadata = {
@@ -50,7 +50,7 @@ function ActiveSeasonRow({ season, leaderboard, playerCount }: { season: Season;
         className="lift-row block px-6 py-5 border-b border-[var(--color-border-tertiary)]"
       >
         <div className="flex items-center gap-2 mb-2">
-          <StatusPill variant="live">Live</StatusPill>
+          <SeasonStatusTag stage={seasonStage(season)} needsSignup={false} />
         </div>
         <div className="font-display text-[28px] font-semibold leading-tight">
           {seasonTitle(season.name)}
@@ -143,9 +143,7 @@ function PastSeasonRow({
         <div className="font-display text-[18px] font-semibold leading-tight truncate">
           Season {extractSeasonNumber(season.name) ?? season.id}
         </div>
-        <div className="font-mono text-[11px] text-[var(--color-text-secondary)] mt-1">
-          {regularLeaderboard.length} players{seasonStage(season) === 'awaiting-seeding' && ' · Awaiting seeding'}
-        </div>
+        <div className="font-mono text-[11px] text-[var(--color-text-secondary)] mt-1">{regularLeaderboard.length} players</div>
       </div>
       <div className="flex flex-wrap sm:flex-nowrap items-start sm:items-center gap-4 sm:gap-8">
         {regWinner ? (
@@ -206,18 +204,21 @@ export default async function SeasonsPage() {
     playerId != null ? getPlayerRosterSeasonIds(playerId) : new Set<number>(),
   ]);
 
+  const staged = seasons.map((season) => ({ season, stage: seasonStage(season) }));
+  const upcoming = staged.filter(({ stage }) => stage === 'signups-open' || stage === 'signups-locked').map(({ season }) => season);
+  const past = staged
+    .filter(({ stage }) => stage === 'complete')
+    .map(({ season }) => season)
+    .sort((a, b) => (extractSeasonNumber(b.name) ?? b.id) - (extractSeasonNumber(a.name) ?? a.id));
+  // Everything between its first game and its last: either phase under way, or the wait between them.
   const active = await Promise.all(
     seasons
-      .filter((s) => s.regular.status === 'ACTIVE')
+      .filter((s) => !upcoming.includes(s) && !past.includes(s))
       .map(async (season) => {
         const leaderboard = allLeaderboards.get(season.id) ?? [];
         return { season, leaderboard, playerCount: await getSeasonPlayerCount(season.id, leaderboard) };
       }),
   );
-  const upcoming = seasons.filter((s) => isPreGame(s.regular.status));
-  const past = seasons
-    .filter((s) => s.regular.status === 'ARCHIVED')
-    .sort((a, b) => (extractSeasonNumber(b.name) ?? b.id) - (extractSeasonNumber(a.name) ?? a.id));
 
   return (
     <div className="min-h-screen">
