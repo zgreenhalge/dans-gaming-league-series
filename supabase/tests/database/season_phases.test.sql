@@ -3,7 +3,7 @@
 -- playoffs' weeks alone. Run with `npm run db:test` against the local stack (docs/e2e.md). Everything
 -- happens inside one transaction that rolls back, so the stack's data is untouched.
 begin;
-select plan(14);
+select plan(20);
 
 insert into seasons (id, name) values (9601, 'pgtap phases');
 
@@ -28,6 +28,26 @@ select lives_ok(
 select throws_ok(
   $$insert into weeks (season_id, week_number, phase) values (9601, 1, 'playoffs')$$,
   '23505', null, 'a phase has one week of each number');
+
+select lives_ok(
+  $$insert into matches (week_id, match_number, is_playoff_game) values (96011, 1, false), (96012, 1, true)$$,
+  'a match flagged for its week''s phase is accepted');
+select throws_ok(
+  $$insert into matches (week_id, match_number, is_playoff_game) values (96012, 2, false)$$,
+  '23514', null, 'a playoffs week refuses an unflagged match');
+select throws_ok(
+  $$update matches set is_playoff_game = true where week_id = 96011$$,
+  '23514', null, 'a regular week''s match cannot be flagged as playoffs');
+select throws_ok(
+  $$update matches set is_playoff_game = null where week_id = 96011$$,
+  '23514', null, 'a league match cannot lose its flag');
+select throws_ok(
+  $$update matches set week_id = 96013 where week_id = 96011$$,
+  '23514', null, 'a match cannot move to the other phase keeping its flag');
+select throws_ok(
+  $$update weeks set phase = 'playoffs', week_number = 9 where id = 96011$$,
+  '23514', null, 'a week with matches cannot change phase');
+delete from matches where week_id in (96011, 96012);
 
 select is(append_season_weeks(9601, '[{"week_number": 2, "matches": []}]'::jsonb)->>'status', 'appended', 'append numbers from the last regular week');
 select is(rollback_season_schedule_draft(9601)->>'weeks_deleted', '2', 'rollback deletes the unplayed regular weeks');
